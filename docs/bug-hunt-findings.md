@@ -374,7 +374,39 @@ spot, gets a program and starts week 1. Pat answers on the web. Local API, phone
 | 19.12 | Starting point and fit check | Ignore what the client wrote when asking (under a year, sore left knee, 3 days) | — read the ask answers too | open |
 | 19.13 | Client page Training tab | "No program from you" twice | — | open |
 | 19.14 | Today card in a Find your weights week | Lists "Squat 3 × 5" though the Weight finder runs | — | open |
-| 19.15 | Weight finder for a beginner | Titled "Weight finder" not the lift; Up next shows "Weight finder" for every lift; "kg" twice; no starting weight | — | open |
+| 19.15 | Weight finder for a beginner | Titled "Weight finder" not the lift; Up next shows "Weight finder" for every lift; "kg" twice; no starting weight | Named by the lift ("Bench Press · Weight finder"), see 20.4; "kg" twice and no starting weight still open | partly fixed |
 | 19.16 | Home order in week 1 | Nine how-tos above Start, pushing it down | — | needs a decision |
 | 19.17 | Widgets, This week, streak schedule, profile "current split" | Still read the onboarding split while a coach's program runs | — follow D2 everywhere, or keep them on the own split | needs a decision |
 | 19.18 | Coach Today "Your invite link" | Shows 127.0.0.1:4180/c/FC7K-CXME while Invite links shows getlogit.app/@pat?l=FC7KCXME | — one form | open |
+
+## Round 20 — coaching and the app, end to end (2026-11-28, feat/coaching-notifications)
+
+`docs/user-flows.md` F0.5, F4.3–F4.6, F5.3–F5.5: Sam (Studio, web) invites Ava (phone) by username, builds a
+six-week program with every builder feature (Find your weights, a Build stretch on Adaptive, a deload week,
+Find your max, a superset, a circuit, cardio, mobility, an exercise only in weeks 3–6, a coach's how-to),
+Ava starts it and logs week 1 day 1, Sam sends a check-in and a habit, Ava answers, Sam reviews and replies.
+
+| # | Found | What it did to the user | Fix | Status |
+|---|---|---|---|---|
+| 20.1 | Coach never told: invite accepted, someone asked to be coached, check-in sent | Coach found out only by looking | Pushes + Inbox (`CoachJoined`, `CoachRequest`, `CoachCheckin`, check-ins gathered at most one push per 4 h) | fixed (ca4faaa5) |
+| 20.2 | Client never told: habit given, check-in due | Missed habits and check-ins | `CoachHabit` push; phone reminder 9:00 the day before a check-in closes | fixed (ca4faaa5) |
+| 20.3 | Pause, end, package change, refund pushes | All said "sent you a message" | Each says what happened | fixed (ca4faaa5) |
+| 20.4 | Weight finder rows | Six rows called "Weight finder" in a Find your weights week | Named by the lift | fixed (25424a4e) |
+| 20.5 | Weight finder's Lift field | Browser `<datalist>`: Android draws its own drop-down (PRODUCT.md 7), and every finder loaded the whole exercise list | The app's exercise sheet | fixed (25424a4e) |
+| 20.6 | Client's program page | Every week looked like week 1: Romanian Deadlift in week 1 though it starts week 3; no Find your weights / Deload / Find your max; superset not marked | Week shows its stretch, only that week's exercises and numbers, A1/A2 | fixed (25424a4e) |
+| 20.7 | Client's program page, Start on week 6 | Ran this week's version of the day | Start only on this week's days | fixed (25424a4e) |
+| 20.8 | Coach's mobility hold goal (2 × 30 s) | Client saw "First time: aim 20 s" with 20 s placeholders | "Planned: 30 s a set", 30 s placeholders | fixed (25424a4e) |
+| 20.9 | Coach web, client's This week | "Upper · Done · 0 of 12 sets", session volume 0.0 t after 14 sets (finder jumps not counted) | Counted through `loggedExercises`; planned sets are this week's | fixed (25424a4e) |
+| 20.10 | Web check-ins: Send and mark reviewed on the last one | TypeError in the week panel | Panel ignores a load that finishes after its client has gone | fixed (d887590e) |
+| 20.11 | Phone Messages for a client | 403 on `/coach/requests` every open | Only a coach's account asks | fixed (d887590e) |
+| 20.12 | Coach Today in the last finder week | "found their weights · is done" after one of two days | "is finding their weights · ends this week" | fixed (d887590e) |
+| 20.13 | Tapping any phone notification | Always opened the workout | Opens where it points (check-in reminder → Check-ins) | fixed (ca4faaa5) |
+| 20.14 | Client's way to Check-ins | Only More › Splits › From your coach, or Home in the last 2 days | — covered by the coaching entry mock-ups (client "My coach") | needs a decision |
+| 20.15 | Client Coaching page after accepting | "My coach: Sam" and nothing about what comes next | — same mock-ups | needs a decision |
+| 20.16 | Pending coach invite | Only the Inbox bell; nothing on Home | — same mock-ups | needs a decision |
+| 20.17 | Web: sending a check-in from a client's page | Lands on the form editor, not back on the client | — | open |
+| 20.18 | Web layout | `/coach/roster` asked before sign-in is restored: one 401 per load | — harmless | open |
+| 20.19 | Check-in's Bodyweight answer | Coach's week panel says "No weigh-ins" for the same week | — check whether a check-in weight should log a weigh-in | needs a decision |
+| 20.20 | Home Progression card for a coached client | Bench "3×6 @ 60kg" (own engine) while the coach's plan is 3 × 8 | — follow D2 (19.17) | needs a decision |
+| 20.21 | Plugin text fields | Still a browser `<datalist>` for earlier values | — same fix as 20.5 when a plugin needs it | open |
+| 20.22 | Old app (1.0.3) with circuits / mobility / cardio | Not run on a device this round | `canRunBlock` + `UPDATE_LINE` unit-tested in programV2.test.ts | open |
