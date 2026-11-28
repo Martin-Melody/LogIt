@@ -151,14 +151,20 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
             weight: block.measure === "reps" ? 0 : usePlan && planned!.weight != null ? planned!.weight : (set.weight ?? 0),
             setType: amrapLast && set.setType !== "warmup" && w === lastWork ? "amrap" : set.setType,
             ...(set.restSec ? { restDurationMs: set.restSec * 1000 } : {}),
+            ...(set.rpe && set.setType !== "warmup" ? { targetRpe: set.rpe } : {}),
           });
         }
+        session = withCoachWords(session, { note: block.note, tempo: working.find((s) => s.tempo?.trim())?.tempo });
       }
     } else if (block.type === "cardio") {
-      session = withPlanned(addCardioBlock(session, block.activityName), cardioPlanned(block));
+      session = withCoachWords(withPlanned(addCardioBlock(session, block.activityName), cardioPlanned(block)), { note: block.note });
     } else if (block.type === "mobility") {
-      const added = addDrill(session, block, Math.max(1, block.sets ?? 1), block.targetSec);
-      session = added.session;
+      // "Shoulder CARs · 5 min" (R24): one timed set of the whole time, with the hold timer.
+      const forTime = !!block.minutes && !block.targetSec;
+      const added = forTime
+        ? addDrill(session, { ...block, metric: "hold", perSide: false }, 1, block.minutes! * 60)
+        : addDrill(session, block, Math.max(1, block.sets ?? 1), block.targetSec);
+      session = withCoachWords(added.session, { note: block.note, minutes: block.minutes });
       if (block.progressionId) session = { ...session, blocks: session.blocks.map((b) => (b.id === added.blockId ? { ...b, data: { ...(b.data as MobilityBlockData), algorithmId: block.progressionId } } : b)) };
     } else if (block.type === "plugin") {
       const decl = opts.pluginBlock!(block.pluginId)!;
@@ -283,4 +289,16 @@ export function programWeekSession(
   const base = needsPlan(program, day) ? planForWeek(program, weekNumber, { e1rm: opts.e1rm }) : null;
   const plan = base ? (id: string) => (opts.cells?.has(id) ? opts.cells.get(id)! : base(id)) : undefined;
   return programDaySession(day, { ...opts, plan, weekNumber, phase: phaseAt(program, weekNumber) });
+}
+
+/** The coach's words on the block just added (R21, R23, R24); nothing when there are none. */
+function withCoachWords(session: WorkoutSession, w: { note?: string; tempo?: string; minutes?: number }): WorkoutSession {
+  const coach = {
+    ...(w.note?.trim() ? { note: w.note.trim() } : {}),
+    ...(w.tempo?.trim() ? { tempo: w.tempo.trim() } : {}),
+    ...(w.minutes ? { minutes: w.minutes } : {}),
+  };
+  if (!Object.keys(coach).length) return session;
+  const last = session.blocks.at(-1);
+  return last ? { ...session, blocks: session.blocks.map((b) => (b === last ? { ...b, data: { ...(b.data as object), coach } } : b)) } : session;
 }

@@ -1,0 +1,72 @@
+// What a coach's program has next, in the words Home shows (20.20, canvas row 5): the numbers the
+// workout will start with, not the ones the coach typed in week 1. The same plan as the workout
+// (programWeekSession), so Home and the workout never disagree.
+import { dayForWeek, phaseAt, phaseBlock, withHandoffs, type CoachProgram, type ProgramStrength } from "./CoachProgram";
+import { estimatesFrom, planForWeek, type PlanCell } from "./programPlan";
+import { needsPlan } from "./programDaySession";
+import { programToday } from "./programToday";
+import type { WorkoutSession } from "./workout";
+
+/** "60 kg × 8", "3 × 8", or the rule's words ("8, from their estimate"). */
+export function cellTarget(c: PlanCell): string | null {
+  if (c.source === "words") return c.words ?? null;
+  if (c.weight) return `${c.weight} kg × ${c.reps ?? "?"}`;
+  return c.reps ? `${c.sets} × ${c.reps}` : null;
+}
+
+/** As the coach typed it (a program that doesn't plan): weight first, like every set row (9.6). */
+function typedTarget(b: ProgramStrength): string | null {
+  const first = b.sets.find((s) => s.setType !== "warmup") ?? b.sets[0];
+  if (!first) return null;
+  const reps = first.reps ?? (first.repsMin != null ? `${first.repsMin}–${first.repsMax ?? ""}` : null);
+  if (first.weight) return `${first.weight} kg × ${reps ?? "?"}`;
+  const load = first.percent1RM ? ` · ${first.percent1RM}%` : "";
+  const count = b.sets.filter((s) => s.setType !== "warmup").length || b.sets.length;
+  return reps != null ? `${count} × ${reps}${load}` : `${count} sets${load}`;
+}
+
+/** Each strength block's target in week n, by block id. */
+export function weekTargets(program: CoachProgram, weekNumber: number, sessions: WorkoutSession[], nowMs = Date.now()): (b: ProgramStrength) => string | null {
+  const est = estimatesFrom(sessions, nowMs);
+  const plan = planForWeek(program, weekNumber, { e1rm: withHandoffs(program, (n) => est.get(n.trim().toLowerCase()) ?? null) });
+  // A weight- or max-finding week runs the lift as its finder: say so, not the typed numbers.
+  const ph = phaseAt(program, weekNumber);
+  return (b) => {
+    if (ph && phaseBlock(ph) && (b.measure ?? "weight") !== "reps" && (!ph.lifts || ph.lifts.some((l) => l.trim().toLowerCase() === b.exerciseName.trim().toLowerCase())))
+      return ph.findsMax ? "Find your max" : "Find your weights";
+    const day = program.weeks.find((w) => w.weekNumber === weekNumber)?.days.find((d) => d.blocks.some((x) => x.id === b.id));
+    const cell = day && needsPlan(program, dayForWeek(day, weekNumber)) ? plan(b.id) : null;
+    // No numbers yet (the rule's words are written for the coach): as typed.
+    const planned = cell && cell.source !== "words" ? cellTarget(cell) : null;
+    return planned ?? typedTarget(b) ?? (cell ? cellTarget(cell) : null);
+  };
+}
+
+/** The next numbers for each lift, from the next day on through the next week: one line per
+ * lift, the first time it comes up. Empty when the program isn't running. */
+export function programNextTargets(program: CoachProgram, sessions: WorkoutSession[], nowMs: number, limit = 4): { exerciseName: string; target: string }[] {
+  const today = programToday(program, sessions, nowMs);
+  if (!today?.next) return [];
+  const out: { exerciseName: string; target: string }[] = [];
+  const seen = new Set<string>();
+  // Everything this week done: the next week's days.
+  const first = today.next.atMs > nowMs ? today.weekNumber + 1 : today.weekNumber;
+  for (const n of [first, first + 1]) {
+    const week = program.weeks.find((w) => w.weekNumber === n);
+    if (!week) continue;
+    const target = weekTargets(program, n, sessions, nowMs);
+    const days = [...week.days].sort((a, b) => a.orderIndex - b.orderIndex).map((d) => dayForWeek(d, n));
+    const from = n === first ? Math.max(0, days.findIndex((d) => d.id === today.next!.day.id)) : 0;
+    for (const d of days.slice(from)) {
+      for (const b of [...d.blocks].sort((x, y) => x.orderIndex - y.orderIndex)) {
+        if (b.type !== "strength" || seen.has(b.exerciseName.toLowerCase())) continue;
+        const t = target(b);
+        if (!t) continue;
+        seen.add(b.exerciseName.toLowerCase());
+        out.push({ exerciseName: b.exerciseName, target: t });
+        if (out.length >= limit) return out;
+      }
+    }
+  }
+  return out;
+}

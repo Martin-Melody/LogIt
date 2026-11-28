@@ -17,6 +17,9 @@ import { refreshWeekSessions } from "$lib/features/onboarding/weekSessions";
 import { defaultTimelineIndex, nextWorkoutAfter, splitDayName, splitDayTitle } from "@logit/core/domain/splitSchedule";
 import type { SplitDay, WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 import { get } from "svelte/store";
+import { coachedToday } from "$lib/features/coaching/coachedToday";
+import { coachFor } from "$lib/features/coaching/coachCache";
+import { programNextTargets } from "@logit/core/domain/programTargets";
 
 /**
  * Load exactly the data slices a widget declared it needs, and shape them into a
@@ -113,6 +116,14 @@ export async function gatherWidgetInput(needs: WidgetDataNeed[]): Promise<Widget
     habitRepo: getHabitRepo(),
     nutritionDeps: getNutritionDeps(),
     progressionDeps: getProgressionDeps(),
+    // A coach's running program decides the numbers (20.20): the card shows theirs, not LogIt's.
+    coachTargets: async () => {
+      const coached = await coachedToday();
+      if (!coached) return null;
+      const sessions = await getWorkoutRepo().listAllSessions();
+      const name = coachFor(coached.program.coachId)?.name;
+      return { from: name ? `${name}'s program` : "your coach's program", rows: programNextTargets(coached.program, sessions, Date.now()) };
+    },
     fallbackWeightKg: p.weight != null && p.weightUnit === "kg" ? p.weight : null,
     weightUnit: (p.weightUnit as "kg" | "lbs") ?? "kg",
     plan: () => {

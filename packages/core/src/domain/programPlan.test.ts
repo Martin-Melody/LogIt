@@ -86,7 +86,7 @@ describe("rules on the phone, and the coach's own rules", () => {
   it("estimates come from the best recent set", async () => {
     const { estimatesFrom } = await import("./programPlan");
     const now = Date.now();
-    const m = estimatesFrom([{ startedAtMs: now - 86_400_000, blocks: [{ type: "strength", data: { exerciseName: "Bench Press", sets: [{ weight: 60, reps: 8 }, { weight: 70, reps: 3, setType: "warmup" }, { weight: 65, reps: 5, completed: false }] } }] }], now);
+    const m = estimatesFrom([{ id: "s", startedAtMs: now - 86_400_000, blocks: [{ id: "b", orderIndex: 0, type: "strength", data: { exerciseName: "Bench Press", sets: [{ weight: 60, reps: 8 }, { weight: 70, reps: 3, setType: "warmup" }, { weight: 65, reps: 5, completed: false }] } }] }], now);
     expect(Math.round(m.get("bench press")!)).toBe(76);
   });
 });

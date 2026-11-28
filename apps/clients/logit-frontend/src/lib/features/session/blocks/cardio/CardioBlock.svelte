@@ -13,6 +13,9 @@
   import type { CardioBlockData, CardioInterval, WorkoutSession } from "@logit/core/domain/workout";
   import type { BlockBaseProps } from "$lib/features/session/blocks/types";
   import { justAdded } from "../justAdded";
+  import CoachWords from "$lib/features/session/ui/CoachWords.svelte";
+  import { coachFor } from "$lib/features/coaching/coachCache";
+  import { currentSession } from "$lib/stores/currentSession.store";
   import { distanceInputValue, formatDistance, parseDistance, parseDuration } from "./cardioInput";
 
   const {
@@ -349,6 +352,9 @@
     />
   </div>
 
+  {#if !collapsed && data.coach}
+    <CoachWords words={data.coach} coachName={$currentSession?.source?.kind === "program" ? coachFor($currentSession.source.coachId)?.name : undefined} />
+  {/if}
   <!-- Totals summary line -->
   {#if !collapsed && (totalDistance > 0 || totalDuration > 0)}
     <p class="px-3 pb-1.5 text-xs text-muted-foreground -mt-1">

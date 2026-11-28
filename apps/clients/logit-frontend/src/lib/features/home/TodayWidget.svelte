@@ -34,7 +34,7 @@
   import type { SplitDay } from "@logit/core/domain/WorkoutSplit";
   import type { StrengthBlockData } from "@logit/core/domain/workout";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
-  import { getCheckinRepo, getCoachProgramRepo } from "$lib/data/repoProvider";
+  import { getWorkoutRepo, getCheckinRepo, getCoachProgramRepo } from "$lib/data/repoProvider";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { cachedCoaches, cachedReviews, coachFor } from "$lib/features/coaching/coachCache";
   import { getProgramProgress, type CoachProgram, type ProgramProgress } from "@logit/core/domain/CoachProgram";
@@ -42,6 +42,7 @@
   import { asksNow, checkinRows, type CheckinRow } from "@logit/core/domain/Checkin";
   import { remindCheckins } from "$lib/features/coaching/checkinReminders";
   import type { ProgramToday } from "@logit/core/domain/programToday";
+  import { weekTargets } from "@logit/core/domain/programTargets";
   import { coachedToday, startCoachedDay } from "$lib/features/coaching/coachedToday";
   import type { ProgramDay, ProgramStrength } from "@logit/core/domain/CoachProgram";
 
@@ -61,6 +62,8 @@
   let picking = $state(false);
   // A coach's running program leads the card (decision D2); "My own plan today" is a one-off.
   let coached = $state<ProgramToday | null>(null);
+  // The numbers the workout will start with (programTargets), not the ones typed in week 1.
+  let programTarget = $state<((b: ProgramStrength) => string | null) | null>(null);
   let waiting = $state<{ program: CoachProgram; progress: ProgramProgress } | null>(null);
   let startingProgram = $state(false);
   async function startWaiting() {
@@ -93,6 +96,11 @@
     try {
       const now = Date.now();
       coached = await coachedToday(now);
+      if (coached) {
+        const c = coached;
+        const sessions = await getWorkoutRepo().listAllSessions().catch(() => []);
+        programTarget = weekTargets(c.program, c.next && c.next.atMs > now ? c.weekNumber + 1 : c.weekNumber, sessions, now);
+      } else programTarget = null;
       const programs = get(assignedPrograms);
       // A program from a coach that hasn't started: Home offers Start (or says when it starts).
       waiting = coached ? null : (programs.map((p) => ({ program: p, progress: getProgramProgress(p, now) })).find((x) => x.progress.status === "not-started" || x.progress.status === "scheduled") ?? null);
@@ -117,19 +125,9 @@
   const coachRef = $derived(coached ? (coachFor(coached.program.coachId)?.name ?? "your coach") : "");
   const coach = $derived(coached ? coachFor(coached.program.coachId) : undefined);
   const programDayName = (day: ProgramDay) => day.name?.trim() || `Day ${day.orderIndex + 1}`;
-  /** "72.5 kg × 8", or "3 × 8" with no weight, from what the coach wrote. */
-  function programTarget(b: ProgramStrength): string | null {
-    const first = b.sets[0];
-    if (!first) return null;
-    const reps = first.reps ?? (first.repsMin != null ? `${first.repsMin}–${first.repsMax ?? ""}` : null);
-    // Weight first, like every set row (bug hunt 9.6): "72.5 kg × 8".
-    if (first.weight) return `${first.weight} kg × ${reps ?? "?"}`;
-    const load = first.percent1RM ? ` · ${first.percent1RM}%` : "";
-    return reps != null ? `${b.sets.length} × ${reps}${load}` : `${b.sets.length} sets${load}`;
-  }
   function programLines(day: ProgramDay): Line[] {
     return [...day.blocks].sort((a, b) => a.orderIndex - b.orderIndex).slice(0, SHOWN)
-      .map((b) => ({ name: canRunBlock(b, PROGRAM_BLOCKS_THIS_APP_RUNS) ? blockLine(b) : UPDATE_LINE, target: b.type === "strength" ? programTarget(b) : null }));
+      .map((b) => ({ name: canRunBlock(b, PROGRAM_BLOCKS_THIS_APP_RUNS) ? blockLine(b) : UPDATE_LINE, target: b.type === "strength" ? (programTarget?.(b) ?? null) : null }));
   }
 
   async function startProgramDay(day: ProgramDay) {

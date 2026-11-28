@@ -407,6 +407,10 @@ Ava starts it and logs week 1 day 1, Sam sends a check-in and a habit, Ava answe
 | 20.17 | Web: sending a check-in from a client's page | Lands on the form editor, not back on the client | — | open |
 | 20.18 | Web layout | `/coach/roster` asked before sign-in is restored: one 401 per load | — harmless | open |
 | 20.19 | Check-in's Bodyweight answer | Coach's week panel says "No weigh-ins" for the same week | A sent check-in's bodyweight logs that day's weigh-in, phone and web (`checkinBodyweightKg`) | fixed |
-| 20.20 | Home Progression card for a coached client | Bench "3×6 @ 60kg" (own engine) while the coach's plan is 3 × 8 | Martin: it should show the coach's program; maybe a choice of what Home shows. Mock-up first | mock-up |
+| 20.20 | Home Progression card for a coached client | Bench "3×6 @ 60kg" (own engine) while the coach's plan is 3 × 8 | Progression card follows the running coach program ("Next time, from Sam's program", `programNextTargets`); no switch yet for a client who also runs their own split | fixed |
 | 20.21 | Plugin text fields | Still a browser `<datalist>` for earlier values | — same fix as 20.5 when a plugin needs it | open |
 | 20.22 | Old app (1.0.3) with circuits / mobility / cardio | Not run on a device this round | `canRunBlock` + `UPDATE_LINE` unit-tested in programV2.test.ts | open |
+| 20.23 | Bodyweight exercise from a coach (measure "Reps", e.g. Push Up) | Workout still shows a kg column and "First time? Find your working weight" | — | open |
+| 20.24 | Coach's drill "for 5 min" | The app's own mobility hints ("Backing off after two misses", Keep it the same) show beside the coach's plan | — | open |
+| 20.25 | Week after Find your weights | No estimate from the Weight finder's jumps until the coach checks them: the next week started at 0 kg | `estimatesFrom` reads plugin-block sets (`loggedExercises`) | fixed |
+| 20.26 | Home's next day for a coached client | Showed what the coach typed in week 1, not the week's planned numbers | `weekTargets` (same plan as the workout) | fixed |

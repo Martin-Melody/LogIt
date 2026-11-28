@@ -5,7 +5,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseBlockDeclaration } from "./blockPlugin";
+import { parseBlockDeclaration, setEntryValue, updatePluginBlock, type PluginBlockData } from "./blockPlugin";
+import { estimatesFrom } from "./programPlan";
 import { WEIGHT_FINDER_ID, FIND_YOUR_WEIGHTS_PACK, withHandoffs, type CoachProgram, type ProgramBlock, type ProgramDay, type ProgramSet, type ProgramStrength, type ProgramWeek } from "./CoachProgram";
 import { programWeekSession } from "./programDaySession";
 import { blockGroup, getExercises, type MobilityBlockData, type CardioBlockData, type WorkoutSession } from "./workout";
@@ -97,6 +98,24 @@ describe("coach settings reach the client's workout", () => {
     expect(run(p, 2, { pluginBlock }).blocks.map((b) => b.type)).toEqual(["strength"]);
   });
 
+  it("R10b what the Weight finder found plans the next week, before the coach checks it", () => {
+    const root = join(__dirname, "../../../../plugins/first-party");
+    const decl = parseBlockDeclaration(JSON.parse(readFileSync(join(root, "app.getlogit.weight-finder/block.json"), "utf8")), WEIGHT_FINDER_ID);
+    const p = program([squat({ sets: sets(3, { reps: 5, weight: undefined }) })], {
+      rule: { kind: "adaptive" },
+      phases: [{ id: "f", name: "Find your weights", weeks: { from: 1, to: 1 }, findsWeights: true, blockPluginId: WEIGHT_FINDER_ID, pack: FIND_YOUR_WEIGHTS_PACK }],
+    });
+    let s = run(p, 1, { pluginBlock: (id) => (id === WEIGHT_FINDER_ID ? decl : null) });
+    const b = s.blocks[0]!;
+    const entry = (b.data as PluginBlockData).entries[0]!.id;
+    s = updatePluginBlock(s, b.id, decl, setEntryValue(entry, "kg", 120));
+    s = updatePluginBlock(s, b.id, decl, setEntryValue(entry, "reps", 5));
+    // Ticked as done, like pressing Done on the jump.
+    s = { ...s, startedAtMs: Date.now() - 86_400_000, endedAtMs: Date.now(), blocks: s.blocks.map((x) => (x.id === b.id ? { ...x, data: { ...(x.data as PluginBlockData), entries: (x.data as PluginBlockData).entries.map((e) => (e.id === entry ? { ...e, done: true } : e)) } } : x)) };
+    const est = estimatesFrom([s]);
+    expect(work(run(p, 2, { e1rm: (n) => est.get(n.toLowerCase()) ?? null }))[0]!.weight).toBeGreaterThan(90);
+  });
+
   it("R11 the coach's checked numbers after finding weights plan the next weeks", () => {
     const p = program([squat({ sets: sets(3, { reps: 5, weight: undefined }) })], {
       rule: { kind: "adaptive" },
@@ -167,11 +186,29 @@ describe("coach settings reach the client's workout", () => {
     expect(work(run(p, 1, { cells })).map((x) => [x.reps, x.weight])).toEqual([[6, 77.5], [6, 77.5]]);
   });
 
-  // Set on the web, not yet on the client's phone (the workout has nowhere to show them). Each
-  // needs a place on the workout screen first: mock-ups before building.
-  it.todo("R21 the coach's note on an exercise");
-  it.todo("R22 a set's target RPE");
-  it.todo("R23 a set's tempo");
-  it.todo("R24 a mobility drill done for minutes (\"Shoulder CARs · 5 min\")");
+  it("R21 the coach's note on an exercise, drill or activity", () => {
+    const s = run(program([squat({ note: "Pause at the bottom" }), { type: "cardio", id: "c", orderIndex: 1, activityName: "Bike", note: "Easy pace" }]), 1);
+    expect((s.blocks[0]!.data as { coach?: { note?: string } }).coach?.note).toBe("Pause at the bottom");
+    expect((s.blocks[1]!.data as CardioBlockData).coach?.note).toBe("Easy pace");
+  });
+
+  it("R22 a set's target RPE", () => {
+    const s = run(program([squat({ sets: [set(0, { rpe: 7 }), set(1, { rpe: 8 }), set(2)] })]), 1);
+    expect(work(s).map((x) => x.targetRpe)).toEqual([7, 8, undefined]);
+  });
+
+  it("R23 tempo", () => {
+    const s = run(program([squat({ sets: sets(2, { tempo: "3-1-1-0" }) })]), 1);
+    expect((s.blocks[0]!.data as { coach?: { tempo?: string } }).coach?.tempo).toBe("3-1-1-0");
+  });
+
+  it("R24 a mobility drill done for minutes", () => {
+    const mob: ProgramBlock = { type: "mobility", id: "m", orderIndex: 0, drillName: "Shoulder CARs", minutes: 5 };
+    const d = run(program([mob]), 1).blocks[0]!.data as MobilityBlockData;
+    expect(d.coach?.minutes).toBe(5);
+    expect(d.sets.map((x) => [x.targetSec, d.metric])).toEqual([[300, "hold"]]);
+  });
+
+  // Not yet on the client's phone: the workout can't log left and right apart for weights.
   it.todo("R25 left and right logged apart for a weighted exercise");
 });

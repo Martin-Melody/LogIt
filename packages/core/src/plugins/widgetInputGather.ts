@@ -28,6 +28,8 @@ export type WidgetInputSources = {
   habitRepo?: Pick<HabitRepo, "listHabits" | "listEntries"> | null;
   nutritionDeps?: Pick<NutritionDeps, "nutritionRepo" | "nutritionAlgorithmRegistry" | "assignedNutritionPlanRepo"> | null;
   progressionDeps?: ProgressionDeps | null;
+  /** A coach's running program: its next numbers win over LogIt's own (20.20). */
+  coachTargets?: () => Promise<{ from: string; rows: { exerciseName: string; target: string }[] } | null>;
   fallbackWeightKg?: number | null;
   weightUnit: "kg" | "lbs";
   timeZone?: string;
@@ -207,6 +209,12 @@ export async function gatherWidgetInputFrom(
     const deps = src.progressionDeps;
     tasks.push(
       slice("progressionTargets", async () => {
+        const coached = await src.coachTargets?.().catch(() => null);
+        if (coached?.rows.length) {
+          input.progressionTargets = coached.rows;
+          input.progressionFrom = coached.from;
+          return;
+        }
         // Which exercises to show: the most recently *trained* ones, from real session
         // history — so a freshly picked algorithm shows suggestions straight away, using
         // getSuggestion()'s history-based fallback.

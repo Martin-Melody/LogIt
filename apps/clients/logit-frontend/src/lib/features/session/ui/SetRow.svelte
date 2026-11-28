@@ -23,6 +23,7 @@
     weightUnit = "kg",
     bodyweight = false,
     rpe = null,
+    targetRpe,
     prev = null,
     target = null,
     completed = false,
@@ -46,6 +47,8 @@
     /** Weights are relative to bodyweight: 0 = BW, −25 = assisted, +10 = added. */
     bodyweight?: boolean;
     rpe?: number | null;
+    /** The coach's target effort for this set (R22): "@8" until they log their own. */
+    targetRpe?: number;
     prev?: { reps: number; weight: number } | null;
     target?: SetTarget | null;
     completed?: boolean;
@@ -182,6 +185,8 @@
     {/if}
     {#if rpe != null}
       <span class="whitespace-nowrap text-[9px] leading-none tabular-nums {optionsOpen ? '' : 'text-muted-foreground'}" title="RPE {rpe}" in:popIn>{effortLabel(rpe)}</span>
+    {:else if targetRpe}
+      <span class="whitespace-nowrap text-[10px] font-semibold leading-none tabular-nums text-info" title="Planned RPE {targetRpe}">@{targetRpe}</span>
     {/if}
   </button>
 

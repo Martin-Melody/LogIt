@@ -99,6 +99,7 @@
   import { swapTargetFor, type SwapTarget } from "@logit/core/domain/swaps";
   import { coachFor, type CachedCoach } from "$lib/features/coaching/coachCache";
   import ExerciseDetailSheet from "$lib/features/exercise/components/ExerciseDetailSheet.svelte";
+  import CoachWords from "$lib/features/session/ui/CoachWords.svelte";
   import { justAdded } from "../justAdded";
 
   const {
@@ -995,6 +996,11 @@
     return null;
   });
   const sessionCoach = $derived($currentSession?.source?.kind === "program" && $currentSession.source.coachId ? coachFor($currentSession.source.coachId) : undefined);
+  // One target effort for every set goes in the coach's strip; different ones sit under each set (R22).
+  const coachRpe = $derived.by(() => {
+    const r = workingSets.map((x) => x.targetRpe ?? null);
+    return r.length && r[0] != null && r.every((x) => x === r[0]) ? r[0] : null;
+  });
   // Coached and at the top with no way past it: weight held, reps up, and the coach told once.
   $effect(() => {
     if (!atTheTop || !sessionCoach || coachAtTop || extraLoadAnswer === undefined || extraLoadAnswer.length || !topLabel) return;
@@ -1272,6 +1278,7 @@
     {/if}
   {/snippet}
   {#snippet notice()}
+    <CoachWords words={data.coach} coachName={sessionCoach?.name} rpe={coachRpe} />
     {#if unknownTop}
       <!-- Canvas EQ2: a prompt, not a new screen; the machine editor they already have. -->
       <div transition:reveal class="mx-3 my-2 flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
@@ -1396,6 +1403,7 @@
               weightUnit={$profile.weightUnit}
               {bodyweight}
               rpe={lead.rpe ?? null}
+              targetRpe={coachRpe == null ? lead.targetRpe : undefined}
               prev={prevLeadSets[group.leadNum - 1] ?? null}
               target={lead.target ?? null}
               optionsOpen={optionsSetId === lead.id}

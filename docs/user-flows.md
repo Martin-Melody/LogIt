@@ -259,6 +259,7 @@ row here and, if it touches the workout, a test there.
 | R8 | Test week | Last set is "as many as you can" | R8 | ✅ fixed 2026-11-28 (the "+" was dropped) |
 | R9 | Phases (stretches) | Each phase starts its own progression | R9 | ✅ |
 | R10 | Find your weights / Find your max | The lift runs as the Weight / Max finder | R10 | ✅ (round 20 on the phone) |
+| R10b | What the finder found, before the coach checks it | Plans the next weeks | R10b | ✅ fixed 2026-11-28 (the estimate ignored the finder's sets, 20.25) |
 | R11 | Coach checks the found weights | They plan the weeks after | R11 | ✅ |
 | R12 | An exercise's numbers for some weeks | Those weeks' sets | R12 | ✅ |
 | R13 | An exercise for some weeks only | Only in those weeks | R13 | ✅ |
@@ -269,16 +270,17 @@ row here and, if it touches the workout, a test there.
 | R18 | Cardio time, distance, intervals, effort | "Planned: …" on the block | R18 | ✅ |
 | R19 | A block newer than their app | Left out, "Update LogIt" on the day | R19 | ✅ (unit only, 20.22) |
 | R20 | A plugin's rule | The plugin's numbers | R20 | ✅ |
-| R21 | Note on an exercise | **Nowhere** | todo | ❌ needs a place on the workout screen (mock-up) |
-| R22 | Target RPE on a set | **Nowhere** | todo | ❌ same |
-| R23 | Tempo on a set | **Nowhere** | todo | ❌ same |
-| R24 | Mobility drill for minutes | **Nowhere** (one empty set) | todo | ❌ same |
+| R21 | Note on an exercise, drill or activity | The coach's line under its name | R21 | ✅ 2026-11-28 |
+| R22 | Target RPE on a set | In the plan strip, or "@8" under each set | R22 | ✅ 2026-11-28 |
+| R23 | Tempo on a set | In the plan strip | R23 | ✅ 2026-11-28 |
+| R24 | Mobility drill for minutes | One timed set with the hold timer, "Planned: 5 min" | R24 | ✅ 2026-11-28 |
 | R25 | Left / right apart on a weighted exercise | **Nowhere** (one set) | todo | ❌ the workout can't log it for weights yet |
 | R26 | Approved swaps per exercise | First in the swap sheet | – | wired, walked in round 20 |
 | R27 | Swap rule (may they swap at all) | Swap sheet allows / asks / blocks | – | wired, not walked |
 | R28 | What happens at the top of the stack | Harder exercise / slower / ask / pin | – | wired, not walked |
 | R29 | How-tos and when to show them | Before the first session, on the exercise | – | wired, not walked |
 | R30 | Start date or "when they tap Start" | Home and the program page | – | wired, walked in round 20 (manual only) |
+| R31 | The plan's numbers on Home | Next day card and Progression card show what the workout will start with | programTargets.test | ✅ 2026-11-28 (20.20, 20.26) |
 
 ### Everything else
 

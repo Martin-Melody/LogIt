@@ -49,6 +49,8 @@
   import AddMobilityDialog from "$lib/features/session/ui/AddMobilityDialog.svelte";
   import MobilityDrillDetailSheet from "$lib/features/session/ui/MobilityDrillDetailSheet.svelte";
   import { justAdded } from "../justAdded";
+  import CoachWords from "$lib/features/session/ui/CoachWords.svelte";
+  import { coachFor } from "$lib/features/coaching/coachCache";
 
   const {
     blockId,
@@ -245,6 +247,7 @@
   const planLabel = $derived.by(() => {
     const goal = data.metric === "hold" ? data.sets[0]?.targetSec : undefined;
     const suggested = suggestedSets[0]?.durationSec;
+    if (data.coach?.minutes) return `Planned: ${data.coach.minutes} min`;
     return goal && suggested && goal !== suggested ? `Planned: ${goal} s a set` : suggestionLabel;
   });
 
@@ -611,6 +614,9 @@
     />
   </div>
 
+  {#if !collapsed && round === undefined && data.coach}
+    <CoachWords words={data.coach} coachName={$currentSession?.source?.kind === "program" ? coachFor($currentSession.source.coachId)?.name : undefined} />
+  {/if}
   {#if !collapsed && round === undefined && planLabel}
     <div class="flex items-center justify-between gap-2 px-3 pb-1 -mt-1">
       <p class="text-xs text-primary/90">{planLabel}</p>

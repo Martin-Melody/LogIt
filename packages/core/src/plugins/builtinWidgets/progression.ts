@@ -23,6 +23,7 @@ export const progressionWidget: WidgetPlugin = {
 
     return {
       title: "Progression",
+      ...(input.progressionFrom ? { subtitle: `Next time, from ${input.progressionFrom}` } : {}),
       body: [
         {
           kind: "list",

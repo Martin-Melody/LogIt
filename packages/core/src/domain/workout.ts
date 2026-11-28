@@ -127,6 +127,8 @@ export type SetEntry = {
    * entering what was actually done. `repsMax` is set when the plan is a range.
    */
   target?: SetTarget | null;
+  /** A coach's target effort for this set (R22), shown as "@8" until they log their own. */
+  targetRpe?: number;
 };
 
 export type SetTarget = {
@@ -185,11 +187,15 @@ export type GroupSettingsPatch = {
 };
 
 // Data payload for a strength (exercise + sets) block
+/** What a coach's program says about a block, shown in the workout (R21, R23, R24). */
+export type CoachWords = { note?: string; tempo?: string; minutes?: number };
+
 export type StrengthBlockData = {
   exerciseName: string;
   exerciseId?: string;
   sets: SetEntry[];
   superset?: SupersetInfo;
+  coach?: CoachWords;
 };
 
 export type CardioInterval = {
@@ -206,6 +212,7 @@ export type CardioBlockData = {
   /** What a coach's program planned, in words: "20 min · zone 2", "6 × 1:00 hard, 2:00 easy". */
   planned?: string;
   superset?: SupersetInfo;
+  coach?: CoachWords;
 };
 
 // ── Mobility / stretching ────────────────────────────────────────────────────
@@ -257,6 +264,7 @@ export type MobilityBlockData = {
   perSide: boolean;
   sets: MobilitySet[];
   superset?: SupersetInfo;
+  coach?: CoachWords;
   note?: string | null;
   /**
    * Rest to run after each completed set / side, in ms. Undefined = no rest
@@ -515,7 +523,7 @@ export function normalizeSupersets(session: WorkoutSession): WorkoutSession {
 export function addSet(
   session: WorkoutSession,
   exerciseEntryId: string,
-  defaults?: Partial<Pick<SetEntry, "reps" | "weight" | "setType" | "note" | "machineId" | "target" | "restDurationMs">>,
+  defaults?: Partial<Pick<SetEntry, "reps" | "weight" | "setType" | "note" | "machineId" | "target" | "restDurationMs" | "targetRpe">>,
 ): WorkoutSession {
   return updateStrengthBlock(session, exerciseEntryId, (data) => {
     const set: SetEntry = {
@@ -529,6 +537,7 @@ export function addSet(
       ...(defaults?.target ? { target: defaults.target } : {}),
       // A coach's planned rest (PB17); without one, the client's own rest settings apply.
       ...(defaults?.restDurationMs ? { restDurationMs: defaults.restDurationMs } : {}),
+      ...(defaults?.targetRpe ? { targetRpe: defaults.targetRpe } : {}),
     };
     return { ...data, sets: [...data.sets, set] };
   });
