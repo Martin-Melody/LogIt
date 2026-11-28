@@ -40,6 +40,7 @@
   import { getProgramProgress, type CoachProgram, type ProgramProgress } from "@logit/core/domain/CoachProgram";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
   import { asksNow, checkinRows, type CheckinRow } from "@logit/core/domain/Checkin";
+  import { remindCheckins } from "$lib/features/coaching/checkinReminders";
   import type { ProgramToday } from "@logit/core/domain/programToday";
   import { coachedToday, startCoachedDay } from "$lib/features/coaching/coachedToday";
   import type { ProgramDay, ProgramStrength } from "@logit/core/domain/CoachProgram";
@@ -101,9 +102,9 @@
       ]);
       // A coach's check-in only while signed in: without a server it can't be sent, and an
       // account kept on the phone after signing out has no coach any more.
-      checkin = authStore.isAuthenticated
-        ? checkinRows(schedules, submissions, cachedReviews()).current.find((r) => asksNow(r)) ?? null
-        : null;
+      const rows = authStore.isAuthenticated ? checkinRows(schedules, submissions, cachedReviews()).current : [];
+      checkin = rows.find((r) => asksNow(r)) ?? null;
+      void remindCheckins(rows);
     } catch {
       coached = null;
     }

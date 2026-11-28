@@ -364,7 +364,11 @@ public static class CoachRequestEndpoints
         existing.UpdatedAt = now;
         // Canvas MS3: the coach's automatic first reply, or their waiting-list message.
         if (!isSample && await db.Users.FindAsync(me) is { } asker)
+        {
             CoachAutoMessages.Queue(db, existing, coach, asker, stage == RequestStages.Waiting ? CoachAutoMessages.When.WaitingList : CoachAutoMessages.When.Ask, now);
+            // The auto reply goes to the client; this is what tells the coach.
+            db.Notifications.Add(new Notification { UserId = coach.Id, ActorId = me, Type = NotificationType.CoachRequest, CreatedAt = now });
+        }
         await db.SaveChangesAsync();
         return Results.Ok(new { relationshipId = existing.Id, status = "requested", stage });
     }

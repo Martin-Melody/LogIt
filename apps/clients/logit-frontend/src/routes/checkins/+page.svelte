@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { remindCheckins } from "$lib/features/coaching/checkinReminders";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
@@ -21,6 +22,7 @@
       const repo = getCheckinRepo();
       const [schedules, submissions] = await Promise.all([repo.listAssignedSchedules(), repo.listSubmissions()]);
       rows = checkinRows(schedules, submissions, cachedReviews());
+      void remindCheckins(rows.current);
     } catch (e) {
       ui.error = e instanceof Error ? e.message : "Failed to load check-ins";
     } finally {

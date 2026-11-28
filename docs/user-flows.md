@@ -163,22 +163,22 @@ per-type switches and quiet mode; reading the thing in the app first drops the p
 | ID | When | Who gets it | Push | Inbox | Email | Notes |
 |---|---|---|---|---|---|---|
 | N1 | Coach invites a client by username | client | at once | ✅ | – | `CoachInvite` |
-| N2 | Client accepts / declines a coach's invite | coach | ❓ none | ❓ none | – | **gap?** coach finds out only by looking |
-| N3 | Client asks to be coached (link / code) | coach | at once, as a message | – | – | **wrong wording**: `asked` has no push text, so it says "sent you a message" |
+| N2 | Client accepts a coach's invite | coach | at once ("accepted your coaching invite") | ✅ | – | `CoachJoined`; declining tells nobody (on purpose: Instagram doesn't either) |
+| N3 | Client asks to be coached (link / code) | coach | at once ("asked you to coach them") | ✅ | – | `CoachRequest`; the coach's auto reply still goes to the client as a message |
 | N4 | Coach makes an offer / changes it / withdraws it | client | at once ("offered you a spot"…) | – | E1 if no app yet | |
 | N5 | Coach puts them on the waiting list | client | at once | – | E1 if no app yet | |
 | N6 | Coach says not a fit / reopens | client | at once ("answered your request") | – | E1 if no app yet | |
 | N7 | Client takes the spot | coach | at once ("took the spot") | – | – | |
 | N8 | Client withdraws their request | coach | at once | – | – | |
 | N9 | Coach sends / updates a program | client | at once | ✅ | – | `CoachProgram`; check an edit doesn't push every save |
-| N10 | Check-in due | client | ❌ none | ❌ none | – | **gap**: no server notification and no phone reminder |
-| N11 | Client sends a check-in | coach | ❓ none | ❓ none | – | **gap?** shows in "Needs you" only |
+| N10 | Check-in due | client | phone-local, 9:00 the day before it closes | – | – | `checkinReminders.ts`; only with notifications already allowed and the Coaching switch on; tap opens Check-ins |
+| N11 | Client sends a check-in | coach | gathered like likes (at most one per 4 h: "2 check-ins") | ✅ | – | `CoachCheckin`; once per check-in, not on later edits or drafts |
 | N12 | Coach sends a nutrition plan | client | at once | ✅ | – | `CoachMealPlan` |
-| N13 | Coach assigns a habit | client | ❓ none | ❓ none | – | **gap?** |
+| N13 | Coach gives a habit | client | at once ("gave you a habit") | ✅ | – | `CoachHabit`; on assigning, not on every edit |
 | N14 | Coach message | client | at once ("sent you a message", never the words) | – | – | sample clients never push |
 | N15 | Client message, reaction | coach | at once | – | – | reactions pushed since #142 |
 | N16 | Stripe payment fails | client, coach | client: at once | client ✅ | E4 client, E5 coach | `CoachPaymentFailed` |
-| N17 | Pause / resume / end / stopping / package change (either side) | the other person | at once, as a message | – | E6 on end | **wrong wording**: none of these kinds has push text, so all say "sent you a message" |
+| N17 | Pause / resume / end / stopping / package change, refund (either side) | the other person | at once, as a message, said in words ("paused coaching", "suggested a different package"…) | – | E6 on end | |
 | N18 | Offer ran out | coach | ❓ | – | – | shows in "Needs you" → Decide |
 | N19 | Coach sends a month report | client | at once ("sent you your November") | – | – | |
 | N20 | Cheer mid-workout | lifter | only while training | ✅ | – | |
@@ -198,7 +198,7 @@ per-type switches and quiet mode; reading the thing in the app first drops the p
 | E6 | Coaching ended | the other person | client leaves / coach ends |
 
 ❓ rows are what the code didn't answer; settle each one as **sent** or **deliberately not sent**
-(with the reason) when its flow is checked.
+(with the reason) when its flow is checked. N2, N3, N10, N11, N13 and N17 were settled on 2026-11-28.
 
 ## D. Coaching: phone vs web
 

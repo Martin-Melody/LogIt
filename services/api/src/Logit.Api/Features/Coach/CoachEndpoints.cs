@@ -429,6 +429,7 @@ public static class CoachEndpoints
         relationship.ApplySharing(req?.Sharing ?? SharingDto.All);
         relationship.Status = CoachClientStatus.Active;
         relationship.UpdatedAt = DateTime.UtcNow;
+        db.Notifications.Add(new Notification { UserId = relationship.CoachId, ActorId = clientId, Type = NotificationType.CoachJoined });
         await db.SaveChangesAsync();
 
         return Results.NoContent();
@@ -564,6 +565,9 @@ public static class CoachEndpoints
         await db.SaveChangesAsync();
         return Results.Ok(new { id = stored.Id, programId = stored.ProgramId, updatedAtMs = stored.UpdatedAtMs });
     }
+
+    private static void NotifyHabit(AppDbContext db, Guid coachId, Guid clientId) =>
+        db.Notifications.Add(new Notification { UserId = clientId, ActorId = coachId, Type = NotificationType.CoachHabit });
 
     /// A program reaches the client's phone on its next sync, but nothing else said it came.
     private static void NotifyProgram(AppDbContext db, Guid coachId, Guid clientId) =>
@@ -941,6 +945,7 @@ public static class CoachEndpoints
                 DeletedAtMs = req.DeletedAtMs,
             };
             db.CoachHabits.Add(stored);
+            if (recipientUserId.HasValue && !req.DeletedAtMs.HasValue) NotifyHabit(db, coachId, recipientUserId.Value);
             await db.SaveChangesAsync();
             return Results.Ok(new { id = stored.Id, habitId = stored.HabitId, updatedAtMs = stored.UpdatedAtMs });
         }
@@ -954,6 +959,7 @@ public static class CoachEndpoints
         stored.SyncedAt = DateTime.UtcNow;
         if (recipientUserId.HasValue)
         {
+            if (stored.RecipientUserId != recipientUserId && !req.DeletedAtMs.HasValue) NotifyHabit(db, coachId, recipientUserId.Value);
             stored.RecipientUserId = recipientUserId;
             stored.RelationshipId = relationshipId;
         }

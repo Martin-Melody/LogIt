@@ -69,8 +69,10 @@
 
     try {
       const { LocalNotifications } = await import("@capacitor/local-notifications");
-      await LocalNotifications.addListener("localNotificationActionPerformed", () => {
-        void goto("/session/current");
+      // Rest alerts and workout reminders open the workout; others say where (a check-in reminder: Check-ins).
+      await LocalNotifications.addListener("localNotificationActionPerformed", (a) => {
+        const href = a.notification.extra?.href;
+        void goto(typeof href === "string" && href.startsWith("/") ? href : "/session/current");
       });
     } catch {
       // Not available on web
