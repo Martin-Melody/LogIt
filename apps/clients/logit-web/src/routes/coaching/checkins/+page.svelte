@@ -293,7 +293,8 @@
             <p class="text-[11px] text-muted-foreground"><kbd class="font-sans">Ctrl</kbd> <kbd class="font-sans">Enter</kbd> sends{nextName ? ` and goes to ${nextName}` : ""} · the reply goes into your conversation with {firstName(selClient?.name)}, saying which check-in it answers.</p>
           </div>
         </section>
-        {#if selClient}<div class="lg:col-start-2 xl:col-start-auto">{#key selected.id}<CheckinWeekPanel client={selClient} untilMs={selected.submittedAtMs} />{/key}</div>{/if}
+        <!-- `selected` goes null when the last one is reviewed; the key must not read it then. -->
+        {#if selClient && selected}<div class="lg:col-start-2 xl:col-start-auto">{#key selected?.id}<CheckinWeekPanel client={selClient} untilMs={selected?.submittedAtMs ?? 0} />{/key}</div>{/if}
       {/if}
     </div>
   {/if}

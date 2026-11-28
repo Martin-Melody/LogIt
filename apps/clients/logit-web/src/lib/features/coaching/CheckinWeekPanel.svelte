@@ -57,7 +57,7 @@
       const inWeek = sessions?.filter((x) => x.endedAtMs != null && x.startedAtMs >= from && x.startedAtMs < until) ?? null;
       const trend = weights ? smoothWeightSeries(weights.filter((w) => Date.parse(w.dateIso ?? "") <= until || !w.dateIso)) : null;
       const endIso = localDateIso(new Date(until));
-      if (client.id !== c.id || untilMs !== until) return;
+      if (client?.id !== c.id || untilMs !== until) return; // gone or moved on while loading
       week = {
         sessions: inWeek ? inWeek.length : null,
         lifts: sessions ? weekLifts(sessions, from, until) : [],

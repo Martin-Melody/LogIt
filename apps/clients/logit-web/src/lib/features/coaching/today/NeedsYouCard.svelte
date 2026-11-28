@@ -46,8 +46,9 @@
       case "checkin": return `${i.client.name} sent a check-in`;
       case "message": return `${i.client.name} messaged you`;
       case "lasting-swap": return `${i.client.name} changed an exercise for the rest of the program`;
-      case "weights-found": return `${i.client.name} found their weights`;
-      case "maxes-found": return `${i.client.name} found their maxes`;
+      // Due from the phase's last week, so the coach can check before the next one: while that week runs it isn't done yet.
+      case "weights-found": return (i.program.week ?? 0) > i.phase.weeks.to ? `${i.client.name} found their weights` : `${i.client.name} is finding their weights`;
+      case "maxes-found": return (i.program.week ?? 0) > i.phase.weeks.to ? `${i.client.name} found their maxes` : `${i.client.name} is testing their maxes`;
       case "waiting": return `${i.client.name} has waited ${i.days} days for a reply`;
       case "missed": {
         const late = daysBetween(i.dueMs, Date.now());
@@ -68,8 +69,8 @@
       case "lasting-swap": return "Keep it, or put it back";
       case "weights-found": return (i.program.week ?? 0) > i.phase.weeks.to
         ? `Applied without your check · week ${i.phase.weeks.to + 1} plans from what they found`
-        : `${i.phase.name} is done · week ${i.phase.weeks.to + 1} plans from these numbers`;
-      case "maxes-found": return `${i.phase.name} is done · see how far they've come`;
+        : `${i.phase.name} ends this week · week ${i.phase.weeks.to + 1} plans from what they find`;
+      case "maxes-found": return (i.program.week ?? 0) > i.phase.weeks.to ? `${i.phase.name} is done · see how far they've come` : `${i.phase.name} ends this week`;
       case "waiting": return i.days >= 7 ? "They can now stop coaching with a refund" : "After 7 days they can stop coaching with a refund";
       case "missed": return `${i.client.sessions7d} session${i.client.sessions7d === 1 ? "" : "s"} in the last 7 days`;
       case "ending": return `${i.program.program.name}, week ${i.program.week} of ${i.program.totalWeeks}`;

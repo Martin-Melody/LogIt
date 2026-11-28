@@ -2,6 +2,8 @@
      Instagram's inbox. Message requests are a row at the top with their count; they never badge
      Social. Bold = unread; a green dot = training now. -->
 <script lang="ts">
+  import { apiClient } from "@logit/core/api/client";
+  import { authStore } from "$lib/api/authStore.svelte";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
@@ -113,7 +115,8 @@
     const [coaches, clients, asking] = await Promise.all([
       coachApi.listCoaches().catch(() => []),
       coachApi.listClients().then((xs) => xs.filter(isRealClient)).catch(() => []),
-      coachApi.listRequests().then((xs) => xs.filter(isRealClient)).catch(() => []),
+      // Only a coach (Studio, or any self-hosted account) has requests; anyone else gets a 403.
+      authStore.user?.tier === "Studio" || apiClient.isSelfHosted() ? coachApi.listRequests().then((xs) => xs.filter(isRealClient)).catch(() => []) : Promise.resolve([]),
     ]);
     // Canvas R3/Z8: people asking you to coach them, as conversations with a label.
     const requestRows: Row[] = asking.map((q) => {
