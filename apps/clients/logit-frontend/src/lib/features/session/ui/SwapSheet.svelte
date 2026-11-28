@@ -19,6 +19,8 @@
     doneCount = 0,
     totalCount = 0,
     canChangePlan = false,
+    title,
+    subtitle: subtitleText,
     onPick,
   }: {
     open: boolean;
@@ -29,6 +31,9 @@
     totalCount?: number;
     /** The workout came from a split day, so the plan can change too. */
     canChangePlan?: boolean;
+    /** Used to pick an exercise rather than swap one (a plugin block's lift). */
+    title?: string;
+    subtitle?: string;
     onPick: (selection: { name: string; exerciseId?: string }, changePlan: boolean) => void | Promise<void>;
   } = $props();
 
@@ -73,9 +78,9 @@
   const results = $derived(q ? others.filter((e) => e.name.toLowerCase().includes(q)).slice(0, 30) : []);
   const shown = $derived(q ? results : sameMuscles);
   const subtitle = $derived(
-    doneCount > 0 && doneCount < totalCount
+    subtitleText ?? (doneCount > 0 && doneCount < totalCount
       ? `The ${doneCount === 1 ? "set" : `${doneCount} sets`} done stay as ${exerciseName}. The rest move over.`
-      : doneCount > 0 ? `The sets done stay as ${exerciseName}.` : "Your plan moves over to the new exercise.",
+      : doneCount > 0 ? `The sets done stay as ${exerciseName}.` : "Your plan moves over to the new exercise."),
   );
 
   async function pick(sel: { name: string; exerciseId?: string }) {
@@ -87,7 +92,7 @@
 <Dialog.Root {open} {onOpenChange}>
   <Dialog.Content sheet class="top-24 flex max-h-none flex-col gap-3 bg-card" onOpenAutoFocus={(e) => e.preventDefault()}>
     <div class="flex flex-col gap-0.5 pr-8">
-      <Dialog.Title class="text-[19px] font-semibold">Instead of {exerciseName}</Dialog.Title>
+      <Dialog.Title class="text-[19px] font-semibold">{title ?? `Instead of ${exerciseName}`}</Dialog.Title>
       <Dialog.Description class="text-[13px]">{subtitle}</Dialog.Description>
     </div>
     <label class="flex h-12 shrink-0 items-center gap-2.5 rounded-xl border border-input bg-background px-3.5 text-muted-foreground focus-within:ring-1 focus-within:ring-ring">

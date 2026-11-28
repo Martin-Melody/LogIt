@@ -2,13 +2,14 @@
      week, this week's days and what's done, swaps. Change program… opens Assign for them only;
      Stop the program asks first. -->
 <script lang="ts">
+  import { loggedExercises } from "@logit/core/domain/loggedSets";
   import { goto } from "$app/navigation";
   import * as AlertDialog from "$lib/components/ui/alert-dialog";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { Button } from "$lib/components/ui/button";
   import { toast } from "$lib/components/ui/sonner";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
-  import { archiveCoachProgram, getProgramStartMs, renameExercise, revertSwap, ruleLabel, type CoachProgram, type ProgramRule } from "@logit/core/domain/CoachProgram";
+  import { archiveCoachProgram, dayForWeek, getProgramStartMs, renameExercise, revertSwap, ruleLabel, type CoachProgram, type ProgramRule } from "@logit/core/domain/CoachProgram";
   import { activeLastingSwaps } from "@logit/core/domain/swaps";
   import { pluginsNeeded } from "@logit/core/domain/programPlan";
   import type { PluginConsent } from "@logit/core/api/coachApi";
@@ -101,7 +102,8 @@
     return day.blocks.reduce((n, b) => n + (b.type === "strength" ? b.sets.filter((s) => s.setType !== "warmup").length : 0), 0);
   }
   function doneSets(s: WorkoutSession): number {
-    return s.blocks.reduce((n, b) => n + (b.type === "strength" ? (b.data as StrengthBlockData).sets.filter((x) => x.completed !== false && (x.reps ?? 0) > 0 && x.setType !== "warmup").length : 0), 0);
+    // Every block that logs sets counts (a Weight finder's jumps are sets of the lift).
+    return loggedExercises(s).reduce((n, ex) => n + ex.sets.filter((x) => x.completed !== false && (x.reps ?? 0) > 0 && x.setType !== "warmup").length, 0);
   }
 
   const needed = $derived(p ? pluginsNeeded(p) : []);
@@ -201,7 +203,7 @@
           {@const s = shared ? doneFor(d.id) : null}
           <div class="flex items-center justify-between gap-3 border-t border-border py-2 text-[13px]">
             <span><b class="font-medium">{d.name ?? `Day ${i + 1}`}</b>{#if d.weekday != null}<span class="text-muted-foreground"> {WEEKDAYS[d.weekday]}</span>{/if}</span>
-            <span class={s ? "text-success" : "text-muted-foreground"}>{s ? `Done · ${doneSets(s)} of ${planned(d)} sets` : shared ? "Planned" : ""}</span>
+            <span class={s ? "text-success" : "text-muted-foreground"}>{s ? `Done · ${doneSets(s)} of ${planned(dayForWeek(d, week.weekNumber))} sets` : shared ? "Planned" : ""}</span>
           </div>
         {/each}
       </div>

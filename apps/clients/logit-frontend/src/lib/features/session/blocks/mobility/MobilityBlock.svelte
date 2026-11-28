@@ -237,8 +237,16 @@
 
   function prevFor(set: MobilitySet): { durationSec?: number; reps?: number; loadKg?: number } | null {
     const m = suggestedSets.find((x) => (data.perSide ? x.side === set.side : true));
+    // A hold goal already on the set (a coach's program, or one prefilled earlier) is the plan.
+    if (set.targetSec) return { durationSec: set.targetSec, reps: m?.reps, loadKg: m?.loadKg };
     return m ? { durationSec: m.durationSec, reps: m.reps, loadKg: m.loadKg } : null;
   }
+  // A coach's hold goal that differs from the progression's says so, instead of "aim 20 s" over a 30 s plan.
+  const planLabel = $derived.by(() => {
+    const goal = data.metric === "hold" ? data.sets[0]?.targetSec : undefined;
+    const suggested = suggestedSets[0]?.durationSec;
+    return goal && suggested && goal !== suggested ? `Planned: ${goal} s a set` : suggestionLabel;
+  });
 
   // ── Rest between sets ───────────────────────────────────────────────────────
   const REST_LADDER: (number | undefined)[] = [undefined, 30_000, 45_000, 60_000, 90_000];
@@ -603,9 +611,9 @@
     />
   </div>
 
-  {#if !collapsed && round === undefined && suggestionLabel}
+  {#if !collapsed && round === undefined && planLabel}
     <div class="flex items-center justify-between gap-2 px-3 pb-1 -mt-1">
-      <p class="text-xs text-primary/90">{suggestionLabel}</p>
+      <p class="text-xs text-primary/90">{planLabel}</p>
       <button type="button" class="min-h-10 shrink-0 rounded-md border border-border px-3 text-xs font-medium disabled:opacity-50"
         disabled={switching} onclick={() => void switchProgress()}>{keepsSame ? "Progress it" : "Keep it the same"}</button>
     </div>

@@ -26,6 +26,13 @@
   let { blockId, blockType, data, saving, grouped = false, round, stage, onReorder, gripAction, onGroup, onDelete, onMutate }: BlockBaseProps<PluginBlockData> = $props();
 
   const decl = $derived(blockType ? getBlockDeclaration(blockType.slice(PLUGIN_BLOCK_PREFIX.length)) : null);
+  // A block that runs a lift (the Weight finder) is named by the lift: a Find your weights week
+  // has one per exercise, and six rows all called "Weight finder" can't be told apart.
+  const lift = $derived.by(() => {
+    const key = data.blockShape.find(([, type]) => type === "exercise")?.[0];
+    const v = key ? data.blockFields[key] : null;
+    return typeof v === "string" && v.trim() ? v.trim() : null;
+  });
   const unit = $derived($profile.weightUnit);
   let collapsed = $state(
     untrack(() => stage) ? foldFor(untrack(() => stage)!, get(profile).blocksCollapsedByDefault) : get(profile).blocksCollapsedByDefault,
@@ -83,7 +90,7 @@
     </button>
     <span class="flex min-w-0 flex-1 items-center gap-2 pl-1 pr-2">
       <Puzzle class="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span class="truncate font-semibold {stage === 'current' ? 'text-[17px]' : 'text-[15px]'}">{decl?.name ?? data.name}</span>
+      <span class="min-w-0 truncate"><span class="font-semibold {stage === 'current' ? 'text-[17px]' : 'text-[15px]'}">{lift ?? decl?.name ?? data.name}</span>{#if lift}<span class="text-[13px] text-muted-foreground"> · {decl?.name ?? data.name}</span>{/if}</span>
     </span>
     <span class="flex shrink-0 items-center gap-1 pr-1 text-xs tabular-nums {data.entries.length && done.length === data.entries.length ? 'text-success' : 'text-muted-foreground'}">
       {#if data.entries.length && done.length === data.entries.length}<Check class="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />{/if}{done.length} of {data.entries.length}

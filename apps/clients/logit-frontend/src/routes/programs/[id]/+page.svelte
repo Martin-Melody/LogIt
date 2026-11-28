@@ -13,7 +13,8 @@
   import { Badge } from "$lib/components/ui/badge";
 
   import type { CoachProgram, ProgramDay, ProgramStrength } from "@logit/core/domain/CoachProgram";
-  import { getCurrentWeek, getProgramProgress } from "@logit/core/domain/CoachProgram";
+  import { dayForWeek, getCurrentWeek, getProgramProgress, supersetLabels } from "@logit/core/domain/CoachProgram";
+  import { stretchesOf, stretchTitle, stretchWhatText } from "@logit/core/domain/stretches";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
   import { getCoachProgramRepo } from "$lib/data/repoProvider";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -49,6 +50,12 @@
     }
   }
   const weeks = $derived([...(program?.weeks ?? [])].sort((a, b) => a.weekNumber - b.weekNumber));
+  // What each week does (Find your weights, a deload, the coach's own stretch), as the builder names it.
+  const stretches = $derived(program ? stretchesOf(program) : []);
+  function stretchOf(n: number): { title: string; what: string } | null {
+    const st = stretches.find((x) => n >= x.from && n <= x.to);
+    return st && !st.plain ? { title: stretchTitle(st), what: stretchWhatText(st, program?.rule) } : null;
+  }
 
   function sortByOrder<T extends { orderIndex: number }>(a: T[]): T[] {
     return [...a].sort((x, y) => x.orderIndex - y.orderIndex);
@@ -176,8 +183,9 @@
           class="w-full flex items-center justify-between px-3 py-2.5 text-left hover:bg-muted/40"
           onclick={() => (openWeekId = openWeekId === w.id ? null : w.id)}
         >
-          <span class="text-sm font-medium">
-            Week {w.weekNumber}{w.name ? ` — ${w.name}` : ""}
+          <span class="min-w-0">
+            <span class="block text-sm font-medium">Week {w.weekNumber}{w.name ? ` — ${w.name}` : ""}</span>
+            {#if stretchOf(w.weekNumber)}<span class="block truncate text-xs text-muted-foreground">{stretchOf(w.weekNumber)?.title} · {stretchOf(w.weekNumber)?.what}</span>{/if}
           </span>
           <span class="flex items-center gap-2">
             {#if currentWeek?.id === w.id}
@@ -192,7 +200,8 @@
             <p class="px-3 pb-3 text-xs text-muted-foreground">No days in this week.</p>
           {:else}
             <ul class="divide-y divide-border border-t border-border">
-              {#each sortByOrder(w.days) as day, i (day.id)}
+              {#each sortByOrder(w.days).map((d) => dayForWeek(d, w.weekNumber)) as day, i (day.id)}
+                {@const labels = supersetLabels(day)}
                 <li class="flex items-center gap-3 px-3 py-2.5">
                   <div class="min-w-0 flex-1">
                     <p class="text-sm font-medium">{dayLabel(day, i)}</p>
@@ -206,7 +215,7 @@
                           {:else if block.type === "strength"}
                             <Dumbbell class="h-3 w-3 shrink-0" />
                             <span class="truncate">
-                              {block.exerciseName}{block.sets.length ? ` · ${setSummary(block)}` : ""}
+                              {labels.get(block.id) ? `${labels.get(block.id)} ` : ""}{block.exerciseName}{block.sets.length ? ` · ${setSummary(block)}` : ""}
                             </span>
                           {:else}
                             <Activity class="h-3 w-3 shrink-0" />
@@ -216,15 +225,18 @@
                       {/each}
                     </div>
                   </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    class="shrink-0"
-                    disabled={ui.starting || day.blocks.length === 0}
-                    onclick={() => void startDay(day)}
-                  >
-                    Start
-                  </Button>
+                  <!-- A workout always runs this week's version, so only this week's days start one. -->
+                  {#if currentWeek ? currentWeek.id === w.id : w.weekNumber === 1}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      class="shrink-0"
+                      disabled={ui.starting || day.blocks.length === 0}
+                      onclick={() => void startDay(day)}
+                    >
+                      Start
+                    </Button>
+                  {/if}
                 </li>
               {/each}
             </ul>
