@@ -25,7 +25,7 @@
   import { Button } from "$lib/components/ui/button";
   import LockCard from "$lib/components/billing/LockCard.svelte";
   import { authStore } from "$lib/api/authStore.svelte";
-  import { loadCoachToday, type CoachToday, type CheckinRow } from "$lib/features/coaching/coachToday";
+  import { clientLine, loadCoachToday, type CoachToday, type CheckinRow } from "$lib/features/coaching/coachToday";
   import CheckinQuickSheet from "$lib/features/coaching/CheckinQuickSheet.svelte";
   import { requestLine, sentLine } from "@logit/core/domain/coachRequest";
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
@@ -413,11 +413,13 @@
         {:else}
           <ul class="divide-y divide-border" data-guide="phone-clients-list">
             {#each clients as c (c.relationshipId)}
+              {@const r = today?.roster.find((x) => x.relationshipId === c.relationshipId)}
+              {@const line = r ? clientLine(r, today?.programs.find((p) => p.clientId === c.client.id)?.program ?? null) : ""}
               <li class="flex items-center">
                 <button type="button" class="flex-1 min-w-0 px-3 py-3 text-left hover:bg-muted/40"
-                  onclick={() => void goto(`/clients/${c.client.id}?u=${c.client.username}`)}>
+                  onclick={() => void goto(`/clients/${c.client.id}`)}>
                   <span class="text-sm font-medium">{c.client.displayName || c.client.username}</span>
-                  <p class="text-xs text-muted-foreground mt-0.5">@{c.client.username}</p>
+                  <p class="text-xs text-muted-foreground mt-0.5 truncate">{line || `@${c.client.username}`}</p>
                 </button>
                 <span class="text-muted-foreground text-sm pr-3">›</span>
               </li>

@@ -64,6 +64,11 @@
     }
   });
 
+  // A Studio coach gets Coaching on the bar, once (canvas row 1).
+  $effect(() => {
+    if (authStore.user?.tier === "Studio") navConfig.promoteCoaching();
+  });
+
   onMount(async () => {
     void appInit();
 

@@ -62,7 +62,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: "settings",  href: "/settings",   label: "Settings",  icon: Settings,          authRequired: false                        },
   { id: "plugins",   href: "/plugins",    label: "Plugins",   icon: Sparkles,          authRequired: false                        },
   { id: "insights",  href: "/insights",   label: "Insights",  icon: Lightbulb,         authRequired: false                        },
-  { id: "clients",   href: "/clients",    label: "Clients",   icon: Users,             authRequired: true, coachOnly: true        },
+  { id: "clients",   href: "/clients",    label: "Coaching",  icon: Users,             authRequired: true, coachOnly: true        },
 ];
 
 /** Number of customisable slots in the bottom bar (excludes the fixed FAB and More button). */
@@ -198,6 +198,24 @@ function createNavConfigStore() {
     });
   }
 
+  /** Coaching on the bar for a coach (canvas row 1): once per account, in Social's place
+   * (Social goes to the top of More). After that the bar is theirs to change. */
+  function promoteCoaching() {
+    const FLAG = "logit:nav-coaching-tab:v1";
+    if (!browser || getAccountItem(FLAG)) return;
+    setAccountItem(FLAG, "1");
+    update((c) => {
+      if (c.bar.includes("clients")) return c;
+      const at = c.bar.indexOf("social");
+      if (at >= 0) {
+        const bar = [...c.bar];
+        bar[at] = "clients";
+        return { ...c, bar, more: ["social", ...c.more.filter((x) => x !== "clients" && x !== "social")] };
+      }
+      return c.bar.length < BAR_SLOTS ? { ...c, bar: [...c.bar, "clients"], more: c.more.filter((x) => x !== "clients") } : c;
+    });
+  }
+
   function setSwipe(on: boolean) {
     update((c) => ({ ...c, swipe: on }));
   }
@@ -214,6 +232,7 @@ function createNavConfigStore() {
     reloadForAccount: () => store.set(load()),
     reorderBar,
     reorderMore,
+    promoteCoaching,
     moveToBar,
     moveToMore,
     moveBarUp,
