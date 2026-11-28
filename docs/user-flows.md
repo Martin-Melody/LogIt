@@ -142,7 +142,7 @@ Notification IDs (N…) point to table C.
 | F5.4 | Build a program (library, blocks, weeks) → send → client starts | C1–C6 | F5.3 | N9 | ✅ | ✅ | – | 2026-11-28 (d887590e, round 20), program saved through the API, not clicked in the builder |
 | F5.5 | Check-in forms → review → reply; month reports | C1–C6 | F5.4 | N10, N11, N19 | ✅ | ✅ | – | 2026-11-28 (d887590e, round 20) |
 | F5.6 | Nutrition plan, habits, swap rules, charts for a client | C1–C4, C6 | F5.3 | N12, N13 | – | – | – | |
-| F5.7 | A day on the phone only: needs you → reply → quick check-in → "plan it on the web" | C5 | F5.3 | N14, N18 | – | ❌ see D | – | 2026-11-28: phone client page empty for web-built programs and check-ins |
+| F5.7 | A day on the phone only: needs you → reply → quick check-in → "plan it on the web" | C5 | F5.3 | N14, N18 | ✅ | ✅ | ✅ Edit on the web | 2026-11-28 (69525817): Coaching tab, Home Needs you, client page and program view against web-built data |
 | F5.8 | Program ends → plan the next block | C1–C6 | F5.4 | | – | – | – | |
 | F5.9 | Payments: Stripe Connect set-up, a client's payment fails, coach's rule | C1, C2, C4 | F5.2 | N16, E4, E5 | – | – | – | |
 | F5.10 | Coach trains as well: own plan and clients side by side | C1, C3 | F5.1, F2.1 | | – | – | – | |
@@ -204,23 +204,23 @@ per-type switches and quiet mode; reading the thing in the app first drops the p
 
 ## D. Coaching: phone vs web
 
-What a coach can do where, on main fb017a2f (2026-11-28, the whole coaching overhaul merged). The
-overhaul changed the web and the shared program code only; the phone's coaching screens are unchanged.
-**Phone** means the coach's own phone app, under Settings → Coaching. **"Points to web"** means the
+What a coach can do where. Updated 2026-11-28 on feat/coaching-notifications (c9beacde…69525817):
+the Coaching tab, Home's Needs you card, the client page and the read-only program view.
+**Phone** means the coach's own phone app (the Coaching tab on the bar for Studio). **"Points to web"** means the
 phone says so and links there, rather than leaving the coach with nothing.
 
 | Job | Phone | Web | Points to web? | Notes for later |
 |---|---|---|---|---|
-| See what needs me today | ✅ Needs you: Reply · Check-ins · Decide | ✅ Today | – | |
+| See what needs me today | ✅ Needs you on Home and the Coaching tab: Reply · Check-ins · Decide | ✅ Today | – | |
 | Reply to messages, react | ✅ | ✅ | – | |
 | Look at a check-in, mark it reviewed | ✅ quick sheet | ✅ full | – | |
 | Answer a request: offer / waiting list / not a fit | ✅ as a conversation | ✅ | | check making an offer with a price on the phone |
 | Invite a client | ✅ share link, username | ✅ | – | |
 | Make / edit links, packages, questions | ❌ | ✅ | ❓ | |
 | Stripe set-up, payments | ❌ | ✅ | ❓ | likely stays web-only (Stripe onboarding) |
-| See the client list | ✅ names only | ✅ roster with state | – | |
-| See a client's workouts, progress, nutrition, habits | ❌ | ✅ | ❓ | **biggest gap**: phone client page shows only programs and check-ins |
-| Build a program | ⚠️ old editor: strength blocks only, no stretches / week types / phases / groups / how-tos | ✅ builder | ❌ | programs and check-ins made on the web aren't listed on the phone's client page at all ("No programs yet", "Program not found"); mock-up replaces the editor with a read-only view + Edit on the web |
+| See the client list | ✅ with where each is (program week, sessions this week) | ✅ roster with state | – | |
+| See a client's workouts, progress, nutrition, habits | ✅ this week vs plan, last workout vs plan, weight, food days, habits | ✅ | ✅ Edit on the web | progress charts and food detail stay web-only |
+| Build a program | read-only: any week, stretches, plan beside done | ✅ builder | ✅ Edit on the web | old phone editor retired |
 | Plan the next block | ❌ | ✅ | ✅ "Plan it on the web" | |
 | Check-in forms | ⚠️ basic | ✅ | – | |
 | Nutrition plan, habits, swap rules, charts | ❌ | ✅ | ❓ | |
@@ -229,7 +229,7 @@ phone says so and links there, rather than leaving the coach with nothing.
 | Sample clients / practice | ❌ | ✅ | ❓ | |
 | Pause, end date, end coaching with a client | ❓ | ✅ | ❓ | |
 | Own training | ✅ | ✅ | – | |
-| Find coaching at all | ⚠️ under Settings | ✅ in the sidebar | – | a coach (C5) may never find it |
+| Find coaching at all | ✅ Coaching tab (takes Social's place once) + Home card | ✅ in the sidebar | – | |
 
 Mock-ups for the coach's phone (Coaching tab + Home card, a client, their program read-only) and the client's My coach: https://claude.ai/artifact/Hcxuoq7HVwYWYvbBywFsRj (2026-11-28, waiting for Martin's OK).
 
