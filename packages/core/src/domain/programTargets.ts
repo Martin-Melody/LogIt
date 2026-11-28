@@ -18,6 +18,10 @@ export function cellTarget(c: PlanCell): string | null {
 function typedTarget(b: ProgramStrength): string | null {
   const first = b.sets.find((s) => s.setType !== "warmup") ?? b.sets[0];
   if (!first) return null;
+  const count0 = b.sets.filter((s) => s.setType !== "warmup").length || b.sets.length;
+  // A hold or a carry: its time or distance, not reps.
+  if (b.measure === "time") return `${count0} × ${first.durationSec ?? "?"} s`;
+  if (b.measure === "distance") return `${count0} × ${first.distanceM ?? "?"} m`;
   const reps = first.reps ?? (first.repsMin != null ? `${first.repsMin}–${first.repsMax ?? ""}` : null);
   if (first.weight) return `${first.weight} kg × ${reps ?? "?"}`;
   const load = first.percent1RM ? ` · ${first.percent1RM}%` : "";
@@ -32,7 +36,7 @@ export function weekTargets(program: CoachProgram, weekNumber: number, sessions:
   // A weight- or max-finding week runs the lift as its finder: say so, not the typed numbers.
   const ph = phaseAt(program, weekNumber);
   return (b) => {
-    if (ph && phaseBlock(ph) && (b.measure ?? "weight") !== "reps" && (!ph.lifts || ph.lifts.some((l) => l.trim().toLowerCase() === b.exerciseName.trim().toLowerCase())))
+    if (ph && phaseBlock(ph) && !["reps", "time", "distance"].includes(b.measure ?? "weight") && (!ph.lifts || ph.lifts.some((l) => l.trim().toLowerCase() === b.exerciseName.trim().toLowerCase())))
       return ph.findsMax ? "Find your max" : "Find your weights";
     const day = program.weeks.find((w) => w.weekNumber === weekNumber)?.days.find((d) => d.blocks.some((x) => x.id === b.id));
     const cell = day && needsPlan(program, dayForWeek(day, weekNumber)) ? plan(b.id) : null;
