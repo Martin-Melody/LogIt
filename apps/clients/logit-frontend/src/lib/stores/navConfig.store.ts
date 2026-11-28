@@ -17,9 +17,11 @@ import {
   CircleCheckBig,
   Lightbulb,
   Users,
+  UserCheck,
 } from "lucide-svelte";
 import { authStore } from "$lib/api/authStore.svelte";
 import { apiClient } from "@logit/core/api/client";
+import { cachedCoaches } from "$lib/features/coaching/coachCache";
 export type NavItemId =
   | "home"
   | "sessions"
@@ -34,7 +36,8 @@ export type NavItemId =
   | "settings"
   | "plugins"
   | "insights"
-  | "clients";
+  | "clients"
+  | "coach";
 
 export type NavItemDef = {
   id: NavItemId;
@@ -45,6 +48,8 @@ export type NavItemDef = {
   authRequired: boolean;
   /** Only for coaches (Studio, or a self-hosted server where everything is included). */
   coachOnly?: boolean;
+  /** Only for someone with a coach (My coach). */
+  coachedOnly?: boolean;
   guideMark?: string;
 };
 
@@ -63,6 +68,7 @@ export const NAV_ITEM_DEFS: NavItemDef[] = [
   { id: "plugins",   href: "/plugins",    label: "Plugins",   icon: Sparkles,          authRequired: false                        },
   { id: "insights",  href: "/insights",   label: "Insights",  icon: Lightbulb,         authRequired: false                        },
   { id: "clients",   href: "/clients",    label: "Coaching",  icon: Users,             authRequired: true, coachOnly: true        },
+  { id: "coach",     href: "/my-coach",   label: "My coach",  icon: UserCheck,         authRequired: true, coachedOnly: true      },
 ];
 
 /** Number of customisable slots in the bottom bar (excludes the fixed FAB and More button). */
@@ -82,7 +88,7 @@ const ALL_IDS = NAV_ITEM_DEFS.map((d) => d.id);
 function defaultConfig(): NavConfig {
   return {
     bar: ["home", "social", "profile"],
-    more: ["clients", "messages", "sessions", "splits", "progress", "exercises", "nutrition", "habits", "settings", "plugins"],
+    more: ["coach", "clients", "messages", "sessions", "splits", "progress", "exercises", "nutrition", "habits", "settings", "plugins"],
   };
 }
 
@@ -90,7 +96,9 @@ function ensureComplete(config: NavConfig): NavConfig {
   const existing = new Set([...config.bar, ...config.more]);
   const missing = ALL_IDS.filter((id) => !existing.has(id));
   if (missing.length === 0) return config;
-  return { ...config, more: [...config.more, ...missing] };
+  // My coach goes first, where a client looks for it (canvas row 3); anything else new goes last.
+  const first = missing.filter((id) => id === "coach");
+  return { ...config, more: [...first, ...config.more, ...missing.filter((id) => id !== "coach")] };
 }
 
 function load(): NavConfig {
@@ -258,6 +266,11 @@ function scheduleProfilePush() {
 }
 
 /** Whether coach-only menu items (Clients) show: Studio, or a self-hosted server. */
+/** Someone coaching me (the cached list from the last refresh). */
+export function hasCoach(): boolean {
+  return authStore.isAuthenticated && cachedCoaches().length > 0;
+}
+
 export function canCoach(): boolean {
   return authStore.user?.tier === "Studio" || (authStore.isAuthenticated && apiClient.isSelfHosted());
 }

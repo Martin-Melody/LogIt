@@ -189,7 +189,7 @@
       <Skeleton class="h-40 w-full rounded-xl" />
     {:else if gone}
       <p class="px-2 py-10 text-center text-sm text-muted-foreground">This request isn't open any more. If {c} is your coach now, it's in My coach.</p>
-      <Button variant="outline" class="self-center" onclick={() => goto("/clients")}>Open My coach</Button>
+      <Button variant="outline" class="self-center" onclick={() => goto("/my-coach")}>Open My coach</Button>
     {:else if asked}
       <!-- The coach's card (Z8, C1): their answers and the answers that fit now. -->
       <section class="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-3.5">
