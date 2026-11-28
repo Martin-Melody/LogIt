@@ -121,10 +121,10 @@ Notification IDs (N…) point to table C.
 |---|---|---|---|---|---|---|---|---|
 | F4.1 | Lifter with history finds a coach: **no account** → account → connect; whose plan wins, what the coach sees | S8 | F3.1, F0.5 | N1, N2 | – | – | – | |
 | F4.2 | Same with an account and a running split | S9 | F0.5 | N1, N2 | – | – | – | |
-| F4.3 | Coach sends a program → client starts it → trains it | S6–S9 | F4.1/F4.2 | N9 | – | – | – | |
-| F4.4 | Check-in due → fill in (photos, weight) → coach reviews → reply | S6–S9 | F4.3 | N10, N11 | – | – | – | |
-| F4.5 | Nutrition plan and assigned habits arrive | S6–S9 | F4.3 | N12, N13 | – | – | – | |
-| F4.6 | Messages both ways, reactions | S6–S9 | F0.5 | N14, N15 | – | – | – | |
+| F4.3 | Coach sends a program → client starts it → trains it | S6–S9 | F4.1/F4.2 | N9 | ✅ | ✅ | – | 2026-11-28 (d887590e, round 20) |
+| F4.4 | Check-in due → fill in (photos, weight) → coach reviews → reply | S6–S9 | F4.3 | N10, N11 | ✅ | ❌ 20.14 | – | 2026-11-28 (d887590e, round 20) |
+| F4.5 | Nutrition plan and assigned habits arrive | S6–S9 | F4.3 | N12, N13 | ✅ | ✅ | – | 2026-11-28 (d887590e, round 20), habit only; meal plan not checked |
+| F4.6 | Messages both ways, reactions | S6–S9 | F0.5 | N14, N15 | ✅ | ✅ | – | 2026-11-28 (d887590e, round 20) |
 | F4.7 | Paid package: paid → failed → coach's rule → `/pay/fix` → fixed / stops | S7, S9 | F0.6 | N16, E4, E5 | – | – | – | |
 | F4.8 | Coach pauses, goes quiet, changes the package | S6–S9 | F4.3 | N17 | – | – | – | |
 | F4.9 | Client leaves the coach / coach ends it: what stays, way to a new coach | S6–S9 | F4.3 | E6 | – | – | – | |
@@ -134,13 +134,13 @@ Notification IDs (N…) point to table C.
 
 | ID | Flow | Starts | Depends on | Notifications | Works | UI | Exits | Last checked |
 |---|---|---|---|---|---|---|---|---|
-| F5.1 | First day: sample clients, invite the first client (link / username) | C1–C6 | F0.7 / F0.8 | N1 | – | – | – | |
+| F5.1 | First day: sample clients, invite the first client (link / username) | C1–C6 | F0.7 / F0.8 | N1 | ✅ | ❌ 20.16 | – | 2026-11-28 (d887590e, round 20), username invite only |
 | F5.2 | Links: free / paid elsewhere / Stripe, with questions | C1–C4 | F5.1 | | – | – | – | |
 | F5.3 | A request arrives → offer / waiting list / not a fit → client takes the spot | C1–C6 | F5.2 | N3–N8, N18, E1 | – | – | – | |
-| F5.4 | Build a program (library, blocks, weeks) → send → client starts | C1–C6 | F5.3 | N9 | – | – | – | |
-| F5.5 | Check-in forms → review → reply; month reports | C1–C6 | F5.4 | N10, N11, N19 | – | – | – | |
+| F5.4 | Build a program (library, blocks, weeks) → send → client starts | C1–C6 | F5.3 | N9 | ✅ | ✅ | – | 2026-11-28 (d887590e, round 20), program saved through the API, not clicked in the builder |
+| F5.5 | Check-in forms → review → reply; month reports | C1–C6 | F5.4 | N10, N11, N19 | ✅ | ✅ | – | 2026-11-28 (d887590e, round 20) |
 | F5.6 | Nutrition plan, habits, swap rules, charts for a client | C1–C4, C6 | F5.3 | N12, N13 | – | – | – | |
-| F5.7 | A day on the phone only: needs you → reply → quick check-in → "plan it on the web" | C5 | F5.3 | N14, N18 | – | – | – | |
+| F5.7 | A day on the phone only: needs you → reply → quick check-in → "plan it on the web" | C5 | F5.3 | N14, N18 | – | ❌ see D | – | 2026-11-28: phone client page empty for web-built programs and check-ins |
 | F5.8 | Program ends → plan the next block | C1–C6 | F5.4 | | – | – | – | |
 | F5.9 | Payments: Stripe Connect set-up, a client's payment fails, coach's rule | C1, C2, C4 | F5.2 | N16, E4, E5 | – | – | – | |
 | F5.10 | Coach trains as well: own plan and clients side by side | C1, C3 | F5.1, F2.1 | | – | – | – | |
@@ -218,7 +218,7 @@ phone says so and links there, rather than leaving the coach with nothing.
 | Stripe set-up, payments | ❌ | ✅ | ❓ | likely stays web-only (Stripe onboarding) |
 | See the client list | ✅ names only | ✅ roster with state | – | |
 | See a client's workouts, progress, nutrition, habits | ❌ | ✅ | ❓ | **biggest gap**: phone client page shows only programs and check-ins |
-| Build a program | ⚠️ old editor: strength blocks only, no stretches / week types / phases / groups / how-tos | ✅ builder | ❌ | programs made on the web aren't listed on the phone's client page at all |
+| Build a program | ⚠️ old editor: strength blocks only, no stretches / week types / phases / groups / how-tos | ✅ builder | ❌ | programs and check-ins made on the web aren't listed on the phone's client page at all ("No programs yet", "Program not found"); mock-up replaces the editor with a read-only view + Edit on the web |
 | Plan the next block | ❌ | ✅ | ✅ "Plan it on the web" | |
 | Check-in forms | ⚠️ basic | ✅ | – | |
 | Nutrition plan, habits, swap rules, charts | ❌ | ✅ | ❓ | |
@@ -229,6 +229,8 @@ phone says so and links there, rather than leaving the coach with nothing.
 | Own training | ✅ | ✅ | – | |
 | Find coaching at all | ⚠️ under Settings | ✅ in the sidebar | – | a coach (C5) may never find it |
 
+Mock-ups for the coach's phone (Coaching tab + Home card, a client, their program read-only) and the client's My coach: https://claude.ai/artifact/Hcxuoq7HVwYWYvbBywFsRj (2026-11-28, waiting for Martin's OK).
+
 `❓` = to check when F5.7 is walked. Every `❌` without "points to web" is a place a phone-only
 coach (C5) gets stuck, so each one is either a phone feature to plan or a "do this on the web"
 button to add.
@@ -237,4 +239,4 @@ button to add.
 
 | Date | Commit | What was checked | Findings |
 |---|---|---|---|
-| | | | |
+| 2026-11-28 | d887590e | F4.3–F4.6, F5.1, F5.4, F5.5 with a six-week program using every builder feature; notifications N2, N3, N11, N13 end to end | round 20 in docs/bug-hunt-findings.md |
