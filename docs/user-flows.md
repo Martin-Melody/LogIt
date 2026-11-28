@@ -1,0 +1,240 @@
+# User flows
+
+Where people start, every path from there, who gets told what along the way, and what a coach can
+do on the phone vs the web. `docs/testing-personas.md` says **who** the users are; this says
+**where they start and where they can go**, and keeps the score.
+
+Features were built on top of each other, so a mistake early in a flow carries all the way up.
+That's why flows are in layers and each one names what it depends on: test bottom-up, and when a
+lower flow changes, recheck everything that lists it.
+
+## Rules
+
+- **Every PR that adds or changes a screen, a step or a notification names the flow IDs it touches
+  and updates their rows here.** A new screen with no row isn't finished.
+- A new kind of user or way in gets a start row (S or C) before its flows are built.
+- Status cells: `✅` checked and fine · `❌` broken (link the finding in `docs/bug-hunt-findings.md`) ·
+  `–` not checked yet. Record the date and the commit in **Last checked**.
+- Not every start × flow pairing gets tested. Each flow row lists the starts that matter for it.
+
+## Can't get stuck (check on every screen of a flow)
+
+1. **Back** goes to the previous screen or sheet, never somewhere surprising; the system back does the same.
+2. **Cancel / close / swipe a sheet down** works and leaves nothing half-saved.
+3. **App killed or closed halfway** (incl. onboarding): reopening lands somewhere sensible, nothing lost or doubled.
+4. **Offline / flaky network**: says so, keeps what it can, recovers when back online.
+5. **Empty**: no data, no plan, no coach, no clients. Says what to do next, with a button.
+6. **Not allowed** (plan-gated, not your client, read-only after a downgrade): says why and offers the honest next step.
+7. **Wrong order**: a deep link, push or email opened before the thing it points at exists (no app, signed out, other account).
+8. **Two devices**: what one does shows up right on the other.
+
+"Exits" in the flow tables means these eight were walked.
+
+## A. Where people start
+
+### Lifters
+
+| | Arrives as | Already true | Personas |
+|---|---|---|---|
+| S1 | New, no gym experience | nothing (experience `new` → days → plan) | P0, P1 |
+| S2 | New, under 2 years | may know best lifts, may bring history | P2 |
+| S3 | New, 2+ years | best lifts, picks how weights are set (5/3/1, Adaptive…) | P3 |
+| S4 | New, competes | as S3, plus DOTS / total goals | P4 |
+| S5 | New, brings a Strong or Hevy export | months of history, split found in it | P3, P4 |
+| S6 | New, here for a coach: code / QR / link on the phone | coach's program, no own plan | P10 |
+| S7 | New, here for a coach: `/c/[code]` on the web first, app later (maybe paid first) | package and maybe a payment before any app | P11 |
+| S8 | A few weeks of sessions, **no account**, then finds a coach | data only on the phone, own split | T4 |
+| S9 | A few weeks of sessions, Free/Pro account, then finds a coach | synced data, own split | T4, P11 |
+| S10 | Just tracks, skips the plan | no plan, suggestions off | P5 |
+| S11 | Returning: new phone, or signs back in | data on the server, empty phone | P7 |
+| S12 | Self-hosted server | everything unlocked | P13 |
+| S13 | Web only, never installs the app | dashboard first | P2, P4 |
+| S14 | Second person on the same phone | another account or offline profile already there | P13 |
+| S15 | Shared link / share-to-LogIt / push opened on a fresh install | the thing it points at, but no app state | P0 |
+
+### Coaches
+
+| | Arrives as | Already true | Personas |
+|---|---|---|---|
+| C1 | New, "I coach people" on the phone, trains too | Studio (or trial), own plan as well | P8 |
+| C2 | New, "I coach people", doesn't train | Studio, no plan | P9 |
+| C3 | Lifter with weeks of data who starts coaching | Pro → Studio, own history | T6 |
+| C4 | Signs up on the web dashboard first | no phone yet | P8 |
+| C5 | Phone only, never opens the web | everything has to be possible, or clearly pointed to the web | (new) |
+| C6 | Self-hosted server | Studio features unlocked, no Stripe | P13 |
+| C7 | Studio → Pro with clients attached | clients read-only | P9 |
+
+## B. Flows
+
+Layers: **L0** arrival · **L1** first workout and first week · **L2** everyday training ·
+**L3** account, sync, plan changes · **L4** being coached · **L5** coaching · **L6** everything else.
+Notification IDs (N…) point to table C.
+
+### L0 Arrival
+
+| ID | Flow | Starts | Depends on | Notifications | Works | UI | Exits | Last checked |
+|---|---|---|---|---|---|---|---|---|
+| F0.1 | Install → welcome → goal → experience → days → plan | S1–S4 | – | N30 priming | – | – | – | |
+| F0.2 | Best lifts (lb / kg) and style | S2–S4 | F0.1 | | – | – | – | |
+| F0.3 | Import Strong / Hevy during onboarding, split found | S5 | F0.1 | | – | – | – | |
+| F0.4 | Skip the plan, just track | S10 | F0.1 | | – | – | – | |
+| F0.5 | "I have a coach" → account → code / QR → what they may see → connect | S6 | F3.1 | N1, N2 | – | – | – | |
+| F0.6 | `/c/[code]` on the web → ask / accept offer → pay → get the app → sign in | S7 | F3.1 | N3–N8, E1 | – | – | – | |
+| F0.7 | "I coach people" → what a coach's day is → account → Studio → "I train too" on/off | C1, C2 | F3.1 | | – | – | – | |
+| F0.8 | Coach signs up on the web dashboard | C4 | F3.1 | | – | – | – | |
+| F0.9 | Sign in on a new phone, or a second account on this phone | S11, S14 | F3.1 | | – | – | – | |
+| F0.10 | Self-hosted server picked at sign-up | S12, C6 | – | | – | – | – | |
+| F0.11 | Link or push opened on a fresh install | S15 | – | | – | – | – | |
+
+### L1 First workout and first week
+
+| ID | Flow | Starts | Depends on | Notifications | Works | UI | Exits | Last checked |
+|---|---|---|---|---|---|---|---|---|
+| F1.1 | First workout from the plan: warm-ups, sets, rest, finish | S1–S5 | F0.1–F0.3 | N31 rest alert | – | – | – | |
+| F1.2 | Unplanned first workout | S10 | F0.4 | N31 | – | – | – | |
+| F1.3 | First workout from a coach's program | S6, S7 | F0.5, F0.6 | N31 | – | – | – | |
+| F1.4 | Week done screen, the plan for week 2 | S1–S5 | F1.1 | N30 reminders | – | – | – | |
+| F1.5 | Missed day in week 1 | S1–S6 | F1.1 / F1.3 | N30 | – | – | – | |
+
+### L2 Everyday training
+
+| ID | Flow | Starts | Depends on | Notifications | Works | UI | Exits | Last checked |
+|---|---|---|---|---|---|---|---|---|
+| F2.1 | Normal day: open → workout → re-plan / swap / undo → finish | all lifters | F1.* | N31, N20 cheers | – | – | – | |
+| F2.2 | Change days or split, switch to a built-in program | S1–S5, S8, S9 | F2.1 | | – | – | – | |
+| F2.3 | Progress, PRs, insights, goals, streak | all lifters | F2.1 | | – | – | – | |
+| F2.4 | A break (pause), coming back | all lifters | F2.1 | N30 | – | – | – | |
+
+### L3 Account, sync, plan changes
+
+| ID | Flow | Starts | Depends on | Notifications | Works | UI | Exits | Last checked |
+|---|---|---|---|---|---|---|---|---|
+| F3.1 | Make an account (incl. from an offline profile with data) | S1–S10 | – | none (no sign-up email) | – | – | – | |
+| F3.2 | Free → Pro trial → paid / expired → Free | S1–S5, S9 | F3.1 | | – | – | – | |
+| F3.3 | Two devices in sync | S9, S11, S13 | F3.1 | | – | – | – | |
+| F3.4 | Forgot password, sign out, delete account | all | F3.1 | E3 | – | – | – | |
+| F3.5 | Move server | S12 | F3.1 | | – | – | – | |
+
+### L4 Being coached
+
+| ID | Flow | Starts | Depends on | Notifications | Works | UI | Exits | Last checked |
+|---|---|---|---|---|---|---|---|---|
+| F4.1 | Lifter with history finds a coach: **no account** → account → connect; whose plan wins, what the coach sees | S8 | F3.1, F0.5 | N1, N2 | – | – | – | |
+| F4.2 | Same with an account and a running split | S9 | F0.5 | N1, N2 | – | – | – | |
+| F4.3 | Coach sends a program → client starts it → trains it | S6–S9 | F4.1/F4.2 | N9 | – | – | – | |
+| F4.4 | Check-in due → fill in (photos, weight) → coach reviews → reply | S6–S9 | F4.3 | N10, N11 | – | – | – | |
+| F4.5 | Nutrition plan and assigned habits arrive | S6–S9 | F4.3 | N12, N13 | – | – | – | |
+| F4.6 | Messages both ways, reactions | S6–S9 | F0.5 | N14, N15 | – | – | – | |
+| F4.7 | Paid package: paid → failed → coach's rule → `/pay/fix` → fixed / stops | S7, S9 | F0.6 | N16, E4, E5 | – | – | – | |
+| F4.8 | Coach pauses, goes quiet, changes the package | S6–S9 | F4.3 | N17 | – | – | – | |
+| F4.9 | Client leaves the coach / coach ends it: what stays, way to a new coach | S6–S9 | F4.3 | E6 | – | – | – | |
+| F4.10 | Switches to another coach | S6–S9 | F4.9 | N1–N8 | – | – | – | |
+
+### L5 Coaching
+
+| ID | Flow | Starts | Depends on | Notifications | Works | UI | Exits | Last checked |
+|---|---|---|---|---|---|---|---|---|
+| F5.1 | First day: sample clients, invite the first client (link / username) | C1–C6 | F0.7 / F0.8 | N1 | – | – | – | |
+| F5.2 | Links: free / paid elsewhere / Stripe, with questions | C1–C4 | F5.1 | | – | – | – | |
+| F5.3 | A request arrives → offer / waiting list / not a fit → client takes the spot | C1–C6 | F5.2 | N3–N8, N18, E1 | – | – | – | |
+| F5.4 | Build a program (library, blocks, weeks) → send → client starts | C1–C6 | F5.3 | N9 | – | – | – | |
+| F5.5 | Check-in forms → review → reply; month reports | C1–C6 | F5.4 | N10, N11, N19 | – | – | – | |
+| F5.6 | Nutrition plan, habits, swap rules, charts for a client | C1–C4, C6 | F5.3 | N12, N13 | – | – | – | |
+| F5.7 | A day on the phone only: needs you → reply → quick check-in → "plan it on the web" | C5 | F5.3 | N14, N18 | – | – | – | |
+| F5.8 | Program ends → plan the next block | C1–C6 | F5.4 | | – | – | – | |
+| F5.9 | Payments: Stripe Connect set-up, a client's payment fails, coach's rule | C1, C2, C4 | F5.2 | N16, E4, E5 | – | – | – | |
+| F5.10 | Coach trains as well: own plan and clients side by side | C1, C3 | F5.1, F2.1 | | – | – | – | |
+| F5.11 | Studio → Pro with clients (read-only), and back | C7 | F5.3 | | – | – | – | |
+| F5.12 | Ending coaching with a client | C1–C6 | F5.3 | E6 | – | – | – | |
+
+### L6 Everything else
+
+Nutrition, habits, social, friends, groups, events, plugins, music, mobility. Their journeys are in
+`docs/testing-social.md` and `docs/testing-friends.md`. Add a row here when one of them becomes a
+step inside a flow above (e.g. the nutrition prompt after workout 2).
+
+## C. Notifications
+
+What gets sent, to whom, how and when, read from the API on main fb017a2f (`PushDispatcher`,
+`NotificationType`, the email senders) on 2026-11-28. **Push** goes to anyone with a phone signed in
+(FCM), **Inbox** is the bell in the app, **Email** only where it says. Pushes respect Pause all, the
+per-type switches and quiet mode; reading the thing in the app first drops the push.
+
+| ID | When | Who gets it | Push | Inbox | Email | Notes |
+|---|---|---|---|---|---|---|
+| N1 | Coach invites a client by username | client | at once | ✅ | – | `CoachInvite` |
+| N2 | Client accepts / declines a coach's invite | coach | ❓ none | ❓ none | – | **gap?** coach finds out only by looking |
+| N3 | Client asks to be coached (link / code) | coach | at once, as a message | – | – | **wrong wording**: `asked` has no push text, so it says "sent you a message" |
+| N4 | Coach makes an offer / changes it / withdraws it | client | at once ("offered you a spot"…) | – | E1 if no app yet | |
+| N5 | Coach puts them on the waiting list | client | at once | – | E1 if no app yet | |
+| N6 | Coach says not a fit / reopens | client | at once ("answered your request") | – | E1 if no app yet | |
+| N7 | Client takes the spot | coach | at once ("took the spot") | – | – | |
+| N8 | Client withdraws their request | coach | at once | – | – | |
+| N9 | Coach sends / updates a program | client | at once | ✅ | – | `CoachProgram`; check an edit doesn't push every save |
+| N10 | Check-in due | client | ❌ none | ❌ none | – | **gap**: no server notification and no phone reminder |
+| N11 | Client sends a check-in | coach | ❓ none | ❓ none | – | **gap?** shows in "Needs you" only |
+| N12 | Coach sends a nutrition plan | client | at once | ✅ | – | `CoachMealPlan` |
+| N13 | Coach assigns a habit | client | ❓ none | ❓ none | – | **gap?** |
+| N14 | Coach message | client | at once ("sent you a message", never the words) | – | – | sample clients never push |
+| N15 | Client message, reaction | coach | at once | – | – | reactions pushed since #142 |
+| N16 | Stripe payment fails | client, coach | client: at once | client ✅ | E4 client, E5 coach | `CoachPaymentFailed` |
+| N17 | Pause / resume / end / stopping / package change (either side) | the other person | at once, as a message | – | E6 on end | **wrong wording**: none of these kinds has push text, so all say "sent you a message" |
+| N18 | Offer ran out | coach | ❓ | – | – | shows in "Needs you" → Decide |
+| N19 | Coach sends a month report | client | at once ("sent you your November") | – | – | |
+| N20 | Cheer mid-workout | lifter | only while training | ✅ | – | |
+| N21 | Likes, comments, follows, mentions, reposts | the person | bundled, at most one per 4 h | ✅ | – | |
+| N22 | Group notes, requests, events (new / changed / cancelled / reminder), reports, post replies | members / organisers / mods | per settings | ✅ | – | see `docs/testing-friends.md` |
+| N23 | Direct message | recipient | at once, unless it lands in requests | – | – | Instagram rule |
+| N30 | Workout reminder | lifter | phone-local | – | – | `workoutReminders.ts`, never through the server |
+| N31 | Rest over | lifter | phone-local | – | – | `restTimerService.ts`, exact-alarm prompt |
+
+| ID | Email | To | When |
+|---|---|---|---|
+| E1 | Coach answered your request | client with no app yet | per unread run; stop link |
+| E2 | Plugin review result | plugin owner | admin approves / rejects |
+| E3 | Reset password | account | forgot password |
+| E4 | Payment failed, fix it | client | Stripe failure |
+| E5 | A client's payment failed | coach | Stripe failure |
+| E6 | Coaching ended | the other person | client leaves / coach ends |
+
+❓ rows are what the code didn't answer; settle each one as **sent** or **deliberately not sent**
+(with the reason) when its flow is checked.
+
+## D. Coaching: phone vs web
+
+What a coach can do where, on main fb017a2f (2026-11-28, the whole coaching overhaul merged). The
+overhaul changed the web and the shared program code only; the phone's coaching screens are unchanged.
+**Phone** means the coach's own phone app, under Settings → Coaching. **"Points to web"** means the
+phone says so and links there, rather than leaving the coach with nothing.
+
+| Job | Phone | Web | Points to web? | Notes for later |
+|---|---|---|---|---|
+| See what needs me today | ✅ Needs you: Reply · Check-ins · Decide | ✅ Today | – | |
+| Reply to messages, react | ✅ | ✅ | – | |
+| Look at a check-in, mark it reviewed | ✅ quick sheet | ✅ full | – | |
+| Answer a request: offer / waiting list / not a fit | ✅ as a conversation | ✅ | | check making an offer with a price on the phone |
+| Invite a client | ✅ share link, username | ✅ | – | |
+| Make / edit links, packages, questions | ❌ | ✅ | ❓ | |
+| Stripe set-up, payments | ❌ | ✅ | ❓ | likely stays web-only (Stripe onboarding) |
+| See the client list | ✅ names only | ✅ roster with state | – | |
+| See a client's workouts, progress, nutrition, habits | ❌ | ✅ | ❓ | **biggest gap**: phone client page shows only programs and check-ins |
+| Build a program | ⚠️ old editor: strength blocks only, no stretches / week types / phases / groups / how-tos | ✅ builder | ❌ | programs made on the web aren't listed on the phone's client page at all |
+| Plan the next block | ❌ | ✅ | ✅ "Plan it on the web" | |
+| Check-in forms | ⚠️ basic | ✅ | – | |
+| Nutrition plan, habits, swap rules, charts | ❌ | ✅ | ❓ | |
+| Exercise library, sharing | ❌ | ✅ | ❓ | |
+| Month reports | ❓ | ✅ | ❓ | |
+| Sample clients / practice | ❌ | ✅ | ❓ | |
+| Pause, end date, end coaching with a client | ❓ | ✅ | ❓ | |
+| Own training | ✅ | ✅ | – | |
+| Find coaching at all | ⚠️ under Settings | ✅ in the sidebar | – | a coach (C5) may never find it |
+
+`❓` = to check when F5.7 is walked. Every `❌` without "points to web" is a place a phone-only
+coach (C5) gets stuck, so each one is either a phone feature to plan or a "do this on the web"
+button to add.
+
+## E. Runs
+
+| Date | Commit | What was checked | Findings |
+|---|---|---|---|
+| | | | |

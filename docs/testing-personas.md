@@ -1,5 +1,7 @@
 # Testing by persona
 
+Start positions, every flow, notifications and the coach phone-vs-web map: `docs/user-flows.md`.
+
 Bug hunts drive the real apps the way one kind of user would, through a faked stretch of time
 (Playwright `page.clock`, a phone-sized window, throwaway local APIs). Every bug becomes a test, then
 a fix; one PR per round.
