@@ -2,31 +2,21 @@ import { ensureOwnBlocks } from "$lib/features/coaching/programPlugins";
 import { weekTypeOf, weekTypeLabel, weekSets, weekWeight, weekReps } from "@logit/core/domain/weekTypes";
 import { withStartingPlace } from "$lib/features/places/sessionPlace";
 import { getCoachProgramRepo, getWorkoutRepo } from "$lib/data/repoProvider";
-import { getProgramProgress, PROGRAM_BLOCKS_THIS_APP_RUNS, phaseAt, ruleFor, withHandoffs, type CoachProgram, type ProgramDay } from "@logit/core/domain/CoachProgram";
-import { cellFromSuggestion, estimatesFrom, lastTimeCell, planForWeek, type PlanCell } from "@logit/core/domain/programPlan";
+import { dayForWeek, getProgramProgress, PROGRAM_BLOCKS_THIS_APP_RUNS, ruleFor, withHandoffs, type CoachProgram, type ProgramDay } from "@logit/core/domain/CoachProgram";
+import { cellFromSuggestion, estimatesFrom, lastTimeCell, type PlanCell } from "@logit/core/domain/programPlan";
 import { getSuggestion } from "@logit/core/usecases/progression/getSuggestion";
 import { getProgressionDeps } from "./progressionDeps";
 import { activeLastingSwaps, applyLastingSwaps } from "@logit/core/domain/swaps";
 import { getBlockDeclaration } from "$lib/plugins/blockPluginStore";
 import type { WorkoutSession } from "@logit/core/domain/workout";
-import { programDaySession } from "@logit/core/domain/programDaySession";
+import { programDaySession, programWeekSession } from "@logit/core/domain/programDaySession";
 import { sourceFromProgramDay } from "@logit/core/domain/sessionHistory";
 
-/**
- * Builds and saves the draft session a coach program day starts (see programDaySession).
- * With the program, the session keeps where it came from and the plan, for the history.
- */
-async function weekPlan(full: CoachProgram, day: ProgramDay, weekNumber: number) {
-  const ruled = (full.rule?.kind ?? "fixed") !== "fixed" || full.weeks.some((w) => w.lighter || w.type) || !!full.phases?.length
-    || day.blocks.some((b) => b.type === "strength" && b.rule && b.rule.kind !== "fixed");
-  if (!ruled) return undefined;
-  const sessions = await repo().listAllSessions();
-  const estimates = estimatesFrom(sessions);
-  // The coach's checked numbers from a weight-finding phase win over the raw estimates (6.9).
-  const base = planForWeek(full, weekNumber, { e1rm: withHandoffs(full, (name) => estimates.get(name.trim().toLowerCase()) ?? null) });
-  // A plugin rule runs its plugin here (canvas PG8); without it, the same as last time.
-  const fromPlugins = new Map<string, PlanCell | null>();
-  for (const b of day.blocks) {
+/** A plugin rule's numbers for this week (canvas PG8): it runs its plugin here; without it, the
+ * same as last time. The rest of the plan is the program's own (programWeekSession). */
+async function pluginCells(full: CoachProgram, day: ProgramDay, weekNumber: number, sessions: WorkoutSession[]) {
+  const cells = new Map<string, PlanCell | null>();
+  for (const b of dayForWeek(day, weekNumber).blocks) {
     if (b.type !== "strength") continue;
     const rule = ruleFor(full, b, weekNumber);
     if (rule.kind !== "plugin") continue;
@@ -40,11 +30,11 @@ async function weekPlan(full: CoachProgram, day: ProgramDay, weekNumber: number)
       ? await getSuggestion({ id: b.exerciseId, name: b.exerciseName }, deps, undefined, undefined, undefined, algorithm, { week }).catch(() => null)
       : null;
     const cell = cellFromSuggestion(out) ?? lastTimeCell(b.exerciseName, sessions, sets);
-    fromPlugins.set(b.id, cell && wt && !algorithm?.readsWeekTypes
+    cells.set(b.id, cell && wt && !algorithm?.readsWeekTypes
       ? { ...cell, sets: weekSets(wt, cell.sets), weight: weekWeight(wt, cell.weight), reps: weekReps(wt, cell.reps) }
       : cell);
   }
-  return (blockId: string) => (fromPlugins.has(blockId) ? fromPlugins.get(blockId)! : base(blockId));
+  return cells;
 }
 const repo = () => getWorkoutRepo();
 
@@ -53,6 +43,10 @@ async function lastingFor(programId: string) {
   return full ? activeLastingSwaps(full, await repo().listAllSessions()) : [];
 }
 
+/**
+ * Builds and saves the draft session a coach program day starts (see programDaySession).
+ * With the program, the session keeps where it came from and the plan, for the history.
+ */
 export async function startSessionFromProgramDay(
   day: ProgramDay,
   program?: { id: string; name: string; coachId?: string },
@@ -66,10 +60,21 @@ export async function startSessionFromProgramDay(
   if (full) await ensureOwnBlocks(full).catch(() => {});
   const progress = full ? getProgramProgress(full) : null;
   const weekNumber = progress?.status === "running" ? progress.weekNumber : 1;
-  const plan = full && progress?.status === "running" ? await weekPlan(full, day, weekNumber).catch(() => undefined) : undefined;
+
   // Their swaps "for the rest of the program" (canvas SW1), unless the coach kept or put them back.
   const lasting = program ? await lastingFor(program.id).catch(() => []) : [];
-  const built = programDaySession(applyLastingSwaps(day, lasting), { appVersion: PROGRAM_BLOCKS_THIS_APP_RUNS, pluginBlock: getBlockDeclaration, plan, weekNumber, phase: full && progress?.status === "running" ? phaseAt(full, weekNumber) : null });
+  const swapped = applyLastingSwaps(day, lasting);
+  const runOpts = { appVersion: PROGRAM_BLOCKS_THIS_APP_RUNS, pluginBlock: getBlockDeclaration };
+  const built = full && progress?.status === "running"
+    ? await (async () => {
+        const sessions = await repo.listAllSessions();
+        const estimates = estimatesFrom(sessions);
+        // The coach's checked numbers from a weight-finding phase win over the raw estimates (6.9).
+        const e1rm = withHandoffs(full, (name) => estimates.get(name.trim().toLowerCase()) ?? null);
+        const cells = await pluginCells(full, swapped, weekNumber, sessions).catch(() => new Map<string, PlanCell | null>());
+        return programWeekSession(full, swapped, weekNumber, { ...runOpts, e1rm, cells });
+      })()
+    : programDaySession(swapped, runOpts);
   // A coach's program also keeps which coach (whose swap rule applies) and their alternatives.
   const session = withStartingPlace(program ? { ...built, source: sourceFromProgramDay(program, day, built) } : built);
   await repo.saveDraftSession(session);

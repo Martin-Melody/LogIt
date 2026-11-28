@@ -406,7 +406,7 @@ Ava starts it and logs week 1 day 1, Sam sends a check-in and a habit, Ava answe
 | 20.16 | Pending coach invite | Only the Inbox bell; nothing on Home | — same mock-ups | needs a decision |
 | 20.17 | Web: sending a check-in from a client's page | Lands on the form editor, not back on the client | — | open |
 | 20.18 | Web layout | `/coach/roster` asked before sign-in is restored: one 401 per load | — harmless | open |
-| 20.19 | Check-in's Bodyweight answer | Coach's week panel says "No weigh-ins" for the same week | — check whether a check-in weight should log a weigh-in | needs a decision |
-| 20.20 | Home Progression card for a coached client | Bench "3×6 @ 60kg" (own engine) while the coach's plan is 3 × 8 | — follow D2 (19.17) | needs a decision |
+| 20.19 | Check-in's Bodyweight answer | Coach's week panel says "No weigh-ins" for the same week | A sent check-in's bodyweight logs that day's weigh-in, phone and web (`checkinBodyweightKg`) | fixed |
+| 20.20 | Home Progression card for a coached client | Bench "3×6 @ 60kg" (own engine) while the coach's plan is 3 × 8 | Martin: it should show the coach's program; maybe a choice of what Home shows. Mock-up first | mock-up |
 | 20.21 | Plugin text fields | Still a browser `<datalist>` for earlier values | — same fix as 20.5 when a plugin needs it | open |
 | 20.22 | Old app (1.0.3) with circuits / mobility / cardio | Not run on a device this round | `canRunBlock` + `UPDATE_LINE` unit-tested in programV2.test.ts | open |

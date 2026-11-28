@@ -1,7 +1,9 @@
 import { checkinApi } from "@logit/core/api/checkinApi";
 import { coachProgramApi } from "@logit/core/api/coachProgramApi";
 import { syncApi } from "@logit/core/api/syncApi";
-import type { CheckinSchedule, CheckinSubmission } from "@logit/core/domain/Checkin";
+import { checkinBodyweightKg, type CheckinSchedule, type CheckinSubmission } from "@logit/core/domain/Checkin";
+import { createWeightEntry, localDateIso } from "@logit/core/domain/nutrition";
+import { getOwnNutritionDeps } from "$lib/deps";
 import { parseProgram, type CoachProgram } from "@logit/core/domain/CoachProgram";
 
 // The client side of coaching on the web: what your coach assigned you, and your answers.
@@ -32,6 +34,13 @@ export async function saveMySubmission(s: CheckinSubmission): Promise<void> {
   await syncApi.pushCheckinSubmissions([
     { id: s.id, createdAtMs: s.createdAtMs, updatedAtMs: s.updatedAtMs, dataJson: JSON.stringify(s) },
   ]);
+  // The bodyweight they sent is today's weigh-in (20.19), as on the phone.
+  const kg = checkinBodyweightKg(s);
+  if (kg == null) return;
+  const repo = getOwnNutritionDeps().nutritionRepo;
+  const today = localDateIso();
+  const existing = (await repo.listWeightEntries(today, today).catch(() => [])).find((e) => e.dateIso === today && !e.deletedAtMs);
+  await repo.saveWeightEntry(existing ? { ...existing, weightKg: kg, updatedAtMs: Date.now() } : createWeightEntry(today, kg)).catch(() => {});
 }
 
 export async function loadAssignedPrograms(): Promise<CoachProgram[]> {

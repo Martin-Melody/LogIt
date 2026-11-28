@@ -122,3 +122,15 @@ describe("asksNow", () => {
     expect(asksNow({ ...row(joined), state: "late" }, joined)).toBe(true);
   });
 });
+
+describe("a check-in's bodyweight (20.19)", () => {
+  it("counts as a weigh-in once it's sent, not as a draft", async () => {
+    const { checkinBodyweightKg } = await import("./Checkin");
+    const draft = { id: "s", scheduleId: "c", periodIndex: 0, periodStartMs: 0, createdAtMs: 0, updatedAtMs: 0,
+      answers: [{ questionId: "q1", number: 81.4 }, { questionId: "q2", number: 7 }],
+      asked: [{ id: "q2", prompt: "Sleep", type: "scale" as const }, { id: "q1", prompt: "Bodyweight", type: "weight" as const }] };
+    expect(checkinBodyweightKg(draft)).toBeNull();
+    expect(checkinBodyweightKg({ ...draft, submittedAtMs: 1 })).toBe(81.4);
+    expect(checkinBodyweightKg({ ...draft, submittedAtMs: 1, answers: [] })).toBeNull();
+  });
+});

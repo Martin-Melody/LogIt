@@ -13,6 +13,8 @@ lower flow changes, recheck everything that lists it.
 - **Every PR that adds or changes a screen, a step or a notification names the flow IDs it touches
   and updates their rows here.** A new screen with no row isn't finished.
 - A new kind of user or way in gets a start row (S or C) before its flows are built.
+- **A new coach setting gets an R row (table E): what it changes on the client's phone.** One that
+  touches the workout also gets a test in `coachSettingsReach.test.ts`. Saved but unused isn't finished.
 - Status cells: `✅` checked and fine · `❌` broken (link the finding in `docs/bug-hunt-findings.md`) ·
   `–` not checked yet. Record the date and the commit in **Last checked**.
 - Not every start × flow pairing gets tested. Each flow row lists the starts that matter for it.
@@ -235,7 +237,64 @@ Mock-ups for the coach's phone (Coaching tab + Home card, a client, their progra
 coach (C5) gets stuck, so each one is either a phone feature to plan or a "do this on the web"
 button to add.
 
-## E. Runs
+## E. Coach settings → the client's phone
+
+Everything a coach sets on the web has to change what the client gets on their phone; a setting
+that's only saved tells the coach something that isn't true. One row per setting. **Test** is
+where it's proven: `coachSettingsReach.test.ts` (core) builds the workout exactly as the phone
+does (`programWeekSession`, called by `startSessionFromProgramDay`). A new coach setting gets a
+row here and, if it touches the workout, a test there.
+
+### The workout (program builder)
+
+| ID | Setting | On the client's phone | Test | Status |
+|---|---|---|---|---|
+| R1 | Sets, reps, weight, rest | The workout's sets and rest timer | R1 | ✅ |
+| R2 | Load as % of max | Weight from their estimate | R2 | ✅ fixed 2026-11-28 (was 0 kg in a program that doesn't progress) |
+| R3 | Linear rule, step | Weight goes up each week | R3 | ✅ |
+| R4 | Adaptive rule, reps in reserve | Weight from their estimate | R4 | ✅ |
+| R5 | Deload week | Half the sets, same weight, progression pauses | R5 | ✅ |
+| R6 | Deload with nothing to plan from | Still half the sets | R6 | ✅ fixed 2026-11-28 |
+| R7 | Intro / heavy / own week types | Load and reps change | R7 | ✅ |
+| R8 | Test week | Last set is "as many as you can" | R8 | ✅ fixed 2026-11-28 (the "+" was dropped) |
+| R9 | Phases (stretches) | Each phase starts its own progression | R9 | ✅ |
+| R10 | Find your weights / Find your max | The lift runs as the Weight / Max finder | R10 | ✅ (round 20 on the phone) |
+| R11 | Coach checks the found weights | They plan the weeks after | R11 | ✅ |
+| R12 | An exercise's numbers for some weeks | Those weeks' sets | R12 | ✅ |
+| R13 | An exercise for some weeks only | Only in those weeks | R13 | ✅ |
+| R14 | Warm-ups on / off | Planned in or left out | R14 | ✅ |
+| R15 | Supersets, rests in them | Grouped, with the rests | R15 | ✅ |
+| R16 | Circuit, add a round | Rounds go up every two weeks | R16 | ✅ |
+| R17 | Mobility sets, hold goal, progression | The drill's sets and goal | R17 | ✅ |
+| R18 | Cardio time, distance, intervals, effort | "Planned: …" on the block | R18 | ✅ |
+| R19 | A block newer than their app | Left out, "Update LogIt" on the day | R19 | ✅ (unit only, 20.22) |
+| R20 | A plugin's rule | The plugin's numbers | R20 | ✅ |
+| R21 | Note on an exercise | **Nowhere** | todo | ❌ needs a place on the workout screen (mock-up) |
+| R22 | Target RPE on a set | **Nowhere** | todo | ❌ same |
+| R23 | Tempo on a set | **Nowhere** | todo | ❌ same |
+| R24 | Mobility drill for minutes | **Nowhere** (one empty set) | todo | ❌ same |
+| R25 | Left / right apart on a weighted exercise | **Nowhere** (one set) | todo | ❌ the workout can't log it for weights yet |
+| R26 | Approved swaps per exercise | First in the swap sheet | – | wired, walked in round 20 |
+| R27 | Swap rule (may they swap at all) | Swap sheet allows / asks / blocks | – | wired, not walked |
+| R28 | What happens at the top of the stack | Harder exercise / slower / ask / pin | – | wired, not walked |
+| R29 | How-tos and when to show them | Before the first session, on the exercise | – | wired, not walked |
+| R30 | Start date or "when they tap Start" | Home and the program page | – | wired, walked in round 20 (manual only) |
+
+### Everything else
+
+| ID | Setting | On the client's phone | Status |
+|---|---|---|---|
+| R40 | Meal plan: targets, meals, swaps | Nutrition › Plan | wired, not walked (A4) |
+| R41 | Meal plan: training / rest day types, weekdays | The day's targets follow the day | wired, not walked |
+| R42 | Meal plan: adaptive calories | Targets move with their weight trend | wired, not walked |
+| R43 | Meal plan end date / replaced | Old plan stops on that day | wired, not walked |
+| R44 | Habits: cadence, target | Habits page, Home | ✅ round 20 |
+| R45 | Check-in form, cadence | Due on Home, reminder the day before | ✅ round 20 + reminder 2026-11-28 |
+| R46 | Check-in bodyweight question | Also logs that day's weigh-in | ✅ fixed 2026-11-28 (20.19) |
+| R47 | Pause, end date, end coaching | What stays, what stops | not walked (F4.8, F4.9) |
+| R48 | Sharing asked for (what the coach sees) | Asked at connect, changeable | not walked (F0.5) |
+
+## F. Runs
 
 | Date | Commit | What was checked | Findings |
 |---|---|---|---|

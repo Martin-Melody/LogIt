@@ -226,6 +226,14 @@ export function markSubmitted(submission: CheckinSubmission, schedule?: CheckinS
   return { ...submission, submittedAtMs: nowMs(), updatedAtMs: nowMs(), ...(asked ? { asked } : {}) };
 }
 
+/** A sent check-in's bodyweight answer, kg: it counts as that day's weigh-in (20.19). */
+export function checkinBodyweightKg(submission: CheckinSubmission): number | null {
+  if (!submission.submittedAtMs) return null;
+  const q = submission.asked?.find((a) => a.type === "weight");
+  const kg = q ? submission.answers.find((a) => a.questionId === q.id)?.number : undefined;
+  return kg != null && kg > 0 ? kg : null;
+}
+
 /** The questions to show next to a sent check-in: as asked, else the form as it is now. */
 export function questionsFor(submission: CheckinSubmission, schedule: CheckinSchedule | null): AskedQuestion[] {
   return submission.asked ?? schedule?.questions.filter((q) => q.type !== "heading") ?? [];
