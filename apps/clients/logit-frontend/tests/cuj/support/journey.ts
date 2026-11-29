@@ -72,6 +72,8 @@ export const test = base.extend<{ journey: Journey }>({
       if (m.type() === "error" && !t.startsWith("Failed to load resource") && !allowed.some((a) => t.includes(a))) errors.push(`console: ${t}`);
     });
     page.on("requestfailed", (r) => {
+      // Cancelled because the page moved on (a navigation), not a failure.
+      if (r.failure()?.errorText === "net::ERR_ABORTED") return;
       if (!allowed.some((a) => r.url().includes(a))) errors.push(`failed ${r.method()} ${r.url()} (${r.failure()?.errorText})`);
     });
     page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
@@ -128,6 +130,8 @@ export const test = base.extend<{ journey: Journey }>({
       page,
       async step(name) {
         await page.waitForLoadState("networkidle").catch(() => {});
+        // Screens slide in: wait for the motion to end so the screenshot shows what the lifter reads.
+        await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 3000 }).catch(() => {});
         const totals = await snapshot();
         const words = await page.evaluate(() => (document.body.innerText.match(/\S+/g) ?? []).length);
         const file = path.join(dir, `${String(++n).padStart(2, "0")}-${slug(name)}.png`);

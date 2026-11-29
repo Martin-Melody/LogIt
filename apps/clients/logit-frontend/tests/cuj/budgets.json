@@ -43,5 +43,14 @@
     "sheets": 5,
     "scrolls": 4,
     "maxWords": 215
+  },
+  "J7": {
+    "taps": 50,
+    "fields": 6,
+    "chars": 110,
+    "screens": 6,
+    "sheets": 3,
+    "scrolls": 1,
+    "maxWords": 208
   }
 }
