@@ -1,3 +1,29 @@
 {
-  "J1": { "taps": 160, "fields": 9, "chars": 17, "screens": 6, "sheets": 4, "scrolls": 8, "maxWords": 240 }
+  "J1": {
+    "taps": 160,
+    "fields": 9,
+    "chars": 17,
+    "screens": 6,
+    "sheets": 4,
+    "scrolls": 9,
+    "maxWords": 240
+  },
+  "J2": {
+    "taps": 48,
+    "fields": 3,
+    "chars": 4,
+    "screens": 6,
+    "sheets": 2,
+    "scrolls": 5,
+    "maxWords": 286
+  },
+  "J3": {
+    "taps": 79,
+    "fields": 0,
+    "chars": 0,
+    "screens": 4,
+    "sheets": 1,
+    "scrolls": 3,
+    "maxWords": 272
+  }
 }

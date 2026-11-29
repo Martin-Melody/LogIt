@@ -8,10 +8,15 @@ export async function at(page: Page, localIso: string) {
   await page.clock.setFixedTime(new Date(localIso));
 }
 
-/** Closes a guided-tour bubble if one is showing (a new user reads it, then closes it). */
-export async function closeTour({ page, tap }: J) {
-  const close = page.getByRole("dialog").getByRole("button", { name: "Close" });
-  if (await close.isVisible().catch(() => false)) await tap(close.first());
+/**
+ * Closes a guided-tour bubble (a new user reads it, then closes it). Tours open about a second after
+ * their screen, so this waits that long for one before carrying on.
+ */
+export async function closeTour({ page, tap }: J, waitMs = 1500) {
+  const close = page.getByRole("dialog").getByRole("button", { name: "Close" }).first();
+  // (A Playwright timeout of 0 means "no timeout", so 0 here is a plain look.)
+  const showing = waitMs > 0 ? await close.waitFor({ state: "visible", timeout: waitMs }).then(() => true, () => false) : await close.isVisible();
+  if (showing) await tap(close);
 }
 
 /**
@@ -23,7 +28,7 @@ export async function doWorkout(j: J, opts: { weights?: Record<string, number>; 
   const { page, tap } = j;
   await expect(page).toHaveURL(/\/session\/current/);
   for (let guard = 0; guard < 80; guard++) {
-    await closeTour(j);
+    await closeTour(j, 0);
     const tick = page.getByRole("button", { name: "Mark complete" }).first();
     if (!(await tick.isVisible().catch(() => false))) {
       const expand = page.getByRole("button", { name: "Expand exercise" }).first();

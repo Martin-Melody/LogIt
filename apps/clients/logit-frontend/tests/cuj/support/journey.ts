@@ -157,7 +157,11 @@ export const test = base.extend<{ journey: Journey }>({
   },
 });
 
-/** Fails a journey that costs more than its budget (tests/cuj/budgets.json). Raise a budget on purpose, in the PR. */
+/**
+ * Fails a journey that costs more than its budget (tests/cuj/budgets.json). Raise a budget on purpose, in the PR.
+ * Every number is exact except scrolls (+1: whether the next button is on screen can depend on the rest bar
+ * sliding in) and maxWords (+10: dates and times change the wording a little).
+ */
 function checkBudget(info: TestInfo, e: Effort) {
   const file = path.resolve("tests/cuj/budgets.json");
   const budgets = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, Partial<Record<keyof Effort, number>>>;
