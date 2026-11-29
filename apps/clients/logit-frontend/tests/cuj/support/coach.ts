@@ -92,3 +92,73 @@ export async function sendProgram(coach: { token: string }, clientUsername: stri
   });
   return program;
 }
+
+/** A client account (Free) that asks the coach through their link, which the coach accepts. */
+export async function coachedClient(coach: { token: string; code: string }) {
+  const username = newName("ava");
+  const reg = await call<{ accessToken: string }>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ username, email: `${username}@journey.test`, password: "journey-pass-123", displayName: "Ava Client" }),
+  });
+  await call(`/coach/links/code/${coach.code}/request`, { method: "POST", token: reg.accessToken, body: JSON.stringify({}) });
+  await acceptRequest(coach, username);
+  return { username, token: reg.accessToken };
+}
+
+/** A weekly check-in form for the client, started a week ago. */
+export async function sendCheckinForm(coach: { token: string }, clientUsername: string) {
+  const now = Date.now();
+  const form = {
+    id: id("ckin"),
+    name: "Weekly check-in",
+    cadence: "weekly",
+    anchorMs: now - 7 * 24 * 3600_000,
+    questions: [
+      { id: "q_training", prompt: "How did training go this week?", type: "text", required: true },
+      { id: "q_weight", prompt: "Bodyweight", type: "weight" },
+      { id: "q_energy", prompt: "Energy (1–10)", type: "scale", scaleMin: 1, scaleMax: 10 },
+    ],
+    archived: false,
+    createdAtMs: now,
+    updatedAtMs: now,
+  };
+  await call("/coach/checkins", {
+    method: "POST",
+    token: coach.token,
+    body: JSON.stringify({ scheduleId: form.id, dataJson: JSON.stringify(form), updatedAtMs: now, recipientUsername: clientUsername }),
+  });
+  return form;
+}
+
+/** The client sends this week's check-in (what their phone pushes when they tap Send). */
+export async function sendCheckin(client: { token: string }, form: { id: string; anchorMs: number; questions: { id: string; prompt: string; type: string }[] }) {
+  const now = Date.now();
+  const sub = {
+    id: id("cksub"),
+    scheduleId: form.id,
+    // The week that ends now: the form started a week ago, so this is its first check-in.
+    periodIndex: 0,
+    periodStartMs: form.anchorMs,
+    answers: [
+      { questionId: "q_training", text: "Squats felt heavy on Monday, bench went well." },
+      { questionId: "q_weight", number: 72.4 },
+      { questionId: "q_energy", number: 6 },
+    ],
+    asked: form.questions.map(({ id, prompt, type }) => ({ id, prompt, type })),
+    submittedAtMs: now,
+    createdAtMs: now,
+    updatedAtMs: now,
+  };
+  await call("/sync/checkins", {
+    method: "POST",
+    token: client.token,
+    body: JSON.stringify({ submissions: [{ id: sub.id, createdAtMs: now, updatedAtMs: now, dataJson: JSON.stringify(sub) }] }),
+  });
+  return sub;
+}
+
+/** The client's copy of the program, as their phone pulls it. */
+export async function clientProgram(client: { token: string }) {
+  const { programs: list } = await call<{ programs: { programId: string; dataJson: string }[] }>("/coach/programs/assigned?since=0", { token: client.token });
+  return list.map((p) => JSON.parse(p.dataJson) as ReturnType<typeof weekOneProgram>);
+}
