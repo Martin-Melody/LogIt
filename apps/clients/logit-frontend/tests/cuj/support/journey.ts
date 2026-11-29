@@ -26,10 +26,14 @@ type Journey = {
   tap: (target: Locator) => Promise<void>;
   /** Responses the journey expects to fail (e.g. a 401 before signing in), as URL substrings. */
   allowFailures: (...urlParts: string[]) => void;
+  /** No account in this journey: any call to the LogIt server is a failure (except the URL parts given). */
+  noAccount: (...allowedUrlParts: string[]) => void;
   effort: () => Promise<Effort>;
 };
 
 const OUT = path.resolve("test-results/cuj");
+/** The LogIt server the app was built against (VITE_API_URL; the journey APIs' "cloud" in CI). */
+export const API = process.env.JOURNEY_CLOUD_URL ?? "http://127.0.0.1:5219";
 
 // Counted in the page so every real interaction counts, not only those made through helpers.
 function countInPage() {
@@ -71,6 +75,10 @@ export const test = base.extend<{ journey: Journey }>({
       if (!allowed.some((a) => r.url().includes(a))) errors.push(`failed ${r.method()} ${r.url()} (${r.failure()?.errorText})`);
     });
     page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
+    let serverOff: string[] | null = null;
+    page.on("request", (r) => {
+      if (serverOff && r.url().startsWith(API) && !serverOff.some((a) => r.url().includes(a))) errors.push(`no account, but called ${r.method()} ${r.url()}`);
+    });
     page.on("response", (r) => {
       if (r.status() >= 400 && !allowed.some((a) => r.url().includes(a))) errors.push(`${r.status()} ${r.request().method()} ${r.url()}`);
     });
@@ -140,6 +148,10 @@ export const test = base.extend<{ journey: Journey }>({
       },
       allowFailures(...parts) {
         allowed.push(...parts);
+      },
+      noAccount(...parts) {
+        serverOff = parts;
+        allowed.push(API);
       },
       async effort() {
         const t = await snapshot();

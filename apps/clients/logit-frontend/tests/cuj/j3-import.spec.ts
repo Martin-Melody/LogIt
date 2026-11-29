@@ -6,6 +6,7 @@ import { onboardWithStrongImport } from "./support/onboarding";
 
 test("J3 experienced lifter imports Strong and trains a week", async ({ journey }) => {
   const { page, step, tap } = journey;
+  journey.noAccount();
   await at(page, "2026-11-29T18:00:00");
   await onboardWithStrongImport(journey);
 

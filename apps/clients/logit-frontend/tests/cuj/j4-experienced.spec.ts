@@ -13,6 +13,7 @@ async function kgOnScreen(page: Page) {
 
 test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   const { page, step, tap } = journey;
+  journey.noAccount();
   await at(page, "2026-11-29T18:00:00");
   await page.goto("/");
   await tap(page.getByRole("button", { name: "Get started" }));

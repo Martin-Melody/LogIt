@@ -21,6 +21,7 @@ async function openBench(page: Page, tap: (l: ReturnType<Page["locator"]>) => Pr
 
 test("J2 progress you can trust", async ({ journey }) => {
   const { page, step, tap } = journey;
+  journey.noAccount();
   await at(page, "2026-11-29T18:00:00");
   await onboardWithStrongImport(journey);
   await tap(page.getByRole("button", { name: "I'll start later" }));

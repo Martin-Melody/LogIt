@@ -6,6 +6,7 @@ import { at, closeTour, doWorkout } from "./support/lifter";
 
 test("J1 new lifter's first week, no account", async ({ journey }) => {
   const { page, step, tap } = journey;
+  journey.noAccount();
   await at(page, "2026-11-29T18:00:00");
 
   await page.goto("/");

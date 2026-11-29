@@ -9,8 +9,9 @@ import { at, closeTour } from "./support/lifter";
 
 test("J6 a day of food against targets", async ({ journey }) => {
   const { page, step, tap } = journey;
-  // Searching online needs a server and Open Food Facts; this lifter has neither (no account, browser).
-  journey.allowFailures("/foods/search", "openfoodfacts.org");
+  journey.noAccount("/foods/search");
+  // Food search asks the server and Open Food Facts (blocked by CORS in a browser) even without an account.
+  journey.allowFailures("openfoodfacts.org");
   await at(page, "2026-11-29T08:00:00");
   await page.goto("/");
   await tap(page.getByRole("button", { name: "Get started" }));
