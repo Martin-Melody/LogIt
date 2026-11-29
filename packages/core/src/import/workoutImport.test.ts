@@ -76,6 +76,16 @@ describe("readWorkoutCsv: LogIt's spreadsheet layout", () => {
     expect(new Date(lower!.startedAtMs)).toEqual(new Date(2026, 9, 8, 18, 30));
   });
 
+  it("reads Strong's Duration column (\"1h 7m\", \"55m\") as the workout's length", () => {
+    const strong = readWorkoutCsv(`Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE
+2026-09-07 18:00:00,Legs,1h 7m,Squat (Barbell),1,100,5,0,0,,,
+2026-09-09 18:00:00,Push,55m,Bench Press (Barbell),1,80,5,0,0,,,
+`);
+    const [legs, push] = strong.workouts;
+    expect(legs!.endedAtMs! - legs!.startedAtMs).toBe(67 * 60_000);
+    expect(push!.endedAtMs! - push!.startedAtMs).toBe(55 * 60_000);
+  });
+
   it("reads Strong's zero-filled columns as empty: a plank is a 60 s hold, not 0 reps", () => {
     const strong = readWorkoutCsv(`Date,Workout Name,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE
 2026-09-07 18:00:00,Legs,Plank,1,0,0,0,60,

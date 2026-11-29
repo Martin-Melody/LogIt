@@ -57,7 +57,8 @@ const COLUMNS: Record<string, string[]> = {
   seconds: ["seconds", "duration seconds", "time s", "secs"],
   distanceKm: ["distance km", "km"],
   distanceM: ["distance m", "metres", "meters"],
-  durationMin: ["duration min", "minutes"],
+  // Strong writes the workout's length as "Duration": "1h 7m", "55m".
+  durationMin: ["duration min", "minutes", "duration"],
   end: ["end time", "end"],
   notes: ["notes", "note", "set notes"],
   workoutNotes: ["workout notes", "workout note", "session notes"],
@@ -73,6 +74,13 @@ function num(v: string | undefined): number | undefined {
   if (!t) return undefined;
   const n = Number(t.includes(".") ? t.replace(/,/g, "") : t.replace(",", "."));
   return Number.isFinite(n) ? n : undefined;
+}
+
+/** Minutes from "75", "55m", "1h 7m" or "1h". */
+function minutesOf(v: string | undefined): number | undefined {
+  const hm = /^\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?\s*$/i.exec(v ?? "");
+  if (hm && (hm[1] || hm[2])) return Number(hm[1] ?? 0) * 60 + Number(hm[2] ?? 0);
+  return num(v);
 }
 
 function setTypeOf(v: string | undefined): SetType {
@@ -178,7 +186,7 @@ export function readWorkoutCsv(text: string): ParsedImport {
 
     let w = byKey.get(key);
     if (!w) {
-      const minutes = num(cell(row, "durationMin"));
+      const minutes = minutesOf(cell(row, "durationMin"));
       const end = dateParts(cell(row, "end") ?? "");
       const endMs = end && !end.slash ? new Date(end.y, end.a - 1, end.b, end.h ?? 12, end.min ?? 0).getTime() : undefined;
       const endedAtMs = minutes ? startedAtMs + minutes * 60_000 : endMs && endMs > startedAtMs ? endMs : undefined;
