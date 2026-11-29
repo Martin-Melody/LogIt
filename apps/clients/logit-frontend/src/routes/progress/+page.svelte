@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight } from "@logit/core/domain/units";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -164,7 +166,7 @@
                      its own trigger button, and buttons can't nest. -->
                 <ReasoningDialog reasoning={ex.trendReasoning} triggerLabel="Why?" />
                 <Sparkline values={ex.spark} class="shrink-0" />
-                <span class="text-sm font-semibold tabular-nums shrink-0 w-14 text-right">{ex.headline.value}</span>
+                <span class="text-sm font-semibold tabular-nums shrink-0 w-14 text-right">{ex.headline.kg != null ? formatWeight(ex.headline.kg, $profile.weightUnit, { space: false }) : ex.headline.value}</span>
               </div>
             {/each}
           </Card.Content>

@@ -11,6 +11,8 @@
   import { acceptRepRangeExperiment } from "@logit/core/usecases/progression/acceptRepRangeExperiment";
   import type { AnalyticsSeries } from "@logit/core/domain/analytics";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight } from "@logit/core/domain/units";
   import ProgressStatusChip from "./ProgressStatusChip.svelte";
   import ReasoningDialog from "$lib/components/Dialogs/ReasoningDialog.svelte";
   import TrainingBlockTagDialog from "./TrainingBlockTagDialog.svelte";
@@ -131,7 +133,7 @@
         {/if}
         {#if story.lastPr}
           <p class="text-xs text-muted-foreground">
-            Last PR {story.lastPr.value} ·
+            Last PR {story.lastPr.kg != null ? formatWeight(story.lastPr.kg, $profile.weightUnit) : story.lastPr.value} ·
             {new Date(story.lastPr.whenMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
           </p>
         {/if}

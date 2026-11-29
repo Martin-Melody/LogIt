@@ -14,8 +14,10 @@ export type ExerciseProgressStory = {
   exerciseId?: string;
   status: ProgressStatus;
   statusDetail: string;
-  headline: { label: string; value: string };
-  lastPr?: { value: string; whenMs: number };
+  /** `kg` when the metric is a weight (see lastPr). */
+  headline: { label: string; value: string; kg?: number };
+  /** `kg` when the metric is a weight, so screens show it like every other weight (unit, rounding). */
+  lastPr?: { value: string; whenMs: number; kg?: number };
   nextTarget?: string;
   nextNote?: string;
   lastTrainedMs: number;
@@ -225,12 +227,16 @@ export async function getExerciseProgressStory(
     headline: {
       label: def?.label ?? primary.label,
       value: String(headlineMetric?.formatted ?? headlineMetric?.value ?? values[values.length - 1]),
+      ...(def?.unit === "kg" && typeof (headlineMetric?.value ?? values.at(-1)) === "number"
+        ? { kg: (headlineMetric?.value ?? values.at(-1)) as number }
+        : {}),
     },
     lastPr:
       lastPrIdx >= 0
         ? {
             value: `${Math.round(values[lastPrIdx]! * 10) / 10}${def?.unit ? ` ${def.unit}` : ""}`,
             whenMs: points[lastPrIdx]!.date,
+            ...(def?.unit === "kg" ? { kg: values[lastPrIdx]! } : {}),
           }
         : undefined,
     nextTarget: suggestion?.label ?? undefined,
