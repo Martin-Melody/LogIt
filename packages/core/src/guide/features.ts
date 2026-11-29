@@ -347,9 +347,9 @@ export const FEATURES: Feature[] = [
     plan: "Free",
     summary: "Ask a coach to coach you, talk it over, choose what they see, and send check-ins.",
     web: ["/my-coach", "/my-coach/checkin/[scheduleId]", "/my-coach/checkins", "/my-coach/checkins/[submissionId]", "/c/[code]", "/ask/[username]", "/stop-emails", "/take/[offerId]"],
-    phone: ["/checkins", "/checkins/[scheduleId]", "/checkins/sent/[submissionId]", "/messages/request/[relationshipId]"],
+    phone: ["/my-coach", "/checkins", "/checkins/[scheduleId]", "/checkins/sent/[submissionId]", "/messages/request/[relationshipId]"],
     whereWeb: "Coach › My coach",
-    wherePhone: "Settings › Account › Coaching, and Splits › From your coach",
+    wherePhone: "More › My coach, and Splits › From your coach",
     docs: "/docs/having-a-coach",
     table: "Have a coach",
     can: [
