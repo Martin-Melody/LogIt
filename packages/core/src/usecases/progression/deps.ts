@@ -33,4 +33,7 @@ export type ProgressionDeps = {
   /** Every mobility drill (built-ins, packs, your own), for areas and harder versions. Optional:
    * without it only the built-ins are known. */
   loadMobilityDrills?: () => Promise<MobilityDrill[]>;
+  /** The lifter's unit. In lb, weights step by 5 lb (not 2.5 kg) unless a machine or the lifter's
+   * own "smallest weight step" says otherwise. Optional: kg without it. */
+  weightUnit?: () => "kg" | "lbs";
 };

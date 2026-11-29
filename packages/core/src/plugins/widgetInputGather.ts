@@ -14,6 +14,7 @@ import { getSuggestion } from "../usecases/progression/getSuggestion";
 import { getNutritionTargets } from "../usecases/nutrition/getNutritionTargets";
 import { computeStreak, dueOn, isSatisfied, weekProgress } from "../domain/habit";
 import { addDays } from "../domain/dateIso";
+import { formatWeight } from "../domain/units";
 
 /**
  * Load exactly the data slices a widget declared it needs, from whichever repos the app has
@@ -52,11 +53,12 @@ function pluginBlocksOf(s: WorkoutSession): { blocks?: WidgetWorkoutBlock[] } {
   return blocks.length ? { blocks } : {};
 }
 
-export function formatTarget(o: ProgressionOutput): string {
+/** "3×5 @ 80kg", in the lifter's unit and rounded like every other weight. */
+export function formatTarget(o: ProgressionOutput, unit: "kg" | "lbs" = "kg"): string {
   const first = o.sets[0];
   if (!first) return o.label ?? "—";
   const reps = Array.isArray(first.reps) ? `${first.reps[0]}–${first.reps[1]}` : String(first.reps);
-  return `${o.sets.length}×${reps} @ ${first.weight}kg`;
+  return `${o.sets.length}×${reps} @ ${formatWeight(first.weight, unit, { space: false })}`;
 }
 
 export async function gatherWidgetInputFrom(
@@ -233,7 +235,7 @@ export async function gatherWidgetInputFrom(
         const rows = await Promise.all(
           candidates.map(async (c) => {
             const out = await getSuggestion({ id: c.id, name: c.name }, deps).catch(() => null);
-            return out ? { exerciseName: c.name, target: formatTarget(out) } : null;
+            return out ? { exerciseName: c.name, target: formatTarget(out, src.weightUnit) } : null;
           }),
         );
         input.progressionTargets = rows.filter((r): r is NonNullable<typeof r> => r !== null);

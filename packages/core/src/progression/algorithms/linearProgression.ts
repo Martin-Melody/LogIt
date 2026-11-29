@@ -1,3 +1,4 @@
+import { formatLoad, formatWeight } from "../../domain/units";
 import type { ProgressionAlgorithm, ProgressionInput, ProgressionOutput, SuggestedSet, ExerciseHistoryEntry, AlgorithmPreferencesField, ProgressionChange } from "../../domain/progression";
 import { classifyTrend } from "../../domain/progression";
 import type { MuscleGroup } from "../../domain/exercise";
@@ -224,17 +225,6 @@ function deloadWeight(weight: number, increment: number): number {
   return roundDownTo(weight * DELOAD_FACTOR, increment);
 }
 
-function fmtKg(kg: number): string {
-  return `${Math.round(kg * 100) / 100}kg`;
-}
-
-/** fmtKg, or BW / BW−25kg / BW+10kg when the load is relative to bodyweight. */
-function fmtLoad(kg: number, bodyweight: boolean): string {
-  if (!bodyweight) return fmtKg(kg);
-  if (Math.abs(kg) < 0.005) return "BW";
-  return `BW${kg < 0 ? "−" : "+"}${fmtKg(Math.abs(kg))}`;
-}
-
 function seedFromHistory(history: ProgressionInput["history"]): LinearState | null {
   const lastSession = history[0];
   if (!lastSession) return null;
@@ -351,6 +341,10 @@ function nextRungNudge(
 }
 
 function suggest(input: ProgressionInput): ProgressionOutput {
+  const unit = input.weightUnit ?? "kg";
+  const fmtKg = (kg: number) => formatWeight(kg, unit, { space: false });
+  /** fmtKg, or BW / BW−25kg / BW+10kg when the load is relative to bodyweight. */
+  const fmtLoad = (kg: number, bodyweight: boolean) => formatLoad(kg, unit, bodyweight, { space: false });
   const prefs: LinearPreferences = { ...DEFAULT_PREFERENCES, ...(input.userPreferences as Partial<LinearPreferences> ?? {}) };
 
   let state: LinearState =

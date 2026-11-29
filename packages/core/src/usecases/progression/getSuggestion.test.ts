@@ -458,3 +458,32 @@ describe("getSuggestion — a machine's own start is still a weight you can load
     expect(output?.sets[0]?.weight).toBe(75);
   });
 });
+
+describe("getSuggestion — the lifter's unit sets the weight step", () => {
+  const echoStep: ProgressionAlgorithm = {
+    id: "test-algorithm",
+    name: "Echo",
+    description: "Echoes the step it was given.",
+    defaultState: null,
+    suggest: (input) => ({ sets: [], nextState: null, label: `step:${input.incrementOverride ?? "none"}` }),
+  };
+  function unitDeps(weightUnit: "kg" | "lbs" | undefined, prefs: object | null = null): ProgressionDeps {
+    return {
+      ...deps(undefined),
+      progressionRepo: { ...deps(undefined).progressionRepo, getAlgorithmPreferences: async () => prefs },
+      algorithmRegistry: { get: async () => echoStep },
+      ...(weightUnit ? { weightUnit: () => weightUnit } : {}),
+    } as unknown as ProgressionDeps;
+  }
+
+  it("plans an lb lifter in 5 lb steps, not 2.5 kg ones", async () => {
+    const out = await getSuggestion({ name: "Bench" }, unitDeps("lbs"));
+    expect(Number(out?.label?.slice(5))).toBeCloseTo(2.26796, 4);
+  });
+
+  it("leaves kg lifters, and an lb lifter's own step, alone", async () => {
+    expect((await getSuggestion({ name: "Bench" }, unitDeps("kg")))?.label).toBe("step:none");
+    expect((await getSuggestion({ name: "Bench" }, unitDeps(undefined)))?.label).toBe("step:none");
+    expect((await getSuggestion({ name: "Bench" }, unitDeps("lbs", { increment: 1.25 })))?.label).toBe("step:none");
+  });
+});

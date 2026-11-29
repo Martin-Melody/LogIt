@@ -1,3 +1,4 @@
+import { formatWeight } from "../../domain/units";
 import type {
   AlgorithmPreferencesField,
   ExerciseHistoryEntry,
@@ -130,10 +131,6 @@ function roundTo(weight: number, step: number): number {
   return Math.max(0, Math.round(weight / step + 1e-9) * step);
 }
 
-function fmtKg(kg: number): string {
-  return `${Math.round(kg * 100) / 100} kg`;
-}
-
 function whenLabel(ms: number, now: number): string {
   const days = Math.floor((now - ms) / DAY_MS);
   const d = new Date(ms);
@@ -215,6 +212,8 @@ export function sessionsShortOfPlan(history: ExerciseHistoryEntry[]): number {
 }
 
 function suggest(input: ProgressionInput): ProgressionOutput | Promise<ProgressionOutput> {
+  const unit = input.weightUnit ?? "kg";
+  const fmtKg = (kg: number) => formatWeight(kg, unit);
   const prefs = readPreferences(input.userPreferences);
   const state = (input.state ?? {}) as AdaptiveState;
   const now = nowMs();
@@ -375,7 +374,7 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const effortText = rir === 0 ? "close to failure" : `with ${rir} ${rir === 1 ? "rep" : "reps"} left in the tank`;
   const lightSets = lastWorking.filter((s) => s.weight < topWeight * 0.9);
   const summary = [
-    `Your strength estimate is ${fmtKg(Math.round(estimate.kg))}, from ${fmtKg(estimate.from.weight).replace(" kg", "")} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${whenLabel(estimate.from.performedAtMs, now)}.`,
+    `Your strength estimate is ${fmtKg(Math.round(estimate.kg))}, from ${formatWeight(estimate.from.weight, unit, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${whenLabel(estimate.from.performedAtMs, now)}.`,
     ...(estimate.layoff ? ["It's been over three weeks since you trained this, so the estimate is taken 5% lower."] : []),
     ...(fromStartingLift ? ["It's your first session from the best lift you entered, so it's planned about 10% lighter. From the next one, your own sets plan it."] : []),
     `For ${rangeText} ${effortText}, that's about ${fmtKg(topWeight)}.`,

@@ -50,6 +50,8 @@ export type ProgressionInput = {
   userPreferences: unknown; // user-configured per-algorithm prefs, schema defined by the algorithm
   plannedTargets?: PlannedTargets;
   incrementOverride?: number;
+  /** The lifter's unit, for the words an algorithm writes ("+5 lbs"). Weights stay in kg. */
+  weightUnit?: "kg" | "lbs";
   sessionContext?: {
     precedingExercises: PrecedingExercise[];
     timeBudgetMs?: number;

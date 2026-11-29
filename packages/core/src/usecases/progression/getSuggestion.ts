@@ -15,6 +15,7 @@ import { getExerciseHistory } from "./getExerciseHistory";
 import type { ProgressionDeps } from "./deps";
 import { startingLiftEntry, startingLiftLine, type StartingLift } from "../../domain/startingLift";
 import { estimated1RM } from "../../domain/oneRepMax";
+import { fromDisplayWeight } from "../../domain/units";
 import { knownLifts, minRelatedE1rm, relatedEstimate, solidLifts, type RelatedEstimate } from "../../domain/relatedLifts";
 
 // How many of *this exercise's own* most recent sessions the algorithm sees —
@@ -23,10 +24,12 @@ import { knownLifts, minRelatedE1rm, relatedEstimate, solidLifts, type RelatedEs
 // different exercises regularly, diluting a single exercise's own history below
 // what calibration/trial thresholds need long before 20 of ITS sessions existed).
 const HISTORY_WINDOW = 20;
+/** 5 lb, the smallest jump on most lb bars and dumbbell racks. */
+const LB_STEP_KG = fromDisplayWeight(5, "lbs");
 
 export async function getSuggestion(
   exercise: { id?: string; name: string },
-  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood">,
+  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood" | "weightUnit">,
   plannedTargets?: PlannedTargets,
   currentSession?: WorkoutSession,
   liveInput?: { rpe?: number; readiness?: number },
@@ -112,7 +115,7 @@ export async function getSuggestion(
     exerciseType: exerciseData?.exerciseType,
   };
 
-  const incrementOverride = resolveExerciseIncrement(exerciseData ?? {}, history);
+  const machineIncrement = resolveExerciseIncrement(exerciseData ?? {}, history);
 
   let sessionContext: { precedingExercises: PrecedingExercise[] } | undefined;
 
@@ -160,6 +163,9 @@ export async function getSuggestion(
 
   const storedPrefs = await progressionRepo.getAlgorithmPreferences(config.algorithmId);
   const userPreferences = storedPrefs ?? algorithm.defaultPreferences ?? {};
+  // In lb, plan in 5 lb steps: 2.5 kg steps shown in lb are weights no bar can make (171, 165.5).
+  const ownStep = (storedPrefs as { increment?: unknown } | null)?.increment != null;
+  const incrementOverride = machineIncrement ?? (deps.weightUnit?.() === "lbs" && !ownStep ? LB_STEP_KG : undefined);
 
   // Bespoke to the rep-range-experimentation feature (§10, ladder §10.3.1) — a
   // warm-start value for the next untried rung, informed by what's already
@@ -215,6 +221,7 @@ export async function getSuggestion(
     userPreferences,
     plannedTargets: plannedTargets ?? (currentSession ? undefined : lastTimeSets(history)),
     incrementOverride,
+    ...(deps.weightUnit ? { weightUnit: deps.weightUnit() } : {}),
     sessionContext,
     suggestedTrialRepRange,
     siblingRuledOutRepRanges: siblingRuledOutRepRanges.length > 0 ? siblingRuledOutRepRanges : undefined,
@@ -308,7 +315,7 @@ export async function getSuggestion(
 
 export async function refreshProgressionState(
   exercise: { id?: string; name: string },
-  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood">,
+  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood" | "weightUnit">,
 ): Promise<ProgressionOutput | null> {
   const output = await getSuggestion(exercise, deps);
   if (!output) return null;
