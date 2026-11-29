@@ -1,0 +1,177 @@
+// Critical user journeys (docs/quality-plan.md): one test per journey, through the real screens from a
+// clean start. Besides "does it work", every journey records what it costs the user (taps, fields typed,
+// screens, sheets, scrolls to reach the next control, words on screen), saves a screenshot per step for the
+// cognitive walkthrough, and fails on console errors or 4xx/5xx the app didn't expect.
+import { test as base, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+
+export type Effort = {
+  taps: number;
+  fields: number;
+  chars: number;
+  screens: number;
+  sheets: number;
+  scrolls: number;
+  /** Most words on any one step's screen. */
+  maxWords: number;
+  steps: { name: string; url: string; words: number; taps: number }[];
+};
+
+type Journey = {
+  page: Page;
+  /** A named step: screenshot + words on screen, and the effort since the previous step. */
+  step: (name: string) => Promise<void>;
+  /** Tap something; counts a scroll when it wasn't on screen yet (the user had to look for it). */
+  tap: (target: Locator) => Promise<void>;
+  /** Responses the journey expects to fail (e.g. a 401 before signing in), as URL substrings. */
+  allowFailures: (...urlParts: string[]) => void;
+  effort: () => Promise<Effort>;
+};
+
+const OUT = path.resolve("test-results/cuj");
+
+// Counted in the page so every real interaction counts, not only those made through helpers.
+function countInPage() {
+  const w = window as unknown as { __cuj: { taps: number; fields: Set<unknown> | number; chars: number; sheets: number } };
+  const c = { taps: 0, fields: new Set<EventTarget>(), chars: 0, sheets: 0 };
+  w.__cuj = c as never;
+  document.addEventListener("click", () => c.taps++, true);
+  document.addEventListener(
+    "input",
+    (e) => {
+      if (!e.target) return;
+      c.fields.add(e.target);
+      const data = (e as InputEvent).data;
+      c.chars += data ? data.length : 1;
+    },
+    true,
+  );
+  const seen = new WeakSet<Element>();
+  new MutationObserver(() => {
+    for (const d of document.querySelectorAll('[role="dialog"], [role="alertdialog"]')) {
+      if (!seen.has(d)) {
+        seen.add(d);
+        c.sheets++;
+      }
+    }
+  }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["role"] });
+}
+
+export const test = base.extend<{ journey: Journey }>({
+  journey: async ({ page }, use, info) => {
+    const errors: string[] = [];
+    const allowed: string[] = [];
+    page.on("console", (m) => {
+      // "Failed to load resource" repeats a failed request, which is reported below with its URL.
+      if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(`console: ${m.text()}`);
+    });
+    page.on("requestfailed", (r) => {
+      if (!allowed.some((a) => r.url().includes(a))) errors.push(`failed ${r.method()} ${r.url()} (${r.failure()?.errorText})`);
+    });
+    page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
+    page.on("response", (r) => {
+      if (r.status() >= 400 && !allowed.some((a) => r.url().includes(a))) errors.push(`${r.status()} ${r.request().method()} ${r.url()}`);
+    });
+
+    // Totals carried across full page loads (the in-page counters reset on a reload).
+    const carried = { taps: 0, fields: 0, chars: 0, sheets: 0 };
+    const urls: string[] = [];
+    page.on("framenavigated", (f) => {
+      if (f === page.mainFrame()) urls.push(f.url());
+    });
+    await page.addInitScript(countInPage);
+
+    const read = async () => {
+      const c = await page
+        .evaluate(() => {
+          const x = (window as unknown as { __cuj?: { taps: number; fields: Set<unknown>; chars: number; sheets: number } }).__cuj;
+          return x ? { taps: x.taps, fields: x.fields.size, chars: x.chars, sheets: x.sheets } : { taps: 0, fields: 0, chars: 0, sheets: 0 };
+        })
+        .catch(() => ({ taps: 0, fields: 0, chars: 0, sheets: 0 }));
+      return c;
+    };
+    let lastPageCounts = { taps: 0, fields: 0, chars: 0, sheets: 0 };
+    const snapshot = async () => {
+      const now = await read();
+      // A reload resets the page counters: anything lower than last time means a fresh page.
+      if (now.taps < lastPageCounts.taps || now.sheets < lastPageCounts.sheets) {
+        for (const k of Object.keys(carried) as (keyof typeof carried)[]) carried[k] += lastPageCounts[k];
+      }
+      lastPageCounts = now;
+      return {
+        taps: carried.taps + now.taps,
+        fields: carried.fields + now.fields,
+        chars: carried.chars + now.chars,
+        sheets: carried.sheets + now.sheets,
+      };
+    };
+
+    let scrolls = 0;
+    let n = 0;
+    let lastTaps = 0;
+    const steps: Effort["steps"] = [];
+    const dir = path.join(OUT, slug(info.title));
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+
+    const journey: Journey = {
+      page,
+      async step(name) {
+        await page.waitForLoadState("networkidle").catch(() => {});
+        const totals = await snapshot();
+        const words = await page.evaluate(() => (document.body.innerText.match(/\S+/g) ?? []).length);
+        const file = path.join(dir, `${String(++n).padStart(2, "0")}-${slug(name)}.png`);
+        await page.screenshot({ path: file });
+        await info.attach(name, { path: file, contentType: "image/png" });
+        steps.push({ name, url: new URL(page.url()).pathname, words, taps: totals.taps - lastTaps });
+        lastTaps = totals.taps;
+      },
+      async tap(target) {
+        await target.waitFor({ state: "visible" });
+        const offScreen = await target.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return r.bottom > window.innerHeight || r.top < 0;
+        });
+        if (offScreen) scrolls++;
+        await snapshot();
+        await target.click();
+      },
+      allowFailures(...parts) {
+        allowed.push(...parts);
+      },
+      async effort() {
+        const t = await snapshot();
+        const screens = new Set(urls.map((u) => new URL(u).pathname)).size;
+        return { ...t, screens, scrolls, maxWords: Math.max(0, ...steps.map((s) => s.words)), steps };
+      },
+    };
+
+    await use(journey);
+
+    const e = await journey.effort();
+    fs.writeFileSync(path.join(dir, "effort.json"), JSON.stringify(e, null, 2));
+    await info.attach("effort", { body: JSON.stringify(e, null, 2), contentType: "application/json" });
+    checkBudget(info, e);
+    expect(errors, "console errors and failed requests during the journey").toEqual([]);
+  },
+});
+
+/** Fails a journey that costs more than its budget (tests/cuj/budgets.json). Raise a budget on purpose, in the PR. */
+function checkBudget(info: TestInfo, e: Effort) {
+  const file = path.resolve("tests/cuj/budgets.json");
+  const budgets = JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, Partial<Record<keyof Effort, number>>>;
+  const id = info.title.split(" ")[0];
+  const b = budgets[id];
+  if (!b) throw new Error(`No budget for ${id} in tests/cuj/budgets.json. This run cost: ${JSON.stringify({ ...e, steps: undefined })}`);
+  for (const [k, max] of Object.entries(b)) {
+    const v = e[k as keyof Effort] as number;
+    expect(v, `${id} ${k}: ${v} is over the budget of ${max}. Make it easier, or raise the budget in the PR and say why.`).toBeLessThanOrEqual(max!);
+  }
+}
+
+function slug(s: string) {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export { expect };

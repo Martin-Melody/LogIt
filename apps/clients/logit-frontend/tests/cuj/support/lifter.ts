@@ -1,0 +1,55 @@
+// What a lifter does on the screens, shared by the lifter journeys.
+import { expect, type Page } from "@playwright/test";
+
+type J = { page: Page; tap: (l: ReturnType<Page["locator"]>) => Promise<void> };
+
+/** The phone's clock. Timers still run; only the date and time are pinned. */
+export async function at(page: Page, localIso: string) {
+  await page.clock.setFixedTime(new Date(localIso));
+}
+
+/** Closes a guided-tour bubble if one is showing (a new user reads it, then closes it). */
+export async function closeTour({ page, tap }: J) {
+  const close = page.getByRole("dialog").getByRole("button", { name: "Close" });
+  if (await close.isVisible().catch(() => false)) await tap(close.first());
+}
+
+/**
+ * `weights`: what the lifter types where nothing is planned, by exercise ("*" for any other).
+ * Does every planned set the way a lifter would: keeps the planned weight and reps, types a weight only
+ * where nothing is planned (dumbbells on a first workout), answers the effort question, then Finish.
+ */
+export async function doWorkout(j: J, opts: { weights?: Record<string, number>; effort?: string } = {}) {
+  const { page, tap } = j;
+  await expect(page).toHaveURL(/\/session\/current/);
+  for (let guard = 0; guard < 80; guard++) {
+    await closeTour(j);
+    const tick = page.getByRole("button", { name: "Mark complete" }).first();
+    if (!(await tick.isVisible().catch(() => false))) {
+      const expand = page.getByRole("button", { name: "Expand exercise" }).first();
+      if (await expand.isVisible().catch(() => false)) {
+        await tap(expand);
+        continue;
+      }
+      break;
+    }
+    const row = page.getByRole("row").filter({ has: tick }).first();
+    const weight = row.getByRole("textbox", { name: /weight/ });
+    if ((await weight.count()) && !(await weight.inputValue()) && !(await weight.getAttribute("placeholder"))) {
+      const exercise = await tick.evaluate((el) => {
+        const all = [...document.querySelectorAll('button[aria-label$=" — open details"]')];
+        const before = all.filter((b) => b.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+        return before.at(-1)?.getAttribute("aria-label")?.replace(" — open details", "") ?? "";
+      });
+      const kg = opts.weights?.[exercise] ?? opts.weights?.["*"];
+      if (kg === undefined) throw new Error(`No weight planned for ${exercise} and the journey doesn't say what the lifter would type`);
+      await tap(weight);
+      await weight.fill(String(kg));
+    }
+    await tap(tick);
+    const effort = page.getByRole("group", { name: /how many more could you have done/ }).last();
+    const answer = opts.effort ?? "2";
+    if (await effort.isVisible().catch(() => false)) await tap(effort.getByRole("button").filter({ hasText: new RegExp(`^${answer.replace("+", "\\+")}$`) }));
+  }
+  await tap(page.getByRole("button", { name: "Finish workout" }));
+}
