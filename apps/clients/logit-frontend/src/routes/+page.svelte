@@ -78,8 +78,9 @@
     if (authStore.isAuthenticated) connectionStatus.startPolling();
 
     // Small delay so widgets render before the tour tries to find them
+    const openedAt = performance.now();
     setTimeout(() => {
-      if ($onboarding.completed) autoTour("app.home");
+      if ($onboarding.completed) autoTour("app.home", openedAt);
     }, 400);
   });
 

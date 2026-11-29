@@ -73,10 +73,21 @@ export function requestReplay(id: string) {
   if (browser) sessionStorage.setItem(REPLAY_KEY, id);
 }
 
-/** Called by a screen when it opens. */
-export function autoTour(id: string) {
+// A tour that starts by itself waits its turn: not once the lifter has started using the screen
+// (it opened over the effort question and pointed at rows that had moved), and not over a sheet,
+// menu or dialog. It isn't marked seen, so it shows the next time the screen opens.
+let lastTapAt = -Infinity;
+if (browser) document.addEventListener("pointerdown", () => (lastTapAt = performance.now()), true);
+
+/** Called by a screen when it opens. `openedAt` (performance.now() when the screen opened): skip if
+ * the lifter has tapped since. */
+export function autoTour(id: string, openedAt?: number) {
   if (!browser) return;
   const replay = sessionStorage.getItem(REPLAY_KEY) === id;
+  if (!replay) {
+    if (openedAt !== undefined && lastTapAt > openedAt) return;
+    if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+  }
   if (replay) sessionStorage.removeItem(REPLAY_KEY);
   startChapter(id, replay);
 }

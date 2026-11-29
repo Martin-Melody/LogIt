@@ -72,8 +72,9 @@
     // The tour waits for the first set row: on a slower phone it isn't drawn at 600 ms, and the
     // "Tick a set" step was left out. An empty workout starts it without that step.
     const opened = Date.now();
+    const openedAt = performance.now();
     const startTour = () => {
-      if (document.querySelector("[data-guide='session-set-complete']") || Date.now() - opened > 4000) autoTour("app.session");
+      if (document.querySelector("[data-guide='session-set-complete']") || Date.now() - opened > 4000) autoTour("app.session", openedAt);
       else setTimeout(startTour, 200);
     };
     setTimeout(startTour, 600);
