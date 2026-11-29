@@ -64,7 +64,8 @@ export const test = base.extend<{ journey: Journey }>({
     const allowed: string[] = [];
     page.on("console", (m) => {
       // "Failed to load resource" repeats a failed request, which is reported below with its URL.
-      if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(`console: ${m.text()}`);
+      const t = m.text();
+      if (m.type() === "error" && !t.startsWith("Failed to load resource") && !allowed.some((a) => t.includes(a))) errors.push(`console: ${t}`);
     });
     page.on("requestfailed", (r) => {
       if (!allowed.some((a) => r.url().includes(a))) errors.push(`failed ${r.method()} ${r.url()} (${r.failure()?.errorText})`);

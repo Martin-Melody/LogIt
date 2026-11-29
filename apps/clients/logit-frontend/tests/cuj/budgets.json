@@ -34,5 +34,14 @@
     "sheets": 3,
     "scrolls": 3,
     "maxWords": 273
+  },
+  "J6": {
+    "taps": 46,
+    "fields": 13,
+    "chars": 43,
+    "screens": 6,
+    "sheets": 5,
+    "scrolls": 4,
+    "maxWords": 182
   }
 }
