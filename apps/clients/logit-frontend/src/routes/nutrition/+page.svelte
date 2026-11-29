@@ -602,7 +602,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
                       {it.name}
                       {#if it.sourceKind === "recipe"}<span class="ml-1 rounded-md border border-border px-1.5 text-[11px] text-muted-foreground">Recipe</span>{/if}
                     </span>
-                    <span class="block truncate text-xs text-muted-foreground">{it.servingLabel ?? (it.grams > 0 ? `${Math.round(it.grams)} g` : "Quick add")}{it.loggedAtMs !== undefined ? ` · ${timeOfDay(it.loggedAtMs)}` : ""}</span>
+                    <span class="block truncate text-xs text-muted-foreground">{[it.servingLabel ?? (it.grams > 0 ? `${Math.round(it.grams)} g` : it.name === "Quick add" ? "" : "Quick add"), it.loggedAtMs !== undefined ? timeOfDay(it.loggedAtMs) : ""].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span class="font-medium tabular-nums">{fmtNum(it.computed.kcal)}</span>
                 </button>
