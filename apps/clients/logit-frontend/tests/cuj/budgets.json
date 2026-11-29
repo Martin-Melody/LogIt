@@ -25,5 +25,14 @@
     "sheets": 1,
     "scrolls": 3,
     "maxWords": 272
+  },
+  "J4": {
+    "taps": 56,
+    "fields": 11,
+    "chars": 23,
+    "screens": 5,
+    "sheets": 3,
+    "scrolls": 3,
+    "maxWords": 273
   }
 }
