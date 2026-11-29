@@ -24,7 +24,7 @@
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
   import { canRemind, getWorkoutReminders, mondayFirst, reminderSentence, setWorkoutReminders } from "$lib/features/onboarding/workoutReminders";
-  import { markSaveAsked } from "$lib/features/onboarding/afterWorkout";
+  import { markSaveAsked, workoutSaved } from "$lib/features/onboarding/afterWorkout";
   import { planWeek } from "@logit/core/domain/weekPlan";
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { planStartIso } from "$lib/features/onboarding/firstWeek";
@@ -60,15 +60,12 @@
   const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
   onMount(async () => {
+    await workoutSaved();
     if (saveOnly) {
       workoutsSoFar = (await getWorkoutRepo().listAllSessions()).length || 3;
       return;
     }
-    // The workout is still being saved when this opens: wait for it briefly.
-    for (let i = 0; i < 30 && !session; i++) {
-      session = await getWorkoutRepo().getSession(sessionId).catch(() => null);
-      if (!session) await new Promise((r) => setTimeout(r, 100));
-    }
+    session = await getWorkoutRepo().getSession(sessionId).catch(() => null);
     split = get(activeSplit);
     weekdays = split?.schedule === "weekdays" ? workoutDaysOf(split) : [];
     const started = session?.startedAtMs ?? Date.now();

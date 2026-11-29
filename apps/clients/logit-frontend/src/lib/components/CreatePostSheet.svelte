@@ -9,6 +9,7 @@
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
   import { socialApi, type ApiPost, type PostType } from "@logit/core/api/socialApi";
   import { ApiError } from "@logit/core/api/client";
+  import { authStore } from "$lib/api/authStore.svelte";
   import { recentSessions } from "$lib/stores/recentSessions.store";
   import { splits } from "$lib/stores/splits.store";
   import { exercisesStore } from "$lib/stores/exercises.store";
@@ -331,7 +332,8 @@
   const WEB_NOTE = "logit:public-post-notes";
   let publicNote = $state(false);
   $effect(() => {
-    if (Number(localStorage.getItem(WEB_NOTE) ?? 0) >= 3) return;
+    // Only when it's opened by someone signed in: the sheet is mounted inside every workout.
+    if (!open || !authStore.isAuthenticated || Number(localStorage.getItem(WEB_NOTE) ?? 0) >= 3) return;
     socialApi.getSettings().then((s) => (publicNote = !s.isPrivate)).catch(() => {});
   });
 

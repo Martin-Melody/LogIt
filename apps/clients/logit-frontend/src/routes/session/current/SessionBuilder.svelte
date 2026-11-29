@@ -46,7 +46,7 @@
   import type { SessionPR } from "@logit/core/usecases/progression/getSessionPRs";
   import { localInbox, prNotifications, progressionNotification } from "$lib/features/inbox/localInbox";
   import { notifyGoalsReached } from "$lib/features/goals/goalProgress";
-  import { afterWorkoutRoute, completesFirstWeek } from "$lib/features/onboarding/afterWorkout";
+  import { afterWorkoutRoute, completesFirstWeek, startSavingWorkout } from "$lib/features/onboarding/afterWorkout";
   import CreatePostSheet from "$lib/components/CreatePostSheet.svelte";
   import BodyweightPromptDialog from "$lib/features/bodyweight/BodyweightPromptDialog.svelte";
   import { shouldAskForBodyweight, dismissBodyweightPrompt } from "$lib/features/bodyweight/bodyweight";
@@ -448,8 +448,13 @@
       const workoutsBefore = sessionSnapshot ? (await getWorkoutRepo().listAllSessions()).length : 0;
       const weekDone = sessionSnapshot ? await completesFirstWeek(sessionSnapshot).catch(() => false) : false;
       const next = sessionSnapshot ? afterWorkoutRoute(sessionSnapshot.id, workoutsBefore, weekDone) : "/";
-      await goto(next);
-      await currentSession.finish();
+      const saved = startSavingWorkout();
+      try {
+        await goto(next);
+        await currentSession.finish();
+      } finally {
+        saved();
+      }
       onWorkoutFinished();
       void sendBoardWeek();
       // After a record: "Add to your story?" (design canvas S3). Otherwise "Invite a friend"

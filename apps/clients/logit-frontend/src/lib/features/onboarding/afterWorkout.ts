@@ -9,6 +9,22 @@ import { markWeekDoneShown, weekDoneShown } from "./firstWeek";
 const FIRST_WORKOUT_KEY = "logit:onboarding:firstWorkoutPending";
 const SAVE_ASKED_KEY = "logit:onboarding:saveAsked";
 
+// The screens after a workout open before the workout is saved (finishing clears the workout
+// screen, so it navigates first). They wait on this instead of each polling the database.
+let saving: Promise<unknown> = Promise.resolve();
+
+/** Called by the workout screen just before it leaves: resolves once the workout is saved. */
+export function startSavingWorkout(): () => void {
+  let done!: () => void;
+  saving = new Promise<void>((r) => (done = r));
+  return done;
+}
+
+/** Resolves once the workout just finished is saved (straight away when none is being saved). */
+export function workoutSaved(): Promise<void> {
+  return saving.then(() => {}, () => {});
+}
+
 /** Set when onboarding saves a plan: the next finished workout is the first. */
 export function markFirstWorkoutPending(): void {
   setAccountItem(FIRST_WORKOUT_KEY, "1");
