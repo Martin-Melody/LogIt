@@ -13,6 +13,7 @@
   import HowToCard from "./HowToCard.svelte";
   import WorkingWeight from "./WorkingWeight.svelte";
   import { WORKING_WEIGHT, firstWeekExercises, markHowToRead, readHowTos } from "./howtos";
+  import { recentSessions } from "$lib/stores/recentSessions.store";
 
   const { program, coachName }: { program: CoachProgram; coachName: string } = $props();
 
@@ -27,6 +28,9 @@
     ...firstWeekExercises(program).map((x) => ({ key: x.name.toLowerCase(), title: x.name, detail: `${x.day} · 30 s`, exerciseId: x.exerciseId })),
   ]);
   const done = $derived(items.filter((i) => read.includes(i.key)).length);
+  // The card stays for the first week; once a session of it is done it isn't "before" any more.
+  const trained = $derived($recentSessions.some((s) => s.source?.kind === "program" && s.source.parentId === program.id));
+  const title = $derived(trained ? "How-tos for your first week" : "Before your first session");
   const left = $derived(items.length - done);
 
   let at = $state<number | null>(null);
@@ -44,9 +48,9 @@
 </script>
 
 {#if left > 0}
-  <section transition:slide={{ duration: 200 }} class="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4" aria-label="Before your first session">
+  <section transition:slide={{ duration: 200 }} class="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4" aria-label={title}>
     <div class="flex flex-col gap-0.5">
-      <h2 class="text-lg font-bold tracking-tight">Before your first session</h2>
+      <h2 class="text-lg font-bold tracking-tight">{title}</h2>
       <p class="text-[13px] text-muted-foreground">{items.length} quick how-tos for your first week, about {Math.max(1, Math.round((items.length - 1) * 0.5 + 2))} minutes.{done ? ` ${done} done.` : ""}</p>
     </div>
     <ul class="flex flex-col">

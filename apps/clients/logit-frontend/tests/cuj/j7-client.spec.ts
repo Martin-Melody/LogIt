@@ -84,5 +84,7 @@ test("J7 client: coach's code to week 1", async ({ journey }) => {
   await page.waitForURL((u) => !u.pathname.startsWith("/session"));
   await page.goto("/");
   await closeTour(journey);
+  // The how-tos stay for the first week, but not as "before your first session" any more.
+  await expect(page.getByRole("heading", { name: "How-tos for your first week" })).toBeVisible();
   await step("week 1 done");
 });

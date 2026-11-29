@@ -452,7 +452,7 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.27 | J6 | "Lose fat" in onboarding; Nutrition still says "Set a goal"; the goal screen defaults to maintain and male, shows Mifflin–St Jeor / trend window / max adjustment, needs a weight it has no field for | — decision (quality plan #4) | open |
 | 21.28 | J6 | Food search for an account-less lifter goes to the LogIt server and Open Food Facts | Decide; say so in the privacy policy | open |
 | 21.29 | J7 | Coach set every weight; the workout still says "First time? Find your working weight", Home offers that how-to | — decision (quality plan #3) | open |
-| 21.30 | J7 | "Before your first session" still on Home after both sessions | Hide after the first session | open |
+| 21.30 | J7 | "Before your first session" still on Home after both sessions (by design the how-tos stay all of week 1) | Titled "How-tos for your first week" once a session is done | fixed |
 | 21.31 | J7 | End of a one-week program: "Upper done · week 1 of 1" and "Empty workout", nothing about what's next | — decision (quality plan #8) | open |
 | 21.32 | J8 web | A Studio coach signs in to "Me" (their own empty training) with "Coaching · 2" in a tab; "Coach › My coach" in the sidebar of a coach with no coach | Studio opens on Coaching; hide My coach without one | open |
 | 21.33 | J8 web | Reloading /coaching: one 401 from `/coach/roster` (same as 20.18); in-app navigation doesn't | — | open |
