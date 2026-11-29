@@ -75,8 +75,8 @@ test("J2 progress you can trust", async ({ journey }) => {
   await tap(page.getByRole("button", { name: "Save workout" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/session"));
 
-  // After: the record everywhere, and the short set doesn't drag the estimate down.
-  await page.goto("/");
+  // After: the record everywhere, and the short set doesn't drag the estimate down. (In-app, not a reload: the
+  // workout is still being saved for a moment after the next screen opens; 21.1.)
   await closeTour(journey);
   await openBench(page, tap);
   await expect(facts).toContainText("75 kg × 5");

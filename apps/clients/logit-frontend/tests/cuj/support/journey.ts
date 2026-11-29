@@ -40,7 +40,8 @@ function countInPage() {
   const w = window as unknown as { __cuj: { taps: number; fields: Set<unknown> | number; chars: number; sheets: number } };
   const c = { taps: 0, fields: new Set<EventTarget>(), chars: 0, sheets: 0 };
   w.__cuj = c as never;
-  document.addEventListener("click", () => c.taps++, true);
+  // Taps on a guided tour don't count: whether one shows depends on timing (it waits until you're not busy).
+  document.addEventListener("click", (e) => { if (!(e.target as Element | null)?.closest?.(".driver-popover")) c.taps++; }, true);
   document.addEventListener(
     "input",
     (e) => {
@@ -54,6 +55,8 @@ function countInPage() {
   const seen = new WeakSet<Element>();
   new MutationObserver(() => {
     for (const d of document.querySelectorAll('[role="dialog"], [role="alertdialog"]')) {
+      // Guided tours aren't sheets the user opened, and when they show depends on timing.
+      if (d.closest(".driver-popover")) continue;
       if (!seen.has(d)) {
         seen.add(d);
         c.sheets++;

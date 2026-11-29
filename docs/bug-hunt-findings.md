@@ -414,3 +414,47 @@ Ava starts it and logs week 1 day 1, Sam sends a check-in and a habit, Ava answe
 | 20.24 | Coach's drill "for 5 min" | The app's own mobility hints ("Backing off after two misses", Keep it the same) show beside the coach's plan | — | open |
 | 20.25 | Week after Find your weights | No estimate from the Weight finder's jumps until the coach checks them: the next week started at 0 kg | `estimatesFrom` reads plugin-block sets (`loggedExercises`) | fixed |
 | 20.26 | Home's next day for a coached client | Showed what the coach typed in week 1, not the week's planned numbers | `weekTargets` (same plan as the workout) | fixed |
+
+## Round 21 — the critical journeys (2026-11-29, quality/journeys)
+
+`docs/quality-plan.md`: J1–J4, J6–J8 written as tests that go through the real screens from a clean phone, each
+read step by step from its screenshots (cognitive walkthrough: would a newcomer want this step, see the control,
+know what it does, see that it worked?). Ideas built in more than one place are in `docs/concept-audit.md`.
+
+| # | Found | What it did to the user | Fix | Status |
+|---|---|---|---|---|
+| 21.1 | J1 last workout of the week, J1 workout 3 | Week done said "You're someone who trains 0 days a week", the save sheet "2 workouts on this phone only" after three: the screens opened before the workout was saved | One saved-workout signal the after-workout screens wait on (`afterWorkout.ts`), instead of each page polling | fixed (556047f4) |
+| 21.2 | J1 every workout, no account | Asked the server for social settings (share sheet mounted in every workout) | Only when the sheet is open and signed in | fixed (556047f4) |
+| 21.3 | J3 Strong import | Imported workouts showed "0m"; "Bent Over Row (Barbell)" not recognised | Read Strong's "Duration" ("1h 7m"); "bent over row" = row | fixed (4a03d7bf) |
+| 21.4 | J2 exercise page | "Last PR 84.6 kg" next to "Estimated max 84.5 kg"; Progress list "145.8kg" | One formatter, the lifter's unit | fixed (61f4e401) |
+| 21.5 | J4 in lb | Bench planned at 171 / 165.5 lb, dumbbells 22 / 16.5 lb; reasons "+2.27 kg", "estimate of 93 kg"; Home "3×4 @ 79.37866474995592kg" | 5 lb steps for lb lifters; Adaptive, Linear and the Progression card in the lifter's unit | fixed (90072355) |
+| 21.6 | J1, J7 workout; J2, J6 Home | Tours open ~1 s after the screen: over the effort question (spotlight on a row that moved), over the More menu, over sheets | A tour that starts by itself skips if the lifter tapped since the screen opened or a sheet/menu/dialog is open | fixed (1b3fee3f) |
+| 21.7 | J6 log screen, day list | "400 kcal · P 30· 1,282 kcal left"; a quick add read "Quick add Quick add · 13:00" | Text fixes | fixed |
+| 21.8 | CI on feat/coaching-notifications | Guide consistency test failed: phone `/my-coach` in no feature | Listed under Having a coach | fixed (960ce8b6) |
+| 21.9 | J1 first workout | Card says "if easy, put 2.5 kg on each side"; "3+ left" answered; set 2 stays 20 kg and the card folds away | — decision (quality plan #2) | open |
+| 21.10 | J1 day B | Deadlift (first time) gets a different first-time card from Squat on day A, and no weight | — decision (quality plan #2, concept audit #3) | open |
+| 21.11 | J1 dumbbells | Ticking a set with an empty weight box logs 0 kg without asking | — decision (quality plan #2) | open |
+| 21.12 | J1, J3, J4 | A workout before the first week doesn't move the plan on: Monday repeats it; "Week one · 1 of 1" Sunday, "0 of 3" Monday; "This week · 4 of 3" | — decision (quality plan #1) | open |
+| 21.13 | J1 | Home "Squat 20 kg × 10", Today's plan "20 kg × 10 / 9 / 8", Up next "20 × 8, 8, 8", card "3×10 @ 20kg" | One formatter (concept audit #5) | open |
+| 21.14 | J1 | Today's plan screen appears from the second workout on (not the first): the list Home just showed, one more tap | — | open |
+| 21.15 | J1 | "From your strength estimate of 27 kg" to someone on their second workout | Wording | open |
+| 21.16 | J1 plan screen | Chip "About 45 min", card "about 40 min"; "Other plans" is a text link; day grid reads "M A T W B T F C S S" to a screen reader | — | open |
+| 21.17 | J1 workout | Reps placeholder "8–12" clipped at Pixel 5 width | — | open |
+| 21.18 | J1 finish | "Next time 20 kg × 10 same" while reps go 8 → 10 | Wording | open |
+| 21.19 | J1 | Effort question after every set = 13 of ~35 taps for a workout | — decision (quality plan #7) | open |
+| 21.20 | J1 next Monday | 8 notifications on the bell for an account-less lifter | not looked at yet | open |
+| 21.21 | J2 import summary | "Bench 73 to 85 kg, +12": best of October to best of November; the first session was 70 kg | Say "best each month", or use the first session | open |
+| 21.22 | J2 Progress | Tricep Pushdown "Last PR 35 kg": an estimate labelled as a lift that never happened | Name the kind of record (concept audit #6) | open |
+| 21.23 | J2 finish | Rest timer still counting on the summary; "≈34.75 kg 1RM" | — | open |
+| 21.24 | J4 plan screen | Best lifts typed, but the plan shows only sets × reps | Show the first weights | open |
+| 21.25 | J4 | "lb" in onboarding, "(lbs)" on every weight box | — decision (quality plan #6) | open |
+| 21.26 | Hand-built "kg" text | 95 lines print weights without `units.ts`; each wrong for lb (goals, coach cards, insights, profile PRs, coach targets on Home…) | Only `units.ts` prints weights + a CI grep (concept audit #1) | open |
+| 21.27 | J6 | "Lose fat" in onboarding; Nutrition still says "Set a goal"; the goal screen defaults to maintain and male, shows Mifflin–St Jeor / trend window / max adjustment, needs a weight it has no field for | — decision (quality plan #4) | open |
+| 21.28 | J6 | Food search for an account-less lifter goes to the LogIt server and Open Food Facts | Decide; say so in the privacy policy | open |
+| 21.29 | J7 | Coach set every weight; the workout still says "First time? Find your working weight", Home offers that how-to | — decision (quality plan #3) | open |
+| 21.30 | J7 | "Before your first session" still on Home after both sessions | Hide after the first session | open |
+| 21.31 | J7 | End of a one-week program: "Upper done · week 1 of 1" and "Empty workout", nothing about what's next | — decision (quality plan #8) | open |
+| 21.32 | J8 web | A Studio coach signs in to "Me" (their own empty training) with "Coaching · 2" in a tab; "Coach › My coach" in the sidebar of a coach with no coach | Studio opens on Coaching; hide My coach without one | open |
+| 21.33 | J8 web | Reloading /coaching: one 401 from `/coach/roster` (same as 20.18); in-app navigation doesn't | — | open |
+| 21.35 | J2 | The workout is saved after the next screen opens (finishing clears the workout screen, so it navigates first). Closing the app in that moment could leave it unsaved; 21.1 made the next screens wait, the order itself is unchanged | Save first, then navigate, with the workout screen not redirecting on a cleared session | open |
+| 21.34 | J5 | Switching machines mid-workout isn't built (`TODO.md`, agreed 2026-11-12), so J5 can't be written | — | open |

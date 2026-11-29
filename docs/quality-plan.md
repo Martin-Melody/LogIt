@@ -75,13 +75,33 @@ on any console error or any 4xx/5xx the app didn't ask for.
 
 ## Status
 
-| ID | Test written | Passing | Taps · typed · screens | Walkthrough | Polish pass | Last run |
+| ID | Test written | Passing | Taps · fields · screens | Walkthrough | Polish pass | Last run |
 |---|---|---|---|---|---|---|
-| J1 | – | – | | – | – | |
-| J2 | – | – | | – | – | |
-| J3 | – | – | | – | – | |
-| J4 | – | – | | – | – | |
-| J5 | – | – | | – | – | |
-| J6 | – | – | | – | – | |
-| J7 | – | – | | – | – | |
-| J8 | – | – | | – | – | |
+| J1 | ✅ | ✅ | 160 · 9 · 6 | notes in report | – | 2026-11-29 |
+| J2 | ✅ | ✅ | 48 · 3 · 6 | notes in report | – | 2026-11-29 |
+| J3 | ✅ | ✅ | 79 · 0 · 4 | notes in report | – | 2026-11-29 |
+| J4 | ✅ (lb) | ✅ | 56 · 11 · 5 | notes in report | – | 2026-11-29 |
+| J5 | ❌ waits for switching machines mid-workout (`TODO.md`) | – | | – | – | |
+| J6 | ✅ (no food search: phone-only DB) | ✅ | 46 · 13 · 6 | notes in report | – | 2026-11-29 |
+| J7 | ✅ | ✅ | 50 · 6 · 6 | notes in report | – | 2026-11-29 |
+| J8 | ✅ (web) | ✅ | 13 · 4 · 7 | notes in report | – | 2026-11-29 |
+
+How to run them, and what makes one fail: `apps/clients/logit-frontend/tests/cuj/README.md`.
+
+## Decisions waiting for Martin
+
+1. **A workout before the first week** (onboarding's "Start now" on a Sunday): does it count, and does it move the
+   plan on? Today Monday repeats it (Push / Upper A two days running) and Home counts it in one place and not
+   another (concept audit #4).
+2. **One first-time flow** for a lift never done: empty-bar card, "find your working weight" card or the Weight
+   finder (concept audit #3). Includes: should "3+ left" move the next set up on a first workout, and what happens
+   when a set is ticked with an empty weight box (today: 0 kg logged).
+3. **Coach's numbers vs first-time help**: a client whose coach set every weight is still told "First time? Find
+   your working weight" and offered that how-to.
+4. **The training goal and the nutrition goal**: should "Lose fat" in onboarding fill in the nutrition goal, and
+   how much of the goal screen should a first-timer see (concept audit #8)?
+5. **How precise an estimate reads**: "≈34.75 kg", "84.5 kg for one rep" (concept audit #1).
+6. **"lb" or "lbs"** everywhere.
+7. **The effort question after every set** is half the taps of logging a workout (13 of ~35). Keep, fold, or
+   ask once per exercise?
+8. **The end of a coach's program** on the client's Home: what it should say.

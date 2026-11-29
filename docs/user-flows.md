@@ -301,3 +301,4 @@ row here and, if it touches the workout, a test there.
 | Date | Commit | What was checked | Findings |
 |---|---|---|---|
 | 2026-11-28 | d887590e | F4.3–F4.6, F5.1, F5.4, F5.5 with a six-week program using every builder feature; notifications N2, N3, N11, N13 end to end | round 20 in docs/bug-hunt-findings.md |
+| 2026-11-29 | quality/journeys | Critical journeys J1–J4, J6–J8 as tests (F0.1–F0.3, F0.5, F1.1, F1.4, F2.1, F2.3, F4.3, F5.4, F5.5); J5 waits for machine switching | `docs/quality-plan.md`, `docs/concept-audit.md` |

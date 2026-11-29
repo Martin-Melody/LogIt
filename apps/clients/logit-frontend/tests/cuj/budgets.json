@@ -1,56 +1,56 @@
 {
   "J1": {
-    "taps": 160,
+    "taps": 158,
     "fields": 9,
     "chars": 17,
     "screens": 6,
-    "sheets": 4,
+    "sheets": 2,
     "scrolls": 9,
-    "maxWords": 240
+    "maxWords": 242
   },
   "J2": {
-    "taps": 48,
+    "taps": 47,
     "fields": 3,
     "chars": 4,
     "screens": 6,
-    "sheets": 2,
+    "sheets": 0,
     "scrolls": 5,
     "maxWords": 286
   },
   "J3": {
-    "taps": 79,
+    "taps": 78,
     "fields": 0,
     "chars": 0,
     "screens": 4,
-    "sheets": 1,
+    "sheets": 0,
     "scrolls": 3,
     "maxWords": 272
   },
   "J4": {
-    "taps": 56,
+    "taps": 54,
     "fields": 11,
     "chars": 23,
     "screens": 5,
-    "sheets": 3,
+    "sheets": 1,
     "scrolls": 3,
     "maxWords": 273
   },
   "J6": {
-    "taps": 46,
+    "taps": 45,
     "fields": 13,
     "chars": 43,
     "screens": 6,
-    "sheets": 5,
-    "scrolls": 4,
+    "sheets": 4,
+    "scrolls": 2,
     "maxWords": 215
   },
   "J7": {
-    "taps": 50,
+    "taps": 48,
     "fields": 6,
     "chars": 110,
     "screens": 6,
-    "sheets": 3,
-    "scrolls": 1,
+    "sheets": 1,
+    "scrolls": 2,
     "maxWords": 208
   }
 }
