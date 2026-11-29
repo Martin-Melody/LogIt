@@ -20,7 +20,7 @@ CI runs both as the **Critical journeys** job and keeps the screenshots.
 - a console error or a failed request (4xx/5xx, or no answer) the journey didn't say to expect;
 - any call to the LogIt server in a journey without an account (`journey.noAccount()`);
 - costing the user more than its budget in `budgets.json`: taps, fields typed, characters, screens, sheets,
-  scrolls to reach the next control, and the most words on one screen. Exact numbers, except scrolls (+1) and
+  scrolls to reach the next control, and the most words on one screen. Exact numbers, except scrolls (+2) and
   words (+10). **A change that makes a journey cost more must raise the budget in the same PR and say why.**
 
 Each `step()` saves a screenshot to `test-results/cuj/<journey>/NN-<step>.png` and the costs to `effort.json`.

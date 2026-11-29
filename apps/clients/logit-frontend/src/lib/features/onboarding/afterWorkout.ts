@@ -9,8 +9,8 @@ import { markWeekDoneShown, weekDoneShown } from "./firstWeek";
 const FIRST_WORKOUT_KEY = "logit:onboarding:firstWorkoutPending";
 const SAVE_ASKED_KEY = "logit:onboarding:saveAsked";
 
-// The screens after a workout open before the workout is saved (finishing clears the workout
-// screen, so it navigates first). They wait on this instead of each polling the database.
+// The screens after a workout read it from the database. The workout screen saves before it
+// navigates; this signal is the guarantee, so none of them polls the database for it.
 let saving: Promise<unknown> = Promise.resolve();
 
 /** Called by the workout screen just before it leaves: resolves once the workout is saved. */

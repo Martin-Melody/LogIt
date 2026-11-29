@@ -8,6 +8,8 @@ const API = process.env.E2E_API_URL ?? "http://127.0.0.1:5118";
 export default defineConfig({
   testDir: "./tests",
   testMatch: "**/*.spec.ts",
+  // The critical journey (J8) runs with playwright.cuj.config.ts in its own CI job.
+  testIgnore: "cuj/**",
   timeout: 240_000,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,

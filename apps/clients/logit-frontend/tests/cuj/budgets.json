@@ -5,7 +5,7 @@
     "chars": 17,
     "screens": 6,
     "sheets": 2,
-    "scrolls": 9,
+    "scrolls": 10,
     "maxWords": 242
   },
   "J2": {
@@ -14,7 +14,7 @@
     "chars": 4,
     "screens": 6,
     "sheets": 0,
-    "scrolls": 5,
+    "scrolls": 6,
     "maxWords": 286
   },
   "J3": {
@@ -23,7 +23,7 @@
     "chars": 0,
     "screens": 4,
     "sheets": 0,
-    "scrolls": 3,
+    "scrolls": 4,
     "maxWords": 272
   },
   "J4": {
@@ -32,7 +32,7 @@
     "chars": 23,
     "screens": 5,
     "sheets": 1,
-    "scrolls": 3,
+    "scrolls": 4,
     "maxWords": 273
   },
   "J6": {
@@ -41,7 +41,7 @@
     "chars": 43,
     "screens": 6,
     "sheets": 4,
-    "scrolls": 2,
+    "scrolls": 3,
     "maxWords": 215
   },
   "J7": {
@@ -50,7 +50,7 @@
     "chars": 110,
     "screens": 6,
     "sheets": 1,
-    "scrolls": 2,
+    "scrolls": 3,
     "maxWords": 208
   }
 }

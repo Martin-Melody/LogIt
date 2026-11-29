@@ -441,7 +441,6 @@
     ui.error = null;
 
     const sessionSnapshot = recapSession ?? getSessionOrNull();
-    recapSession = null;
     currentSession.beginTransition();
 
     try {
@@ -449,13 +448,18 @@
       const workoutsBefore = sessionSnapshot ? (await getWorkoutRepo().listAllSessions()).length : 0;
       const weekDone = sessionSnapshot ? await completesFirstWeek(sessionSnapshot).catch(() => false) : false;
       const next = sessionSnapshot ? afterWorkoutRoute(sessionSnapshot.id, workoutsBefore, weekDone) : "/";
+      // Save, then leave. Leaving first lost the workout when the app was closed (or the page
+      // reloaded) in between: it came back as "Workout in progress" (round 21.35). finish() keeps
+      // this screen in its transition state, so it doesn't redirect while saving.
       const saved = startSavingWorkout();
       try {
-        await goto(next);
         await currentSession.finish();
       } finally {
         saved();
       }
+      await goto(next);
+      // The summary stays up while saving (no flash of an empty workout), then goes.
+      recapSession = null;
       onWorkoutFinished();
       void sendBoardWeek();
       // After a record: "Add to your story?" (design canvas S3). Otherwise "Invite a friend"

@@ -6,6 +6,8 @@ export default defineConfig({
   testDir: "./tests",
   // tests/unit/**/*.test.ts belongs to vitest — Playwright only runs the .spec.ts E2E files.
   testMatch: "**/*.spec.ts",
+  // The critical journeys run with playwright.cuj.config.ts (their own server and CI job).
+  testIgnore: "cuj/**",
   timeout: 30_000,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,

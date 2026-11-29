@@ -55,69 +55,16 @@ async function seedClientData(page: Page, opts: SeedOpts = {}) {
 }
 
 // ── Client overview ───────────────────────────────────────────────────────────
+// The coach's client page on the phone reads the client from the server (5e19832c); editing a program
+// moved to the web. Signed-out, it says so instead of showing an empty page.
 
 test.describe("client overview", () => {
-  test("shows empty states with no programs or check-ins yet", async ({ page }) => {
+  test("asks a signed-out coach to sign in", async ({ page }) => {
     await seedClientData(page);
     await page.goto("/clients/client-1?u=jane");
     await page.waitForLoadState("networkidle");
 
-    await expect(page.getByText("@jane")).toBeVisible();
-    await expect(page.getByText("No programs yet.")).toBeVisible();
-    await expect(page.getByText("No check-ins yet.")).toBeVisible();
-  });
-
-  test("lists programs and check-ins authored for this client", async ({ page }) => {
-    const program = makeProgram("prog-1", { name: "Hypertrophy block", weeks: [{ id: "w1", weekNumber: 1, days: [] }, { id: "w2", weekNumber: 2, days: [] }] });
-    const schedule = makeSchedule("sched-1", { name: "Monthly check-in", cadence: "monthly", questions: [] });
-
-    await seedClientData(page, {
-      programs: { "prog-1": { program, recipientUsername: "jane", deletedAtMs: null } },
-      schedules: { "sched-1": { schedule, recipientUsername: "jane", deletedAtMs: null } },
-    });
-    await page.goto("/clients/client-1?u=jane");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Hypertrophy block")).toBeVisible();
-    await expect(page.getByText("2 weeks")).toBeVisible();
-    await expect(page.getByText("Monthly check-in")).toBeVisible();
-  });
-
-  test("only shows items authored for this client, not other clients", async ({ page }) => {
-    const mine = makeProgram("prog-mine", { name: "Jane's program" });
-    const theirs = makeProgram("prog-theirs", { name: "Bob's program" });
-
-    await seedClientData(page, {
-      programs: {
-        "prog-mine": { program: mine, recipientUsername: "jane", deletedAtMs: null },
-        "prog-theirs": { program: theirs, recipientUsername: "bob", deletedAtMs: null },
-      },
-    });
-    await page.goto("/clients/client-1?u=jane");
-    await page.waitForLoadState("networkidle");
-
-    await expect(page.getByText("Jane's program")).toBeVisible();
-    await expect(page.getByText("Bob's program")).not.toBeVisible();
-  });
-
-  test("'New' under Programs creates a program and navigates to its editor", async ({ page }) => {
-    await seedClientData(page);
-    await page.goto("/clients/client-1?u=jane");
-    await page.waitForLoadState("networkidle");
-
-    await page.getByRole("button", { name: "New" }).first().click();
-
-    await page.waitForURL(/\/clients\/client-1\/programs\/.+\?u=jane/);
-  });
-
-  test("'New' under Check-ins creates a schedule and navigates to its editor", async ({ page }) => {
-    await seedClientData(page);
-    await page.goto("/clients/client-1?u=jane");
-    await page.waitForLoadState("networkidle");
-
-    await page.getByRole("button", { name: "New" }).last().click();
-
-    await page.waitForURL(/\/clients\/client-1\/checkins\/.+\?u=jane/);
+    await expect(page.getByText("You're not signed in, or your session has ended. Sign in again.")).toBeVisible();
   });
 });
 
