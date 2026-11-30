@@ -44,25 +44,6 @@ export async function createStudioAccount(displayName = "Pat Coach") {
   return { username, token: reg.accessToken };
 }
 
-const SHARE_ALL = { workouts: true, checkins: true, nutrition: true, bodyweight: true, photos: true, habits: true };
-
-/** The client takes the spot the coach offered (no payment through LogIt). */
-export async function clientTakesOffer(client: { token: string; relationshipId: string }) {
-  const { requests } = await call<{ requests: { relationshipId: string; offer?: { card: { offerId: string } } | null }[] }>("/coach/requests/mine", { token: client.token });
-  const offer = requests.find((r) => r.relationshipId === client.relationshipId)?.offer;
-  if (!offer) throw new Error(`No offer for ${client.relationshipId}: ${JSON.stringify(requests)}`);
-  await call(`/coach/offers/${offer.card.offerId}/take`, { method: "POST", token: client.token, body: JSON.stringify({ sharing: SHARE_ALL, agreed: true }) });
-}
-
-/** A client who asked on their phone takes the coach's offer, as the website's /take page does (signs in first). */
-export async function clientTakesOfferAs(username: string) {
-  const login = await call<{ accessToken: string }>("/auth/login", { method: "POST", body: JSON.stringify({ usernameOrEmail: username, password: "journey-pass-123" }) });
-  const { requests } = await call<{ requests: { relationshipId: string; offer?: { card: { offerId: string } } | null }[] }>("/coach/requests/mine", { token: login.accessToken });
-  const withOffer = requests.find((r) => r.offer);
-  if (!withOffer) throw new Error(`No offer for ${username}: ${JSON.stringify(requests)}`);
-  await clientTakesOffer({ token: login.accessToken, relationshipId: withOffer.relationshipId });
-}
-
 /** The coach says yes to the request waiting from `clientUsername`. */
 export async function acceptRequest(coach: { token: string }, clientUsername: string) {
   const { requests } = await call<{ requests: { relationshipId: string; client: { username: string } }[] }>("/coach/requests", { token: coach.token });

@@ -1,9 +1,9 @@
 // J9: a coach's first client, on the web (docs/quality-plan.md; flows F5.1–F5.3). A new Studio coach sets up from
 // the "Set up coaching" checklist (profile, invite link, a program, a check-in form), answers the first request
-// with an offer, and sends the program. Ava does her side on her own phone: the code, Pat's questions, taking the
-// spot, and the program on her Home.
+// with an offer, and sends the program. Ava does her side on her own phone: the code, Pat's questions, the offer on
+// her Home, taking the spot in the app, and the program on her Home.
 import { test, expect } from "../../../logit-frontend/tests/cuj/support/journey";
-import { askCoachOnPhone, clientTakesOfferAs, createStudioAccount, newName } from "../../../logit-frontend/tests/cuj/support/coach";
+import { askCoachOnPhone, createStudioAccount, newName } from "../../../logit-frontend/tests/cuj/support/coach";
 import { closeTour } from "../../../logit-frontend/tests/cuj/support/lifter";
 
 test("J9 a coach's first client", async ({ journey }) => {
@@ -81,18 +81,27 @@ test("J9 a coach's first client", async ({ journey }) => {
   await expect(offer).toBeHidden();
   await step("offer sent");
 
-  // Ava's phone: the offer is under Messages › Requests (21.60: nothing on Home or in Notifications says so yet).
+  // Ava's phone: the offer is first on Home, in Notifications and counted on Messages (21.60).
   await ava.page.goto("/");
   await closeTour(ava);
-  await ava.tap(ava.page.getByRole("link", { name: "Messages" }));
-  await ava.tap(ava.page.getByRole("link", { name: /^Requests/ }));
-  await ava.tap(ava.page.getByRole("link", { name: /Pat Coach Offer to look at/ }));
+  const card = ava.page.getByRole("region", { name: "Pat offered you a spot" });
+  await expect(card).toContainText("Held for you until");
+  await expect(ava.page.getByRole("link", { name: /^Messages, 1 unread/ })).toBeVisible();
+  await expect(ava.page.getByRole("link", { name: /^Notifications, 1 unread/ })).toBeVisible();
+  await ava.step("Pat's offer on Home");
+  await ava.tap(card.getByRole("button", { name: "Look at it" }));
   await expect(ava.page.getByText("Pat offered you a spot")).toBeVisible();
   await ava.step("Pat's offer");
-  // "Take the spot" opens the website to take it there (canvas K13; 21.61 asks whether a free offer should be
-  // taken in the app). Until that's decided, the server takes it as the website would.
-  await expect(ava.page.getByRole("link", { name: "Take the spot" })).toHaveAttribute("href", /\/take\//);
-  await clientTakesOfferAs(avaName);
+  // A free offer is taken here, in the app (21.61).
+  await ava.tap(ava.page.getByRole("button", { name: "Take the spot" }));
+  const take = ava.page.getByRole("dialog", { name: "Take Pat's spot" });
+  await expect(take).toContainText("No payment through LogIt");
+  await ava.step("take the spot");
+  await ava.tap(take.getByRole("button", { name: "Take the spot" }));
+  await expect(ava.page.getByText("You're coached by Pat now.")).toBeVisible();
+  await expect(ava.page.getByText("Pat Coach is putting your program together")).toBeVisible();
+  await expect(ava.page.getByRole("region", { name: "Pat offered you a spot" })).toHaveCount(0);
+  await ava.step("coached by Pat");
 
   // Pat sends the program.
   await tap(page.getByRole("link", { name: /^Clients/ }));

@@ -35,6 +35,25 @@ public class PairingTests : IClassFixture<ApiFactory>
         (await Json(await web.PostAsJsonAsync($"/auth/pair/{id}/poll", new { secret }))).GetProperty("state").GetString()!;
 
     [Fact]
+    public async Task The_phone_hands_its_session_to_a_website_page_once()
+    {
+        var (phone, userId, _) = await _api.SignUpAsync("pair_handoff");
+        var handoff = await Json(await phone.PostAsync("/auth/pair/handoff", null));
+        var id = handoff.GetProperty("id").GetGuid();
+        var secret = handoff.GetProperty("secret").GetString()!;
+
+        var web = _api.CreateClient();
+        Assert.Equal(HttpStatusCode.NotFound, (await web.PostAsJsonAsync($"/auth/pair/{id}/poll", new { secret = "guess" })).StatusCode);
+        var poll = await Json(await web.PostAsJsonAsync($"/auth/pair/{id}/poll", new { secret }));
+        Assert.Equal("approved", poll.GetProperty("state").GetString());
+        Assert.Equal(userId, poll.GetProperty("auth").GetProperty("user").GetProperty("id").GetGuid());
+        Assert.Equal("used", await PollState(web, id, secret));
+
+        // Only a signed-in phone can make one.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _api.CreateClient().PostAsync("/auth/pair/handoff", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task Phone_approves_and_the_computer_gets_its_own_session_once()
     {
         var (phone, userId, _) = await _api.SignUpAsync("pair_ok");

@@ -120,7 +120,9 @@ export async function forgetPushDevice(): Promise<void> {
 /** Where a tapped push goes; the same places as tapping it in the Inbox. */
 export function pushTarget(data: Record<string, string> | undefined): string {
   const type = data?.type;
-  if (type === "Message") return data?.relationshipId ? `/messages/${data.relationshipId}` : "/messages";
+  if (type === "Message") return data?.relationshipId ? (data.request === "1" ? `/messages/request/${data.relationshipId}` : `/messages/${data.relationshipId}`) : "/messages";
+  // An offer, or the reminder that it ends tomorrow: the request with the offer (21.60).
+  if (type === "CoachOffer" || type === "CoachOfferEnding") return data?.actorId ? `/coach-offer/${data.actorId}` : "/messages/requests?tab=sent";
   if (type === "DirectMessage") return data?.threadId ? `/messages/chat?t=${data.threadId}` : "/messages";
   if (type === "CoachInvite" || type === "CoachPaymentFailed" || type === "CoachRequest" || type === "CoachJoined" || type === "CoachCheckin") return "/clients";
   if (type === "CoachHabit") return "/habits";

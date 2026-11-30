@@ -167,6 +167,8 @@
   onMount(async () => {
     await apiClient.forgetPickedServer();
     await apiClient.init();
+    // Opened from the phone, signed in as the phone's account (a paid offer: 21.61).
+    await apiClient.handoffFromUrl();
     // Reconcile the cached identity (who you are, tier, onboarding) against the server
     // before the guard below runs. The cache only updates on login, so it's stale right
     // after a Stripe checkout, and can even belong to a different account after a

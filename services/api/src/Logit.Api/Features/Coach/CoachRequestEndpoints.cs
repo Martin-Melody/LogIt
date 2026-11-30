@@ -147,6 +147,8 @@ public static class CoachRequestEndpoints
         var evt = Post(db, rel, coachId, kind,
             $"{coach} {(replaced is null ? "offered you a spot" : "changed the offer")}: {offer.PackageName}, {PriceText(offer)}. Held until {offer.HoldUntil:ddd d MMM}.",
             CardOf(offer), body.Message, now);
+        // In their Notifications too (21.60): the push already went with the step, so this one isn't pushed again.
+        db.Notifications.Add(new Notification { UserId = rel.ClientId, ActorId = coachId, Type = NotificationType.CoachOffer, CreatedAt = now, PushedAt = now });
         await db.SaveChangesAsync();
         await RequestEmails.MaybeSendAsync(db, email, config, rel.Id, kind, evt.Id);
         return Results.Ok(new { offerId = offer.Id });

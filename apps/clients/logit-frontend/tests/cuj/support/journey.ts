@@ -183,6 +183,7 @@ export const test = base.extend<{ journey: Journey }>({
         lastTaps = totals.taps;
       },
       async tap(target) {
+        if (others.length) await page.bringToFront();
         await target.waitFor({ state: "visible" });
         const offScreen = await target.evaluate((el) => {
           const r = el.getBoundingClientRect();
@@ -208,7 +209,21 @@ export const test = base.extend<{ journey: Journey }>({
         let k = 0;
         return {
           page: p,
-          tap: async (target) => { await target.waitFor({ state: "visible" }); await target.click(); },
+          // Front first: a page in the background gets no animation frames, and a click waits for two to
+          // see that the target has stopped moving (it never does, on a busy machine).
+          // A first-run tour can open late, over what they tap next; the client closes it, as a person would
+          // (tours aren't what a coach journey is about).
+          tap: async (target) => {
+            await p.bringToFront();
+            await target.waitFor({ state: "visible" });
+            const tour = p.locator(".driver-popover").getByRole("button", { name: "Close" });
+            if (await tour.isVisible()) {
+              await tour.click();
+              // That was what they meant to tap (closeTour).
+              if (!(await target.isVisible())) return;
+            }
+            await target.click();
+          },
           async step(name) {
             await p.waitForLoadState("networkidle").catch(() => {});
             const file = path.join(dir, `${String(++n).padStart(2, "0")}-${slug(who)}-${String(++k).padStart(2, "0")}-${slug(name)}.png`);

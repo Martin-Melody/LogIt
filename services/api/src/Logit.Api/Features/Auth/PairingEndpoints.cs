@@ -42,6 +42,31 @@ public static class PairingEndpoints
         auth.MapPost("/pair/{id:guid}/poll", Poll).RequireRateLimiting(PollRateLimitPolicy);
         auth.MapPost("/pair/look", Look).RequireAuthorization().RequireRateLimiting(StartRateLimitPolicy);
         auth.MapPost("/pair/answer", Answer).RequireAuthorization().RequireRateLimiting(StartRateLimitPolicy);
+        auth.MapPost("/pair/handoff", Handoff).RequireAuthorization().RequireRateLimiting(StartRateLimitPolicy);
+    }
+
+    /// The other way round (21.61): the signed-in phone opens a page on the website (a paid offer is taken
+    /// there, store rules), and the website should not ask for the password again. The phone gets a request
+    /// it has already approved; the website collects it with the secret by the same Poll, once, within
+    /// 2 minutes. The phone puts the secret after "#" in the link, which browsers never send to a server.
+    private static async Task<IResult> Handoff(ClaimsPrincipal caller, AppDbContext db)
+    {
+        var now = DateTime.UtcNow;
+        var secret = NewSecret();
+        var request = new PairingRequest
+        {
+            // No QR: nothing to look up or approve, so the code is a throwaway.
+            CodeHash = Hash(NewSecret()),
+            PollSecretHash = Hash(secret),
+            CreatedAt = now,
+            ExpiresAt = now + Lifetime,
+            Device = "Browser",
+            ApprovedUserId = caller.GetUserId(),
+            ApprovedAt = now,
+        };
+        db.PairingRequests.Add(request);
+        await db.SaveChangesAsync();
+        return Results.Ok(new { id = request.Id, secret });
     }
 
     public static string Hash(string value) =>

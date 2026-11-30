@@ -624,7 +624,8 @@ export const NO_DOCS = {
   // The admin console is for whoever runs the server; the self-hosting guide covers it
   // (docs/admin-console.md, step 5), not the user docs.
   web: ["/login", "/forgot-password", "/reset-password", "/welcome", "/admin", "/admin/people", "/admin/invites", "/admin/reports", "/admin/plugins", "/admin/server", "/admin/subscriptions", "/admin/growth", "/admin/diagnostics", "/admin/discover"],
-  phone: ["/auth"],
+  // /coach-offer/[coachId] only opens the request a notification is about: nothing to document on its own.
+  phone: ["/auth", "/coach-offer/[coachId]"],
 };
 
 export const featureById = (id: string) => FEATURES.find((f) => f.id === id);

@@ -27,6 +27,7 @@
   import { authStore } from "$lib/api/authStore.svelte";
   import { clientLine, loadCoachToday, type CoachToday, type CheckinRow } from "$lib/features/coaching/coachToday";
   import CheckinQuickSheet from "$lib/features/coaching/CheckinQuickSheet.svelte";
+  import OfferButton from "$lib/components/coaching/OfferButton.svelte";
   import { requestLine, sentLine } from "@logit/core/domain/coachRequest";
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
   import { clientPaymentNote } from "@logit/core/domain/coachPayments";
@@ -225,10 +226,9 @@
               <div class="flex items-center justify-between px-3 py-2.5">
                 <span>{inv.coach.displayName || inv.coach.username}</span>
                 {#if inv.offer && inv.offer.state === "open"}
-                  <!-- K13: an invite with an offer is taken on the web, like any offer. -->
+                  <!-- An invite with an offer: taken here when free, on the website when paid (21.61). -->
                   <div class="flex gap-2">
-                    <a href="{WEB_URL}/take/{inv.offer.card.offerId}" target="_blank" rel="noopener"
-                      class="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground">See the offer</a>
+                    <OfferButton offerId={inv.offer.card.offerId} pays={inv.offer.card.pays} label="See the offer" size="sm" />
                     <Button size="sm" variant="outline" disabled={ui.busyId === inv.relationshipId}
                       onclick={() => act(inv.relationshipId, () => coachApi.declineInvite(inv.relationshipId))}>Decline</Button>
                   </div>

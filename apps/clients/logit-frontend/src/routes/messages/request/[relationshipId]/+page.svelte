@@ -13,6 +13,7 @@
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
   import AskSheet from "$lib/components/coaching/AskSheet.svelte";
+  import OfferButton from "$lib/components/coaching/OfferButton.svelte";
   import RequestAnswerSheet from "$lib/components/coaching/RequestAnswerSheet.svelte";
   import * as Message from "$lib/components/ui/message/index.js";
   import * as Bubble from "$lib/components/ui/bubble/index.js";
@@ -29,7 +30,6 @@
     type OfferCard, type RequestEvent,
   } from "@logit/core/domain/coachRequest";
 
-  const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
   const props = $props<{ params: { relationshipId: string } }>();
   const id = $derived(props.params.relationshipId);
 
@@ -263,17 +263,14 @@
             </span>
             <span class="flex items-start justify-between gap-3">
               <span class="text-base font-semibold {st === 'replaced' ? 'line-through' : ''}">{offer.packageName}</span>
-              <span class="text-right text-base font-bold tabular-nums">{offer.pays ? formatMoney(offer.amountCents, offer.currency) : ""}<span class="block text-xs font-normal text-muted-foreground">{offer.pays ? (offer.interval === "month" ? "a month" : "once") : "No payment through LogIt"}</span></span>
+              <!-- The client's app shows no price (store rules); the coach sees what they offered. -->
+              <span class="text-right text-base font-bold tabular-nums">{offer.pays && isCoach ? formatMoney(offer.amountCents, offer.currency) : ""}<span class="block text-xs font-normal text-muted-foreground">{offer.pays ? (isCoach ? (offer.interval === "month" ? "a month" : "once") : "Paid on the website") : "No payment through LogIt"}</span></span>
             </span>
             {#if st === "open" && isCoach}
               <span class="text-[13px] text-muted-foreground">Held for {c} until {day(offer.holdUntilMs)}.{offer.startsOnMs ? ` Starts ${day(offer.startsOnMs)}.` : ""}</span>
             {:else if st === "open"}
               <span class="text-[13px] text-muted-foreground">{c} is holding this spot until {day(offer.holdUntilMs)}.{offer.startsOnMs ? ` Starts ${day(offer.startsOnMs)}.` : ""}</span>
-              <a href="{WEB_URL}/take/{offer.offerId}" target="_blank" rel="noopener"
-                class="flex h-12 items-center justify-center rounded-[10px] bg-primary text-[15px] font-semibold text-primary-foreground">
-                {offer.pays ? `Take the spot and pay ${formatMoney(offer.amountCents, offer.currency)}` : "Take the spot"}
-              </a>
-              {#if offer.pays}<span class="text-xs text-muted-foreground">Paying happens on the web; then everything comes to this app.</span>{/if}
+              <OfferButton offerId={offer.offerId} pays={offer.pays} />
             {:else if st === "expired" && isCoach}
               <span class="text-[13px] text-muted-foreground">This offer ran out on {day(offer.holdUntilMs)}. Offer it again if {c} still wants it.</span>
             {:else if st === "expired"}

@@ -129,7 +129,7 @@ on any console error or any 4xx/5xx the app didn't ask for.
 | J6 | ✅ (no food search: phone-only DB) | ✅ | 46 · 13 · 6 | notes in report | – | 2026-11-29 |
 | J7 | ✅ | ✅ | 50 · 6 · 6 | notes in report | – | 2026-11-29 |
 | J8 | ✅ (web) | ✅ | 13 · 4 · 7 | notes in report | – | 2026-11-29 |
-| J9 | ✅ (web + client's phone) | ✅ 7/7 | 29 · 3 · 9 | 21.52–21.55 fixed; 21.60, 21.61 open (Martin) | – | 2026-11-30 |
+| J9 | ✅ (web + client's phone) | ✅ 7/7 | 29 · 3 · 9 | 21.52–21.55, 21.60–21.65 fixed | – | 2026-11-30 |
 | J10 | ✅ (coach's phone + 2 clients' phones) | ✅ 7/7 | 18 · 4 · 7 | 21.56–21.59, 21.62 fixed | – | 2026-11-30 |
 | J11–J16 | added 2026-11-30 (Martin: more coach journeys) | – | | – | – | |
 

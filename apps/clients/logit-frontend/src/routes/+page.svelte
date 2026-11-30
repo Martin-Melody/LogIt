@@ -19,6 +19,7 @@
   import FirstDownloadNotice from "$lib/sync/FirstDownloadNotice.svelte";
   import BackupNote from "$lib/features/home/BackupNote.svelte";
   import NeedsYouCard from "$lib/features/home/NeedsYouCard.svelte";
+  import OfferCard from "$lib/features/home/OfferCard.svelte";
   import PendingCard from "$lib/sync/PendingCard.svelte";
   import { firstDownloadState } from "$lib/sync/firstDownload";
   import { firstDownloadAt, lastSyncFailed, planIncludesSync, syncRunning } from "$lib/sync/syncService";
@@ -115,6 +116,7 @@
   {/if}
 
   <BackupNote />
+  <OfferCard />
   <NeedsYouCard />
 
   {#each activeWidgets as widget, i (widget.id)}

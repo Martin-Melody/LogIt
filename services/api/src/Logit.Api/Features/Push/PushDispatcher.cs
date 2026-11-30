@@ -143,7 +143,12 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
                     : StepText(wanted[^1].Kind, wanted[^1].CardJson) is { } step ? step : $"sent you {wanted.Count} messages",
                 "messages",
                 wanted.Select(m => m.RelationshipId).Distinct().Count() == 1
-                    ? new Dictionary<string, string> { ["type"] = "Message", ["relationshipId"] = wanted[0].RelationshipId.ToString() }
+                    ? new Dictionary<string, string>
+                    {
+                        ["type"] = "Message", ["relationshipId"] = wanted[0].RelationshipId.ToString(),
+                        // Still a request (an offer, a waiting list): the app opens the request, where the offer's buttons are.
+                        ["request"] = wanted[0].Relationship.Status == CoachClientStatus.Pending ? "1" : "0",
+                    }
                     : new Dictionary<string, string> { ["type"] = "Message" });
             sent += await SendAsync(db, sender, group.Key, message, ct);
             foreach (var m in wanted) m.PushedAt = now;
@@ -423,6 +428,8 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         NotificationType.CoachJoined => "accepted your coaching invite",
         NotificationType.CoachCheckin => "sent you a check-in",
         NotificationType.CoachHabit => "gave you a habit",
+        NotificationType.CoachOffer => "offered you a spot",
+        NotificationType.CoachOfferEnding => "is holding your spot until tomorrow",
         NotificationType.Cheer => "is cheering you on",
         NotificationType.StoryCheer => "cheered your story",
         NotificationType.GroupNote => n.Group is null ? "pinned a note" : $"pinned a note in {n.Group.Name}",
@@ -505,6 +512,8 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         {
             data["notificationId"] = newest[0].Id.ToString();
             if (newest[0].PostId is { } postId) data["postId"] = postId.ToString();
+            // The offer reminder opens the request with that coach.
+            if (newest[0].Type == NotificationType.CoachOfferEnding) data["actorId"] = newest[0].ActorId.ToString();
         }
         var channel = batch.All(n => Of(n.Type) is Kind.Coaching or Kind.Checkins) ? "coaching" : "social";
         return new PushMessage(title, body, channel, data);

@@ -220,6 +220,8 @@
     if (n.type === "CoachJoined") return "accepted your coaching invite";
     if (n.type === "CoachCheckin") return "sent you a check-in";
     if (n.type === "CoachHabit") return "gave you a habit";
+    if (n.type === "CoachOffer") return "offered you a spot";
+    if (n.type === "CoachOfferEnding") return "is holding your spot until tomorrow";
     if (n.type === "CoachPaymentFailed") return "couldn't take your coaching payment. Check your card in My coach";
     if (n.type === "Cheer") return "cheered you on";
     if (n.type === "StoryCheer") return "cheered your story";
@@ -242,6 +244,7 @@
     if (n.type === "CoachMealPlan") return "/nutrition/plan";
     if (n.type === "CoachPaymentFailed" || n.type === "CoachRequest" || n.type === "CoachJoined" || n.type === "CoachCheckin") return "/clients";
     if (n.type === "CoachHabit") return "/habits";
+    if (n.type === "CoachOffer" || n.type === "CoachOfferEnding") return `/coach-offer/${n.actor.id}`;
     if (n.type === "Follow") return `/social/${n.actor.username}`;
     if (n.type.startsWith("GroupEvent") && n.event) return `/events/${n.event.id}`;
     if (n.type === "GroupNote" || n.type === "GroupApproved") return n.group ? `/groups/${n.group.id}` : "/messages";

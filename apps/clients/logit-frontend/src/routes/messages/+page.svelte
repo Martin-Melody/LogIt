@@ -24,7 +24,7 @@
   import { coachApi, isRealClient } from "@logit/core/api/coachApi";
   import { dmApi } from "@logit/core/api/dmApi";
   import { groupsApi } from "@logit/core/api/groupsApi";
-  import { requestLine } from "@logit/core/domain/coachRequest";
+  import { offerStateNow, requestLine } from "@logit/core/domain/coachRequest";
   import { trainingApi } from "@logit/core/api/trainingApi";
   import { getMessagesRepo } from "$lib/data/repoProvider";
   import { pullAndMergeMessages } from "$lib/sync/syncService";
@@ -106,6 +106,8 @@
   let creating = $state(false);
   let requests = $state(0);
   let sent = $state(0);
+  // Coaches' offers waiting for an answer: the Requests row says so (21.60).
+  let offers = $state(0);
   let training = $state<Set<string>>(new Set());
   let error = $state(false);
   let now = $state(Date.now());
@@ -170,7 +172,10 @@
         trainingApi.friends().catch(() => []),
       ]);
       requests = unread.requests;
-      void Promise.all([coachApi.listMyRequests().catch(() => []), groupsApi.myRequests().catch(() => [])]).then(([c, g]) => (sent = c.length + g.length));
+      void Promise.all([coachApi.listMyRequests().catch(() => []), groupsApi.myRequests().catch(() => [])]).then(([c, g]) => {
+        sent = c.length + g.length;
+        offers = c.filter((r) => r.offer && offerStateNow(r.offer, Date.now()) === "open").length;
+      });
       training = new Set(friends.map((f) => f.username));
       now = Date.now();
       rows = [
@@ -218,9 +223,11 @@
 
   {#if requests > 0 || sent > 0}
     <!-- Canvas R4: received message requests, and coaches and groups you asked. -->
-    <a href={requests > 0 ? "/messages/requests" : "/messages/requests?tab=sent"} class="flex min-h-13 items-center justify-between gap-3 border-b border-border px-4 text-[15px] font-medium text-inherit no-underline hover:bg-muted/40">
+    <a href={requests > 0 && !offers ? "/messages/requests" : "/messages/requests?tab=sent"} class="flex min-h-13 items-center justify-between gap-3 border-b border-border px-4 text-[15px] font-medium text-inherit no-underline hover:bg-muted/40">
       Requests
-      <span class="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">{requests > 0 ? requests : `${sent} sent`}<ChevronRight class="size-4" /></span>
+      <span class="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+        {#if offers > 0}<span class="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{offers === 1 ? "1 offer" : `${offers} offers`}</span>{:else}{requests > 0 ? requests : `${sent} sent`}{/if}<ChevronRight class="size-4" />
+      </span>
     </a>
   {/if}
   {#if chips.length}

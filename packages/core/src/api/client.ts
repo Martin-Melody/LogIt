@@ -506,6 +506,28 @@ class ApiClient {
     return res.state;
   }
 
+  /**
+   * The phone, signed in, opens a website page signed in as itself (a paid offer is taken there): a link
+   * ending "#handoff=<id>.<secret>" that the website collects once, within 2 minutes (handoffFromUrl).
+   */
+  async handoffLink(url: string): Promise<string> {
+    const { id, secret } = await this.fetch<{ id: string; secret: string }>("/auth/pair/handoff", { method: "POST" });
+    return `${url}#handoff=${id}.${secret}`;
+  }
+
+  /** The website, on load: signs in from a "#handoff=" link and takes it out of the address bar. */
+  async handoffFromUrl(): Promise<boolean> {
+    if (typeof location === "undefined") return false;
+    const m = /^#handoff=([0-9a-f-]{36})\.([A-Za-z0-9_-]+)$/.exec(location.hash);
+    if (!m) return false;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    try {
+      return (await this.pollPairing(m[1]!, m[2]!)) === "approved";
+    } catch {
+      return false;
+    }
+  }
+
   /** The phone, signed in, reads a scanned code: which browser is asking. 410 = run out. */
   async lookUpPairing(code: string): Promise<{ device: string; expiresAt: string; secondsLeft: number }> {
     return this.fetch("/auth/pair/look", { method: "POST", body: JSON.stringify({ code }) });

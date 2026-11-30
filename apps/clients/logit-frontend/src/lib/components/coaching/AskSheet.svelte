@@ -14,7 +14,6 @@
   import { coachApi, SHARE_ALL, type AskInfo } from "@logit/core/api/coachApi";
   import { firstName, type AskQuestion } from "@logit/core/domain/coachRequest";
   import { awayLine } from "@logit/core/domain/coachProfile";
-  import { formatMoney } from "@logit/core/domain/coachPayments";
 
   let {
     open,
@@ -135,7 +134,8 @@
             <div role="radiogroup" aria-labelledby="q-package" class="flex flex-wrap gap-2">
               {#each info.packages as p (p.id)}
                 <button type="button" role="radio" aria-checked={interested === p.id} class={chip(interested === p.id)} onclick={() => (interested = p.id)}>
-                  {p.name} · {formatMoney(p.amountCents, p.currency)}{p.interval === "month" ? " a month" : ""}
+                  <!-- No prices in the app (store rules): the coach's profile on the website has them. -->
+                  {p.name}
                 </button>
               {/each}
               <button type="button" role="radio" aria-checked={interested === null} class={chip(interested === null)} onclick={() => (interested = null)}>Not sure yet</button>
