@@ -227,6 +227,8 @@ export const test = base.extend<{ journey: Journey }>({
           },
           async step(name) {
             await p.waitForLoadState("networkidle").catch(() => {});
+            // As the main page's steps: after the motion, so the picture is what they read.
+            await p.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 3000 }).catch(() => {});
             const file = path.join(dir, `${String(++n).padStart(2, "0")}-${slug(who)}-${String(++k).padStart(2, "0")}-${slug(name)}.png`);
             await p.screenshot({ path: file });
             await info.attach(`${who}: ${name}`, { path: file, contentType: "image/png" });

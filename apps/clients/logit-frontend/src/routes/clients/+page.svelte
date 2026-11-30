@@ -368,7 +368,11 @@
                     </p>
                     {#if theirs}
                       <!-- J16: the program they were following stays, as their own plan (on unless they switch it off). -->
-                      <div class="mb-2 rounded-lg border border-border px-3 py-2">
+                      <div class="mb-2 flex min-h-12 items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+                        <span class="flex flex-col">
+                          <span class="text-sm font-medium">Keep {theirs.name}</span>
+                          <span class="text-xs text-muted-foreground">As your own plan, with {name.split(" ")[0]}'s numbers</span>
+                        </span>
                         <Switch checked={keepTheirs} label="Keep {theirs.name} as your own plan" onchange={(v: boolean) => (keepTheirs = v)} />
                       </div>
                     {/if}

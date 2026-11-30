@@ -90,7 +90,11 @@
           {/each}
         </ul>
       {/if}
-      <Switch checked={tell} label={`Tell ${first}: "I've swapped ${from} for ${to?.name ?? "…"} in your program"`} onchange={(v) => (tell = v)} />
+      <!-- The switch's label is only read out: its words go beside it (21.88). -->
+      <div class="flex min-h-12 items-center justify-between gap-3">
+        <span class="text-[14px]">Tell {first}: "I've swapped {from} for {to?.name ?? "…"} in your program"</span>
+        <Switch checked={tell} label={`Tell ${first}: "I've swapped ${from} for ${to?.name ?? "…"} in your program"`} onchange={(v) => (tell = v)} />
+      </div>
       <Button class="h-12" disabled={busy || !to} onclick={() => void save()}>{busy ? "Saving…" : "Swap it"}</Button>
     {/if}
   </Dialog.Content>
