@@ -142,19 +142,6 @@ function routeOf(path: string): string {
 }
 
 const SLOW_REQUEST_MS = 5000;
-/** A JWT whose `exp` has passed (or is within 30 s). Not a JWT, or no exp: not known to be expired. */
-export function tokenExpired(token: string, nowMs = Date.now()): boolean {
-  try {
-    const part = token.split(".")[1];
-    if (!part) return false;
-    const json = typeof atob === "function" ? atob(part.replace(/-/g, "+").replace(/_/g, "/")) : Buffer.from(part, "base64").toString("utf8");
-    const exp = (JSON.parse(json) as { exp?: number }).exp;
-    return typeof exp === "number" && exp * 1000 - 30_000 < nowMs;
-  } catch {
-    return false;
-  }
-}
-
 const REFUSED_SYNC_MS = 60 * 60 * 1000;
 const BACKUP_ELSEWHERE_MESSAGE = "Your free backup is on another phone. Move it here from the app, or get Pro to back up both.";
 
@@ -384,9 +371,6 @@ class ApiClient {
 
     let res: Response;
     try {
-      // A token already past its expiry is renewed first: after a reload the first call used to get a 401 and
-      // retry, which every browser logs as an error (bug hunt 21.33).
-      if (this.tokens && !ownToken && tokenExpired(this.tokens.accessToken)) await this.refreshTokens();
       res = await doRequest(this.tokens?.accessToken ?? null);
 
       if (res.status === 401 && this.tokens && !ownToken) {

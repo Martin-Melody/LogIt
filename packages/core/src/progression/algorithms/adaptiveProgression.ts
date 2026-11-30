@@ -357,11 +357,13 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   // How today compares with last time's heaviest working set.
   const lastTop = lastWorking.length > 0 ? Math.max(...lastWorking.map((s) => s.weight)) : null;
   const diff = lastTop === null ? 0 : startWeight - lastTop;
+  // A few workouts in, "strength estimate" means nothing yet: say where it came from (bug hunt 21.15).
+  const early = input.history.length < 3;
   const change: ProgressionChange =
     lastTop === null || Math.abs(diff) < 0.01
-      ? { kind: "reps", text: "Same weight", detail: `From your strength estimate of ${formatEstimate(estimate.kg, unit, { about: false })}.` }
+      ? { kind: "reps", text: "Same weight", detail: early ? "Planned from your last workout." : `From your strength estimate of ${formatEstimate(estimate.kg, unit, { about: false })}.` }
       : diff > 0
-        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: `Your strength estimate is up to ${formatEstimate(estimate.kg, unit, { about: false })}.` }
+        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: early ? "Your last workout went well, so it goes up." : `Your strength estimate is up to ${formatEstimate(estimate.kg, unit, { about: false })}.` }
         : {
             kind: "deload",
             text: `−${fmtKg(-diff)}`,

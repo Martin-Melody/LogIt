@@ -262,7 +262,7 @@
   <div class="relative">
   <input
     bind:this={repsEl}
-    class="{box} {was?.reps ? wasBox : ''} {planned ? planPh : plainPh}"
+    class="{box} {was?.reps ? wasBox : ''} {planned ? planPh : plainPh} {repsPlaceholder.length > 3 ? 'placeholder:text-[13px] placeholder:tracking-tight' : ''}"
     type="number"
     min="0"
     inputmode="numeric"

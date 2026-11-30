@@ -919,7 +919,8 @@
     <CircuitOverlay bottomOffset={addButtonBottom} />
   {/if}
 
-  {#if !ui.finishing && !$keyboard.visible}
+  <!-- Not over the finish summary: the last set's rest isn't running into anything (21.23). -->
+  {#if !ui.finishing && !$keyboard.visible && !recapSession}
     <div class="fixed inset-x-0 bottom-0 z-20" bind:offsetHeight={dockHeight}>
       <WorkoutDock session={$currentSession} disabled={ui.saving || ui.finishing} onAdd={openAddBlock} {onMutate} />
     </div>

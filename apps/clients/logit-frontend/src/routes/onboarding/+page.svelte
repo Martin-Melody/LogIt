@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { repRangesFromHistory } from "@logit/core/import/repRangesFromHistory";
+  import { getProgressionDeps } from "$lib/usecases/progressionDeps";
+  import { saveExerciseProgressionSettings } from "@logit/core/usecases/progression/exerciseProgressionSettings";
+  import { pushExerciseSetting } from "$lib/sync/syncService";
   import { equipment } from "$lib/stores/equipment.store";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   // First launch (design canvas row 2: welcome, O1 goal, E0 experience, O2 days, O3 plan).
@@ -165,6 +169,7 @@
   ]);
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
   const WEEK_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+  const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
   const echo = $derived(answers.goal ? GOAL_LABELS[answers.goal].echo : "");
   const plan = $derived(
@@ -269,6 +274,17 @@
   }
   async function afterImport() {
     save({ imported: true, fresh: false, historySplitId: null });
+    // Their own reps, not LogIt's defaults: 3×10 pulldowns stay around 10 (bug hunt 21.39).
+    try {
+      const deps = getProgressionDeps();
+      const all = await deps.workoutRepo.listAllSessions();
+      for (const r of repRangesFromHistory(all)) {
+        const row = await saveExerciseProgressionSettings({ id: r.id, name: r.name }, { repRange: r.repRange }, deps);
+        if (row) pushExerciseSetting(row);
+      }
+    } catch {
+      // Planning falls back to the defaults; the import itself is done.
+    }
     await loadHistory();
     go(9);
   }
@@ -691,22 +707,22 @@
       <div class="flex flex-col gap-3 rounded-xl border border-border p-4">
         <div class="flex items-baseline justify-between gap-3">
           <span class="text-base font-semibold">{plan.name}</span>
-          <button type="button" class="min-h-11 -my-3 text-[13px] text-muted-foreground underline" onclick={() => (showOtherPlans = !showOtherPlans)}>
+          <button type="button" class="-my-2 h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-[13px] font-medium" aria-expanded={showOtherPlans} onclick={() => (showOtherPlans = !showOtherPlans)}>
             {showOtherPlans ? "Hide" : "Other plans"}
           </button>
         </div>
-        <div class="grid grid-cols-7 gap-1 text-center" aria-label="Training days">
+        <!-- Read as "Monday: Full Body A, Tuesday: rest…", not the letters (21.16). -->
+        <ul class="grid grid-cols-7 gap-1 text-center" aria-label="Training days">
           {#each WEEK as wd, i (wd)}
             {@const day = plan.days.find((d) => d.weekday === wd)}
-            <span class="flex flex-col gap-1 text-[11px] text-muted-foreground">
-              {WEEK_LETTERS[wd]}
-              <span class="h-7 rounded-md flex items-center justify-center text-[11px] font-semibold {day ? (i % 2 ? 'bg-primary/80 text-primary-foreground' : 'bg-primary text-primary-foreground') : 'bg-muted'}"
-                aria-label={day ? day.name : "Rest"}>
+            <li class="flex flex-col gap-1 text-[11px] text-muted-foreground" aria-label="{WEEKDAY_NAMES[wd]}: {day ? day.name : 'rest'}">
+              <span aria-hidden="true">{WEEK_LETTERS[wd]}</span>
+              <span aria-hidden="true" class="h-7 rounded-md flex items-center justify-center text-[11px] font-semibold {day ? (i % 2 ? 'bg-primary/80 text-primary-foreground' : 'bg-primary text-primary-foreground') : 'bg-muted'}">
                 {#if day && !building}{day.short}{/if}
               </span>
-            </span>
+            </li>
           {/each}
-        </div>
+        </ul>
         {#if showOtherPlans}
           <ul class="flex flex-col border-t border-border pt-2">
             {#each otherPlanKinds(plan.kind) as other (other.kind)}
@@ -728,7 +744,8 @@
       </div>
 
       <div class="mt-4 flex flex-col gap-2 rounded-xl bg-muted p-4">
-        <p class="text-sm font-semibold">First up: {firstDay.name} · about {firstDay.minutes} min</p>
+        <!-- The length is the chip above; a second "about 40 min" for the same thing read as a contradiction (21.16). -->
+        <p class="text-sm font-semibold">First up: {firstDay.name}</p>
         <ul class="flex flex-col gap-1.5 text-sm">
           {#each firstDay.exercises as ex, i (ex.name)}
             {#if building}

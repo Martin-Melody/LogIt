@@ -150,7 +150,7 @@ test.describe("your plan", () => {
     await goToOnboarding(page);
 
     await expect(page.getByText("Upper / Lower", { exact: true })).toBeVisible();
-    await expect(page.getByText(/First up: Upper A · about \d+ min/)).toBeVisible();
+    await expect(page.getByText(/First up: Upper A/)).toBeVisible();
     await expect(page.getByText("Bench Press", { exact: true })).toBeVisible();
     await expect(page.getByText("3 × 5–8").first()).toBeVisible();
   });

@@ -432,36 +432,36 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.7 | J6 log screen, day list | "400 kcal · P 30· 1,282 kcal left"; a quick add read "Quick add Quick add · 13:00" | Text fixes | fixed |
 | 21.8 | CI on feat/coaching-notifications | Guide consistency test failed: phone `/my-coach` in no feature | Listed under Having a coach | fixed (960ce8b6) |
 | 21.9 | J1 first workout | Card says "if easy, put 2.5 kg on each side"; "3+ left" answered; set 2 stays 20 kg and the card folds away | One first-time flow (decision 2): 3+ left moves the next sets up a step, and the workout says so | fixed |
-| 21.10 | J1 day B | Deadlift (first time) gets a different first-time card from Squat on day A, and no weight | — decision (quality plan #2, concept audit #3) | open |
+| 21.10 | J1 day B | Deadlift (first time) gets a different first-time card from Squat on day A, and no weight | Decision 2: one first-time flow for every lift | fixed |
 | 21.11 | J1 dumbbells | Ticking a set with an empty weight box logs 0 kg without asking | Ticking with no weight asks for it (decision 2) | fixed |
 | 21.12 | J1, J3, J4 | A workout before the first week doesn't move the plan on: Monday repeats it; "Week one · 1 of 1" Sunday, "0 of 3" Monday; "This week · 4 of 3" | Decision 1: the split carries on after a workout before the week (Monday is the next day, Sunday's "tomorrow" too); weeks are Monday–Sunday, so Sunday's workout belongs to the week before | fixed |
 | 21.13 | J1 | Home "Squat 20 kg × 10", Today's plan "20 kg × 10 / 9 / 8", Up next "20 × 8, 8, 8", card "3×10 @ 20kg" | One plan wording everywhere (core planText, concept audit #5) | fixed |
 | 21.14 | J1 | Today's plan screen appears from the second workout on (not the first): the list Home just showed, one more tap | — | open |
-| 21.15 | J1 | "From your strength estimate of 27 kg" to someone on their second workout | Wording | open |
-| 21.16 | J1 plan screen | Chip "About 45 min", card "about 40 min"; "Other plans" is a text link; day grid reads "M A T W B T F C S S" to a screen reader | — | open |
-| 21.17 | J1 workout | Reps placeholder "8–12" clipped at Pixel 5 width | — | open |
+| 21.15 | J1 | "From your strength estimate of 27 kg" to someone on their second workout | "Planned from your last workout" for the first few workouts | fixed |
+| 21.16 | J1 plan screen | Chip "About 45 min", card "about 40 min"; "Other plans" is a text link; day grid reads "M A T W B T F C S S" to a screen reader | One time (the chip), Other plans is a button, the day grid reads "Monday: Full Body A" | fixed |
+| 21.17 | J1 workout | Reps placeholder "8–12" clipped at Pixel 5 width | Long reps placeholders are a size smaller | fixed |
 | 21.18 | J1 finish | "Next time 20 kg × 10 same" while reps go 8 → 10 | "same weight" (the reps can still change) | fixed |
-| 21.19 | J1 | Effort question after every set = 13 of ~35 taps for a workout | — decision (quality plan #7) | open |
+| 21.19 | J1 | Effort question after every set = 13 of ~35 taps for a workout | Decision 7: once per exercise (every set the first time) | fixed |
 | 21.20 | J1 next Monday | 8 notifications on the bell for an account-less lifter | A workout's records and next weights are kept in the inbox as read (the finish screen showed them); the bell counts news | fixed |
 | 21.21 | J2 import summary | "Bench 73 to 85 kg, +12": best of October to best of November; the first session was 70 kg | The chart says "best each month" | fixed |
 | 21.22 | J2 Progress | Tricep Pushdown "Last PR 35 kg": an estimate labelled as a lift that never happened | The record line is the heaviest real lift, named so (concept audit #6) | fixed |
-| 21.23 | J2 finish | Rest timer still counting on the summary; "≈34.75 kg 1RM" | — | open |
+| 21.23 | J2 finish | Rest timer still counting on the summary; "≈34.75 kg 1RM" | The workout dock (and its rest timer) isn't drawn under the finish summary | fixed |
 | 21.24 | J4 plan screen | Best lifts typed, but the plan shows only sets × reps | Show the first weights | open |
-| 21.25 | J4 | "lb" in onboarding, "(lbs)" on every weight box | — decision (quality plan #6) | open |
-| 21.26 | Hand-built "kg" text | 95 lines print weights without `units.ts`; each wrong for lb (goals, coach cards, insights, profile PRs, coach targets on Home…) | Only `units.ts` prints weights + a CI grep (concept audit #1) | open |
-| 21.27 | J6 | "Lose fat" in onboarding; Nutrition still says "Set a goal"; the goal screen defaults to maintain and male, shows Mifflin–St Jeor / trend window / max adjustment, needs a weight it has no field for | — decision (quality plan #4) | open |
+| 21.25 | J4 | "lb" in onboarding, "(lbs)" on every weight box | Decision 6: "lb" everywhere | fixed |
+| 21.26 | Hand-built "kg" text | 95 lines print weights without `units.ts`; each wrong for lb (goals, coach cards, insights, profile PRs, coach targets on Home…) | Concept audit #1: units.ts prints every weight; a guard test catches new ones | fixed |
+| 21.27 | J6 | "Lose fat" in onboarding; Nutrition still says "Set a goal"; the goal screen defaults to maintain and male, shows Mifflin–St Jeor / trend window / max adjustment, needs a weight it has no field for | Decision 4: the onboarding goal fills the nutrition goal; slim first set-up | fixed |
 | 21.28 | J6 | Food search for an account-less lifter goes to the LogIt server and Open Food Facts | Decide; say so in the privacy policy | open |
 | 21.29 | J7 | Coach set every weight; the workout still says "First time? Find your working weight", Home offers that how-to | The coach's numbers win (decision 3): no first-time card on a coach-set lift, no working-weight how-to when week 1 has every weight | fixed |
 | 21.30 | J7 | "Before your first session" still on Home after both sessions (by design the how-tos stay all of week 1) | Titled "How-tos for your first week" once a session is done | fixed |
 | 21.31 | J7 | End of a one-week program: "Upper done · week 1 of 1" and "Empty workout", nothing about what's next | Decision 8: the program-end card on Home (what's next, or the package ended) and "finished" in the coach's Needs you | fixed |
 | 21.32 | J8 web | A Studio coach signs in to "Me" (their own empty training) with "Coaching · 2" in a tab; "Coach › My coach" in the sidebar of a coach with no coach | Studio opens on Coaching; hide My coach without one | open |
-| 21.33 | J8 web | Reloading /coaching: one 401 from `/coach/roster` (same as 20.18); in-app navigation doesn't | The web's Studio check waited for nothing: it now runs once the session is loaded; requests also wait for init and renew an expired token first. J8 reloads to check | fixed |
+| 21.33 | J8 web | Reloading /coaching: one 401 from `/coach/roster` (same as 20.18); in-app navigation doesn't | The web's Studio check runs once the session is loaded; requests also wait for init. J8 reloads to check | fixed |
 | 21.35 | J7 on CI | The workout was saved after the next screen opened: closing the app (or reloading) in that moment left it "Workout in progress", unsaved | Save first, then leave; the summary stays up while saving | fixed |
 | 21.34 | J5 | ~~Switching machines mid-workout isn't built~~: it is (machine picker, places, "Where are you today?"); the `TODO.md` item was stale | J5 written | not a bug |
 | 21.36 | J5 | Machine taken: after switching to the backup machine, the next workout at the same gym plans on the backup (Lat pulldown 2, 63 kg), and the picker says "Next time at My gym it starts there". The 2026-11-12 agreement was "today only; plan with the default machine". Two decisions disagree | Today only (Martin, 2026-11-30): the pick, or a machine added in the workout, is kept on the sets; the usual one stays usual | fixed |
 | 21.37 | J5 | One place only: no way to say "I'm somewhere else today" in a workout. "Somewhere else" and "Not at My gym today?" only show with two or more places, so a lifter at a hotel has to find Settings › Places first | "Not at My gym today?" with one place too; "Somewhere else" is in it | fixed |
 | 21.38 | J5 | Adding a second place defaults to "Home" with the home-rack template (adjustable dumbbells to 24 kg) even when it's named "Hotel gym" | A name with "gym" in it makes the place a gym, until the kind is picked by hand | fixed |
-| 21.39 | J5, J3 | An import keeps the weights but not the reps: 3×10 pulldowns become 3×6 at +5 kg, 3×12 pushdowns 3×8, 3×8 overhead press 3×6, with nothing saying the rep range changed | — | open |
+| 21.39 | J5, J3 | An import keeps the weights but not the reps: 3×10 pulldowns become 3×6 at +5 kg, 3×12 pushdowns 3×8, 3×8 overhead press 3×6, with nothing saying the rep range changed | Onboarding's import sets each lift's rep range from its last six weeks (usual reps to two more) | fixed |
 | 21.40 | J5 | The "why this weight" chip disagrees with the numbers: Deadlift "Same weight" planned 127.5 × 6 after 125 × 5; Lat Pulldown "+2.5 kg" planned 63 after 60 / 58.5; "+5 kg" stays after the sets move to 58.5 | The chip is worded from the sets on screen when the live suggestion planned something else | fixed |
 | 21.41 | J5 | "Which machine?" lists the machine just used for a set as "not used yet" | "Which machine?" counts sets done on it today | fixed |
 | 21.42 | J5 | After "Make it", the new place's page opens scrolled down (its name and first section off-screen) | Forward navigation starts at the top of the page (the app scrolls in <main>) | fixed |
