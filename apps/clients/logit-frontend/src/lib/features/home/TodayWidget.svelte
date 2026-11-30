@@ -22,7 +22,7 @@
   import { startEmptyWorkout, startPlannedWorkout } from "$lib/features/session/startWorkout";
   import { formatPrescription } from "$lib/features/session/planFormat";
   import { refreshWeekSessions } from "$lib/features/onboarding/weekSessions";
-  import { inFirstWeek, planStartIso } from "$lib/features/onboarding/firstWeek";
+  import { inFirstWeek, planStartIso, firstWeekEndIso } from "$lib/features/onboarding/firstWeek";
   import { goalsStore } from "$lib/features/goals/goalsStore";
   import { loadWeeklyStreak } from "$lib/features/goals/streak";
   import { localDateIso } from "@logit/core/domain/nutrition";
@@ -56,6 +56,12 @@
   type Line = { name: string; target: string | null };
   const todayIso = localDateIso();
   const firstWeek = inFirstWeek(todayIso);
+  // A plan started Friday to Sunday: those days are a head start, and week one is the first full Monday to
+  // Sunday (decision 1), so Home never says "week one" for two different weeks.
+  const headStart = (() => {
+    const start = planStartIso();
+    return !!start && firstWeek && weekStartIso(todayIso) < weekStartIso(firstWeekEndIso(start));
+  })();
 
   let week = $state<WeekPlan | null>(null);
   let streakWeeks = $state(0);
@@ -178,10 +184,8 @@
         .map((b) => {
           if (b.type !== "strength") return { name: blockName(b), target: null };
           const s = plan.suggestions[b.id];
-          const first = s?.sets[0];
-          const target = !s || !first ? null
-            : first.weight === 0 && !s.bodyweightLoad ? `${s.sets.length} sets`
-            : formatPrescription([first], unit, !!s.bodyweightLoad);
+          // Every set, worded as Today's plan and the workout word it (concept audit #5).
+          const target = !s?.sets.length ? null : formatPrescription(s.sets, unit, !!s.bodyweightLoad);
           return { name: (b.data as StrengthBlockData).exerciseName, target };
         });
     }).catch(() => {});
@@ -226,7 +230,7 @@
             <StreakLine weeks={streakWeeks} />
           {:else}
             <!-- Never "0-week streak" (bug hunt 3.14): the week so far instead. -->
-            <span class="text-[13px] text-muted-foreground tabular-nums">{firstWeek ? "Week one" : "This week"} · {week.done} of {goal}</span>
+            <span class="text-[13px] text-muted-foreground tabular-nums">{headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
           {/if}
         </div>
         <div class="flex justify-between" role="img"

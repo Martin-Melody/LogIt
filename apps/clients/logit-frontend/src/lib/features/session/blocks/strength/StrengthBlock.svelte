@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { planText } from "@logit/core/domain/planText";
   import WorkingWeight from "$lib/features/howto/WorkingWeight.svelte";
   import { showsHowTos } from "$lib/features/howto/howtos";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -1089,7 +1090,8 @@
       weight: x.weight || x.target?.weight || 0,
       reps: x.reps || (x.target ? (bodyweight ? x.target.reps : targetRepsAt(x.target, x.weight)) : 0),
     }));
-    return todo.length ? setsLine(todo, unit, bodyweight) : "";
+    // The plan still to do, worded like every plan (concept audit #5); done sets read as logged.
+    return todo.length ? planText(todo, unit, bodyweight) : "";
   });
   // Every working set hit the goal's reps: next time goes up to the goal's weight.
   const nextTime = $derived.by(() => {

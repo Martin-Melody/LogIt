@@ -3,31 +3,15 @@ import type { ProgressionChange, SuggestedSet } from "@logit/core/domain/progres
 import type { SetTarget } from "@logit/core/domain/workout";
 import type { WeightUnit } from "@logit/core/domain/units";
 import { formatLoad } from "@logit/core/domain/units";
+import { planText } from "@logit/core/domain/planText";
 
 export function formatTargetReps(t: Pick<SetTarget, "reps" | "repsMax">): string {
   return t.repsMax !== undefined && t.repsMax !== t.reps ? `${t.reps}–${t.repsMax}` : String(t.reps);
 }
 
-function suggestedReps(r: SuggestedSet["reps"]): string {
-  return Array.isArray(r) ? (r[0] === r[1] ? String(r[0]) : `${r[0]}–${r[1]}`) : String(r);
-}
-
-/**
- * "62.5 kg × 7 / 6 / 6", "BW × 8 / 7 / 5" — or set by set ("5 × BW+2.5, 7 × BW")
- * when the weights differ.
- */
+/** "62.5 kg × 7 / 6 / 6", "BW × 8 / 7 / 5": the one wording of a plan (core planText, concept audit #5). */
 export function formatPrescription(sets: SuggestedSet[], unit: WeightUnit, bodyweight = false): string {
-  if (sets.length === 0) return "";
-  const first = sets[0]!;
-  if (sets.every((s) => s.weight === first.weight)) {
-    const reps = sets.map((s) => suggestedReps(s.reps));
-    // No weight yet (first time on a loaded exercise): just sets and reps.
-    if (first.weight === 0 && !bodyweight) {
-      return reps.every((r) => r === reps[0]) ? `${sets.length} sets × ${reps[0]} reps` : `${reps.join(" / ")} reps`;
-    }
-    return `${formatLoad(first.weight, unit, bodyweight)} × ${reps.join(" / ")}`;
-  }
-  return sets.map((s) => `${suggestedReps(s.reps)} × ${formatLoad(s.weight, unit, bodyweight, { withUnit: false })}`).join(", ");
+  return planText(sets.map((s) => ({ weight: s.weight, reps: s.reps })), unit, bodyweight);
 }
 
 /** Tailwind classes for a change tag; the colours differ in lightness, not only hue. */

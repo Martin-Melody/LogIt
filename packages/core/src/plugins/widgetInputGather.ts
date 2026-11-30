@@ -1,3 +1,4 @@
+import { planText } from "../domain/planText";
 import { loggedExercises } from "../domain/loggedSets";
 import type { WidgetDataNeed, WidgetInput, WidgetWorkout, WidgetWorkoutBlock } from "./widgetView";
 import { isPluginBlockType, PLUGIN_BLOCK_PREFIX, type PluginBlockData } from "../domain/blockPlugin";
@@ -14,7 +15,6 @@ import { getSuggestion } from "../usecases/progression/getSuggestion";
 import { getNutritionTargets } from "../usecases/nutrition/getNutritionTargets";
 import { computeStreak, dueOn, isSatisfied, weekProgress } from "../domain/habit";
 import { addDays } from "../domain/dateIso";
-import { formatWeight } from "../domain/units";
 
 /**
  * Load exactly the data slices a widget declared it needs, from whichever repos the app has
@@ -53,12 +53,10 @@ function pluginBlocksOf(s: WorkoutSession): { blocks?: WidgetWorkoutBlock[] } {
   return blocks.length ? { blocks } : {};
 }
 
-/** "3×5 @ 80kg", in the lifter's unit and rounded like every other weight. */
+/** "80 kg × 5 / 5 / 5": the next workout as every screen says it (planText), in the lifter's unit. */
 export function formatTarget(o: ProgressionOutput, unit: "kg" | "lbs" = "kg"): string {
-  const first = o.sets[0];
-  if (!first) return o.label ?? "—";
-  const reps = Array.isArray(first.reps) ? `${first.reps[0]}–${first.reps[1]}` : String(first.reps);
-  return `${o.sets.length}×${reps} @ ${formatWeight(first.weight, unit, { space: false })}`;
+  if (!o.sets.length) return o.label ?? "—";
+  return planText(o.sets.map((s) => ({ weight: s.weight, reps: s.reps })), unit, !!o.bodyweightLoad);
 }
 
 export async function gatherWidgetInputFrom(

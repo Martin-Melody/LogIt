@@ -6,7 +6,7 @@
     "screens": 6,
     "sheets": 2,
     "scrolls": 11,
-    "maxWords": 232
+    "maxWords": 248
   },
   "J1-lb": {
     "taps": 153,
@@ -15,7 +15,7 @@
     "screens": 8,
     "sheets": 2,
     "scrolls": 11,
-    "maxWords": 232
+    "maxWords": 248
   },
   "J2": {
     "taps": 41,
@@ -24,7 +24,7 @@
     "screens": 6,
     "sheets": 0,
     "scrolls": 8,
-    "maxWords": 267
+    "maxWords": 279
   },
   "J3": {
     "taps": 62,
@@ -33,16 +33,16 @@
     "screens": 4,
     "sheets": 0,
     "scrolls": 5,
-    "maxWords": 252
+    "maxWords": 264
   },
   "J3-lb": {
-    "taps": 67,
+    "taps": 64,
     "fields": 0,
     "chars": 0,
     "screens": 6,
     "sheets": 0,
     "scrolls": 5,
-    "maxWords": 252
+    "maxWords": 264
   },
   "J4": {
     "taps": 50,
@@ -51,7 +51,7 @@
     "screens": 5,
     "sheets": 1,
     "scrolls": 5,
-    "maxWords": 255
+    "maxWords": 273
   },
   "J5": {
     "taps": 119,
@@ -60,7 +60,7 @@
     "screens": 7,
     "sheets": 7,
     "scrolls": 13,
-    "maxWords": 160
+    "maxWords": 164
   },
   "J6": {
     "taps": 41,
@@ -78,6 +78,6 @@
     "screens": 6,
     "sheets": 1,
     "scrolls": 3,
-    "maxWords": 193
+    "maxWords": 216
   }
 }

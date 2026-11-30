@@ -69,6 +69,8 @@ lifters get it too, without the coach wrapping. Needs a mock-up.
 
 ## 4. "This week"
 
+**Done (2026-11-30):** decision 1 in `planWeek` (the split carries on after a workout before the week; weeks are Monday to Sunday), and a plan started Friday to Sunday calls those days a "Head start", so Home never shows two different "week one"s.
+
 **Copies:** `weekPlan.ts` (`planWeek`), `weeklyStreak.ts`, `boardWeek.ts`, `programToday.ts`, plus local
 calculations in `first-workout/+page.svelte` (`weekStart()`), `SessionCalendar.svelte` (`mondayOf`),
 `week-done`, `TodayWidget`, `StreakCard`, `GoalsWidget`, `sessions/+page.svelte`.
@@ -86,6 +88,8 @@ calculations in `first-workout/+page.svelte` (`weekStart()`), `SessionCalendar.s
 does a workout before the first week count, and does it move the plan on?
 
 ## 5. The next workout's numbers
+
+**Done (2026-11-30):** one formatter, core `planText` ("20 kg × 10 / 9 / 8"; runs joined by " · "), used by Home, Today's plan, Up next, the summary's "next time" and the progression widget. Logged sets keep their own wording ("Last time 72.5 kg × 5, 5, 5"). Screens with plans gained 12–23 words (budgets raised, on purpose).
 
 **Copies:** one plan (`planSplitDay`), shown by four formatters: Home's Today card (`formatPrescription`, top
 set only: "20 kg × 10"), Today's plan ("20 kg × 10 / 9 / 8"), Up next in the workout ("20 × 8, 8, 8"), the

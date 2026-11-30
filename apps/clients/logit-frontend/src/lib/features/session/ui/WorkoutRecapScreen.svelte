@@ -77,7 +77,7 @@
       const change = today > 0 && first.weight > 0
         ? Math.abs(diff) < 0.01 ? "same" : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
         : null;
-      out.push({ name: ex.exerciseName, text: first.weight === 0 && !s.bodyweightLoad ? `${s.sets.length} sets` : formatPrescription([first], weightUnit, !!s.bodyweightLoad), change, up: diff > 0.01 });
+      out.push({ name: ex.exerciseName, text: formatPrescription(s.sets, weightUnit, !!s.bodyweightLoad), change, up: diff > 0.01 });
     }
     nextTime = out;
   }
