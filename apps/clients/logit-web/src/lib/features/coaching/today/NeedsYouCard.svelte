@@ -11,6 +11,9 @@
   import MaxesDialog from "./MaxesDialog.svelte";
   import { coachProblemText, type PaymentClient } from "@logit/core/domain/coachPayments";
   import { needsYou, needsYouDetail, needsYouTitle, NUDGE, type CoachingOverview, type NeedsYou } from "../coachingData";
+  import { notificationsApi } from "@logit/core/api/socialApi";
+  /** Every item but a client who left (that one has no client to open: its own row). */
+  type Shown = Exclude<NeedsYou, { kind: "left" }>;
 
   let { overview, payments, stripeNeeds }: { overview: CoachingOverview; payments: PaymentClient[]; stripeNeeds: string | null | false } = $props();
 
@@ -19,7 +22,14 @@
   const review = $derived(items.filter((i) => i.kind === "checkin").sort((a, b) => a.at - b.at));
   const reply = $derived(items.filter((i) => i.kind === "message" || i.kind === "waiting" || i.kind === "missed"));
   let checked = $state(new Set<string>());
-  const decide = $derived(items.filter((i) => i.kind === "request" || i.kind === "ending" || i.kind === "finished" || i.kind === "lasting-swap" || ((i.kind === "weights-found" || i.kind === "maxes-found") && !checked.has(`${i.client.id}:${i.phase.id}`))));
+  // J16: Got it on a client who left.
+  let gone = $state(new Set<string>());
+  async function gotIt(id: string) {
+    gone = new Set([...gone, id]);
+    await notificationsApi.markRead([id]).catch(() => {});
+  }
+  const left = $derived(items.filter((i): i is Extract<NeedsYou, { kind: "left" }> => i.kind === "left" && !gone.has(i.left.notificationId)));
+  const decide = $derived(items.filter((i): i is Shown => i.kind === "request" || i.kind === "ending" || i.kind === "finished" || i.kind === "lasting-swap" || ((i.kind === "weights-found" || i.kind === "maxes-found") && !checked.has(`${i.client.id}:${i.phase.id}`))));
   let maxes = $state<Extract<NeedsYou, { kind: "maxes-found" }> | null>(null);
   let maxesOpen = $state(false);
   // Canvas SP4: checking the weights a phase found opens here.
@@ -27,7 +37,7 @@
   let handoffOpen = $state(false);
 
   /** Where a Needs you item's main button goes (its menu's Open). */
-  function openHrefOf(i: NeedsYou): string {
+  function openHrefOf(i: Shown): string {
     switch (i.kind) {
       case "checkin": return `/coaching/checkins?id=${encodeURIComponent(i.item.id)}&client=${i.client.id}`;
       case "lasting-swap": case "weights-found": case "maxes-found": return `/clients/${i.client.id}?tab=training`;
@@ -89,9 +99,10 @@
     <h3 class="pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Reply · {reply.length}</h3>
     {#each reply as i, n (n)}{@render row(i)}{/each}
   {/if}
-  {#if decide.length || payments.length}
-    <h3 class="pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Decide · {decide.length + payments.length}</h3>
+  {#if decide.length || payments.length || left.length}
+    <h3 class="pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Decide · {decide.length + payments.length + left.length}</h3>
     {#each decide as i, n (n)}{@render row(i)}{/each}
+    {#each left as i (i.left.notificationId)}{@render leftRow(i)}{/each}
     {#each payments as c (c.relationshipId)}
       {@const who = c.client.displayName || c.client.username}
       <div class="flex items-center gap-3 border-t border-border py-3 first-of-type:border-t-0">
@@ -106,7 +117,19 @@
   {/if}
 </section>
 
-{#snippet row(i: NeedsYou)}
+{#snippet leftRow(i: Extract<NeedsYou, { kind: "left" }>)}
+  {@const who = i.left.client.displayName || i.left.client.username}
+  <div class="flex items-center gap-3 border-t border-border py-3">
+    <Avatar name={who} url={null} />
+    <span class="flex min-w-0 flex-1 flex-col">
+      <span class="text-[13px] font-medium">{title(i)}</span>
+      <span class="truncate text-xs text-muted-foreground">{detail(i)}</span>
+    </span>
+    <Button size="sm" class="h-8 shrink-0 text-xs" onclick={() => void gotIt(i.left.notificationId)}>Got it</Button>
+  </div>
+{/snippet}
+
+{#snippet row(i: Shown)}
   {@const who = i.kind === "request" ? (i.request.client.displayName || i.request.client.username) : i.client.name}
   <ActionMenu actions={needsActions({ name: who, clientId: i.kind === "request" ? undefined : i.client.id, relationshipId: i.kind === "request" ? undefined : i.client.relationshipId, openHref: openHrefOf(i) })} label="More for {who}">
   {#snippet children({ props, more })}

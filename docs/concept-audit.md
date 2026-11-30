@@ -180,4 +180,4 @@ and the two copies drifted. Checked by searching both apps for the same wording 
 | C5 | When something a coach sends shows | phone Home | program, check-in form and new coach only after a reload (21.62, 21.65, 21.71) | Home reloads after every sync and when programs change |
 | C6 | Lateness of a check-in | phone, web (client), web (coach) | rounded up from the due hour | calendar days, in `checkinLine` / `daysBetween` |
 | C7 | Pause wording | phone Coaching; web My coach | none (same facts, same date format) | left as is |
-| C8 | What a client keeps when coaching ends | client's Stop (phone) vs coach's End coaching (web) | phone: "their program … leaves your app"; web: "They keep their program" | open: Martin's call (J16 mock-up) |
+| C8 | What a client keeps when coaching ends | client's Stop (phone) vs coach's End coaching (web) and its email | phone: "their program … leaves your app"; web and email: "They keep their program" (untrue: the phone dropped it) | the program they were on is kept as their own plan either way (21.79) |

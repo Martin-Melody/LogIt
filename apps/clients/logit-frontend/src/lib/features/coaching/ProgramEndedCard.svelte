@@ -10,12 +10,11 @@
   import { profile } from "$lib/stores/profile.store";
   import { splits } from "$lib/stores/splits.store";
   import { activeSplit } from "$lib/stores/activeSplit.store";
-  import { saveSplit } from "$lib/usecases/Splits/saveSplit";
   import { startEmptyWorkout } from "$lib/features/session/startWorkout";
   import { setAccountItem } from "$lib/data/accountStorage";
   import { coachFor, coachPayment } from "./coachCache.svelte";
   import { formatWeight } from "@logit/core/domain/units";
-  import { programWeekToSplit } from "@logit/core/domain/programToSplit";
+  import { keepProgramAsPlan } from "./keepProgram";
   import type { ProgramEnd } from "@logit/core/domain/programEnd";
 
   let { end, onchosen }: { end: ProgramEnd; onchosen: () => void } = $props();
@@ -40,11 +39,8 @@
   }
 
   async function keepAsPlan() {
-    const last = [...end.program.weeks].sort((a, b) => b.weekNumber - a.weekNumber)[0];
-    const split = programWeekToSplit(end.program, last);
-    await saveSplit(split);
-    await splits.setActive(split.id);
-    toast(`${split.name} is your plan now`);
+    const last = Math.max(...end.program.weeks.map((w) => w.weekNumber));
+    toast(`${await keepProgramAsPlan(end.program, last)} is your plan now`);
     chosen();
   }
 

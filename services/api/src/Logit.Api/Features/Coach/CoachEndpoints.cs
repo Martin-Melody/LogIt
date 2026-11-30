@@ -19,6 +19,7 @@ public static class CoachEndpoints
         group.MapGet("/coaches", GetCoaches);
         // Roster adherence summary for the coach dashboard — one request, aggregated server-side.
         group.MapGet("/roster", GetRoster).RequireCoaching();
+        group.MapGet("/left", GetLeft).RequireCoaching();
         group.MapGet("/invites/received", GetReceivedInvites);
         group.MapGet("/invites/sent", GetSentInvites);
         group.MapPost("/invites/{relationshipId:guid}/accept", AcceptInvite);
@@ -1196,6 +1197,20 @@ public static class CoachEndpoints
         await db.SaveChangesAsync();
 
         return Results.Ok(new { marked = unread.Count });
+    }
+
+    /// Clients who stopped coaching and the coach hasn't said "Got it" to (J16): the unread notices of the last
+    /// 30 days. Got it marks the notice read (POST /notifications/read).
+    private static async Task<IResult> GetLeft(ClaimsPrincipal caller, AppDbContext db)
+    {
+        var me = caller.GetUserId();
+        var since = DateTime.UtcNow.AddDays(-30);
+        var left = await db.Notifications.AsNoTracking()
+            .Where(n => n.UserId == me && n.Type == NotificationType.CoachClientLeft && n.ReadAt == null && n.CreatedAt >= since)
+            .OrderByDescending(n => n.CreatedAt)
+            .Select(n => new { notificationId = n.Id, client = new { id = n.ActorId, username = n.Actor.Username, displayName = n.Actor.DisplayName }, atMs = new DateTimeOffset(DateTime.SpecifyKind(n.CreatedAt, DateTimeKind.Utc)).ToUnixTimeMilliseconds() })
+            .ToListAsync();
+        return Results.Ok(new { left });
     }
 
     private static async Task<IResult> GetUnreadCounts(ClaimsPrincipal caller, AppDbContext db)

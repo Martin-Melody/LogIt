@@ -113,7 +113,11 @@
         resolve();
         await navigation.complete;
       });
-      void t.finished.finally(() => delete document.documentElement.dataset.pageTransition);
+      // The browser gives up on a slow page change ("timeout in DOM update"): no animation, nothing broke.
+      // Its promises reject then; unheld, that was reported as a crash (J9, a busy machine).
+      t.ready.catch(() => {});
+      t.updateCallbackDone.catch(() => {});
+      void t.finished.catch(() => {}).finally(() => delete document.documentElement.dataset.pageTransition);
     });
   });
 </script>

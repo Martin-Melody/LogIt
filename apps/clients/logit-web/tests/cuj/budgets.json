@@ -54,6 +54,12 @@
     "maxWords": 227
   },
   "J16": {
-    "taps": 999
+    "taps": 16,
+    "fields": 3,
+    "chars": 92,
+    "screens": 6,
+    "sheets": 2,
+    "scrolls": 3,
+    "maxWords": 280
   }
 }

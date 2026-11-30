@@ -19,7 +19,8 @@
     const out: Item[] = [
       ...t.checkins.map((c) => ({ key: `c:${c.item.id}`, initial: c.name.charAt(0), title: `${c.name} sent a check-in`, line: c.line, action: "Look", href: `/clients/${c.item.clientUserId}` })),
       ...t.reply.map((r) => ({ key: r.key, initial: r.title.charAt(0), title: r.title, line: r.detail, action: r.button ?? "Reply", href: r.href })),
-      ...t.decide.map((d) => ({ key: d.key, initial: d.title.charAt(0), title: d.title, line: d.detail, action: d.web ? "Check" : (d.button ?? "Open"), href: d.href, web: d.web })),
+      // A client who left is acknowledged on the Coaching tab (Got it): Home opens it.
+      ...t.decide.map((d) => ({ key: d.key, initial: d.title.charAt(0), title: d.title, line: d.detail, action: d.web ? "Check" : d.onTap ? "Open" : (d.button ?? "Open"), href: d.href, web: d.web })),
     ];
     items = out;
   });

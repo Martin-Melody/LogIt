@@ -1,7 +1,7 @@
 // A coach's clients at a glance and what needs them (canvas T2, W1, W6): one list for the web's Today and the
 // coach's phone, so both say the same thing about the same client.
 import { PROGRAM_END_SHOWN_MS, programEndedAt } from "./programEnd";
-import { SHARE_ALL, awayExcuse, type CheckinInboxItem, type CoachingRequest, type RosterEntry, type SentInvite, type Sharing } from "../api/coachApi";
+import { SHARE_ALL, awayExcuse, type CheckinInboxItem, type LeftClient, type CoachingRequest, type RosterEntry, type SentInvite, type Sharing } from "../api/coachApi";
 import { getProgramProgress, handoffDue, maxTestDue, type CoachProgram, type ProgramPhase } from "./CoachProgram";
 import { missedCheckin, type CheckinSchedule, type CheckinSubmission } from "./Checkin";
 import type { MyCoachProgram } from "../data/coachProgramRepo";
@@ -69,6 +69,8 @@ export type CoachingOverview = {
   programs: MyCoachProgram[];
   requests: CoachingRequest[];
   sent: SentInvite[];
+  /** Clients who stopped coaching, until the coach says Got it (J16). */
+  left?: LeftClient[];
 };
 
 export function programStatus(program: CoachProgram, now = Date.now()): ProgramStatus {
@@ -187,6 +189,8 @@ export type NeedsYou =
   // Decision 8: their program is over and nothing came after it.
   | { kind: "finished"; at: number; client: ClientSummary; program: CoachProgram }
   | { kind: "request"; at: number; request: CoachingRequest }
+  // J16: a client stopped coaching; the conversation went with it, so this is where the coach hears.
+  | { kind: "left"; at: number; left: LeftClient }
   // Canvas Z2: a client has waited 5+ days for a reply (at 7 they can stop with a refund).
   | { kind: "waiting"; at: number; client: ClientSummary; days: number }
   // Canvas Q8: a client changed an exercise for the rest of the program.
@@ -222,6 +226,7 @@ export function needsYou(o: CoachingOverview, now = Date.now()): NeedsYou[] {
     const ranOut = stage === "offered" && r.offer && offerStateNow(r.offer, now) === "expired";
     if (stage === "asked" || ranOut) out.push({ kind: "request", at: Date.parse(r.requestedAt), request: r });
   }
+  for (const l of o.left ?? []) out.push({ kind: "left", at: l.atMs, left: l });
   return out.sort((a, b) => b.at - a.at);
 }
 
@@ -258,6 +263,7 @@ export function needsYouTitle(i: NeedsYou, now = Date.now()): string {
       const n = i.request.client.displayName || i.request.client.username;
       return i.request.stage === "offered" ? `${n}'s offer ran out` : `${n} asked you to coach them`;
     }
+    case "left": return `${i.left.client.displayName || i.left.client.username} stopped coaching`;
   }
 }
 
@@ -276,5 +282,6 @@ export function needsYouDetail(i: NeedsYou, now = Date.now()): string {
     case "ending": return `${i.program.program.name}, week ${i.program.week} of ${i.program.totalWeeks}`;
     case "finished": return `${i.program.weeks.length} ${i.program.weeks.length === 1 ? "week" : "weeks"} · nothing sent after it yet`;
     case "request": return `${i.request.linkName ? `Via "${i.request.linkName}"` : "From your profile"} · ${ago(Date.parse(i.request.requestedAt), now)}`;
+    case "left": return `${ago(i.left.atMs, now)} · they no longer share anything with you`;
   }
 }

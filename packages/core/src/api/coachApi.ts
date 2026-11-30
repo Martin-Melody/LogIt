@@ -282,6 +282,13 @@ export interface ManageCoaching {
 }
 
 /** Taking a spot (canvas J1). */
+/** A client who stopped coaching (GET /coach/left). */
+export interface LeftClient {
+  notificationId: string;
+  client: { id: string; username: string; displayName: string | null };
+  atMs: number;
+}
+
 export interface TakeInfo {
   offer: OfferCard;
   state: OfferState;
@@ -605,6 +612,12 @@ export function coachApiFor(api: ApiFetcher) {
     },
 
     // ── Check-in inbox ──
+
+    /** Clients who stopped coaching that the coach hasn't said "Got it" to (J16); Got it = notificationsApi.markRead. */
+    async leftClients(): Promise<LeftClient[]> {
+      const { left } = await api.fetch<{ left: LeftClient[] }>("/coach/left");
+      return left;
+    },
 
     async checkinInbox(days = 120): Promise<CheckinInboxItem[]> {
       const { items } = await api.fetch<{ items: CheckinInboxItem[] }>(`/coach/checkins/inbox?days=${days}`);

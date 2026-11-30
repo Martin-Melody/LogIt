@@ -10,11 +10,12 @@ import { getProgramProgress, type CoachProgram } from "@logit/core/domain/CoachP
 import { questionsFor, type CheckinSchedule, type CheckinSubmission } from "@logit/core/domain/Checkin";
 import { answerText } from "@logit/core/domain/coachCards";
 import { getMessagesRepo } from "$lib/data/repoProvider";
+import { notificationsApi } from "@logit/core/api/socialApi";
 import { createRemoteCheckinRepo } from "@logit/core/data/remote/remoteCheckinRepo";
 import { createRemoteCoachProgramRepo } from "@logit/core/data/remote/remoteCoachProgramRepo";
 
 /** A Needs you row: the shared words (core coachOverview), and where tapping goes. */
-export type NeedsRow = { key: string; title: string; detail: string; href: string; button?: string; web?: boolean };
+export type NeedsRow = { key: string; title: string; detail: string; href: string; button?: string; web?: boolean; onTap?: () => Promise<void> };
 export type CheckinRow = { item: CheckinInboxItem; submission: CheckinSubmission; previous: CheckinSubmission | null; schedule: CheckinSchedule | null; name: string; line: string; roster: RosterEntry };
 export type CoachToday = { reply: NeedsRow[]; checkins: CheckinRow[]; decide: NeedsRow[]; roster: RosterEntry[]; programs: { clientId: string; program: CoachProgram }[] };
 
@@ -32,7 +33,7 @@ export function checkinGlance(s: CheckinSubmission, schedule: CheckinSchedule | 
 }
 
 export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<CoachToday> {
-  const [roster, inbox, requests, programs, schedules, away] = await Promise.all([
+  const [roster, inbox, requests, programs, schedules, away, left] = await Promise.all([
     coachApi.getRoster().then((xs) => xs.filter(isRealClient)),
     coachApi.checkinInbox().catch(() => [] as CheckinInboxItem[]),
     coachApi.listRequests().then((xs) => xs.filter(isRealClient)).catch(() => [] as CoachingRequest[]),
@@ -40,11 +41,12 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
     createRemoteCoachProgramRepo().listMyPrograms().catch(() => []),
     createRemoteCheckinRepo().listMySchedules().catch(() => []),
     coachApi.getAway().catch(() => null),
+    coachApi.leftClients().catch(() => []),
   ]);
   const byRel = new Map(roster.map((r) => [r.relationshipId, r]));
   // The same list the web's Today shows (core coachOverview), laid out for the phone.
   const clients = roster.map((r) => clientSummary(r, inbox, schedules, programs, now, awayExcuse(away)));
-  const items = needsYou({ clients, inbox, schedules, programs, requests, sent: [] }, now);
+  const items = needsYou({ clients, inbox, schedules, programs, requests, sent: [], left }, now);
   const row = (i: NeedsYou, key: string, href: string, extra: Partial<NeedsRow> = {}): NeedsRow =>
     ({ key, title: needsYouTitle(i, now), detail: needsYouDetail(i, now), href, ...extra });
 
@@ -73,6 +75,10 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
       }
       case "ending": case "finished":
         decide.push(row(i, `p:${i.client.id}`, `${webUrl}/clients/${i.client.id}/next-block`, { button: "Plan it on the web", web: true }));
+        break;
+      case "left":
+        // J16: a client stopped coaching. Got it clears it here and on the web.
+        decide.push(row(i, `l:${i.left.notificationId}`, "/clients", { button: "Got it", onTap: () => notificationsApi.markRead([i.left.notificationId]) }));
         break;
       case "weights-found": case "maxes-found":
         decide.push(row(i, `w:${i.client.id}:${i.phase.id}`, `${webUrl}/clients/${i.client.id}?tab=training`, { button: "Check on the web", web: true }));

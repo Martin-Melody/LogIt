@@ -122,6 +122,22 @@ public class CoachEndingTests
     }
 
     [Fact]
+    public async Task The_coach_is_told_a_client_stopped_until_they_say_got_it()
+    {
+        await using var w = await CoachedAsync("left", paying: false);
+        await Json(await w.Client.PostAsJsonAsync($"/coach/coaches/{w.RelId}/stop", new { }));
+
+        var left = (await Json(await w.Coach.GetAsync("/coach/left"))).GetProperty("left");
+        Assert.Equal(1, left.GetArrayLength());
+        Assert.Equal(w.ClientId, left[0].GetProperty("client").GetProperty("id").GetGuid());
+        var id = left[0].GetProperty("notificationId").GetGuid();
+
+        // Got it: gone from Needs you.
+        await w.Coach.PostAsJsonAsync("/notifications/read", new { ids = new[] { id } });
+        Assert.Equal(0, (await Json(await w.Coach.GetAsync("/coach/left"))).GetProperty("left").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Away_pins_a_note_for_clients_and_holds_the_no_reply_clock_until_the_coach_is_back()
     {
         await using var w = await CoachedAsync("away");

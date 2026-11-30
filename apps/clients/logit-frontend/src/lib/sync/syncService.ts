@@ -37,6 +37,7 @@ import { isNativePlatform } from "$lib/platform/isNative";
 import { sessionChangedAtMs, type WorkoutSession } from "@logit/core/domain/workout";
 import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 import { parseProgram, type CoachProgram } from "@logit/core/domain/CoachProgram";
+import { coachApi } from "@logit/core/api/coachApi";
 import type { CoachNutritionPlan } from "@logit/core/domain/CoachNutritionPlan";
 import type { CheckinSchedule, CheckinSubmission } from "@logit/core/domain/Checkin";
 import type { CoachMessage } from "@logit/core/domain/CoachMessage";
@@ -477,6 +478,25 @@ export async function dropUnassigned(local: { id: string }[], assigned: string[]
   for (const x of local) if (!keep.has(x.id)) await remove(x.id).catch((e) => syncWarn(where, e));
 }
 
+/** Coaching ended (the coach ended it, or it ran out): their program would leave with it, but the coach and
+ * the email both say it stays (J16). The one they were on is kept as their own plan, once; a program a coach
+ * merely took back while coaching carries on is not. */
+async function keepWhenCoachingEnded(local: CoachProgram[], stillAssigned: Set<string>): Promise<void> {
+  const going = local.filter((p) => !stillAssigned.has(p.id) && !p.archived && p.coachId);
+  if (!going.length) return;
+  const coaches = await coachApi.listCoaches().catch(() => null);
+  if (!coaches) return;
+  const active = new Set(coaches.map((c) => c.coach.id));
+  const { keepProgramAsPlan, alreadyKept } = await import("$lib/features/coaching/keepProgram");
+  const byCoach = new Map<string, CoachProgram>();
+  for (const p of going) {
+    if (active.has(p.coachId!) || alreadyKept(p.id)) continue;
+    const prev = byCoach.get(p.coachId!);
+    if (!prev || p.updatedAtMs > prev.updatedAtMs) byCoach.set(p.coachId!, p);
+  }
+  for (const p of byCoach.values()) await keepProgramAsPlan(p, undefined, { activate: false }).catch((e) => syncWarn("keepWhenCoachingEnded", e));
+}
+
 /** Pull programs a coach has assigned to this account into the local read-only mirror.
  * One-directional: the user never edits these, so there's no push counterpart here. */
 export async function pullAndMergeCoachPrograms(): Promise<boolean> {
@@ -485,6 +505,7 @@ export async function pullAndMergeCoachPrograms(): Promise<boolean> {
     // The whole list every time: see dropUnassigned.
     const remote = await coachProgramApi.pullAssigned(0);
     const repo = getCoachProgramRepo();
+    await keepWhenCoachingEnded(await repo.listAssignedPrograms(), new Set(remote.filter((e) => !e.deletedAtMs && e.dataJson).map((e) => e.programId)));
     await dropUnassigned(await repo.listAssignedPrograms(), remote.filter((e) => !e.deletedAtMs && e.dataJson).map((e) => e.programId), (id) => repo.removeFromRemote(id), "pullAndMergeCoachPrograms");
     for (const entry of remote) {
       if (entry.deletedAtMs || !entry.dataJson) {

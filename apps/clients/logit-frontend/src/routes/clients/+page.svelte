@@ -28,6 +28,10 @@
   import { clientLine, loadCoachToday, type CoachToday, type CheckinRow } from "$lib/features/coaching/coachToday";
   import CheckinQuickSheet from "$lib/features/coaching/CheckinQuickSheet.svelte";
   import OfferButton from "$lib/components/coaching/OfferButton.svelte";
+  import { keepProgramAsPlan } from "$lib/features/coaching/keepProgram";
+  import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
+  import Switch from "$lib/components/ui/switch/Switch.svelte";
+  import { toast } from "$lib/components/ui/sonner/index";
   import { requestLine, sentLine } from "@logit/core/domain/coachRequest";
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
   import { clientPaymentNote } from "@logit/core/domain/coachPayments";
@@ -49,6 +53,7 @@
   let acceptSharing = $state<Sharing>({ ...SHARE_ALL });
   let openCoach = $state<string | null>(null);
   let confirmStop = $state<string | null>(null);
+  let keepTheirs = $state(true);
   let sent = $state<SentInvite[]>([]);
   let inviteUsername = $state("");
   let inviteError = $state<string | null>(null);
@@ -205,7 +210,8 @@
             {#each today.decide as x (x.key)}
               <li class="flex min-h-14 items-center gap-3 px-3 py-2.5">
                 <span class="min-w-0 flex-1"><span class="block text-[15px]">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
-                {#if x.web}<Button size="sm" variant="outline" class="h-9" href={x.href} target="_blank" rel="noopener">{x.button}</Button>
+                {#if x.onTap}<Button size="sm" class="h-9" onclick={() => { const tap = x.onTap!; today = today ? { ...today, decide: today.decide.filter((d) => d.key !== x.key) } : today; void tap(); }}>{x.button}</Button>
+                {:else if x.web}<Button size="sm" variant="outline" class="h-9" href={x.href} target="_blank" rel="noopener">{x.button}</Button>
                 {:else}<Button size="sm" class="h-9" href={x.href}>{x.button}</Button>{/if}
               </li>
             {/each}
@@ -340,14 +346,26 @@
                 <div class="px-3 py-3">
                   {#if confirmStop === c.relationshipId}
                     {@const plan = manage[c.relationshipId]?.plan}
+                    {@const theirs = $assignedPrograms.find((p) => !p.archived && p.coachId === c.coach.id) ?? null}
                     <p class="pb-2 text-xs text-muted-foreground">
                       {plan && plan.interval === "month" && plan.state === "paid" && plan.paidUntil && Date.parse(plan.paidUntil) > Date.now()
                         ? `Your plan stops renewing. Coaching carries on until ${new Date(plan.paidUntil).toLocaleDateString(undefined, { day: "numeric", month: "short" })}, the end of what you paid for.`
-                        : `${name} stops seeing your data, and their program, check-ins and habits leave your app. Your own logs stay.`}
+                        : `${name} stops seeing your data. Your own workouts, food and weigh-ins stay; check-ins, habits and meal plans from ${name.split(" ")[0]} leave your app.`}
                     </p>
+                    {#if theirs}
+                      <!-- J16: the program they were following stays, as their own plan (on unless they switch it off). -->
+                      <div class="mb-2 rounded-lg border border-border px-3 py-2">
+                        <Switch checked={keepTheirs} label="Keep {theirs.name} as your own plan" onchange={(v: boolean) => (keepTheirs = v)} />
+                      </div>
+                    {/if}
                     <div class="flex gap-2">
                       <Button size="sm" variant="destructive" disabled={ui.busyId === c.relationshipId}
-                        onclick={() => act(c.relationshipId, async () => { await coachApi.stopCoaching(c.relationshipId); })}>Stop coaching</Button>
+                        onclick={() => act(c.relationshipId, async () => {
+                          const theirs = $assignedPrograms.find((p) => !p.archived && p.coachId === c.coach.id);
+                          // Kept before stopping: the coach's program leaves with the coaching.
+                          if (theirs && keepTheirs) toast(`${await keepProgramAsPlan(theirs)} is your plan now`);
+                          await coachApi.stopCoaching(c.relationshipId);
+                        })}>Stop coaching</Button>
                       <Button size="sm" variant="outline" onclick={() => (confirmStop = null)}>Keep</Button>
                     </div>
                   {:else}

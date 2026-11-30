@@ -430,6 +430,7 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         NotificationType.CoachHabit => "gave you a habit",
         NotificationType.CoachOffer => "offered you a spot",
         NotificationType.CoachOfferEnding => "is holding your spot until tomorrow",
+        NotificationType.CoachClientLeft => "stopped coaching",
         NotificationType.Cheer => "is cheering you on",
         NotificationType.StoryCheer => "cheered your story",
         NotificationType.GroupNote => n.Group is null ? "pinned a note" : $"pinned a note in {n.Group.Name}",
