@@ -33,7 +33,7 @@ test("J2 progress you can trust", async ({ journey }) => {
   await expect(page.getByText("Best set")).toBeVisible();
   const facts = page.locator("dl");
   await expect(facts).toContainText("72.5 kg × 5");
-  await expect(facts).toContainText("84.5 kg for one rep");
+  await expect(facts).toContainText("about 85 kg for one rep");
   await expect(facts).toContainText("6 workouts");
   await expect(page.getByText(/Last PR 84\.5 kg/)).toBeVisible();
   await expect(page.getByRole("region", { name: "History" }).getByRole("link")).toHaveCount(6);
@@ -70,7 +70,7 @@ test("J2 progress you can trust", async ({ journey }) => {
   await doWorkout(journey, { effort: "1" });
   // The record shows once, on the set that made it.
   await expect(page.getByText("Bench Press Weight PR")).toHaveCount(1);
-  await expect(page.getByText("5 reps @ 75 kg · ≈87.5 kg 1RM")).toBeVisible();
+  await expect(page.getByText("5 reps @ 75 kg · about 87.5 kg max")).toBeVisible();
   await step("finish with a record");
   await tap(page.getByRole("button", { name: "Save workout" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/session"));
