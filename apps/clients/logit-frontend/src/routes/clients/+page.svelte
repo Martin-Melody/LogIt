@@ -170,11 +170,20 @@
         {#if today.reply.length}
           <p class="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Reply</p>
           <ul class="divide-y divide-border">
-            {#each today.reply as x (x.relationshipId)}
-              <li><a href="/messages/{x.relationshipId}" class="flex min-h-14 items-center gap-3 px-3 py-2.5 text-inherit no-underline active:bg-muted/40">
-                <span class="min-w-0 flex-1"><span class="block text-[15px] font-medium">{x.name}</span><span class="block truncate text-[13px] text-muted-foreground">{x.line}</span></span>
-                <span class="text-muted-foreground">›</span>
-              </a></li>
+            {#each today.reply as x (x.key)}
+              <li>
+                {#if x.button}
+                  <div class="flex min-h-14 items-center gap-3 px-3 py-2.5">
+                    <span class="min-w-0 flex-1"><span class="block text-[15px] font-medium">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
+                    <Button size="sm" variant="outline" class="h-9" href={x.href}>{x.button}</Button>
+                  </div>
+                {:else}
+                  <a href={x.href} class="flex min-h-14 items-center gap-3 px-3 py-2.5 text-inherit no-underline active:bg-muted/40">
+                    <span class="min-w-0 flex-1"><span class="block text-[15px] font-medium">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
+                    <span class="text-muted-foreground">›</span>
+                  </a>
+                {/if}
+              </li>
             {/each}
           </ul>
         {/if}
@@ -194,9 +203,9 @@
           <ul class="divide-y divide-border">
             {#each today.decide as x (x.key)}
               <li class="flex min-h-14 items-center gap-3 px-3 py-2.5">
-                <span class="min-w-0 flex-1 text-[15px]">{x.line}</span>
-                {#if x.web}<Button size="sm" variant="outline" class="h-9" href={x.href} target="_blank" rel="noopener">Plan it on the web</Button>
-                {:else}<Button size="sm" class="h-9" href={x.href}>Open</Button>{/if}
+                <span class="min-w-0 flex-1"><span class="block text-[15px]">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
+                {#if x.web}<Button size="sm" variant="outline" class="h-9" href={x.href} target="_blank" rel="noopener">{x.button}</Button>
+                {:else}<Button size="sm" class="h-9" href={x.href}>{x.button}</Button>{/if}
               </li>
             {/each}
           </ul>

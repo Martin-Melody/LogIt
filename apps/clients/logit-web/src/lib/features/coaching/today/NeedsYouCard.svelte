@@ -10,8 +10,7 @@
   import HandoffDialog from "./HandoffDialog.svelte";
   import MaxesDialog from "./MaxesDialog.svelte";
   import { coachProblemText, type PaymentClient } from "@logit/core/domain/coachPayments";
-  import { needsYou, type CoachingOverview, type NeedsYou } from "../coachingData";
-  import { ago, daysBetween, weekdayDate, when } from "../format";
+  import { needsYou, needsYouDetail, needsYouTitle, NUDGE, type CoachingOverview, type NeedsYou } from "../coachingData";
 
   let { overview, payments, stripeNeeds }: { overview: CoachingOverview; payments: PaymentClient[]; stripeNeeds: string | null | false } = $props();
 
@@ -39,46 +38,8 @@
     }
   }
 
-  const NUDGE = "Hi! Just a reminder your check-in is waiting. Fill it in when you get a minute.";
-
-  function title(i: NeedsYou): string {
-    switch (i.kind) {
-      case "checkin": return `${i.client.name} sent a check-in`;
-      case "message": return `${i.client.name} messaged you`;
-      case "lasting-swap": return `${i.client.name} changed an exercise for the rest of the program`;
-      // Due from the phase's last week, so the coach can check before the next one: while that week runs it isn't done yet.
-      case "weights-found": return (i.program.week ?? 0) > i.phase.weeks.to ? `${i.client.name} found their weights` : `${i.client.name} is finding their weights`;
-      case "maxes-found": return (i.program.week ?? 0) > i.phase.weeks.to ? `${i.client.name} found their maxes` : `${i.client.name} is testing their maxes`;
-      case "waiting": return `${i.client.name} has waited ${i.days} days for a reply`;
-      case "missed": {
-        const late = daysBetween(i.dueMs, Date.now());
-        return `${i.client.name}'s check-in is ${late <= 0 ? "due" : `${late} day${late === 1 ? "" : "s"} late`}`;
-      }
-      case "finished": return `${i.client.name} finished ${i.program.name}`;
-      case "ending": return `${i.client.name}'s program ends ${when(i.program.endsAtMs!) === "today" ? "today" : `on ${weekdayDate(i.program.endsAtMs!)}`}`;
-      case "request": {
-        const n = i.request.client.displayName || i.request.client.username;
-        return i.request.stage === "offered" ? `${n}'s offer ran out` : `${n} asked you to coach them`;
-      }
-    }
-  }
-
-  function detail(i: NeedsYou): string {
-    switch (i.kind) {
-      case "checkin": return `Check-in · ${ago(i.item.submittedAtMs)}`;
-      case "message": return `${i.client.unread} unread`;
-      case "lasting-swap": return "Keep it, or put it back";
-      case "weights-found": return (i.program.week ?? 0) > i.phase.weeks.to
-        ? `Applied without your check · week ${i.phase.weeks.to + 1} plans from what they found`
-        : `${i.phase.name} ends this week · week ${i.phase.weeks.to + 1} plans from what they find`;
-      case "maxes-found": return (i.program.week ?? 0) > i.phase.weeks.to ? `${i.phase.name} is done · see how far they've come` : `${i.phase.name} ends this week`;
-      case "waiting": return i.days >= 7 ? "They can now stop coaching with a refund" : "After 7 days they can stop coaching with a refund";
-      case "missed": return `${i.client.sessions7d} session${i.client.sessions7d === 1 ? "" : "s"} in the last 7 days`;
-      case "ending": return `${i.program.program.name}, week ${i.program.week} of ${i.program.totalWeeks}`;
-      case "finished": return `${i.program.weeks.length} ${i.program.weeks.length === 1 ? "week" : "weeks"} · nothing sent after it yet`;
-      case "request": return `${i.request.linkName ? `Via "${i.request.linkName}"` : "From your profile"} · ${ago(Date.parse(i.request.requestedAt))}`;
-    }
-  }
+  const title = (i: NeedsYou) => needsYouTitle(i);
+  const detail = (i: NeedsYou) => needsYouDetail(i);
 </script>
 
 <section data-guide="today-needs-you" class="flex min-w-0 flex-col rounded-[10px] border border-border bg-card px-[18px] py-4">

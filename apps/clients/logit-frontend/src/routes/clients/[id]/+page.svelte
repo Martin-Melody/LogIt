@@ -186,7 +186,7 @@
         <button type="button" class="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-muted/40" onclick={() => void goto(`/clients/${clientId}/programs/${program.id}`)}>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[15px] font-medium">{program.name}</span>
-            <span class="block truncate text-[13px] text-muted-foreground">{progress?.status === "running" ? `Week ${progress.weekNumber} of ${program.weeks.length}${week?.stretch ? ` · ${week.stretch}` : ""}` : `${program.weeks.length} weeks`}</span>
+            <span class="block truncate text-[13px] text-muted-foreground">{progress?.status === "running" ? `Week ${progress.weekNumber} of ${program.weeks.length}${week?.stretch ? ` · ${week.stretch}` : ""}` : `${program.weeks.length} ${program.weeks.length === 1 ? "week" : "weeks"}`}</span>
           </span>
           <ChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
         </button>

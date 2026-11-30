@@ -135,7 +135,7 @@
 
     {#if stretches.length > 1 || stretches.some((s) => !s.plain)}
       <section class="pb-2">
-        <p class="px-4 pb-1.5 pt-5 text-[11px] uppercase tracking-wider text-muted-foreground">The {program.weeks.length} weeks</p>
+        <p class="px-4 pb-1.5 pt-5 text-[11px] uppercase tracking-wider text-muted-foreground">{program.weeks.length === 1 ? "The week" : `The ${program.weeks.length} weeks`}</p>
         {#each stretches as s (s.key)}
           <button type="button" class="flex min-h-12 w-full items-center gap-3 border-t border-border px-4 py-2 text-left first-of-type:border-t-0" onclick={() => (shown = s.from)}>
             <span class="min-w-0 flex-1">

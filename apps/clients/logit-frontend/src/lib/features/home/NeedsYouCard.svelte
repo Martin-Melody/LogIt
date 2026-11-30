@@ -18,8 +18,8 @@
     if (!t) return;
     const out: Item[] = [
       ...t.checkins.map((c) => ({ key: `c:${c.item.id}`, initial: c.name.charAt(0), title: `${c.name} sent a check-in`, line: c.line, action: "Look", href: `/clients/${c.item.clientUserId}` })),
-      ...t.reply.map((r) => ({ key: `r:${r.relationshipId}`, initial: r.name.charAt(0), title: `${r.name.split(" ")[0]} wrote`, line: r.line, action: "Reply", href: `/messages/${r.relationshipId}?name=${encodeURIComponent(r.name)}` })),
-      ...t.decide.map((d) => ({ key: d.key, initial: d.name.charAt(0), title: d.line, line: d.web ? "On the web" : "", action: d.web ? "Check" : "Open", href: d.href, web: d.web })),
+      ...t.reply.map((r) => ({ key: r.key, initial: r.title.charAt(0), title: r.title, line: r.detail, action: r.button ?? "Reply", href: r.href })),
+      ...t.decide.map((d) => ({ key: d.key, initial: d.title.charAt(0), title: d.title, line: d.detail, action: d.web ? "Check" : (d.button ?? "Open"), href: d.href, web: d.web })),
     ];
     items = out;
   });

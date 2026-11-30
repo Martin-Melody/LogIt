@@ -126,7 +126,9 @@ on any console error or any 4xx/5xx the app didn't ask for.
 | J6 | ✅ (no food search: phone-only DB) | ✅ | 46 · 13 · 6 | notes in report | – | 2026-11-29 |
 | J7 | ✅ | ✅ | 50 · 6 · 6 | notes in report | – | 2026-11-29 |
 | J8 | ✅ (web) | ✅ | 13 · 4 · 7 | notes in report | – | 2026-11-29 |
-| J9–J16 | added 2026-11-30 (Martin: more coach journeys) | – | | – | – | |
+| J9 | ✅ (web) | – | 30 · 3 · 9 | 21.52–21.55 fixed | – | 2026-11-30 |
+| J10 | ✅ (phone) | ✅ 7/7 | 18 · 4 · 7 | 21.56–21.59 fixed | – | 2026-11-30 |
+| J11–J16 | added 2026-11-30 (Martin: more coach journeys) | – | | – | – | |
 
 **Pairwise settings (2026-11-30):** `CUJ_PAIRWISE=1` runs every journey under six mixes (small screen, dark,
 Los Angeles time, en-US, server unreachable during workouts; `tests/cuj/support/mixes.ts`) that cover every pair

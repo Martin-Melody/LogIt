@@ -130,25 +130,35 @@ export async function sendProgram(coach: { token: string }, clientUsername: stri
 }
 
 /** A client account (Free) that asks the coach through their link, which the coach accepts. */
-export async function coachedClient(coach: { token: string; code: string }) {
-  const username = newName("ava");
+export async function coachedClient(coach: { token: string; code: string }, displayName = "Ava Client") {
+  const username = newName(displayName.split(" ")[0]!.toLowerCase());
   const reg = await call<{ accessToken: string }>("/auth/register", {
     method: "POST",
-    body: JSON.stringify({ username, email: `${username}@journey.test`, password: "journey-pass-123", displayName: "Ava Client" }),
+    body: JSON.stringify({ username, email: `${username}@journey.test`, password: "journey-pass-123", displayName }),
   });
-  await call(`/coach/links/code/${coach.code}/request`, { method: "POST", token: reg.accessToken, body: JSON.stringify({}) });
+  const req = await call<{ relationshipId: string }>(`/coach/links/code/${coach.code}/request`, { method: "POST", token: reg.accessToken, body: JSON.stringify({}) });
   await acceptRequest(coach, username);
-  return { username, token: reg.accessToken };
+  return { username, token: reg.accessToken, relationshipId: req.relationshipId };
 }
 
-/** A weekly check-in form for the client, started a week ago. */
-export async function sendCheckinForm(coach: { token: string }, clientUsername: string) {
+/** The client writes to their coach (what their phone sends). */
+export async function clientMessage(client: { token: string; relationshipId: string }, body: string) {
+  const now = Date.now();
+  await call("/coach/messages", {
+    method: "POST",
+    token: client.token,
+    body: JSON.stringify({ relationshipId: client.relationshipId, messageId: id("msg"), body, createdAtMs: now }),
+  });
+}
+
+/** A weekly check-in form for the client, started a week ago (more: the first one is late). */
+export async function sendCheckinForm(coach: { token: string }, clientUsername: string, startedDaysAgo = 7) {
   const now = Date.now();
   const form = {
     id: id("ckin"),
     name: "Weekly check-in",
     cadence: "weekly",
-    anchorMs: now - 7 * 24 * 3600_000,
+    anchorMs: now - startedDaysAgo * 24 * 3600_000,
     questions: [
       { id: "q_training", prompt: "How did training go this week?", type: "text", required: true },
       { id: "q_weight", prompt: "Bodyweight", type: "weight" },
@@ -197,4 +207,16 @@ export async function sendCheckin(client: { token: string }, form: { id: string;
 export async function clientProgram(client: { token: string }) {
   const { programs: list } = await call<{ programs: { programId: string; dataJson: string }[] }>("/coach/programs/assigned?since=0", { token: client.token });
   return list.map((p) => JSON.parse(p.dataJson) as ReturnType<typeof weekOneProgram>);
+}
+
+/** What the client's phone shows in the conversation with their coach (oldest first). */
+export async function clientThread(client: { token: string; relationshipId: string }) {
+  const { messages } = await call<{ messages: { body: string; mine: boolean; kind?: string | null }[] }>(`/coach/messages?relationshipId=${client.relationshipId}&since=0`, { token: client.token });
+  return messages;
+}
+
+/** The coach's check-in inbox, as the web's Check-ins page loads it. */
+export async function coachInbox(coach: { token: string }) {
+  const { items } = await call<{ items: { clientUserId: string; reviewedAtMs: number | null }[] }>("/coach/checkins/inbox?days=120", { token: coach.token });
+  return items;
 }

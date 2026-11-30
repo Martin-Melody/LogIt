@@ -44,12 +44,13 @@
 
   const props = $props<{ params: { relationshipId: string } }>();
   const relationshipId = $derived(props.params.relationshipId);
-  const name = $derived(page.url.searchParams.get("name") ?? "Conversation");
+  let coachOf = $state<{ id: string; username: string; name: string; line: string } | null>(null);
+  // The client's name once loaded: links from Needs you and Home carry no ?name.
+  const name = $derived(coachOf?.name ?? page.url.searchParams.get("name") ?? "Conversation");
 
   const ui = $state({ loading: true, sending: false, error: null as string | null });
   let messages = $state<CoachMessage[]>([]);
   // Canvas W6: when you're the coach here, their program week, saved replies and a swap.
-  let coachOf = $state<{ id: string; username: string; name: string; line: string } | null>(null);
   let repliesOpen = $state(false);
   let swapping = $state(false);
   let swapHint = $state("");
@@ -61,7 +62,8 @@
     const program = programs.filter((p) => !p.archived && getProgramProgress(p).status !== "finished").sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0] ?? null;
     coachOf = { id: r.client.id, username: r.client.username, name: r.client.displayName || r.client.username, line: clientLine(r, program) };
   });
-  let draft = $state("");
+  // A Nudge from Needs you starts the message for the coach (they still send it themselves).
+  let draft = $state(page.url.searchParams.get("draft") ?? "");
   let attachOpen = $state(false);
   // A picked photo waits above the box so a caption can go with it (canvas boards 18 and 20).
   const staged = new StagedPhoto();

@@ -79,5 +79,14 @@
     "sheets": 1,
     "scrolls": 3,
     "maxWords": 226
+  },
+  "J10": {
+    "taps": 18,
+    "fields": 4,
+    "chars": 98,
+    "screens": 7,
+    "sheets": 1,
+    "scrolls": 3,
+    "maxWords": 156
   }
 }

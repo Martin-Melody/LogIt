@@ -477,4 +477,8 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.53 | J9 | Web coaching Today: a new request didn't show in Needs you without a reload | Same: reload on visit and tab focus | fixed |
 | 21.54 | J9 | "Make a form" on the Set up coaching checklist opened Check-ins › To review ("All caught up"), not Forms | Opens Forms | fixed |
 | 21.55 | J9 | The automatic "Ava took the spot" step counted as "Ava Client messaged you · 1 unread" on the coach's Clients page | Only what the client wrote counts as a message | fixed |
+| 21.56 | J10 | The coach's phone had its own, older copy of Needs you: no late check-ins (so no Nudge), no "finished its program", no "found their weights / maxes". The web showed 3 items, the phone 2 | One list in core (`domain/coachOverview.ts`: client summary, Needs you and its words), used by the web's Today and both phone screens; the phone's Nudge opens the conversation with the reminder written | fixed |
+| 21.57 | J10 | Phone Home's Needs you card had a third wording ("Ava wrote", "Ava's offer ran out" with no detail) | Uses the shared words | fixed |
+| 21.58 | J10 | A conversation opened from Needs you said "Message Conversation…" in the box | Uses the client's name once loaded | fixed |
+| 21.59 | J10 | Coach's phone: "Strength block 1 · 1 weeks"; program page "The 1 weeks" | "1 week", "The week" | fixed |
 | 21.49 | J7 on CI | Client's Home: "From Your coach · 1 week" when the program synced before the coach list; it stayed until something else changed (the name was worked out from a cache Svelte can't watch) | The coach cache is reactive: a screen updates when a sync writes it | fixed |
