@@ -1440,7 +1440,8 @@
           <!-- One first-time flow for every lift (decision 2): the app moves the next set, the lifter only answers. -->
           <p class="text-sm font-semibold">{emptyBarStart ? `Start with the empty bar: ${formatWeight(emptyBarKg, $profile.weightUnit)}` : "First time: start light"}</p>
           <p class="text-xs text-muted-foreground">Do {firstTimeMin > 1 && firstTimeMin < firstTimeReps ? `${firstTimeMin}–${firstTimeReps}` : firstTimeReps} slow reps. After each set, say how many more you could have done: 3 or more and the next set goes up; 2 or fewer, that's your weight.</p>
-          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (emptyBarStart ? openHowTo() : (weightHelpOpen = true))}>How to</button>
+          <!-- Named for what it opens: on an empty-bar start the header hides its How to, so this is it; otherwise it's the weight help (21.90). -->
+          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (emptyBarStart ? openHowTo() : (weightHelpOpen = true))}>{emptyBarStart ? "How to" : "Finding your weight"}</button>
         {/if}
       </div>
     {/if}

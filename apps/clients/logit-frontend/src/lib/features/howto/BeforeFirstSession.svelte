@@ -48,7 +48,8 @@
 </script>
 
 {#if left > 0}
-  <section transition:slide={{ duration: 200 }} class="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4" aria-label={title}>
+  <!-- Lives inside the Today card: a section with a divider, not a card within a card (21.92). -->
+  <section transition:slide={{ duration: 200 }} class="flex flex-col gap-2 border-b border-border pb-4" aria-label={title}>
     <div class="flex flex-col gap-0.5">
       <h2 class="text-lg font-bold tracking-tight">{title}</h2>
       <p class="text-[13px] text-muted-foreground">{items.length} quick how-tos for your first week, about {Math.max(1, Math.round((items.length - 1) * 0.5 + 2))} minutes.{done ? ` ${done} done.` : ""}</p>
