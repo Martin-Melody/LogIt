@@ -38,7 +38,7 @@ test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   await expect(page).toHaveURL(/\/session\/current/);
   await expect(page.getByRole("button", { name: /^Why this weight\? From your best lift/ })).toBeVisible();
   for (const n of [1, 2, 3]) {
-    const planned = Number(await page.getByRole("textbox", { name: `Set ${n} weight (lbs)` }).getAttribute("placeholder"));
+    const planned = Number(await page.getByRole("textbox", { name: `Set ${n} weight (lb)` }).getAttribute("placeholder"));
     expect(planned % 5, `bench set ${n} planned at ${planned} lb`).toBe(0);
     expect(planned).toBeGreaterThan(150);
     expect(planned).toBeLessThan(205);

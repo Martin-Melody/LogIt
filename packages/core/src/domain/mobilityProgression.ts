@@ -62,6 +62,8 @@ export type MobilityProgressionInput = {
   /** How the drill moves on past that (domain/mobilityProgressions.ts); missing for drills
    * the catalog doesn't know (your own, packs without it). */
   progression?: { takesLoad: boolean; harderCues: string[]; harder: { id: string; name: string }[]; steady: boolean };
+  /** The lifter's unit, for the words only (loads stay kg). Default kg. */
+  weightUnit?: "kg" | "lbs";
 };
 
 /**

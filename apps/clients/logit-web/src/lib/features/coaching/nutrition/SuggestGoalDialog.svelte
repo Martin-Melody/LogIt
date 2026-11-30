@@ -2,6 +2,8 @@
      theirs, and either way you're told. Adaptive targets aim at their goal pace, so if the pace
      is wrong, suggest a change rather than fight it with targets. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatRate } from "@logit/core/domain/units";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import { Label } from "$lib/components/ui/label";
@@ -29,8 +31,8 @@
     note = "";
   });
   const suggestion = $derived<Omit<GoalSuggestion, "id">>({ goalType, rateKgPerWeek: Math.round(rate * 10) / 10, ...(Number(target) > 0 ? { targetWeightKg: Number(target) } : {}), ...(note.trim() ? { note: note.trim() } : {}) });
-  const now = $derived(goalLine({ goalType: goal.goalType, rateKgPerWeek: goal.targetRateKgPerWeek, targetWeightKg: goal.targetWeightKg }, currentKg));
-  const next = $derived(goalLine(suggestion, currentKg));
+  const now = $derived(goalLine({ goalType: goal.goalType, rateKgPerWeek: goal.targetRateKgPerWeek, targetWeightKg: goal.targetWeightKg }, currentKg, new Date(), weightUnit()));
+  const next = $derived(goalLine(suggestion, currentKg, new Date(), weightUnit()));
   const what = $derived(goalType !== goal.goalType ? "a different goal" : rate < goal.targetRateKgPerWeek ? "a slower pace" : rate > goal.targetRateKgPerWeek ? "a faster pace" : "a change");
 
   async function send() {
@@ -69,7 +71,7 @@
           <div class="flex flex-col gap-1.5"><Label>Pace</Label>
             <span class="flex h-9 items-center gap-1.5">
               <Button variant="outline" size="icon" class="size-8" aria-label="Slower" disabled={rate <= 0.1} onclick={() => (rate = Math.max(0.1, Math.round((rate - 0.1) * 10) / 10))}>−</Button>
-              <span class="w-20 text-center tabular-nums">{rate.toFixed(1)} kg/wk</span>
+              <span class="w-20 text-center tabular-nums">{formatRate(rate, weightUnit())}/wk</span>
               <Button variant="outline" size="icon" class="size-8" aria-label="Faster" disabled={rate >= 1.5} onclick={() => (rate = Math.min(1.5, Math.round((rate + 0.1) * 10) / 10))}>+</Button>
             </span>
           </div>

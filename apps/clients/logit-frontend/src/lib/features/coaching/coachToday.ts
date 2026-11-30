@@ -1,3 +1,5 @@
+import { get as getStore } from "svelte/store";
+import { profile } from "$lib/stores/profile.store";
 // The coach's phone (canvas W6): what needs you, grouped by what you'll do. Replying and a quick
 // look at a check-in happen here; building programs, meal plans, forms and payments stay on
 // the web, and the phone says so.
@@ -28,7 +30,7 @@ export function checkinGlance(s: CheckinSubmission, schedule: CheckinSchedule | 
   const get = (id: string) => s.answers.find((a) => a.questionId === id);
   const scale = qs.find((q) => q.type === "scale");
   const weight = qs.find((q) => q.type === "weight");
-  return [scale ? `${scale.prompt.replace(/\s*\(.*\)$/, "")} ${get(scale.id)?.number ?? "–"}` : "", weight && get(weight.id)?.number != null ? answerText(weight, get(weight.id)) : ""].filter(Boolean).join(" · ") || "Sent";
+  return [scale ? `${scale.prompt.replace(/\s*\(.*\)$/, "")} ${get(scale.id)?.number ?? "–"}` : "", weight && get(weight.id)?.number != null ? answerText(weight, get(weight.id), getStore(profile).weightUnit) : ""].filter(Boolean).join(" · ") || "Sent";
 }
 
 export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<CoachToday> {

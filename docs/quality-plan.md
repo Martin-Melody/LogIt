@@ -111,9 +111,9 @@ How to run them, and what makes one fail: `apps/clients/logit-frontend/tests/cuj
    maintain; changeable). First nutrition set-up asks only goal, sex (nothing preselected), birth date,
    height and weight (a field on that screen). Formula, trend window, max adjustment and calorie override go
    under "Advanced". Labels capitalised.
-5. **Estimates are rounded to the plate step and say "about"** ("about 85 kg"); logged weights show as
+5. ✅ **Estimates are rounded to the plate step and say "about"** ("about 85 kg"); logged weights show as
    logged. One formatter (concept audit #1).
-6. **"lb" on screen everywhere**; the stored setting can stay `lbs`.
+6. ✅ **"lb" on screen everywhere**; the stored setting can stay `lbs`.
 7. **The effort question once per exercise, after its last set**, except during the Weight finder (every
    set, it moves the next one). Short sets already re-plan. The progression algorithm gets less effort data:
    needs its own tests.

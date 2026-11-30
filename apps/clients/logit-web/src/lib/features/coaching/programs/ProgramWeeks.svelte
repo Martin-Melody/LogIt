@@ -3,6 +3,8 @@
      paste, and fill to the end of the block (up to the next lighter week). On your program the
      rule is said in words until you pick a client to preview it with their lifts. -->
 <script lang="ts">
+  import { formatWeight, fromDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import { weekTypeOf, weekTypeLabel } from "@logit/core/domain/weekTypes";
   import { onMount } from "svelte";
   import { slide } from "svelte/transition";
@@ -52,7 +54,7 @@
     localStorage.setItem(EXAMPLE_KEY, JSON.stringify(example));
   }
   let liftsOpen = $state(false);
-  const exampleText = $derived(`bench ${example["Bench Press"]} kg`);
+  const exampleText = $derived(`bench ${formatWeight(example["Bench Press"] ?? 0, weightUnit())}`);
   let sessions = $state<WorkoutSession[]>([]);
   $effect(() => {
     const who = mode === "copy" ? clientId : showing === "example" ? "" : showing;
@@ -218,7 +220,7 @@
       <span class="text-xs text-muted-foreground">Their best estimated max; other exercises are worked out from these.</span>
       {#each Object.entries(example) as [name, kg] (name)}
         <label class="flex items-center gap-1.5">{name}
-          <input class="h-8 w-16 rounded-[7px] border border-input bg-background px-2 text-right tabular-nums" inputmode="decimal" value={kg} onchange={(e) => setExample(name, Number(e.currentTarget.value.replace(",", ".")))} aria-label="{name} kg" /> kg
+          <input class="h-8 w-16 rounded-[7px] border border-input bg-background px-2 text-right tabular-nums" inputmode="decimal" value={formatWeight(kg, weightUnit(), { withUnit: false })} onchange={(e) => setExample(name, fromDisplayWeight(Number(e.currentTarget.value.replace(",", ".")), weightUnit()))} aria-label="{name}, {weightUnitLabel(weightUnit())}" /> {weightUnitLabel(weightUnit())}
         </label>
       {/each}
     </div>
@@ -244,7 +246,7 @@
           <tr class="border-t border-border">
             <th scope="row" class="sticky left-0 bg-card px-3 py-2 text-left font-normal">
               <span class="block font-medium">{b.type === "strength" ? b.exerciseName : b.type === "cardio" ? b.activityName : b.type === "mobility" ? b.drillName : b.type === "plugin" ? b.name : "Circuit"}</span>
-              {#if b.type === "strength"}<span class="text-xs text-muted-foreground">{usual(b)} sets · {b.rule ? ruleLabel(b.rule) : program.phases?.length ? "by phase" : ruleLabel(program.rule)}</span>{/if}
+              {#if b.type === "strength"}<span class="text-xs text-muted-foreground">{usual(b)} sets · {b.rule ? ruleLabel(b.rule, weightUnit()) : program.phases?.length ? "by phase" : ruleLabel(program.rule, weightUnit())}</span>{/if}
               {#if b.weeks}<span class="ml-1 rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-semibold">{weekRangeText(b.weeks)}</span>{/if}
             </th>
             {#each weeks as w (w.id)}

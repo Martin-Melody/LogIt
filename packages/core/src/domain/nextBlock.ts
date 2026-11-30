@@ -2,6 +2,7 @@
 // from the client's own sessions of this program; the rerun is their copy again, from a new
 // start, with the rules planning from today's numbers.
 
+import { formatWeight, type WeightUnit } from "./units";
 import { getProgramStartMs, renameExercise, touchCoachProgram, type CoachProgram, type ProgramStrength } from "./CoachProgram";
 import { editTemplate, forBuilder, setLength, setLighterWeeks } from "./programBuilder";
 import { createId } from "./ids";
@@ -126,8 +127,8 @@ export function nextBlockFrom(current: CoachProgram, opts: NextBlockOptions, mus
 }
 
 /** The block's numbers as a message (until the block summary card, canvas W7). */
-export function blockSummaryText(programName: string, r: BlockReview, nextStartMs?: number): string {
-  const point = (x: LiftPoint | null) => (!x ? "–" : "kg" in x ? `${x.kg} kg` : `${x.reps} reps`);
+export function blockSummaryText(programName: string, r: BlockReview, nextStartMs?: number, u: WeightUnit = "kg"): string {
+  const point = (x: LiftPoint | null) => (!x ? "–" : "kg" in x ? formatWeight(x.kg, u) : `${x.reps} reps`);
   const lines = [
     `${programName}: how your block went`,
     `Sessions: ${r.sessionsDone} of ${r.sessionsPlanned}`,

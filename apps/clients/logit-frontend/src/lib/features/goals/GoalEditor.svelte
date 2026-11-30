@@ -6,7 +6,7 @@
   import { DateField } from "$lib/components/ui/date-field";
   import ExerciseSearchInput from "$lib/components/ExerciseSearchInput.svelte";
   import { profile } from "$lib/stores/profile.store";
-  import { fromDisplayWeight, toDisplayWeight, trimWeight, type WeightUnit } from "@logit/core/domain/units";
+  import { fromDisplayWeight, toDisplayWeight, trimWeight, type WeightUnit, formatEstimate, weightUnitLabel } from "@logit/core/domain/units";
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { liftGoalSeries, recentPoints, repsGoalSeries, robustTrend, type Goal, type GoalTarget } from "@logit/core/domain/goals";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
@@ -96,8 +96,7 @@
       const trend = recent.length >= 4 ? robustTrend(recent) : null;
       const now = trend?.valueAt(nowMs) ?? series.points.at(-1)?.value;
       if (now == null) return;
-      const shown = trimWeight(Math.round(toDisplayWeight(now, u) * 2) / 2);
-      hint = `You're at about ${shown} ${u} for ${goalReps === 1 ? "1 rep" : `${goalReps} reps`} now.`;
+      hint = `You're at ${formatEstimate(now, u)} for ${goalReps === 1 ? "1 rep" : `${goalReps} reps`} now.`;
     }).catch(() => {});
   });
 
@@ -155,7 +154,7 @@
         {/each}
       </div>
       <p class="text-xs text-muted-foreground">
-        {#if kind === "lift"}A weight for a number of reps, e.g. bench 100 {unit} × 1 or squat 140 {unit} × 5.
+        {#if kind === "lift"}A weight for a number of reps, e.g. bench 100 {weightUnitLabel(unit)} × 1 or squat 140 {weightUnitLabel(unit)} × 5.
         {:else if kind === "reps"}Reps in one set, e.g. 20 pull-ups.
         {:else if kind === "count"}A running total, e.g. 200 workouts this year.
         {:else}Your target weight.{/if}

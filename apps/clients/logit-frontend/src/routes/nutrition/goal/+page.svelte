@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weightUnitLabel } from "@logit/core/domain/units";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
@@ -319,11 +320,11 @@
         {#if goal.goalType !== "maintain"}
           <div class="grid grid-cols-2 gap-2">
             <label class="flex flex-col gap-1">
-              <span class="text-[11px] text-muted-foreground">Rate ({weightUnit}/week)</span>
+              <span class="text-[11px] text-muted-foreground">Rate ({weightUnitLabel(weightUnit)}/week)</span>
               <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={rateDisplay} />
             </label>
             <label class="flex flex-col gap-1">
-              <span class="text-[11px] text-muted-foreground">Target weight ({weightUnit}, optional)</span>
+              <span class="text-[11px] text-muted-foreground">Target weight ({weightUnitLabel(weightUnit)}, optional)</span>
               <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={targetWeightDisplay} />
             </label>
           </div>

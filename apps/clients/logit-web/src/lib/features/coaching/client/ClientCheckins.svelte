@@ -2,6 +2,8 @@
      version made with "Change for Aoife only"), Send a form, and their check-ins with a column per
      number question, so a coach who asks about sleep sees a sleep column. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatBodyweight } from "@logit/core/domain/units";
   import { page } from "$app/state";
   import { awayExcuse } from "@logit/core/api/coachApi";
   import { coachAway } from "$lib/features/coaching/away.svelte";
@@ -101,7 +103,7 @@
     const a = s?.answers.find((x) => x.questionId === qid);
     if (a?.number === undefined) return "–";
     const q = mine.flatMap((f) => f.questions).find((x) => x.id === qid);
-    return q?.type === "weight" ? `${a.number} kg` : q?.type === "measurement" ? `${a.number} cm` : String(a.number);
+    return q?.type === "weight" ? formatBodyweight(a.number, weightUnit()) : q?.type === "measurement" ? `${a.number} cm` : String(a.number);
   }
 </script>
 

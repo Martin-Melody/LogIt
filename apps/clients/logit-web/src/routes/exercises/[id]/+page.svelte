@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight } from "@logit/core/domain/units";
   import { curveNatural } from "d3-shape";
   import { scaleUtc } from "d3-scale";
   import { AreaChart } from "layerchart";
@@ -246,7 +248,7 @@
         <Card.Content class="pt-0 pb-3 flex flex-col gap-2">
           <div class="flex items-center justify-between text-sm">
             <span class="text-muted-foreground">Best set</span>
-            <span class="tabular-nums">{stats?.bestSet ? `${stats.bestSet.weight}kg × ${stats.bestSet.reps}` : "—"}</span>
+            <span class="tabular-nums">{stats?.bestSet ? `${formatWeight(stats.bestSet.weight, weightUnit())} × ${stats.bestSet.reps}` : "—"}</span>
           </div>
           <div class="flex items-center justify-between text-sm">
             <span class="text-muted-foreground">Sessions</span>
@@ -290,7 +292,7 @@
                         <div class="flex flex-wrap gap-1.5" in:popIn={{ duration: 200, delay }}>
                           {#each entry.sets as set (set.id)}
                             <span class="text-xs px-1.5 py-0.5 rounded border border-border tabular-nums {set.setType !== 'normal' ? 'text-muted-foreground' : ''}">
-                              {set.weight}kg × {set.reps}
+                              {formatWeight(set.weight, weightUnit())} × {set.reps}
                             </span>
                           {/each}
                         </div>

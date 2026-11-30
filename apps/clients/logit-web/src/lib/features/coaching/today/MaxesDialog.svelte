@@ -1,6 +1,8 @@
 <!-- How far they've come (canvas PX4): a max test is done. Each tested lift's start (from their
      first weeks) against the new max. Send puts it in your conversation; Done clears it. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight } from "@logit/core/domain/units";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import { toast } from "$lib/components/ui/sonner";
@@ -33,7 +35,7 @@
   });
   const first = $derived(name.split(" ")[0] ?? name);
   const pct = (r: MaxFound) => (r.startKg && r.nowKg ? Math.round(((r.nowKg - r.startKg) / r.startKg) * 100) : null);
-  const text = $derived(`Your new maxes after ${program.name}:\n${(rows ?? []).filter((r) => r.nowKg).map((r) => `${r.exerciseName}: ${r.nowKg} kg${r.startKg ? ` (from ${r.startKg} kg, ${pct(r)! >= 0 ? "+" : ""}${pct(r)}%)` : ""}`).join("\n")}`);
+  const text = $derived(`Your new maxes after ${program.name}:\n${(rows ?? []).filter((r) => r.nowKg).map((r) => `${r.exerciseName}: ${formatWeight(r.nowKg!, weightUnit())}${r.startKg ? ` (from ${formatWeight(r.startKg, weightUnit())}, ${pct(r)! >= 0 ? "+" : ""}${pct(r)}%)` : ""}`).join("\n")}`);
 
   /** Marks it seen (like checking found weights), so it leaves Today. */
   async function done(send: boolean) {
@@ -71,8 +73,8 @@
             {@const p = pct(r)}
             <tr class="border-t border-border">
               <td class="py-2 font-medium">{r.exerciseName}</td>
-              <td class="tabular-nums text-muted-foreground">{r.startKg ? `${r.startKg} kg` : "–"}</td>
-              <td class="tabular-nums">{r.nowKg ? `${r.nowKg} kg${r.single ? "" : " (est.)"}` : "Not tested"}</td>
+              <td class="tabular-nums text-muted-foreground">{r.startKg ? formatWeight(r.startKg, weightUnit()) : "–"}</td>
+              <td class="tabular-nums">{r.nowKg ? `${formatWeight(r.nowKg, weightUnit())}${r.single ? "" : " (est.)"}` : "Not tested"}</td>
               <td class="tabular-nums {p != null && p > 0 ? 'text-success' : 'text-muted-foreground'}">{p != null ? `${p > 0 ? "+" : ""}${p}%` : "–"}</td>
             </tr>
           {/each}

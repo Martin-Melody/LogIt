@@ -9,6 +9,12 @@ Rule from here on: **one owner per idea.** A screen asks the owner; it doesn't w
 
 ## 1. Showing a weight
 
+**Done (2026-11-30):** `units.ts` prints every weight: `formatWeight`, `formatEstimate` ("about 85 kg", to the
+plate step), `formatWeightChange`, `formatRate`, `formatBodyweight`, `weightUnitLabel` ("lb", never "lbs").
+Core text helpers take the reader's unit; the web reads it from `lib/weightUnit.svelte.ts`. A test
+(`domain/units.guard.test.ts`) fails on any new hand-built "kg"/"lbs". Not caught by it: a raw `{unit}` in
+markup, which prints the stored "lbs".
+
 **Owner today:** `core/domain/units.ts` (`formatWeight`, `formatLoad`, `roundDisplayWeight`). **Bypassed by 95
 lines** that build the text by hand with "kg" on the end (30 in web features, 12 in progression analytics,
 5 in the progression algorithms, the rest spread over goals, coach cards, insights, nutrition, social cards,

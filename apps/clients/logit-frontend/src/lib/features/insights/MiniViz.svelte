@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { formatBodyweight } from "@logit/core/domain/units";
+  import { profile } from "$lib/stores/profile.store";
+  import { weightUnitLabel } from "@logit/core/domain/units";
   import type { InsightMini } from "@logit/core/domain/insights";
 
   /** The small picture under an answer: lift chips, muscle bars, week squares, a weight line or goal rows. */
@@ -37,7 +40,7 @@
     {/each}
   </span>
 {:else if mini.kind === "line"}
-  <svg viewBox="0 0 300 40" class="h-10 w-full" preserveAspectRatio="none" role="img" aria-label="Body weight trend from {mini.values[0]} to {mini.values.at(-1)} kg">
+  <svg viewBox="0 0 300 40" class="h-10 w-full" preserveAspectRatio="none" role="img" aria-label="Body weight trend from {formatBodyweight(mini.values[0]!, $profile.weightUnit)} to {formatBodyweight(mini.values.at(-1)!, $profile.weightUnit)}">
     <path d={linePath} fill="none" class="stroke-chart-1" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
   </svg>
 {:else if mini.kind === "rows"}

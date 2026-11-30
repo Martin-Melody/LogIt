@@ -1,3 +1,4 @@
+import { formatRate } from "../../domain/units";
 import type {
   NutritionAnalyticsInput,
   NutritionAnalyticsOutput,
@@ -78,12 +79,12 @@ export const basicNutritionAnalytics: NutritionAnalyticsPlugin = {
       {
         id: "weightChange",
         value: weightChange,
-        formatted: `${weightChange > 0 ? "+" : ""}${weightChange} kg`,
+        formatted: formatRate(weightChange, input.weightUnit ?? "kg", { signed: true }),
       },
       {
         id: "weeklyRate",
         value: Math.round(trend.weeklyRateKg * 100) / 100,
-        formatted: `${trend.weeklyRateKg > 0 ? "+" : ""}${trend.weeklyRateKg.toFixed(2)} kg/wk`,
+        formatted: `${formatRate(trend.weeklyRateKg, input.weightUnit ?? "kg", { signed: true })}/wk`,
       },
     ];
 
@@ -116,7 +117,7 @@ export const basicNutritionAnalytics: NutritionAnalyticsPlugin = {
       goalType === "lose" && trend.weeklyRateKg < -0.1 ||
       goalType === "gain" && trend.weeklyRateKg > 0.1
     ) {
-      insights.push(`On track — ${Math.abs(trend.weeklyRateKg).toFixed(2)} kg/week in the right direction.`);
+      insights.push(`On track — ${formatRate(trend.weeklyRateKg, input.weightUnit ?? "kg")}/week in the right direction.`);
     }
 
     return { metrics, series, insights, label: "Basic insights" };

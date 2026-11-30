@@ -1,3 +1,4 @@
+import { formatWeight } from "../../domain/units";
 import type { WidgetInput, WidgetPlugin, WidgetView } from "../widgetView.js";
 
 function dateLabel(ms: number): string {
@@ -55,9 +56,7 @@ export const recentSessionsWidget: WidgetPlugin = {
             }
             if (best) {
               // Weight first like the set rows ("80 kg × 3"); bodyweight work has no weight to show.
-              const unit = input.prefs.weightUnit;
-              const w = Math.round((unit === "lbs" ? best.weight * 2.20462 : best.weight) * 10) / 10;
-              topSet = best.weight > 0 ? `${best.name} ${w} ${unit} × ${best.reps}` : `${best.name} ${best.reps} reps`;
+              topSet = best.weight > 0 ? `${best.name} ${formatWeight(best.weight, input.prefs.weightUnit)} × ${best.reps}` : `${best.name} ${best.reps} reps`;
             }
             return {
               label: dateLabel(s.endedAtMs ?? s.startedAtMs),

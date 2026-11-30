@@ -1,3 +1,4 @@
+import { formatWeight, type WeightUnit } from "./units";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { weekTypeOf, weekTypeLabel } from "./weekTypes";
 import { copyData } from "./copyData";
@@ -1422,10 +1423,10 @@ export function copyToMyPrograms(source: CoachProgram, origin: NonNullable<Coach
 }
 
 /** "LogIt Adaptive", "Linear, +2.5 kg", "4-week wave", "Fixed", or the rule's own name. */
-export function ruleLabel(rule: ProgramRule | undefined): string {
+export function ruleLabel(rule: ProgramRule | undefined, u: WeightUnit = "kg"): string {
   switch (rule?.kind) {
     case "adaptive": return "LogIt Adaptive";
-    case "linear": return rule.stepKg ? `Linear, +${rule.stepKg} kg` : "Linear";
+    case "linear": return rule.stepKg ? `Linear, +${formatWeight(rule.stepKg, u)}` : "Linear";
     case "wave": return "4-week wave";
     case "own": case "plugin": return rule.name;
     default: return "Fixed";

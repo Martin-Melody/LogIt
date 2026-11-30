@@ -2,6 +2,8 @@
      week, this week's days and what's done, swaps. Change program… opens Assign for them only;
      Stop the program asks first. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight } from "@logit/core/domain/units";
   import { loggedExercises } from "@logit/core/domain/loggedSets";
   import { goto } from "$app/navigation";
   import * as AlertDialog from "$lib/components/ui/alert-dialog";
@@ -79,7 +81,7 @@
     if (!p) return;
     try {
       await getWebCoachProgramRepo().saveProgram({ ...p, rule: rule ?? { kind: "fixed" }, updatedAtMs: Date.now() }, username);
-      toast.success(`${first}'s copy follows ${ruleLabel(rule ?? { kind: "fixed" })} now`);
+      toast.success(`${first}'s copy follows ${ruleLabel(rule ?? { kind: "fixed" }, weightUnit())} now`);
       await onchange();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't change it");
@@ -175,7 +177,7 @@
         <p class="text-xs text-muted-foreground">
           Their copy ·
           {status.state === "running" && start ? `started ${weekdayDate(start)}` : status.state === "scheduled" ? `starts ${weekdayDate(status.startsAtMs!)}` : "waiting for them to tap Start"}
-          · {ruleLabel(p.rule)}{nextLighter ? ` · next lighter week: week ${nextLighter}` : ""}
+          · {ruleLabel(p.rule, weightUnit())}{nextLighter ? ` · next lighter week: week ${nextLighter}` : ""}
         </p>
       </div>
       <span class="flex items-center gap-1.5">
@@ -221,7 +223,7 @@
     {#each limits as l (l.blockId)}
       <p class="flex items-start gap-2 rounded-[9px] border border-warning/40 bg-warning/5 px-3 py-2 text-[13px]">
         <span class="flex-1"><b class="font-medium">{l.exerciseName} outgrows {first}'s gym in week {l.week}</b>
-          <span class="block text-xs text-muted-foreground">{l.what === "dumbbells" ? `Heaviest dumbbells at ${l.placeName}: ${l.topKg} kg` : `${l.what} at ${l.placeName} goes to ${l.topKg} kg`}; the plan reaches {l.plannedKg} kg. If you do nothing, the weight stays there and the reps go up.</span></span>
+          <span class="block text-xs text-muted-foreground">{l.what === "dumbbells" ? `Heaviest dumbbells at ${l.placeName}: ${formatWeight(l.topKg, weightUnit())}` : `${l.what} at ${l.placeName} goes to ${formatWeight(l.topKg, weightUnit())}`}; the plan reaches {formatWeight(l.plannedKg, weightUnit())}. If you do nothing, the weight stays there and the reps go up.</span></span>
         <Button size="sm" onclick={() => { limit = l; limitOpen = true; }}>Decide</Button>
       </p>
     {/each}

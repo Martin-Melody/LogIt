@@ -7,7 +7,7 @@
   import { goalViewFromSeries, type GoalView } from "@logit/core/domain/goalView";
   import { deadlineText, goalFormat, goalStatusText } from "@logit/core/domain/goalText";
   import { localDateIso } from "@logit/core/domain/nutrition";
-  import { fromDisplayWeight, toDisplayWeight, trimWeight, type WeightUnit } from "@logit/core/domain/units";
+  import { fromDisplayWeight, toDisplayWeight, trimWeight, type WeightUnit, weightUnitLabel } from "@logit/core/domain/units";
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import type { ExerciseIndex } from "$lib/features/plan/exerciseIndex";
   import NamePicker from "$lib/features/plan/NamePicker.svelte";
@@ -188,14 +188,14 @@
         </div>
         <div class="grid grid-cols-2 gap-3">
           {#if kind === "lift"}
-            <div class="flex flex-col gap-1.5"><label for="goal-weight" class="text-xs text-muted-foreground">Weight ({unit})</label><input id="goal-weight" inputmode="decimal" bind:value={weight} class={field} /></div>
+            <div class="flex flex-col gap-1.5"><label for="goal-weight" class="text-xs text-muted-foreground">Weight ({weightUnitLabel(unit)})</label><input id="goal-weight" inputmode="decimal" bind:value={weight} class={field} /></div>
           {/if}
           <div class="flex flex-col gap-1.5"><label for="goal-reps" class="text-xs text-muted-foreground">Reps{kind === "reps" ? " in one set" : ""}</label><input id="goal-reps" inputmode="numeric" bind:value={reps} class={field} /></div>
         </div>
       {:else}
         <div class="grid grid-cols-2 gap-3">
           <div class="flex flex-col gap-1.5">
-            <label for="goal-count" class="text-xs text-muted-foreground">{kind === "sessions" ? "Workouts" : `Total (${unit})`}</label>
+            <label for="goal-count" class="text-xs text-muted-foreground">{kind === "sessions" ? "Workouts" : `Total (${weightUnitLabel(unit)})`}</label>
             <input id="goal-count" inputmode="numeric" bind:value={countTarget} class={field} />
           </div>
           <div class="flex flex-col gap-1.5">

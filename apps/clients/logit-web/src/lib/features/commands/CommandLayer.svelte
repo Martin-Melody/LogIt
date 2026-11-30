@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight } from "@logit/core/domain/units";
   import { coachAway } from "$lib/features/coaching/away.svelte";
   import PlaneIcon from "@lucide/svelte/icons/plane";
   import { untrack } from "svelte";
@@ -119,7 +121,7 @@
   const exerciseHits = $derived(ws === "me" && typed ? findExercises(exercises, typed) : []);
   const sessionHits = $derived(ws === "me" && typed && sessions ? sessions.filter((x) => sessionMatches(x, typed).length > 0).slice(0, 3) : []);
   const shown = $derived(social.q && typed.toLowerCase().startsWith(social.q.toLowerCase()) ? social : { people: [], groups: [], events: [], forum: [] });
-  const kg = (n: number) => `${Math.round(n * 10) / 10} kg`;
+  const kg = (n: number) => formatWeight(n, weightUnit());
   const exerciseLine = (e: ExerciseHit) => [e.weight > 0 ? `best ${kg(e.weight)} × ${e.reps}` : null, e.e1rm > 0 ? `e1RM ${kg(e.e1rm)}` : null, when(e.lastMs)].filter(Boolean).join(" · ");
   const sessionLine = (x: WorkoutSession) => new Date(x.startedAtMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 

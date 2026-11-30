@@ -2,6 +2,8 @@
      plan, the last workout set against its plan, the latest check-in, the program, body weight
      and habits. Reading only: programs, forms, meal plans and habits are built on the web. -->
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
+  import { formatBodyweight } from "@logit/core/domain/units";
   const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
@@ -195,7 +197,7 @@
     <section class="border-b border-border pb-2">
       <p class="px-4 pb-1.5 pt-4 text-[11px] uppercase tracking-wider text-muted-foreground">Body and habits · last 7 days</p>
       <div class="flex min-h-12 items-center justify-between px-4 text-[15px]">
-        <span>Body weight</span><span class="tabular-nums text-muted-foreground">{sharing?.bodyweight === false ? "Not shared" : weightKg != null ? `${Math.round(weightKg * 10) / 10} kg` : "No weigh-ins"}</span>
+        <span>Body weight</span><span class="tabular-nums text-muted-foreground">{sharing?.bodyweight === false ? "Not shared" : weightKg != null ? formatBodyweight(weightKg, $profile.weightUnit) : "No weigh-ins"}</span>
       </div>
       <div class="flex min-h-12 items-center justify-between border-t border-border px-4 text-[15px]">
         <span>Food logged</span><span class="tabular-nums text-muted-foreground">{roster.foodDays7d == null ? "Not shared" : `${roster.foodDays7d} of 7 days`}</span>

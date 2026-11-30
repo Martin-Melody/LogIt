@@ -2,6 +2,7 @@
 // targets and programs are the coach's. The coach suggests; the client uses it or keeps theirs,
 // and either way the coach is told.
 
+import { formatRate, formatWeight, type WeightUnit } from "./units";
 import type { GoalType, NutritionGoal } from "./nutrition";
 
 export type GoalSuggestion = {
@@ -23,14 +24,15 @@ export function parseGoalSuggestion(json: string | null | undefined): GoalSugges
 }
 
 /** "−0.3 kg a week, 65 kg by June" (by when, worked out from their current weight). */
-export function goalLine(g: Pick<GoalSuggestion, "goalType" | "rateKgPerWeek" | "targetWeightKg">, currentKg: number | null, now = new Date()): string {
-  if (g.goalType === "maintain") return g.targetWeightKg ? `keep at ${g.targetWeightKg} kg` : "keep my weight steady";
-  const pace = `${g.goalType === "lose" ? "−" : "+"}${g.rateKgPerWeek} kg a week`;
+export function goalLine(g: Pick<GoalSuggestion, "goalType" | "rateKgPerWeek" | "targetWeightKg">, currentKg: number | null, now = new Date(), u: WeightUnit = "kg"): string {
+  const w = (kg: number) => formatWeight(kg, u);
+  if (g.goalType === "maintain") return g.targetWeightKg ? `keep at ${w(g.targetWeightKg)}` : "keep my weight steady";
+  const pace = `${g.goalType === "lose" ? "−" : "+"}${formatRate(g.rateKgPerWeek, u)} a week`;
   if (!g.targetWeightKg) return pace;
-  if (currentKg == null || g.rateKgPerWeek <= 0) return `${pace}, to ${g.targetWeightKg} kg`;
+  if (currentKg == null || g.rateKgPerWeek <= 0) return `${pace}, to ${w(g.targetWeightKg)}`;
   const weeks = Math.abs(currentKg - g.targetWeightKg) / g.rateKgPerWeek;
   const by = new Date(now.getTime() + weeks * 7 * 86_400_000);
-  return `${pace}, ${g.targetWeightKg} kg by ${by.toLocaleDateString(undefined, { month: "long", ...(by.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) })}`;
+  return `${pace}, ${w(g.targetWeightKg)} by ${by.toLocaleDateString(undefined, { month: "long", ...(by.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) })}`;
 }
 
 /** Their goal with the suggestion in it; everything else in it stays theirs. */

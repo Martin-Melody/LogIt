@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weightUnitLabel } from "@logit/core/domain/units";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
   import { cn } from "$lib/utils.js";
   import { Pencil, Check, X } from "lucide-svelte";
@@ -98,7 +99,7 @@
         <dt class="text-muted-foreground">Height</dt>
         <dd class="font-medium">{fmt($profile.height, $profile.heightUnit)}</dd>
         <dt class="text-muted-foreground">Weight</dt>
-        <dd class="font-medium">{fmt($profile.weight, $profile.weightUnit)}</dd>
+        <dd class="font-medium">{fmt($profile.weight, weightUnitLabel($profile.weightUnit))}</dd>
       </dl>
     {/if}
   </Card.Content>

@@ -32,7 +32,7 @@
   import { EQUIPMENT, usesBodyweightLoad, type Equipment, type Exercise, type ExercisePatch, type ExerciseType, type MuscleGroup } from "@logit/core/domain/exercise";
   import { EQUIPMENT_LABEL, cleanCues, copyLibraryItem, type CoachRef } from "@logit/core/domain/library";
   import { barbellFor, chosenMachine, dumbbellWeightsKg, machinesFor, usesMachine, type Place, type PlaceMachine } from "@logit/core/domain/place";
-  import { formatLoad } from "@logit/core/domain/units";
+  import { formatLoad, formatWeight, formatEstimate } from "@logit/core/domain/units";
   import type { ExerciseHistoryEntry } from "@logit/core/domain/progression";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
   import { getExerciseStats, type ExerciseStats } from "@logit/core/usecases/progression/getExerciseStats";
@@ -240,11 +240,11 @@
 
   /** For free weights: what the weight comes from at that place (no machine to pick). */
   function freeWeightLine(p: Place, e: Exercise): string | null {
-    const range = (xs: number[]) => (xs.length ? `${xs[0]}–${xs.at(-1)} kg` : "");
+    const range = (xs: number[]) => (xs.length ? `${formatWeight(xs[0]!, $profile.weightUnit, { withUnit: false })}–${formatWeight(xs.at(-1)!, $profile.weightUnit)}` : "");
     switch (e.equipment) {
       case "barbell": {
         const bar = barbellFor(p, e.name);
-        return bar ? `${bar.barKg} kg bar and plates` : "No barbell here";
+        return bar ? `${formatWeight(bar.barKg, $profile.weightUnit)} bar and plates` : "No barbell here";
       }
       case "dumbbell": {
         const d = dumbbellWeightsKg(p.dumbbells);
@@ -310,7 +310,7 @@
       {#if stats && stats.totalSessions > 0}
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           {#if stats.bestSet}<dt class="text-muted-foreground">Best set</dt><dd class="font-semibold tabular-nums">{formatLoad(stats.bestSet.weight, unit, bodyweight)} × {stats.bestSet.reps}</dd>{/if}
-          {#if stats.bestEstimated1RM && !bodyweight}<dt class="text-muted-foreground">Estimated max</dt><dd class="font-semibold tabular-nums">{formatLoad(stats.bestEstimated1RM, unit, false)} for one rep</dd>{/if}
+          {#if stats.bestEstimated1RM && !bodyweight}<dt class="text-muted-foreground">Estimated max</dt><dd class="font-semibold tabular-nums">{formatEstimate(stats.bestEstimated1RM, unit)} for one rep</dd>{/if}
           <dt class="text-muted-foreground">Done</dt><dd class="font-semibold">{stats.totalSessions} {stats.totalSessions === 1 ? "workout" : "workouts"}</dd>
         </dl>
       {/if}

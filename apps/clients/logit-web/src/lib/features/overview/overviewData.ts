@@ -1,3 +1,5 @@
+import { weightUnit } from "$lib/weightUnit.svelte";
+import { formatWeight } from "@logit/core/domain/units";
 import type { WorkoutSession, StrengthBlockData } from "@logit/core/domain/workout";
 import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 import { plannedBlockName } from "@logit/core/domain/WorkoutSplit";
@@ -176,7 +178,7 @@ async function goalSummaries(goals: Goal[], sessions: WorkoutSession[], clientId
     const current = t.type === "count" ? (view.points.at(-1)?.value ?? 0) : (projection.current ?? view.points.at(-1)?.value ?? null);
     const unit = view.unit === "kg" ? " kg" : view.unit === "reps" ? " reps" : "";
     const title =
-      t.type === "lift" ? `${t.exerciseName} ${t.weightKg} kg${t.reps > 1 ? ` × ${t.reps}` : ""}`
+      t.type === "lift" ? `${t.exerciseName} ${formatWeight(t.weightKg, weightUnit())}${t.reps > 1 ? ` × ${t.reps}` : ""}`
       : t.type === "reps" ? `${t.exerciseName} × ${t.reps}`
       : t.metric === "sessions" ? `${t.target} workouts` : `${Math.round(t.target / 1000)} t lifted`;
     const note = achieved
@@ -190,7 +192,7 @@ async function goalSummaries(goals: Goal[], sessions: WorkoutSession[], clientId
       id: goal.id,
       title,
       progress: view.progress,
-      currentText: current == null ? "—" : `${Math.round(current * 10) / 10}${unit}`,
+      currentText: current == null ? "—" : view.unit === "kg" ? formatWeight(current, weightUnit()) : `${Math.round(current * 10) / 10}${unit}`,
       note,
     });
   }

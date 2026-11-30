@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight } from "@logit/core/domain/units";
   import { fade } from "svelte/transition";
   import { sheetUp } from "$lib/transitions";
   import { backDismiss, sheetDrag } from "$lib/components/sheet/sheet";
@@ -509,7 +511,7 @@
                     onclick={() => selectPr(pr)}
                   >
                     <span class="font-medium">{pr.exerciseName}</span>
-                    <span class="ml-2">{pr.weight} kg × {pr.reps}</span>
+                    <span class="ml-2">{formatWeight(pr.weight, $profile.weightUnit)} × {pr.reps}</span>
                   </button>
                 </li>
               {/each}

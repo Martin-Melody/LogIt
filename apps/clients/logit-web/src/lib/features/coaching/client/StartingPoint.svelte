@@ -2,6 +2,8 @@
      At the top of Training while they're new, and from ⋯ › Starting point after that. What the
      start-up form said (what hurts, goal) is shown in their own words: nothing is matched. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatEstimate } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import type { Sharing } from "@logit/core/api/coachApi";
   import { loadWebLibrary } from "$lib/features/library/libraryData";
@@ -66,7 +68,7 @@
           <tr class="border-t border-border">
             <td class="py-2 font-medium">{l.name}</td>
             <td class="tabular-nums">{l.best ? `${l.e1rm == null ? "+" : ""}${l.best.weight} × ${l.best.reps}` : "–"}</td>
-            <td class="tabular-nums {l.from.kind === 'related' ? 'text-info' : ''}">{l.e1rm == null ? "–" : `${l.from.kind === "related" ? (l.from.machine ? "at least " : "about ") : ""}${l.e1rm} kg`}</td>
+            <td class="tabular-nums {l.from.kind === 'related' ? 'text-info' : ''}">{l.e1rm == null ? "–" : `${l.from.kind === "related" ? (l.from.machine ? "at least " : "about ") : ""}${formatEstimate(l.e1rm, weightUnit(), { about: false })}`}</td>
             <td class="text-xs text-muted-foreground">{fromText(l)}</td>
             <td class="text-xs {l.how === 'high' ? '' : 'text-warning'}">{HOW[l.how]}</td>
           </tr>

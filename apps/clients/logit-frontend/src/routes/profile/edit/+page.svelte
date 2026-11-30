@@ -2,6 +2,7 @@
      bio; which training cards show and in what order (was Customise profile); the numbers the
      cards use; and who can see it all. Every change is saved as it's made. -->
 <script lang="ts">
+  import { weightUnitLabel } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import { flip } from "svelte/animate";
   import { goto } from "$app/navigation";
@@ -150,7 +151,7 @@
 
   {#snippet numbers()}
     {@render row("Height", $profile.height != null ? `${$profile.height} ${$profile.heightUnit}` : "Add your height", () => open("height"), $profile.height == null)}
-    {@render row("Weight", $profile.weight != null ? `${$profile.weight} ${$profile.weightUnit}` : "Log a weigh-in", () => void goto("/nutrition/weight"), $profile.weight == null)}
+    {@render row("Weight", $profile.weight != null ? `${$profile.weight} ${weightUnitLabel($profile.weightUnit)}` : "Log a weigh-in", () => void goto("/nutrition/weight"), $profile.weight == null)}
     <button type="button" class="flex min-h-12 w-full items-center gap-3 px-3.5 py-2.5 text-left" onclick={progressPhoto}>
       <span class="w-24 shrink-0 text-sm text-muted-foreground">Progress photo</span>
       {#if $profile.progressPhotoDataUrl}

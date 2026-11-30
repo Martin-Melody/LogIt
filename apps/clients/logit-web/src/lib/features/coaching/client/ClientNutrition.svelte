@@ -3,6 +3,8 @@
      applied then), with a comment on any day, and their weight against their goal pace. Without
      a shared diary: the plan card and their targets only. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatBodyweight, formatRate } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { Button } from "$lib/components/ui/button";
@@ -137,7 +139,7 @@
   const pace = $derived.by(() => {
     const g = ctx?.goal;
     if (!g || g.goalType === "maintain") return g ? "Keep their weight steady" : null;
-    return `${g.goalType === "lose" ? "−" : "+"}${g.targetRateKgPerWeek} kg a week`;
+    return `${g.goalType === "lose" ? "−" : "+"}${formatRate(g.targetRateKgPerWeek, weightUnit())} a week`;
   });
 </script>
 
@@ -218,7 +220,7 @@
 
       <section class="flex flex-col gap-1.5 rounded-[12px] border border-border bg-card px-[18px] py-4 text-[13px]" aria-label="Targets and weight">
         <h2 class="text-sm font-semibold">Targets and weight</h2>
-        <p>Weight, 7-day average: {ctx.weightKg != null ? `${ctx.weightKg.toFixed(1)} kg` : "not enough weigh-ins yet"}{ctx.weightKg != null && ctx.weeklyRateKg != null ? ` · ${ctx.weeklyRateKg > 0 ? "+" : ""}${ctx.weeklyRateKg.toFixed(1)} a week` : ""}</p>
+        <p>Weight, 7-day average: {ctx.weightKg != null ? formatBodyweight(ctx.weightKg, weightUnit()) : "not enough weigh-ins yet"}{ctx.weightKg != null && ctx.weeklyRateKg != null ? ` · ${formatRate(ctx.weeklyRateKg, weightUnit(), { signed: true })} a week` : ""}</p>
         {#if pace}<p>Goal pace: {pace} <span class="text-muted-foreground">(their goal, set by {first})</span></p>{/if}
         {#if ctx.current?.kcalMode === "adaptive"}<p class="text-muted-foreground">Adaptive targets follow their weight and food trend toward that pace.{ctx.current.proteinG ? ` Protein is set: ${ctx.current.proteinG} g.` : ""}</p>{/if}
         <span class="mt-1 flex flex-wrap gap-1.5">

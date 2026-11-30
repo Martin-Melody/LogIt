@@ -16,7 +16,7 @@
   import BlockPickerSheet from "$lib/features/session/ui/BlockPickerSheet.svelte";
   import { getExerciseRepo } from "$lib/data/repoProvider";
   import type { WeightUnit } from "@logit/core/domain/units";
-  import { trimWeight } from "@logit/core/domain/units";
+  import { trimWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { usesBodyweightLoad } from "@logit/core/domain/exercise";
   import {
     addCardioBlock,
@@ -352,7 +352,7 @@
           {@render blockMenu(b, true)}
         </div>
         <div class="grid grid-cols-[2rem_minmax(0,1fr)_5.5rem_3.25rem_2.75rem] gap-1.5 px-3 pb-1 pt-2 text-xs text-muted-foreground">
-          <span class="text-center">#</span><span>Last</span><span class="text-center">{unit}</span><span class="text-center">Reps</span><span></span>
+          <span class="text-center">#</span><span>Last</span><span class="text-center">{weightUnitLabel(unit)}</span><span class="text-center">Reps</span><span></span>
         </div>
         <div class="pb-1.5">
           {#each sets as s, i (s.id)}

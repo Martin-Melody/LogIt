@@ -2,7 +2,7 @@
   import { Check, Play, Square, Minus, Plus } from "lucide-svelte";
   import { onDestroy } from "svelte";
   import type { WeightUnit } from "@logit/core/domain/units";
-  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight } from "@logit/core/domain/units";
+  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, weightUnitLabel } from "@logit/core/domain/units";
   import type { MobilityMetric, MobilitySet } from "@logit/core/domain/workout";
   import { motionOK } from "$lib/transitions";
 
@@ -147,7 +147,7 @@
     value={displayLoad}
     {disabled}
     title="Added load"
-    aria-label="Added load ({weightUnit}){set.side ? `, ${set.side}` : ''}"
+    aria-label="Added load ({weightUnitLabel(weightUnit)}){set.side ? `, ${set.side}` : ''}"
     onfocus={(e) => (e.currentTarget as HTMLInputElement).select()}
     onchange={(e) => {
       const v = num((e.currentTarget as HTMLInputElement).value);

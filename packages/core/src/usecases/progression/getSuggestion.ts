@@ -15,7 +15,7 @@ import { getExerciseHistory } from "./getExerciseHistory";
 import type { ProgressionDeps } from "./deps";
 import { startingLiftEntry, startingLiftLine, type StartingLift } from "../../domain/startingLift";
 import { estimated1RM } from "../../domain/oneRepMax";
-import { fromDisplayWeight } from "../../domain/units";
+import { formatEstimate, formatRate, formatWeight, fromDisplayWeight, type WeightUnit } from "../../domain/units";
 import { knownLifts, minRelatedE1rm, relatedEstimate, solidLifts, type RelatedEstimate } from "../../domain/relatedLifts";
 
 // How many of *this exercise's own* most recent sessions the algorithm sees —
@@ -254,11 +254,11 @@ export async function getSuggestion(
     ] } };
   } else if (startingLift) {
     // Not "−17.5 kg" or "+1 rep" against a set nobody logged.
-    output = { ...output, change: { kind: "first", text: "From your best lift", detail: startingLiftLine(startingLift) } };
+    output = { ...output, change: { kind: "first", text: "From your best lift", detail: startingLiftLine(startingLift, deps.weightUnit?.() ?? "kg") } };
   }
   if (startingLift && !related && output.reasoning) {
     output = { ...output, reasoning: { ...output.reasoning, inputs: { ...output.reasoning.inputs, startingLift: `${startingLift.weightKg} × ${startingLift.reps}` }, summary: [
-      startingLiftLine(startingLift),
+      startingLiftLine(startingLift, deps.weightUnit?.() ?? "kg"),
       // "from 150 × 5 today" would read as a logged set: it was typed in.
       ...(output.reasoning.summary ?? []).map((l) => l.replace(/( × \d+) (today|on [^.,]+)/, "$1")),
     ] } };
@@ -266,7 +266,7 @@ export async function getSuggestion(
 
   // Every algorithm's "Why?" says how a goal on this exercise is going.
   if (goal && output.reasoning) {
-    output = { ...output, reasoning: { ...output.reasoning, summary: [...(output.reasoning.summary ?? []), goalLine(goal)] } };
+    output = { ...output, reasoning: { ...output.reasoning, summary: [...(output.reasoning.summary ?? []), goalLine(goal, deps.weightUnit?.() ?? "kg")] } };
   }
 
   // An algorithm decides *whether* to ask for help generating signal; whether the
@@ -389,23 +389,19 @@ async function goalFor(
   return { weightKg: target.weightKg, reps: target.reps, deadlineIso: goal.deadlineIso ?? null, ...pace, behindPace };
 }
 
-function fmtKg(kg: number): string {
-  return `${Math.round(kg * 10) / 10} kg`;
-}
-
-function goalLine(goal: ProgressionGoalInput): string {
-  const name = `${fmtKg(goal.weightKg).replace(" kg", "")} × ${goal.reps}`;
+function goalLine(goal: ProgressionGoalInput, u: WeightUnit): string {
+  const name = `${formatWeight(goal.weightKg, u, { withUnit: false })} × ${goal.reps}`;
   const by = goal.deadlineIso
     ? ` by ${new Date(`${goal.deadlineIso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
     : "";
   if (goal.pace === "achieved") return `Goal ${name}${by}: done.`;
   if (goal.pace === "unknown" || goal.neededPerWeekKg == null || goal.ratePerWeekKg == null) {
     return goal.currentKg != null
-      ? `Goal ${name}${by}: you're at about ${fmtKg(goal.currentKg)} for ${goal.reps}.`
+      ? `Goal ${name}${by}: you're at ${formatEstimate(goal.currentKg, u)} for ${goal.reps}.`
       : `Goal ${name}${by}.`;
   }
-  const rate = `${goal.ratePerWeekKg >= 0 ? "+" : "−"}${fmtKg(Math.abs(goal.ratePerWeekKg))} a week`;
-  const need = `+${fmtKg(goal.neededPerWeekKg)}`;
+  const rate = `${formatRate(goal.ratePerWeekKg, u, { signed: true })} a week`;
+  const need = `+${formatRate(goal.neededPerWeekKg, u)}`;
   return goal.pace === "on_pace"
     ? `Goal ${name}${by}: on pace. Needs about ${need} a week; you're at ${rate}.`
     : `Goal ${name}${by}: behind. Needs about ${need} a week; you're at ${rate}.`;

@@ -1,3 +1,4 @@
+import { formatRate, type WeightUnit } from "./units";
 import type { ProgressStatus } from "./progression";
 import type { WeekResult, WeeklyStreak } from "./weeklyStreak";
 import type { GoalView } from "./goalView";
@@ -339,7 +340,7 @@ export function eatingSummary(input: {
 
 const GOAL_WORD: Record<GoalType, string> = { lose: "losing weight", gain: "gaining", maintain: "holding steady" };
 
-export function eatingAnswer(s: EatingSummary): InsightAnswer {
+export function eatingAnswer(s: EatingSummary, u: WeightUnit = "kg"): InsightAnswer {
   if (s.loggedDays === 0 && s.weeklyRateKg == null) {
     return answer("eating", {
       state: "empty",
@@ -350,11 +351,11 @@ export function eatingAnswer(s: EatingSummary): InsightAnswer {
   let text: string;
   if (s.weeklyRateKg == null) text = `${fmtNumber(s.avgKcal ?? 0)} kcal a day on average`;
   else if (Math.abs(s.weeklyRateKg) < 0.05) text = "Weight holding steady";
-  else text = `${s.weeklyRateKg > 0 ? "Gaining" : "Losing"} ${Math.abs(s.weeklyRateKg).toFixed(2)} kg a week`;
+  else text = `${s.weeklyRateKg > 0 ? "Gaining" : "Losing"} ${formatRate(s.weeklyRateKg, u)} a week`;
 
   const bits: string[] = [];
   if (s.goalType) {
-    const rate = s.targetRateKg && s.goalType !== "maintain" ? ` (${s.targetRateKg} kg a week)` : "";
+    const rate = s.targetRateKg && s.goalType !== "maintain" ? ` (${formatRate(s.targetRateKg, u)} a week)` : "";
     bits.push(`Goal is ${GOAL_WORD[s.goalType]}${rate}.`);
   }
   if (s.loggedDays > 0) {

@@ -67,7 +67,7 @@
     type StrengthBlockData,
     type WorkoutSession,
   } from "@logit/core/domain/workout";
-  import { formatLoad, formatWeight } from "@logit/core/domain/units";
+  import { formatLoad, formatWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { isPluginBlockType, type PluginBlockData } from "@logit/core/domain/blockPlugin";
   import { getBlockDeclaration } from "$lib/plugins/blockPluginStore";
   import PluginBlockView from "$lib/features/session/blocks/plugin/PluginBlockView.svelte";
@@ -422,8 +422,8 @@
           <p class="text-[11px] text-muted-foreground">Sets</p>
         </div>
         <div class="border-l border-border px-0.5">
-          <p class="text-base font-semibold tabular-nums">{entry.volumeKg > 0 ? volumeLabel(entry.volumeKg, unit).replace(` ${unit}`, "") : "–"}</p>
-          <p class="text-[11px] text-muted-foreground">{unit} lifted</p>
+          <p class="text-base font-semibold tabular-nums">{entry.volumeKg > 0 ? volumeLabel(entry.volumeKg, unit, { withUnit: false }) : "–"}</p>
+          <p class="text-[11px] text-muted-foreground">{weightUnitLabel(unit)} lifted</p>
         </div>
         <div class="border-l border-border px-0.5">
           <p class="text-base font-semibold tabular-nums {entry.prs.length ? 'text-highlight' : ''}">{entry.prs.length}</p>
@@ -532,7 +532,7 @@
             </a>
             {#if sets.length}
               <div class="grid grid-cols-[2.25rem_1fr_1fr_1.3fr] gap-1 border-t border-border px-3.5 py-1.5 text-[11px] text-muted-foreground">
-                <span>Set</span><span>{unit}</span><span>Reps</span><span class="text-right">Last time</span>
+                <span>Set</span><span>{weightUnitLabel(unit)}</span><span>Reps</span><span class="text-right">Last time</span>
               </div>
               {#each sets as s, i (s.id)}
                 {@const meta = setTypeMeta(s.setType)}

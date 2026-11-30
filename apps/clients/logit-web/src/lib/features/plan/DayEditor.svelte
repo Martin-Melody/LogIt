@@ -40,7 +40,7 @@
   import { BUILTIN_MOBILITY_DRILLS, type MobilityDrill } from "@logit/core/domain/mobilityDrill";
   import { BUILTIN_CARDIO } from "@logit/core/domain/cardioActivity";
   import { loadWebLibrary } from "$lib/features/library/libraryData";
-  import { fromDisplayWeight, toDisplayWeight, trimWeight, type WeightUnit } from "@logit/core/domain/units";
+  import { fromDisplayWeight, toDisplayWeight, trimWeight, type WeightUnit, weightUnitLabel } from "@logit/core/domain/units";
   import type { ExerciseIndex, ExerciseInfo } from "./exerciseIndex";
   import NamePicker, { type PickItem } from "./NamePicker.svelte";
 
@@ -214,7 +214,7 @@
   function searchExercises(q: string): PickItem[] {
     return index.search(q).map((e) => {
       const t = topSet(e);
-      return { name: e.name, detail: t ? `last ${t.weight > 0 ? `${shownWeight(t.weight)} ${unit} × ${t.reps}` : `${t.reps} reps`}` : "never done" };
+      return { name: e.name, detail: t ? `last ${t.weight > 0 ? `${shownWeight(t.weight)} ${weightUnitLabel(unit)} × ${t.reps}` : `${t.reps} reps`}` : "never done" };
     });
   }
 
@@ -379,7 +379,7 @@
                     {#if b.type === "strength"}
                       <Table.Cell class="px-2 py-1.5"><input aria-label="{b.exerciseName} sets" inputmode="numeric" class={cell} value={b.targets?.sets ?? ""} onchange={(e) => setStrength(b, "sets", e.currentTarget.value)} /></Table.Cell>
                       <Table.Cell class="px-2 py-1.5"><input aria-label="{b.exerciseName} reps" inputmode="numeric" class={cell} value={b.targets?.reps ?? ""} onchange={(e) => setStrength(b, "reps", e.currentTarget.value)} /></Table.Cell>
-                      <Table.Cell class="px-2 py-1.5 whitespace-nowrap"><input aria-label="{b.exerciseName} weight in {unit}" inputmode="decimal" class={cell} value={shownWeight(b.targets?.weight)} onchange={(e) => setStrength(b, "weight", e.currentTarget.value)} /> <span class="text-xs text-muted-foreground">{unit}</span></Table.Cell>
+                      <Table.Cell class="px-2 py-1.5 whitespace-nowrap"><input aria-label="{b.exerciseName} weight in {weightUnitLabel(unit)}" inputmode="decimal" class={cell} value={shownWeight(b.targets?.weight)} onchange={(e) => setStrength(b, "weight", e.currentTarget.value)} /> <span class="text-xs text-muted-foreground">{unit}</span></Table.Cell>
                       <Table.Cell class="px-2 py-1.5 text-muted-foreground">{lastText(info)}</Table.Cell>
                     {:else if b.type === "mobility"}
                       <Table.Cell class="px-2 py-1.5"><input aria-label="{b.drillName} sets" inputmode="numeric" class={cell} value={b.targets?.sets ?? ""} onchange={(e) => setMobility(b, "sets", e.currentTarget.value)} /></Table.Cell>
@@ -449,7 +449,7 @@
                             <span class="truncate font-medium">{plannedBlockName(m)}</span>
                             {#if m.type === "strength"}
                               <span><input aria-label="{m.exerciseName} reps" inputmode="numeric" class={cell} value={m.targets?.reps ?? ""} onchange={(e) => setStrength(m, "reps", e.currentTarget.value)} /></span>
-                              <span class="whitespace-nowrap"><input aria-label="{m.exerciseName} weight in {unit}" inputmode="decimal" class={cell} value={shownWeight(m.targets?.weight)} onchange={(e) => setStrength(m, "weight", e.currentTarget.value)} /> <span class="text-xs text-muted-foreground">{unit}</span></span>
+                              <span class="whitespace-nowrap"><input aria-label="{m.exerciseName} weight in {weightUnitLabel(unit)}" inputmode="decimal" class={cell} value={shownWeight(m.targets?.weight)} onchange={(e) => setStrength(m, "weight", e.currentTarget.value)} /> <span class="text-xs text-muted-foreground">{unit}</span></span>
                               <span class="truncate text-muted-foreground">{lastText(info)}</span>
                             {:else if m.type === "mobility"}
                               {#if m.metric === "hold"}

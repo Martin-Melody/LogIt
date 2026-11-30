@@ -2,6 +2,7 @@
      its stretch, each day with the plan beside what they did. Every change is made on the web
      (it replaces the old phone editor, which only knew strength blocks). -->
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
   const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
@@ -37,7 +38,7 @@
   const stretches = $derived(program ? stretchesOf(program) : []);
   const stretch = $derived(stretches.find((s) => s.from <= shown && shown <= s.to && !s.plain) ?? null);
   const week = $derived(program?.weeks.find((w) => w.weekNumber === shown) ?? null);
-  const target = $derived(program ? weekTargets(program, shown, sessions) : null);
+  const target = $derived(program ? weekTargets(program, shown, sessions, Date.now(), $profile.weightUnit) : null);
   // Exercises that join later, for "Romanian Deadlift starts in week 3."
   const later = $derived.by(() => {
     if (!week) return [];

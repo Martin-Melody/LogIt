@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight, fromDisplayWeight } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -163,7 +165,10 @@
     { value: "deload", label: "Deload 10%" },
     { value: "hold", label: "Hold and tell me" },
   ];
-  const STEPS: Opt<number>[] = [1, 1.25, 2.5, 5].map((v) => ({ value: v, label: `${v} kg` }));
+  // Steps a bar can make in the lifter's unit (kg values underneath).
+  const STEPS: Opt<number>[] = $derived(
+    ($profile.weightUnit === "lbs" ? [2.5, 5, 10].map((lb) => fromDisplayWeight(lb, "lbs")) : [1, 1.25, 2.5, 5]).map((v) => ({ value: v, label: formatWeight(v, $profile.weightUnit) })),
+  );
   const SETS: Opt<number>[] = [2, 3, 4, 5].map((v) => ({ value: v, label: String(v) }));
 
   const rangeValue = $derived(recipe.repRange ? `${recipe.repRange[0]}-${recipe.repRange[1]}` : "");
@@ -191,7 +196,7 @@
   const chip = (on: boolean) =>
     `min-h-10 rounded-full border px-3.5 text-[13px] font-medium ${on ? "border-transparent bg-foreground text-background" : "border-border"}`;
   const setsText = (out: ProgressionOutput) =>
-    out.sets.map((s) => `${Math.round(s.weight * 100) / 100} kg × ${Array.isArray(s.reps) ? `${s.reps[0]}–${s.reps[1]}` : s.reps}${s.setType === "amrap" ? "+" : ""}`);
+    out.sets.map((s) => `${formatWeight(s.weight, $profile.weightUnit)} × ${Array.isArray(s.reps) ? `${s.reps[0]}–${s.reps[1]}` : s.reps}${s.setType === "amrap" ? "+" : ""}`);
 </script>
 
 {#snippet block(n: number, title: string, hint: string | null, options: Opt<unknown>[], current: unknown, pick: (v: never) => void)}

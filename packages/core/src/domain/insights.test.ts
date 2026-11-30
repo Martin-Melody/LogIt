@@ -162,7 +162,7 @@ describe("eating", () => {
     expect(s.loggedDays).toBe(2);
     expect(s.weeklyRateKg).toBe(0.23);
     const a = eatingAnswer(s);
-    expect(a.answer).toBe("Gaining 0.23 kg a week");
+    expect(a.answer).toBe("Gaining 0.25 kg a week");
     expect(a.detail).toBe("Goal is gaining (0.25 kg a week). 2,700 kcal on average, 96% on target, 170 g protein, over 2 logged days.");
   });
 

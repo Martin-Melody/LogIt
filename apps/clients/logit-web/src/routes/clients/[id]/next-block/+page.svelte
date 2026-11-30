@@ -2,6 +2,8 @@
      their new numbers, copy it and change things, or something different. Reached from Today
      ("Plan next block"), the client's Training tab and Ctrl K. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight, formatBodyweight } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -110,7 +112,7 @@
     }
   });
 
-  const point = (x: LiftPoint | null) => (!x ? "–" : "kg" in x ? `${x.kg} kg` : `BW × ${x.reps}`);
+  const point = (x: LiftPoint | null) => (!x ? "–" : "kg" in x ? formatWeight(x.kg, weightUnit()) : `BW × ${x.reps}`);
   function delta(a: LiftPoint | null, b: LiftPoint | null): string {
     if (!a || !b) return "";
     if ("kg" in a && "kg" in b) { const d = Math.round((b.kg - a.kg) * 2) / 2; return d === 0 ? "same" : `${d > 0 ? "+" : ""}${d}`; }
@@ -142,7 +144,7 @@
       }, musclesOf);
       await getWebCoachProgramRepo().saveProgram(block, client.username);
       if (sendSummary && review) {
-        await messagesApi.send({ relationshipId: client.relationshipId, messageId: createId("msg"), createdAtMs: Date.now(), body: blockSummaryText(program.name, review, startMs) }).catch(() => {});
+        await messagesApi.send({ relationshipId: client.relationshipId, messageId: createId("msg"), createdAtMs: Date.now(), body: blockSummaryText(program.name, review, startMs, weightUnit()) }).catch(() => {});
       }
       toast.success(`${first}'s next block starts ${new Date(startMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`);
       if (next === "copy") await goto(`/clients/${clientId}/programs/${block.id}?u=${encodeURIComponent(client.username)}`);
@@ -186,7 +188,7 @@
         <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13px]">
           {#if client.sharing.workouts && review}<dt class="text-muted-foreground">Sessions</dt><dd>{review.sessionsDone} of {review.sessionsPlanned}</dd>{/if}
           {#if checkins}<dt class="text-muted-foreground">Check-ins</dt><dd>{checkins.sent} sent{checkins.energy != null ? ` · energy average ${checkins.energy}` : ""}</dd>{/if}
-          {#if weight}<dt class="text-muted-foreground">Weight, 7-day average</dt><dd>{weight.start} → {weight.now} kg</dd>{/if}
+          {#if weight}<dt class="text-muted-foreground">Weight, 7-day average</dt><dd>{formatBodyweight(weight.start, weightUnit()).split(" ")[0]} → {formatBodyweight(weight.now, weightUnit())}</dd>{/if}
         </dl>
         {#if !client.sharing.workouts}
           <p class="text-xs text-muted-foreground">{first} doesn't share workouts with you, so there are no numbers from the block.</p>

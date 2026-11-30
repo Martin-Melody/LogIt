@@ -121,7 +121,7 @@ const PREFERENCES_SCHEMA: AlgorithmPreferencesField[] = [
     type: "select",
     default: "summary",
     options: [
-      { value: "summary", label: "Simple (e.g. 3×5-8 @ 20kg)" },
+      { value: "summary", label: "Simple (e.g. 3×5-8, one weight)" },
       { value: "block", label: "Full block (each set as its own row)" },
     ],
   },

@@ -4,6 +4,9 @@
 
 export type WeightUnit = "kg" | "lbs";
 
+// What the lifter reads: "lb", never "lbs" (Martin, 2026-11-30). The stored setting stays "lbs".
+const LABEL: Record<WeightUnit, string> = { kg: "kg", lbs: "lb" };
+
 const LBS_PER_KG = 2.20462262185;
 
 /** kg → the number shown in the user's unit. Not rounded — callers format. */
@@ -43,7 +46,42 @@ export function formatWeight(
   const shown = roundDisplayWeight(toDisplayWeight(kg, unit), unit);
   const num = trimWeight(shown);
   if (opts.withUnit === false) return num;
-  return opts.space === false ? `${num}${unit}` : `${num} ${unit}`;
+  return opts.space === false ? `${num}${LABEL[unit]}` : `${num} ${LABEL[unit]}`;
+}
+
+/** The smallest jump a lifter can load on a bar: 2.5 kg (two 1.25s), 5 lb (two 2.5s). */
+export const plateStep = (unit: WeightUnit): number => (unit === "lbs" ? 5 : 2.5);
+
+/**
+ * An estimate (a max worked out from reps, a starting point): rounded to the plate step, because "≈34.75 kg"
+ * claims a precision it doesn't have (Martin, 2026-11-30). "about 85 kg"; `about: false` gives "85 kg" for
+ * sentences that already say "estimate".
+ */
+export function formatEstimate(kg: number, unit: WeightUnit, opts: { about?: boolean; withUnit?: boolean } = {}): string {
+  const step = plateStep(unit);
+  const num = trimWeight(Math.round(toDisplayWeight(kg, unit) / step) * step);
+  const text = opts.withUnit === false ? num : `${num} ${LABEL[unit]}`;
+  return opts.about === false ? text : `about ${text}`;
+}
+
+/** A change in weight, always signed: "+2.5 kg", "−5 lb", "±0 kg". */
+export function formatWeightChange(kgDelta: number, unit: WeightUnit, opts: { space?: boolean } = {}): string {
+  const body = formatWeight(Math.abs(kgDelta), unit, opts);
+  const zero = body.startsWith("0 ") || body === `0${LABEL[unit]}`;
+  return `${zero ? "±" : kgDelta > 0 ? "+" : "−"}${body}`;
+}
+
+/** A body-weight pace: "0.25 kg", "0.5 lb" (to 0.05 kg / 0.1 lb; the caller says "a week"). */
+export function formatRate(kgPerWeek: number, unit: WeightUnit, opts: { signed?: boolean } = {}): string {
+  const step = unit === "lbs" ? 0.1 : 0.05;
+  const shown = Math.round(Math.abs(toDisplayWeight(kgPerWeek, unit)) / step) * step;
+  const sign = !opts.signed || shown === 0 ? "" : kgPerWeek > 0 ? "+" : "−";
+  return `${sign}${trimWeight(shown)} ${LABEL[unit]}`;
+}
+
+/** Body weight: one decimal, as a scale shows it ("72.4 kg", "159.6 lb"). */
+export function formatBodyweight(kg: number, unit: WeightUnit): string {
+  return `${toDisplayWeight(kg, unit).toFixed(1)} ${LABEL[unit]}`;
 }
 
 /**
@@ -62,7 +100,8 @@ export function formatLoad(
   if (shown === 0) return "BW";
   const num = `BW${kg < 0 ? "−" : "+"}${trimWeight(shown)}`;
   if (opts.withUnit === false) return num;
-  return opts.space === false ? `${num}${unit}` : `${num} ${unit}`;
+  return opts.space === false ? `${num}${LABEL[unit]}` : `${num} ${LABEL[unit]}`;
 }
 
-export const weightUnitLabel = (unit: WeightUnit): string => unit;
+/** The unit as the lifter reads it, for column headers and field labels: "kg" or "lb". */
+export const weightUnitLabel = (unit: WeightUnit): string => LABEL[unit];

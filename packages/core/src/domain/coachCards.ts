@@ -3,6 +3,7 @@
 // renderer. Every card works over a period (This week, This month, This block) and only from
 // what the client shares; a card for something they don't share isn't drawn (the picker says why).
 
+import { formatBodyweight, formatEstimate, formatWeight, formatWeightChange, type WeightUnit } from "./units";
 import type { WidgetView, WidgetStat } from "../plugins/widgetView";
 import { questionsFor, type AskedQuestion, type CheckinAnswer, type CheckinSchedule, type CheckinSubmission } from "./Checkin";
 import { dayTotals, type DiaryDay, type WeightEntry } from "./nutrition";
@@ -76,6 +77,8 @@ export function cardPeriod(kind: CardPeriod["kind"], now: number, opts: { months
 export type CardCheckin = { id: string; submission: CheckinSubmission; schedule: CheckinSchedule | null; reviewed: boolean; clientId: string };
 export type CoachCardInput = {
   now: number;
+  /** The reader's unit (the coach's), for the words. Default kg. */
+  weightUnit?: WeightUnit;
   period: CardPeriod;
   firstName: string;
   sharing: Record<ShareArea, boolean>;
@@ -92,15 +95,21 @@ export type CoachCardInput = {
 // ── Cards ───────────────────────────────────────────────────────────────────
 
 const k = (n: number) => Math.round(n).toLocaleString("en-GB");
-const kg = (n: number) => (Math.round(n * 10) / 10).toString();
-const signed = (n: number, unit = "") => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${kg(Math.abs(n))}${unit}`;
+const kg = (n: number, u: WeightUnit = "kg") => formatWeight(n, u, { withUnit: false });
+/** A plain number to one decimal: centimetres, an average score. */
+const num = (n: number) => (Math.round(n * 10) / 10).toString();
+/** "+2.5", or "+2.5 kg" with the unit. */
+const signed = (n: number, u: WeightUnit = "kg", withUnit = false) => {
+  const text = formatWeightChange(n, u);
+  return withUnit ? text : text.slice(0, text.lastIndexOf(" "));
+};
 
 /** A check-in answer as words ("Yes", "71.4 kg", "7 / 10", the text). */
-export function answerText(q: Pick<AskedQuestion, "type"> & { scaleMax?: number }, a: CheckinAnswer | undefined): string {
+export function answerText(q: Pick<AskedQuestion, "type"> & { scaleMax?: number }, a: CheckinAnswer | undefined, u: WeightUnit = "kg"): string {
   if (!a) return "–";
   switch (q.type) {
     case "boolean": return a.bool === undefined ? "–" : a.bool ? "Yes" : "No";
-    case "weight": return a.number === undefined ? "–" : `${a.number} kg`;
+    case "weight": return a.number === undefined ? "–" : formatBodyweight(a.number, u);
     case "measurement": return a.number === undefined ? "–" : `${a.number} cm`;
     case "scale": return a.number === undefined ? "–" : `${a.number}/${q.scaleMax ?? 10}`;
     case "photo": { const n = (a.photoDataUrls ?? []).filter(Boolean).length + (a.photoDataUrl ? 1 : 0); return n ? `${n} photo${n === 1 ? "" : "s"}` : "No photos"; }
@@ -128,7 +137,7 @@ function checkinCard(i: CoachCardInput): WidgetView {
   const qs = questionsFor(latest.submission, latest.schedule);
   const get = (q: AskedQuestion) => latest.submission.answers.find((a) => a.questionId === q.id);
   const quote = qs.filter((q) => q.type === "text").map((q) => get(q)?.text?.trim()).filter(Boolean).slice(0, 2).join(" ");
-  const scales = qs.filter((q) => q.type === "scale" || q.type === "weight").map((q) => `${q.prompt.replace(/\s*\(.*\)$/, "")} ${answerText(q, get(q))}`);
+  const scales = qs.filter((q) => q.type === "scale" || q.type === "weight").map((q) => `${q.prompt.replace(/\s*\(.*\)$/, "")} ${answerText(q, get(q), i.weightUnit)}`);
   return {
     title: latest.schedule?.name ?? "Check-in",
     subtitle: `Sent ${new Date(latest.submission.submittedAtMs!).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}${latest.reviewed ? " · reviewed" : ""}`,
@@ -147,7 +156,7 @@ function startupCard(i: CoachCardInput): WidgetView {
   return {
     title: "Start-up form",
     subtitle: `Sent ${new Date(form.submission.submittedAtMs!).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`,
-    body: [{ kind: "list", items: qs.map((q) => ({ label: q.prompt, trailing: answerText(q, form.submission.answers.find((a) => a.questionId === q.id)) })) }],
+    body: [{ kind: "list", items: qs.map((q) => ({ label: q.prompt, trailing: answerText(q, form.submission.answers.find((a) => a.questionId === q.id), i.weightUnit) })) }],
   };
 }
 
@@ -163,10 +172,11 @@ function trainingCard(i: CoachCardInput): WidgetView {
   // Estimates: the two heaviest lifts done both before and in the period.
   for (const h of now.filter((h) => prior.get(h.id)?.e1rm).sort((a, b) => b.e1rm - a.e1rm).slice(0, 2)) {
     const was = prior.get(h.id)!.e1rm;
-    stats.push({ label: `${h.name} estimate`, value: `${kg(was)} → ${kg(h.e1rm)} kg`, sublabel: signed(h.e1rm - was) });
+    const u = i.weightUnit ?? "kg";
+    stats.push({ label: `${h.name} estimate`, value: `${formatEstimate(was, u, { about: false, withUnit: false })} → ${formatEstimate(h.e1rm, u, { about: false })}`, sublabel: signed(h.e1rm - was, u) });
   }
   const records = now.filter((h) => { const p = prior.get(h.id); return !!p && p.e1rm > 0 && h.e1rm > p.e1rm; });
-  stats.push({ label: "Records", value: String(records.length), sublabel: records.slice(0, 3).map((r) => `${r.name.toLowerCase()} ${kg(r.weight)} × ${r.reps}`).join(", ") || undefined });
+  stats.push({ label: "Records", value: String(records.length), sublabel: records.slice(0, 3).map((r) => `${r.name.toLowerCase()} ${kg(r.weight, i.weightUnit)} × ${r.reps}`).join(", ") || undefined });
   return { title: "Training", body: [{ kind: "stat-grid", stats }], action: { navigate: "?tab=training" } };
 }
 
@@ -176,7 +186,9 @@ function bodyCard(i: CoachCardInput): WidgetView {
   const at = (ms: number) => smoothWeightSeries(weights.filter((w) => w.dateIso <= isoOf(ms))).currentKg;
   const start = at(fromMs - DAY), end = at(toMs);
   const stats: WidgetStat[] = [];
-  if (end != null) stats.push({ label: "Weight, 7-day average", value: start != null && i.period.kind !== "week" ? `${kg(start)} → ${kg(end)} kg` : `${kg(end)} kg`, sublabel: start != null ? signed(end - start, " kg") : undefined });
+  const u = i.weightUnit ?? "kg";
+  const bw = (x: number) => formatBodyweight(x, u);
+  if (end != null) stats.push({ label: "Weight, 7-day average", value: start != null && i.period.kind !== "week" ? `${bw(start).split(" ")[0]} → ${bw(end)}` : bw(end), sublabel: start != null ? signed(end - start, u, true) : undefined });
   // Measurements and photos from their check-ins in the period.
   const sent = (i.sharing.checkins ? i.checkins ?? [] : []).filter((c) => c.submission.submittedAtMs && c.submission.submittedAtMs >= fromMs - 35 * DAY && c.submission.submittedAtMs < toMs).sort((a, b) => a.submission.submittedAtMs! - b.submission.submittedAtMs!);
   const series = new Map<string, number[]>();
@@ -188,7 +200,7 @@ function bodyCard(i: CoachCardInput): WidgetView {
       if (q.type === "photo" && c.submission.submittedAtMs! >= fromMs) photos += (a?.photoDataUrls ?? []).filter(Boolean).length + (a?.photoDataUrl ? 1 : 0);
     }
   }
-  for (const [name, vals] of series) stats.push({ label: name, value: vals.length > 1 ? `${kg(vals[0]!)} → ${kg(vals.at(-1)!)} cm` : `${kg(vals[0]!)} cm` });
+  for (const [name, vals] of series) stats.push({ label: name, value: vals.length > 1 ? `${num(vals[0]!)} → ${num(vals.at(-1)!)} cm` : `${num(vals[0]!)} cm` });
   if (photos) stats.push({ label: "Progress photos", value: String(photos) });
   if (!stats.length) return { title: "Body", body: [], empty: { text: "No weigh-ins or measurements yet." } };
   return { title: "Body", body: [{ kind: "stat-grid", stats }] };
@@ -226,7 +238,7 @@ function habitsCard(i: CoachCardInput): WidgetView {
     const sent = (i.checkins ?? []).filter((c) => c.schedule?.kind !== "startup" && c.submission.submittedAtMs! >= fromMs && c.submission.submittedAtMs! < toMs);
     const scales = sent.flatMap((c) => questionsFor(c.submission, c.schedule).filter((q) => q.type === "scale").slice(0, 1).map((q) => ({ q, n: c.submission.answers.find((a) => a.questionId === q.id)?.number })).filter((x) => x.n != null));
     const avg = scales.length ? scales.reduce((n, x) => n + x.n!, 0) / scales.length : null;
-    items.push({ label: "Check-ins", trailing: `${sent.length}${avg != null ? ` · ${scales[0]!.q.prompt.replace(/\s*\(.*\)$/, "").toLowerCase()} ${kg(avg)} average` : ""}` });
+    items.push({ label: "Check-ins", trailing: `${sent.length}${avg != null ? ` · ${scales[0]!.q.prompt.replace(/\s*\(.*\)$/, "").toLowerCase()} ${num(avg)} average` : ""}` });
   }
   if (!items.length) return { title: "Habits and check-ins", body: [], empty: { text: "No habits from you yet." } };
   return { title: "Habits and check-ins", body: [{ kind: "list", items }], action: { navigate: "?tab=habits" } };

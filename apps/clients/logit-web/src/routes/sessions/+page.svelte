@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight, formatWeightChange, formatEstimate } from "@logit/core/domain/units";
   import * as Table from "$lib/components/ui/table/index.js";
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
@@ -97,7 +99,7 @@
   const tonnes = (kg: number) => `${(kg / 1000).toFixed(1)} t`;
   const dateLine = (s: WorkoutSession) =>
     new Date(s.startedAtMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  const kg = (n: number) => `${Math.round(n * 100) / 100}`;
+  const kg = (n: number) => formatWeight(n, weightUnit(), { withUnit: false });
 
   function workingSets(b: SessionBlock) {
     return (b.data as StrengthBlockData).sets.filter((s) => (!s.setType || s.setType === "normal") && s.completed !== false && s.reps > 0);
@@ -111,7 +113,7 @@
     if (!c || c.kind === "new") return c ? { text: "First time", tone: "text-muted-foreground" } : null;
     if (c.kind === "same") return { text: "Same as last time", tone: "text-muted-foreground" };
     const parts: string[] = [];
-    if (c.weightDelta) parts.push(`${c.weightDelta > 0 ? "+" : "−"}${kg(Math.abs(c.weightDelta))} kg`);
+    if (c.weightDelta) parts.push(formatWeightChange(c.weightDelta, weightUnit()));
     if (c.repsDelta) parts.push(`${c.repsDelta > 0 ? "+" : "−"}${Math.abs(c.repsDelta)} rep${Math.abs(c.repsDelta) === 1 ? "" : "s"}`);
     return { text: parts.join(", ") || (c.kind === "up" ? "Better" : "Lower"), tone: c.kind === "up" ? "text-success" : "text-muted-foreground" };
   }
@@ -215,8 +217,8 @@
                       {#if isPr}<span class="ml-1.5 rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold text-warning">PR</span>{/if}
                     </Table.Cell>
                     <Table.Cell class="px-2.5 py-2.5 text-muted-foreground">{b.type === "strength" ? setsText(b) : b.type === "cardio" ? "Cardio" : b.type === "mobility" ? "Mobility" : ((b.data as { summary?: string }).summary ?? "")}</Table.Cell>
-                    <Table.Cell class="px-2.5 py-2.5">{best ? (best.weight > 0 ? `${kg(best.weight)} kg × ${best.reps}` : `${best.reps} reps`) : "—"}</Table.Cell>
-                    <Table.Cell class="px-2.5 py-2.5">{best && best.weight > 0 ? `${kg(Math.round(estimated1RM(best.weight, best.reps) * 10) / 10)} kg` : "—"}</Table.Cell>
+                    <Table.Cell class="px-2.5 py-2.5">{best ? (best.weight > 0 ? `${formatWeight(best.weight, weightUnit())} × ${best.reps}` : `${best.reps} reps`) : "—"}</Table.Cell>
+                    <Table.Cell class="px-2.5 py-2.5">{best && best.weight > 0 ? formatEstimate(estimated1RM(best.weight, best.reps), weightUnit(), { about: false }) : "—"}</Table.Cell>
                     <Table.Cell class="px-2.5 py-2.5 {change?.tone ?? ''}">{change?.text ?? ""}</Table.Cell>
                   </Table.Row>
                 {/each}

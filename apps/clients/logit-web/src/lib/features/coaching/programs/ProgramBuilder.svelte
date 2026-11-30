@@ -3,6 +3,7 @@
      change saves as you go, Ctrl Z undoes, and a change saved on another device meanwhile is
      merged in (asking only when both changed the same thing). -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import { onDestroy, onMount } from "svelte";
   import { beforeNavigate } from "$app/navigation";
   import * as Dialog from "$lib/components/ui/dialog";
@@ -613,7 +614,7 @@
       const bits = [P.strengthSummary(b)];
       if (first?.restSec) bits.push(`rest ${P.restText(first.restSec)}`);
       if (first && P.loadText(first)) bits.push(`${P.loadText(first)}${first.percent1RM != null ? " of best" : " kg"}`);
-      if (b.rule) bits.push(P.ruleLabel(b.rule));
+      if (b.rule) bits.push(P.ruleLabel(b.rule, weightUnit()));
       if (b.alternatives?.length) bits.push(`swaps: ${b.alternatives.map((a) => a.exerciseName).join(", ")}`);
       return bits.filter(Boolean).join(" · ");
     }
@@ -827,7 +828,7 @@
   <section class="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[10px] bg-muted/60 px-4 py-3 text-[13px]">
     <span class="flex items-center gap-2">
       <span class="text-muted-foreground">Progression for every exercise</span>
-      <b class="font-semibold">{P.ruleLabel(prog.rule)}</b>
+      <b class="font-semibold">{P.ruleLabel(prog.rule, weightUnit())}</b>
       <Button variant="outline" size="sm" onclick={() => { pickingFor = null; picking = true; }}>Change</Button>
     </span>
     <span class="flex items-center gap-2">
@@ -1065,7 +1066,7 @@
                   {/each}
                 </ToggleGroup.Root>
               </div>
-              <p class="text-xs text-muted-foreground">{P.ruleLabel(rule)} picks the weights each workout from these{decides ? ", and how many sets" : ""}. See every week shows them.</p>
+              <p class="text-xs text-muted-foreground">{P.ruleLabel(rule, weightUnit())} picks the weights each workout from these{decides ? ", and how many sets" : ""}. See every week shows them.</p>
             {:else}
               <!-- Canvas PB11: Fixed plans every set. -->
               {@const top = b.sets.filter((s) => s.setType !== "warmup").sort((x, y) => x.orderIndex - y.orderIndex)[0]?.weight}
@@ -1093,7 +1094,7 @@
               </div>
             {/if}
             <div class="flex items-center justify-between gap-2">
-              <span class="flex flex-col"><Label>Progression</Label><span class="text-[13px]">{b.rule ? P.ruleLabel(b.rule) : editing && P.phaseAt(prog, editing.from)?.rule ? `The stretch's · ${P.ruleLabel(rule)}` : `The program's · ${P.ruleLabel(prog.rule)}`}</span></span>
+              <span class="flex flex-col"><Label>Progression</Label><span class="text-[13px]">{b.rule ? P.ruleLabel(b.rule, weightUnit()) : editing && P.phaseAt(prog, editing.from)?.rule ? `The stretch's · ${P.ruleLabel(rule, weightUnit())}` : `The program's · ${P.ruleLabel(prog.rule, weightUnit())}`}</span></span>
               <Button variant="outline" size="sm" onclick={() => { pickingFor = b; picking = true; }}>Change</Button>
             </div>
             <!-- Canvas PX3: its numbers and progression by stretch; click one to edit it. -->
@@ -1111,7 +1112,7 @@
                         <td class="py-1.5 pr-2"><b class="font-semibold">{P.weekRangeText(s).replace(/^Weeks? /, "")}</b>{#if stretchTitle(s) !== P.weekRangeText(s)} <span class="text-muted-foreground">{stretchTitle(s)}</span>{/if}</td>
                         <td class="tabular-nums">{P.strengthSummary(x)}</td>
                         <td class="tabular-nums">{w1?.restSec ? P.restText(w1.restSec) : "–"}</td>
-                        <td>{P.ruleLabel(P.ruleFor(prog, x, s.from))}</td>
+                        <td>{P.ruleLabel(P.ruleFor(prog, x, s.from), weightUnit())}</td>
                       </tr>
                     {/each}
                   </tbody>

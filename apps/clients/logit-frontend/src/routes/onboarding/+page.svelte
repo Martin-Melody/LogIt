@@ -41,7 +41,7 @@
   import { loadBodyweightLookup, saveBodyweight } from "$lib/features/bodyweight/bodyweight";
   import { getNutritionRepo } from "$lib/data/repoProvider";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
-  import { fromDisplayWeight, toDisplayWeight, trimWeight } from "@logit/core/domain/units";
+  import { fromDisplayWeight, toDisplayWeight, trimWeight, weightUnitLabel, formatEstimate } from "@logit/core/domain/units";
   import {
     buildStarterPlan, otherPlanKinds, planKindFor,
     EQUIPMENT_LABELS, GOAL_LABELS, LENGTH_LABELS,
@@ -188,6 +188,7 @@
 
   // ── Your best lifts ──
   const unit = $derived($profile.weightUnit);
+  const unitLabel = $derived(weightUnitLabel(unit));
   let addingLift = $state(false);
   function setLift(i: number, patch: Partial<LiftRow>) {
     save({ lifts: answers.lifts.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
@@ -200,7 +201,7 @@
   }
   function liftMax(l: LiftRow): string | null {
     const n = liftNumbers(l);
-    return n ? `≈ ${trimWeight(Math.round(estimated1RM(n.weight, Math.min(n.reps, 12))))} ${unit} max` : null;
+    return n ? `${formatEstimate(fromDisplayWeight(estimated1RM(n.weight, Math.min(n.reps, 12)), unit), unit)} max` : null;
   }
   async function addLift(sel: { name: string; exerciseId?: string }) {
     addingLift = false;
@@ -522,7 +523,7 @@
               <span class="text-xs {max ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'}">{max ?? "Leave empty to skip"}</span>
             </div>
             <input id="lift-{i}" type="text" inputmode="decimal" placeholder={unit === "lbs" ? "lb" : "kg"} value={lift.weight}
-              aria-label="{lift.name} weight, {unit}"
+              aria-label="{lift.name} weight, {unitLabel}"
               class="h-11 min-w-0 rounded-lg border border-input bg-background px-2 text-right text-[15px] font-semibold tabular-nums"
               oninput={(e) => setLift(i, { weight: (e.currentTarget as HTMLInputElement).value })} />
             <span class="text-center text-sm text-muted-foreground" aria-hidden="true">×</span>
@@ -575,13 +576,13 @@
           <div class="flex flex-col rounded-xl border border-border">
             <div class="flex items-baseline justify-between px-3.5 pt-3 pb-1">
               <span class="text-sm font-semibold">Estimated max{history.lifts[0]!.months.length > 1 ? `, since ${new Date(history.lifts[0]!.months[0]!.monthMs).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : ""}</span>
-              <span class="text-xs text-muted-foreground">{unit}</span>
+              <span class="text-xs text-muted-foreground">{unitLabel}</span>
             </div>
             {#each history.lifts as lift (lift.name)}
               {@const gain = Math.round(toDisplay(lift.lastKg - lift.firstKg))}
               <div class="grid grid-cols-[92px_minmax(0,1fr)_88px] items-center gap-2 px-3.5 py-2">
                 <span class="truncate text-sm">{lift.name}</span>
-                <svg viewBox="0 0 120 28" class="h-7 w-full" role="img" aria-label="{lift.name} estimated max, {Math.round(toDisplay(lift.firstKg))} to {Math.round(toDisplay(lift.lastKg))} {unit}">
+                <svg viewBox="0 0 120 28" class="h-7 w-full" role="img" aria-label="{lift.name} estimated max, {Math.round(toDisplay(lift.firstKg))} to {Math.round(toDisplay(lift.lastKg))} {unitLabel}">
                   <polyline points={sparkPoints(lift.months.map((m) => m.kg))} fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
                 <span class="text-right text-sm tabular-nums"><strong>{Math.round(toDisplay(lift.lastKg))}</strong>{#if gain > 0} <span class="text-xs text-green-700 dark:text-green-400">+{gain}</span>{/if}</span>
@@ -589,9 +590,9 @@
             {/each}
             {#if history.bigThree}
               <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3.5 py-3 text-sm">
-                <span>Total <strong class="tabular-nums">{Math.round(toDisplay(history.bigThree.totalKg))} {unit}</strong></span>
+                <span>Total <strong class="tabular-nums">{Math.round(toDisplay(history.bigThree.totalKg))} {unitLabel}</strong></span>
                 {#if dots != null && bodyweightKg}
-                  <span>DOTS <strong class="tabular-nums">{dots}</strong> <span class="text-muted-foreground">at {Math.round(toDisplay(bodyweightKg) * 10) / 10} {unit}</span></span>
+                  <span>DOTS <strong class="tabular-nums">{dots}</strong> <span class="text-muted-foreground">at {Math.round(toDisplay(bodyweightKg) * 10) / 10} {unitLabel}</span></span>
                 {:else if !askingDots}
                   <button type="button" class="min-h-9 rounded-lg border border-border px-3 text-[13px] font-medium" onclick={() => { bodyweightInput = bodyweightKg ? String(Math.round(toDisplay(bodyweightKg) * 10) / 10) : ""; askingDots = true; }}>Add DOTS</button>
                 {/if}
@@ -604,7 +605,7 @@
                     <span class="flex items-center gap-1.5">
                       <input type="text" inputmode="decimal" bind:value={bodyweightInput} placeholder={unit === "lbs" ? "lb" : "kg"}
                         class="h-10 w-20 rounded-lg border border-input bg-background px-2 text-right text-[15px] font-semibold tabular-nums" />
-                      <span class="text-xs text-muted-foreground">{unit}</span>
+                      <span class="text-xs text-muted-foreground">{unitLabel}</span>
                     </span>
                   </label>
                   <div class={segmentTrack} role="group" aria-label="DOTS formula">

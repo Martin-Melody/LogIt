@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatWeight } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import { Trophy } from "lucide-svelte";
   import * as Card from "$lib/components/ui/card";
@@ -13,10 +14,7 @@
     loading = false;
   });
 
-  function fmtWeight(kg: number) {
-    if ($profile.weightUnit === "lbs") return `${Math.round(kg * 2.20462)} lbs`;
-    return `${kg} kg`;
-  }
+  const fmtWeight = (kg: number) => formatWeight(kg, $profile.weightUnit);
 </script>
 
 <Card.Root>

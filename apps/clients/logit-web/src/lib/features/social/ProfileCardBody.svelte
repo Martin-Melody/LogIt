@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight, formatBodyweight } from "@logit/core/domain/units";
   import { photoSrc } from "@logit/core/api/photosApi";
   import type { PublicProfileData } from "@logit/core/api/socialApi";
   import type { CardKind } from "./profileCards";
@@ -28,13 +30,13 @@
   <span class="text-[28px] font-bold leading-tight">{streak.now}</span>
   {#if streak.more}<span class="text-xs text-muted-foreground">{streak.more}</span>{/if}
 {:else if kind === "weight" && trend}
-  <svg viewBox="0 0 220 60" class="h-[60px] w-full" role="img" aria-label="Weight from {trend.first} to {trend.last} kg over {trend.weeks} weeks">
+  <svg viewBox="0 0 220 60" class="h-[60px] w-full" role="img" aria-label="Weight from {formatBodyweight(trend.first, weightUnit())} to {formatBodyweight(trend.last, weightUnit())} over {trend.weeks} weeks">
     <polyline points={trend.line} fill="none" stroke="currentColor" stroke-width="2" class="text-sky-500" />
   </svg>
-  <span class="text-xs text-muted-foreground">{trend.first.toFixed(1)} → {trend.last.toFixed(1)} kg · {trend.weeks} week{trend.weeks === 1 ? "" : "s"}</span>
+  <span class="text-xs text-muted-foreground">{formatBodyweight(trend.first, weightUnit()).split(" ")[0]} → {formatBodyweight(trend.last, weightUnit())} · {trend.weeks} week{trend.weeks === 1 ? "" : "s"}</span>
 {:else if kind === "prs" && data.personalRecords?.length}
   {#each data.personalRecords.slice(0, 4) as pr (pr.exerciseName)}
-    <span class="flex justify-between gap-3 text-[13px]"><span class="truncate">{pr.exerciseName}</span><span class="shrink-0 text-muted-foreground">{pr.weight} kg × {pr.reps}</span></span>
+    <span class="flex justify-between gap-3 text-[13px]"><span class="truncate">{pr.exerciseName}</span><span class="shrink-0 text-muted-foreground">{formatWeight(pr.weight, weightUnit())} × {pr.reps}</span></span>
   {/each}
 {:else if kind === "split" && data.activeSplit}
   <span class="text-sm font-semibold">{data.activeSplit.name}</span>

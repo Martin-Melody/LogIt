@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight, formatEstimate, formatRate } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { PROGRESSION_OFF, type ExerciseProgressionSettings, type ProgressionAlgorithmMeta } from "@logit/core/domain/progression";
@@ -116,16 +118,17 @@
   }
 
   const fmtDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  const kg = (n: number) => `${Math.round(n * 10) / 10} kg`;
+  const unit = $derived($profile.weightUnit);
+  const kg = (n: number) => formatWeight(n, unit);
 
   const paceText = $derived.by(() => {
     if (!pace) return "";
     if (pace.pace === "achieved") return "Done.";
     if (pace.pace === "unknown" || pace.neededPerWeekKg == null || pace.ratePerWeekKg == null) {
-      return pace.currentKg != null ? `You're at about ${kg(pace.currentKg)}. Add a date to see if you're on pace.` : "A few more sessions and it can tell how it's going.";
+      return pace.currentKg != null ? `You're at ${formatEstimate(pace.currentKg, unit)}. Add a date to see if you're on pace.` : "A few more sessions and it can tell how it's going.";
     }
-    const rate = `${pace.ratePerWeekKg >= 0 ? "+" : "−"}${kg(Math.abs(pace.ratePerWeekKg))}`;
-    return `${pace.pace === "on_pace" ? "On pace" : "Behind"}: needs about +${kg(pace.neededPerWeekKg)} a week; you're averaging ${rate}.`;
+    const rate = formatRate(pace.ratePerWeekKg, unit, { signed: true });
+    return `${pace.pace === "on_pace" ? "On pace" : "Behind"}: needs about +${formatRate(pace.neededPerWeekKg, unit)} a week; you're averaging ${rate}.`;
   });
 
   const chip = (on: boolean) =>
@@ -189,7 +192,7 @@
     {#if goal && goal.target.type === "lift"}
       <div class="flex flex-col gap-2.5 rounded-xl border border-border p-3.5" data-testid="exercise-goal">
         <div class="text-sm font-medium tabular-nums">
-          {goal.target.weightKg} kg × {goal.target.reps}{goal.deadlineIso ? ` by ${fmtDate(goal.deadlineIso)}` : ""}
+          {kg(goal.target.weightKg)} × {goal.target.reps}{goal.deadlineIso ? ` by ${fmtDate(goal.deadlineIso)}` : ""}
         </div>
         <p class="text-xs text-muted-foreground">{paceText}</p>
         <span class="text-xs font-medium">If you fall behind pace</span>

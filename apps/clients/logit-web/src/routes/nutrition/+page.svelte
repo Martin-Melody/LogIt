@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatRate } from "@logit/core/domain/units";
   import { DateField } from "$lib/components/ui/date-field/index.js";
   import { onMount } from "svelte";
   import * as Card from "$lib/components/ui/card";
@@ -453,7 +454,7 @@
           <span class="tabular-nums font-medium">{fmtWeight(nut?.trend.currentKg ?? null, unit)}</span>
           {#if nut && Math.abs(nut.trend.weeklyRateKg) >= 0.05}
             <span class="text-xs text-muted-foreground tabular-nums">
-              {nut.trend.weeklyRateKg > 0 ? "+" : ""}{(unit === "lbs" ? nut.trend.weeklyRateKg * 2.2046 : nut.trend.weeklyRateKg).toFixed(2)} {unit}/wk
+              {formatRate(nut.trend.weeklyRateKg, unit, { signed: true })}/wk
             </span>
           {/if}
         </div>

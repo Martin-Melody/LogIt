@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import ActionMenu from "$lib/features/commands/ActionMenu.svelte";
   import { checkinActions, isTyping } from "$lib/features/commands/commands.svelte";
   import { questionsFor, type CheckinSchedule } from "@logit/core/domain/Checkin";
@@ -152,7 +153,7 @@
   function copyAnswers(i: CheckinInboxItem, schedule: CheckinSchedule | null) {
     const sub = parseSubmission(i);
     if (!sub) return;
-    const text = questionsFor(sub, schedule).filter((q) => q.type !== "heading").map((q) => `${q.prompt}\n${answerText(q, sub.answers.find((a) => a.questionId === q.id))}`).join("\n\n");
+    const text = questionsFor(sub, schedule).filter((q) => q.type !== "heading").map((q) => `${q.prompt}\n${answerText(q, sub.answers.find((a) => a.questionId === q.id), weightUnit())}`).join("\n\n");
     void navigator.clipboard.writeText(text).then(() => toast.success("Answers copied"), () => toast.error("Couldn't copy"));
   }
 

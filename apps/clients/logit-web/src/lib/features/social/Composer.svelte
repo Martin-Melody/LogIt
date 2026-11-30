@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight } from "@logit/core/domain/units";
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import * as Dialog from "$lib/components/ui/dialog";
   import { toast } from "$lib/components/ui/sonner";
@@ -69,7 +71,7 @@
           detail: `${day(s.startedAtMs)} · ${Math.round(((s.endedAtMs ?? s.startedAtMs) - s.startedAtMs) / 60000)} min · ${s.blocks.filter((b) => b.type === "strength").length} exercises`,
         }));
       case "pr":
-        return sources.prs.map((p) => ({ title: p.exerciseName, detail: `${p.weight} kg × ${p.reps} · ${day(p.atMs)}` }));
+        return sources.prs.map((p) => ({ title: p.exerciseName, detail: `${formatWeight(p.weight, weightUnit())} × ${p.reps} · ${day(p.atMs)}` }));
       case "split":
         return sources.splits.map((s) => ({ title: s.name, detail: `${s.days.filter((d) => !d.rest).length} training days` }));
       case "library":

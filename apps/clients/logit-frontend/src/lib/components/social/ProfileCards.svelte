@@ -2,6 +2,8 @@
      The same list for your own profile (live numbers) and anyone else's (their last push). -->
 
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight } from "@logit/core/domain/units";
   import { photoSrc } from "@logit/core/api/photosApi";
   import type { PublicProfileData } from "@logit/core/api/socialApi";
   import { shownCards } from "@logit/core/domain/profileCards";
@@ -25,7 +27,7 @@
         {@render head("Body")}
         <dl class="grid grid-cols-2 gap-x-4 gap-y-1 rounded-xl border border-border bg-card px-3.5 py-3 text-[15px]">
           <dt class="text-muted-foreground">Height</dt><dd class="text-right font-semibold tabular-nums">{fmt(data.bodyStats.height, data.bodyStats.heightUnit)}</dd>
-          <dt class="text-muted-foreground">Weight</dt><dd class="text-right font-semibold tabular-nums">{fmt(data.bodyStats.weight, data.bodyStats.weightUnit)}</dd>
+          <dt class="text-muted-foreground">Weight</dt><dd class="text-right font-semibold tabular-nums">{fmt(data.bodyStats.weight, data.bodyStats.weightUnit === "lbs" ? "lb" : data.bodyStats.weightUnit)}</dd>
         </dl>
       {:else if kind === "split" && data.activeSplit}
         {@render head("Training")}
@@ -46,7 +48,7 @@
           {#each data.personalRecords as pr (pr.exerciseName)}
             <li class="flex items-center justify-between gap-2 px-3.5 py-2.5 text-[15px]">
               <span class="truncate">{pr.exerciseName}</span>
-              <span class="shrink-0 font-semibold tabular-nums">{pr.weight} kg × {pr.reps}</span>
+              <span class="shrink-0 font-semibold tabular-nums">{formatWeight(pr.weight, $profile.weightUnit)} × {pr.reps}</span>
             </li>
           {/each}
         </ul>

@@ -1,3 +1,4 @@
+import { formatBodyweight, formatRate } from "../../domain/units";
 import type { WidgetInput, WidgetPlugin, WidgetView } from "../widgetView.js";
 
 export const weightTrendWidget: WidgetPlugin = {
@@ -9,8 +10,7 @@ export const weightTrendWidget: WidgetPlugin = {
   compute(input: WidgetInput): WidgetView {
     const bw = input.bodyweight;
     const unit = input.prefs.weightUnit;
-    const toDisplay = (kg: number) => (unit === "lbs" ? kg * 2.2046226 : kg);
-    const fmt = (kg: number) => `${toDisplay(kg).toFixed(1)} ${unit}`;
+    const fmt = (kg: number) => formatBodyweight(kg, unit);
 
     if (!bw || bw.trendPoints.length < 2) {
       return {
@@ -27,7 +27,7 @@ export const weightTrendWidget: WidgetPlugin = {
     const rate =
       Math.abs(rateKg) < 0.05
         ? "steady"
-        : `${rateKg > 0 ? "+" : ""}${toDisplay(rateKg).toFixed(2)} ${unit}/wk`;
+        : `${formatRate(rateKg, unit, { signed: true })}/wk`;
 
     const points = bw.trendPoints.map((p, i) => ({ x: i, y: p.kg }));
 

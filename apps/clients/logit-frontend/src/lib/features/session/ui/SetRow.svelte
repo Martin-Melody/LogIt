@@ -2,7 +2,7 @@
   import { Check, X } from "lucide-svelte";
   import type { GripAction } from "$lib/features/session/blocks/types";
   import type { WeightUnit } from "@logit/core/domain/units";
-  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, formatLoad } from "@logit/core/domain/units";
+  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, formatLoad, weightUnitLabel } from "@logit/core/domain/units";
   import { setTypeMeta, targetRepsAt, type SetTarget } from "@logit/core/domain/workout";
   import { formatTargetReps } from "$lib/features/session/planFormat";
   import { effortLabel } from "./effort";
@@ -207,7 +207,7 @@
       class="{box} {was?.weight ? wasBox : ''} {weightValue === '' ? (weightIsPlan ? 'font-medium text-info' : 'font-normal text-muted-foreground') : ''}"
       onclick={onPickWeight}
       {disabled}
-      aria-label="{setName} weight: {weightValue || weightPlaceholder || 'not set'} {weightUnit}. Change"
+      aria-label="{setName} weight: {weightValue || weightPlaceholder || 'not set'} {weightUnitLabel(weightUnit)}. Change"
       data-testid="set-weight"
     >
       {weightValue || weightPlaceholder || "–"}
@@ -235,7 +235,7 @@
       type={bodyweight ? "number" : "text"}
       inputmode={bodyweight ? undefined : "decimal"}
       step={weightUnit === "lbs" ? "1" : "0.5"}
-      aria-label="{setName} weight ({bodyweight ? `${weightUnit} on top of bodyweight` : weightUnit})"
+      aria-label="{setName} weight ({bodyweight ? `${weightUnitLabel(weightUnit)} on top of bodyweight` : weightUnitLabel(weightUnit)})"
       placeholder={weightPlaceholder}
       value={weightValue}
       {disabled}

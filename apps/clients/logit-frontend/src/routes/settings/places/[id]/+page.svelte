@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight } from "@logit/core/domain/units";
   import Switch from "$lib/components/ui/switch/Switch.svelte";
   import { back } from "$lib/navigation";
   // One place (design canvas G1 for a gym, G10 for home): what's there. Every change saves
@@ -151,7 +153,7 @@
         </div>
       {/if}
       {#if dumbbellRange.length}
-        <p class="text-xs text-muted-foreground">{dumbbellRange.length} weights, {dumbbellRange[0]} to {dumbbellRange.at(-1)} kg.</p>
+        <p class="text-xs text-muted-foreground">{dumbbellRange.length} weights, {formatWeight(dumbbellRange[0]!, $profile.weightUnit, { withUnit: false })} to {formatWeight(dumbbellRange.at(-1)!, $profile.weightUnit)}.</p>
       {/if}
     </section>
 

@@ -1,6 +1,7 @@
 <!-- Canvas W12: your own Progress over a week, a month or your block, the same cards your coach's
      Overview shows, from your data. A month your coach sent you has their note on top. -->
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
   import { page } from "$app/state";
   import * as Tabs from "$lib/components/ui/tabs";
   import { Button } from "$lib/components/ui/button";
@@ -76,7 +77,7 @@
   });
   const key = $derived.by(() => { const d = new Date(period.fromMs); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
   const sentNote = $derived(kind === "month" ? (reports.filter((r) => r.report.month === key).at(-1) ?? null) : null);
-  const views = $derived(base ? (["training", "body", "food", "habits"] as const).map((id) => coachCard(id, { ...base!, now: Date.now(), period, diaryDays: days })) : []);
+  const views = $derived(base ? (["training", "body", "food", "habits"] as const).map((id) => coachCard(id, { ...base!, now: Date.now(), period, diaryDays: days, weightUnit: $profile.weightUnit })) : []);
 </script>
 
 <div class="flex flex-col gap-3">

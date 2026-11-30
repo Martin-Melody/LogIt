@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatBodyweight } from "@logit/core/domain/units";
   import { syncOwnProfile } from "$lib/features/profileWidgets/publicProfileSync";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
@@ -117,7 +118,7 @@
       {#each entries.filter((e) => !e.deletedAtMs).slice().reverse() as e (e.id)}
         <li class="flex min-h-11 items-center gap-2 pl-3 pr-1 text-sm">
           <span class="text-muted-foreground text-xs w-24">{e.dateIso}</span>
-          <span class="flex-1 tabular-nums">{kgToDisplay(e.weightKg, unit).toFixed(1)} {unit}</span>
+          <span class="flex-1 tabular-nums">{formatBodyweight(e.weightKg, unit)}</span>
           <button type="button" class="h-11 w-11 flex items-center justify-center text-muted-foreground hover:text-destructive" onclick={() => void remove(e.id)} aria-label="Delete {e.dateIso}">
             <Trash2 class="h-4 w-4" />
           </button>

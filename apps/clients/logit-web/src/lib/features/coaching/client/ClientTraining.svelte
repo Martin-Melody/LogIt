@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight } from "@logit/core/domain/units";
   import { loggedExercises } from "@logit/core/domain/loggedSets";
   import type { PluginConsent } from "@logit/core/api/coachApi";
   import * as Table from "$lib/components/ui/table/index.js";
@@ -224,11 +226,11 @@
             <div class="flex items-center justify-between gap-3">
               <span class="min-w-0 flex-1 truncate text-[13px] font-medium">{l.lift}</span>
               <svg width="70" height="24" viewBox="0 0 90 24" role="img" aria-label="{l.lift} trend"><polyline points={spark(l.pts)} fill="none" stroke="currentColor" stroke-width="1.6" class="text-muted-foreground"></polyline></svg>
-              <span class="whitespace-nowrap text-[13px] font-semibold">{l.now} kg</span>
+              <span class="whitespace-nowrap text-[13px] font-semibold">{formatWeight(l.now, weightUnit())}</span>
             </div>
             <dl class="grid grid-cols-3 gap-2 text-xs">
               <div><dt class="text-muted-foreground">Best this week</dt><dd>{l.best ?? "–"}</dd></div>
-              <div><dt class="text-muted-foreground">4 weeks ago</dt><dd>{l.fourAgo != null ? `${l.fourAgo} kg` : "–"}</dd></div>
+              <div><dt class="text-muted-foreground">4 weeks ago</dt><dd>{l.fourAgo != null ? formatWeight(l.fourAgo, weightUnit()) : "–"}</dd></div>
               <div><dt class="text-muted-foreground">Next time</dt><dd class={l.next ? "text-info" : ""}>{l.next ?? "–"}</dd></div>
             </dl>
           </div>

@@ -2,6 +2,7 @@
      months) or This block, drawn with the same widget renderer as the phone's cards. + Card picks
      the cards for them, their package or everyone (W11). -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import { Button } from "$lib/components/ui/button";
   import { Skeleton } from "$lib/components/ui/skeleton";
@@ -93,7 +94,7 @@
     if (!data || sending) return;
     sending = true;
     try {
-      const input = { ...data, now: Date.now(), period, diaryDays: days };
+      const input = { ...data, now: Date.now(), period, diaryDays: days, weightUnit: weightUnit() };
       const report = monthReportFrom(monthOf(period.fromMs), period.label, note, (["training", "body", "food"] as const).map((id) => coachCard(id, input)).filter((v) => !v.empty));
       await messagesApi.send({ relationshipId: client.relationshipId, messageId: createId("msg"), body: monthReportBody(report), createdAtMs: Date.now(), kind: "month-report", cardJson: JSON.stringify(report) });
       sentFor = report.month;
@@ -135,7 +136,7 @@
     <div class="grid items-start gap-4 md:grid-cols-2" data-guide="client-cards">
       {#each chosen.cards as id (id)}
         {#if isCoachCard(id)}
-          <WidgetViewRenderer view={coachCard(id, { ...data, now: Date.now(), period, diaryDays: days })} />
+          <WidgetViewRenderer view={coachCard(id, { ...data, now: Date.now(), period, diaryDays: days, weightUnit: weightUnit() })} />
         {:else if id.startsWith("plugin:")}
           {@const p = plugins.get(id.slice(7))}
           {#if p?.enabled}<ClientPluginCard plugin={p} {client} untilMs={period.toMs} />{/if}

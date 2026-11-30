@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weightUnitLabel } from "@logit/core/domain/units";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { toast } from "$lib/components/ui/sonner/index";
@@ -65,7 +66,7 @@
           class="h-12 w-full rounded-lg border bg-background pl-3 pr-12 text-lg font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-ring"
           bind:value
         />
-        <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{unit}</span>
+        <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">{weightUnitLabel(unit)}</span>
       </div>
     </form>
 

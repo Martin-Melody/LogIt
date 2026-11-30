@@ -14,6 +14,8 @@
     type CheckinSchedule,
     type CheckinSubmission,
   } from "@logit/core/domain/Checkin";
+  import { profile } from "$lib/stores/profile.store";
+  import { formatBodyweight } from "@logit/core/domain/units";
   import { getCheckinRepo } from "$lib/data/repoProvider";
   import { cachedCoaches, cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
 
@@ -65,7 +67,7 @@
     if (!a) return null;
     switch (r.q.type) {
       case "boolean": return a.bool === undefined ? null : a.bool ? "Yes" : "No";
-      case "weight": return a.number === undefined ? null : `${a.number} kg`;
+      case "weight": return a.number === undefined ? null : formatBodyweight(a.number, $profile.weightUnit);
       case "measurement": return a.number === undefined ? null : `${a.number} cm`;
       case "choice": return a.choices?.join(", ") || a.text?.trim() || null;
       case "scale": return a.number === undefined ? null : `${a.number} / ${r.q.scaleMax ?? 10}`;

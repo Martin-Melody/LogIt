@@ -1,5 +1,5 @@
 // How goals are put into words, shared by the phone app and the web dashboard.
-import { toDisplayWeight, trimWeight, type WeightUnit } from "./units";
+import { toDisplayWeight, trimWeight, type WeightUnit, weightUnitLabel } from "./units";
 import type { GoalView } from "./goalView";
 
 /** How a goal's numbers are shown: in the lifter's weight unit for kg, as-is otherwise. */
@@ -25,7 +25,7 @@ export function goalFormat(view: GoalView, weightUnit: WeightUnit) {
     const shown = toDisplay(Math.abs(perWeek));
     const n = shown >= 100 ? Math.round(shown) : Math.round(shown * 10) / 10;
     const sign = perWeek > 0 ? "+" : perWeek < 0 ? "−" : "";
-    const u = isWeight ? ` ${weightUnit}` : view.unit === "reps" ? " reps" : "";
+    const u = isWeight ? ` ${weightUnitLabel(weightUnit)}` : view.unit === "reps" ? " reps" : "";
     return `${sign}${n}${u}/week`;
   };
   return { toDisplay, unitLabel, fmt, fmtRate };

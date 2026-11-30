@@ -1,4 +1,4 @@
-import { formatWeight } from "../../domain/units";
+import { formatWeight, formatEstimate } from "../../domain/units";
 import type {
   AlgorithmPreferencesField,
   ExerciseHistoryEntry,
@@ -359,22 +359,22 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const diff = lastTop === null ? 0 : startWeight - lastTop;
   const change: ProgressionChange =
     lastTop === null || Math.abs(diff) < 0.01
-      ? { kind: "reps", text: "Same weight", detail: `From your strength estimate of ${fmtKg(Math.round(estimate.kg))}.` }
+      ? { kind: "reps", text: "Same weight", detail: `From your strength estimate of ${formatEstimate(estimate.kg, unit, { about: false })}.` }
       : diff > 0
-        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: `Your strength estimate is up to ${fmtKg(Math.round(estimate.kg))}.` }
+        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: `Your strength estimate is up to ${formatEstimate(estimate.kg, unit, { about: false })}.` }
         : {
             kind: "deload",
             text: `−${fmtKg(-diff)}`,
             detail: discount > 0
               ? "Lighter because the same muscles are already worked today."
-              : `Your strength estimate is ${fmtKg(Math.round(estimate.kg))}; recent sessions were lighter.`,
+              : `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}; recent sessions were lighter.`,
           };
 
   const rangeText = lo === hi ? `${lo} reps` : `${lo}–${hi} reps`;
   const effortText = rir === 0 ? "close to failure" : `with ${rir} ${rir === 1 ? "rep" : "reps"} left in the tank`;
   const lightSets = lastWorking.filter((s) => s.weight < topWeight * 0.9);
   const summary = [
-    `Your strength estimate is ${fmtKg(Math.round(estimate.kg))}, from ${formatWeight(estimate.from.weight, unit, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${whenLabel(estimate.from.performedAtMs, now)}.`,
+    `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}, from ${formatWeight(estimate.from.weight, unit, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${whenLabel(estimate.from.performedAtMs, now)}.`,
     ...(estimate.layoff ? ["It's been over three weeks since you trained this, so the estimate is taken 5% lower."] : []),
     ...(fromStartingLift ? ["It's your first session from the best lift you entered, so it's planned about 10% lighter. From the next one, your own sets plan it."] : []),
     `For ${rangeText} ${effortText}, that's about ${fmtKg(topWeight)}.`,

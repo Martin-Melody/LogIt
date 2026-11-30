@@ -99,7 +99,7 @@
       if (coached) {
         const c = coached;
         const sessions = await getWorkoutRepo().listAllSessions().catch(() => []);
-        programTarget = weekTargets(c.program, c.next && c.next.atMs > now ? c.weekNumber + 1 : c.weekNumber, sessions, now);
+        programTarget = weekTargets(c.program, c.next && c.next.atMs > now ? c.weekNumber + 1 : c.weekNumber, sessions, now, get(profile).weightUnit);
       } else programTarget = null;
       const programs = get(assignedPrograms);
       // A program from a coach that hasn't started: Home offers Start (or says when it starts).
