@@ -77,18 +77,19 @@ test("nutrition personal flow", async ({ page }) => {
 
   // ── Goal wizard ──
   await page.goto("/nutrition/goal");
-  await page.getByRole("button", { name: "male", exact: true }).click().catch(() => {});
-  await page.getByRole("button", { name: "male", exact: true }).click();
-  // birth date is a segmented DateField — focus the first segment and type M D Y
+  // First set-up (decision 4): sex picked by hand, then the rest; the algorithm waits under Advanced.
+  await page.getByRole("button", { name: "Male", exact: true }).click();
+  // birth date is a segmented DateField — focus the first segment and type D M Y (en-IE)
   await page.getByRole("spinbutton").first().click();
-  await page.keyboard.type("06151994");
-  await page.getByRole("button", { name: "lose", exact: true }).click();
+  await page.keyboard.type("15061994");
+  await page.getByRole("button", { name: "Lose fat", exact: true }).click();
+  await page.getByRole("button", { name: /^Advanced/ }).click();
   // Algorithm section: the built-in is selected and exposes preference controls.
   await expect(page.getByText("Standard adaptive")).toBeVisible();
   await expect(page.getByText("Adaptive targets")).toBeVisible();
   await expect(page.getByText("Trend window")).toBeVisible();
-  await expect(page.getByText("Your target")).toBeVisible();
-  await page.getByText("Your target").scrollIntoViewIfNeeded();
+  await expect(page.getByText("Your daily target")).toBeVisible();
+  await page.getByText("Your daily target").scrollIntoViewIfNeeded();
   await expect(page.getByText(/\d[\d,]* kcal/).first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/02-goal-with-algorithm.png`, fullPage: true });
   await page.getByRole("button", { name: "Save goal" }).click();

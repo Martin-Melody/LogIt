@@ -34,6 +34,9 @@
   import type { SplitDay } from "@logit/core/domain/WorkoutSplit";
   import type { StrengthBlockData } from "@logit/core/domain/workout";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
+  import ProgramEndedCard from "$lib/features/coaching/ProgramEndedCard.svelte";
+  import { getAccountItem } from "$lib/data/accountStorage";
+  import { endedProgram, type ProgramEnd } from "@logit/core/domain/programEnd";
   import { getWorkoutRepo, getCheckinRepo, getCoachProgramRepo } from "$lib/data/repoProvider";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { cachedCoaches, cachedReviews, coachFor } from "$lib/features/coaching/coachCache.svelte";
@@ -65,6 +68,8 @@
   // The numbers the workout will start with (programTargets), not the ones typed in week 1.
   let programTarget = $state<((b: ProgramStrength) => string | null) | null>(null);
   let waiting = $state<{ program: CoachProgram; progress: ProgramProgress } | null>(null);
+  // A coach's program that just ended (decision 8): its card leads Home until something is chosen.
+  let ended = $state<ProgramEnd | null>(null);
   let startingProgram = $state(false);
   async function startWaiting() {
     if (!waiting || startingProgram) return;
@@ -102,6 +107,11 @@
         programTarget = weekTargets(c.program, c.next && c.next.atMs > now ? c.weekNumber + 1 : c.weekNumber, sessions, now, get(profile).weightUnit);
       } else programTarget = null;
       const programs = get(assignedPrograms);
+      const all = await getWorkoutRepo().listAllSessions().catch(() => []);
+      const end = endedProgram(programs, all, now);
+      ended = end && !getAccountItem(`logit:program-end-seen:${end.program.id}`) ? end : null;
+      // Its last week all done: it's over, not "week 1 of 1" until Sunday.
+      if (ended && coached?.program.id === ended.program.id) { coached = null; programTarget = null; }
       // A program from a coach that hasn't started: Home offers Start (or says when it starts).
       waiting = coached ? null : (programs.map((p) => ({ program: p, progress: getProgramProgress(p, now) })).find((x) => x.progress.status === "not-started" || x.progress.status === "scheduled") ?? null);
       const [schedules, submissions] = await Promise.all([
@@ -249,10 +259,12 @@
       </div>
     {/if}
 
-    {#if learning && card.kind !== "continue"}
+    {#if learning && card.kind !== "continue" && !ended}
       <BeforeFirstSession program={learning} coachName={coachFor(learning.coachId)?.name ?? "your coach"} />
     {/if}
-    {#if coached && card.kind !== "continue" && (coached.next || coached.doneToday.length)}
+    {#if ended && card.kind !== "continue"}
+      <ProgramEndedCard end={ended} onchosen={() => { ended = null; void loadCoached(); }} />
+    {:else if coached && card.kind !== "continue" && (coached.next || coached.doneToday.length)}
       {@const day = coached.doneToday.length ? null : coached.next?.day}
       {#if day && coached.next && coached.next.atMs <= Date.now()}
         <div class="flex flex-col gap-1.5">

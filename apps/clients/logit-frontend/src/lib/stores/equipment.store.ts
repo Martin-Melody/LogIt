@@ -4,6 +4,7 @@ import { onActiveOwnerChange } from "$lib/data/activeOwner";
 import { get, writable } from "svelte/store";
 import type { BarbellConfig } from "@logit/core/domain/plates";
 import { DEFAULT_BARBELL, barbellForUnit } from "@logit/core/domain/plates";
+import { regionUnits } from "./profile.store";
 
 /**
  * Gym equipment config — barbell weight + available plates. Kept in localStorage,
@@ -26,7 +27,8 @@ function load(): EquipmentConfig {
   if (!browser) return defaultEquipment;
   try {
     const raw = getAccountItem(STORAGE_KEY);
-    if (!raw) return defaultEquipment;
+    // A new phone's bar matches its region's units (45 lb in the US).
+    if (!raw) return { barbell: barbellForUnit(defaultEquipment.barbell, regionUnits().weightUnit) };
     const parsed = JSON.parse(raw) as { barbell?: Partial<BarbellConfig> };
     const bar: Partial<BarbellConfig> = parsed.barbell ?? {};
     return {

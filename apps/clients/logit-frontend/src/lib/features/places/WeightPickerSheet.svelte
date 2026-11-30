@@ -97,7 +97,7 @@
 
     {#if typing}
       <form class="flex gap-2" in:reveal onsubmit={(e) => { e.preventDefault(); useTyped(); }}>
-        <label for="wp-typed" class="sr-only">Weight ({unit})</label>
+        <label for="wp-typed" class="sr-only">Weight ({weightUnitLabel(unit)})</label>
         <!-- svelte-ignore a11y_autofocus -->
         <input id="wp-typed" type="number" inputmode="decimal" bind:value={typed} autofocus class="h-12 min-w-0 flex-1 rounded-lg border bg-background px-3 text-lg font-semibold" />
         <Button type="submit" class="h-12">Set</Button>

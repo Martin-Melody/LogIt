@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatBodyweight } from "@logit/core/domain/units";
+  import { formatBodyweight, weightUnitLabel } from "@logit/core/domain/units";
   import { syncOwnProfile } from "$lib/features/profileWidgets/publicProfileSync";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
@@ -86,7 +86,7 @@
 
   <div class="px-3 py-3 border-b border-border flex items-end gap-2">
     <label class="flex-1 flex flex-col gap-1">
-      <span class="text-[11px] text-muted-foreground">Weight ({unit})</span>
+      <span class="text-[11px] text-muted-foreground">Weight ({weightUnitLabel(unit)})</span>
       <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={ui.value} />
     </label>
     <div class="flex flex-col gap-1">

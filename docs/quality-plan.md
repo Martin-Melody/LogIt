@@ -107,7 +107,7 @@ How to run them, and what makes one fail: `apps/clients/logit-frontend/tests/cuj
    empty weight box asks for the weight instead of logging 0 kg (bodyweight exercises excepted).
 3. ✅ **The coach's numbers win.** A weight set by the coach means no first-time card or how-to; a blank one
    gets the Weight finder.
-4. **The onboarding goal fills in the nutrition goal** (Lose fat → lose, Build muscle → gain slowly, else
+4. ✅ **The onboarding goal fills in the nutrition goal** (Lose fat → lose, Build muscle → gain slowly, else
    maintain; changeable). First nutrition set-up asks only goal, sex (nothing preselected), birth date,
    height and weight (a field on that screen). Formula, trend window, max adjustment and calorie override go
    under "Advanced". Labels capitalised.
@@ -117,6 +117,6 @@ How to run them, and what makes one fail: `apps/clients/logit-frontend/tests/cuj
 7. ✅ **The effort question once per exercise, after its last set**, except during the Weight finder (every
    set, it moves the next one). Short sets already re-plan. The progression algorithm gets less effort data:
    needs its own tests.
-8. **The end of a coach's program**: Home shows "<program> is done" with sessions and best lifts, "<coach>
+8. ✅ **The end of a coach's program**: Home shows "<program> is done" with sessions and best lifts, "<coach>
    will send what's next" + Message, and "Repeat last week" / "Train on your own". The coach gets "<client>
    finished <program>" under Needs you.

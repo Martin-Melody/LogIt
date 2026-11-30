@@ -1,5 +1,5 @@
 // What a lifter does on the screens, shared by the lifter journeys.
-import { expect, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 type J = { page: Page; tap: (l: ReturnType<Page["locator"]>) => Promise<void> };
 
@@ -58,6 +58,12 @@ export async function doWorkout(j: J, opts: { weights?: Record<string, number>; 
     if (await effort.isVisible().catch(() => false)) await tap(effort.getByRole("button").filter({ hasText: new RegExp(`^${answer.replace("+", "\\+")}$`) }));
   }
   await tap(page.getByRole("button", { name: "Finish workout" }));
+}
+
+/** The unit a new phone starts in: lb under a US locale (the settings mixes), else kg. */
+export function phoneUnit(): "kg" | "lb" {
+  const locale = String(test.info().project.use.locale ?? "en-IE");
+  return /-(US|LR|MM)$/i.test(locale) ? "lb" : "kg";
 }
 
 /** Any "<number> kg" on screen: an lb lifter should never see one. */

@@ -34,7 +34,7 @@
     onPick: (machine: PlaceMachine) => void;
     onEdit: (machine: PlaceMachine) => void;
     onAdd: () => void;
-    /** "Not at Northside today?": opens "Where are you today?". Absent with only one place. */
+    /** "Not at Northside today?": opens "Where are you today?" (its "Somewhere else" works with one place too, 21.37). */
     onChangePlace?: () => void;
   } = $props();
 

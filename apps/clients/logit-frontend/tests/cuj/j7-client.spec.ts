@@ -1,7 +1,7 @@
 // J7: a client from the coach's code to week 1 of the program (docs/quality-plan.md; flows F0.5, F4.3). The
 // client does everything on the phone; the coach's side (say yes, send a program) is done on the server.
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout } from "./support/lifter";
+import { at, closeTour, doWorkout, phoneUnit } from "./support/lifter";
 import { acceptRequest, createCoach, newName, sendProgram } from "./support/coach";
 
 test("J7 client: coach's code to week 1", async ({ journey }) => {
@@ -61,7 +61,9 @@ test("J7 client: coach's code to week 1", async ({ journey }) => {
   if (await page.getByRole("heading", { name: "Today's plan" }).isVisible().catch(() => false)) await tap(page.getByRole("button", { name: "Start workout" }));
   await expect(page).toHaveURL(/\/session\/current/);
   await expect(page.getByText("Brace, then sit between your hips.")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Set 1 weight (kg)" })).toHaveValue("60");
+  // The coach's 60 kg, in the client's own unit (lb under a US locale).
+  const lb = phoneUnit() === "lb";
+  await expect(page.getByRole("textbox", { name: `Set 1 weight (${lb ? "lb" : "kg"})` })).toHaveValue(lb ? "132.5" : "60");
   // The coach set the weight: no first-time help that contradicts it (decision 3).
   await expect(page.getByText("First time: start light")).toHaveCount(0);
   // Their first workout in LogIt: the tour opens a moment after the screen.
@@ -86,7 +88,11 @@ test("J7 client: coach's code to week 1", async ({ journey }) => {
   await page.waitForURL((u) => !u.pathname.startsWith("/session"));
   await page.goto("/");
   await closeTour(journey);
-  // The how-tos stay for the first week, but not as "before your first session" any more.
-  await expect(page.getByRole("heading", { name: "How-tos for your first week" })).toBeVisible();
+  // The program is over, so the first-week how-tos make way for what's next.
+  await expect(page.getByRole("heading", { name: "How-tos for your first week" })).toHaveCount(0);
+  // Its one week all done: the program is over, and Home says what's next (decision 8).
+  await expect(page.getByRole("heading", { name: "Strength block 1 is done" })).toBeVisible();
+  await expect(page.getByText("Pat will send what’s next.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Carry on with Strength block 1/ })).toBeVisible();
   await step("week 1 done");
 });

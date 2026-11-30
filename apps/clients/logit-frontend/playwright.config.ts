@@ -18,6 +18,8 @@ export default defineConfig({
     screenshot: "only-on-failure",
     video: "off",
     trace: isCI ? "on-first-retry" : "off",
+    // Ireland, explicitly: a browser's own default is en-US, which starts a new phone in lb.
+    locale: "en-IE",
   },
   webServer: {
     // Serve a production build, not `vite dev`. The dev server compiles each

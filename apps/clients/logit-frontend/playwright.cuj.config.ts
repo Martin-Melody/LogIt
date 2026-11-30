@@ -17,6 +17,8 @@ export default defineConfig({
     baseURL: `http://localhost:${port}`,
     ...devices["Pixel 5"],
     trace: "retain-on-failure",
+    // Ireland, explicitly: a browser's own default is en-US, which starts a new phone in lb.
+    locale: "en-IE",
   },
   projects: [
     { name: "default" },

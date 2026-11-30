@@ -1,3 +1,4 @@
+import { PROGRAM_END_SHOWN_MS, programEndedAt } from "@logit/core/domain/programEnd";
 import { coachAway } from "./away.svelte";
 import { coachTrial } from "$lib/workspace";
 import { practice } from "$lib/features/guide/sandbox.svelte";
@@ -38,6 +39,8 @@ export type ProgramStatus = {
 };
 
 export type ClientSummary = {
+  /** Their last program ended lately and nothing came after it (decision 8): the coach plans what's next. */
+  finished: { program: CoachProgram; endedAtMs: number } | null;
   relationshipId: string;
   id: string;
   username: string;
@@ -116,6 +119,16 @@ export function currentProgram(programs: CoachProgram[], now = Date.now()): Prog
     .filter((s) => s.state !== "finished")
     .sort((a, b) => order[a.state] - order[b.state] || b.program.updatedAtMs - a.program.updatedAtMs);
   return live[0] ?? null;
+}
+
+/** The program that ended in the last two weeks, while nothing newer is on or waiting. */
+export function justFinished(programs: CoachProgram[], now = Date.now()): { program: CoachProgram; endedAtMs: number } | null {
+  if (currentProgram(programs, now)) return null;
+  return programs
+    .filter((p) => !p.archived)
+    .map((program) => ({ program, endedAtMs: programEndedAt(program, [], now) }))
+    .filter((x): x is { program: CoachProgram; endedAtMs: number } => x.endedAtMs != null && now - x.endedAtMs < PROGRAM_END_SHOWN_MS)
+    .sort((a, b) => b.endedAtMs - a.endedAtMs)[0] ?? null;
 }
 
 export function parseSubmission(item: CheckinInboxItem): CheckinSubmission | null {
@@ -203,6 +216,7 @@ function summarise(
       programs.filter((p) => p.recipientUserId === r.client.id).map((p) => p.program),
       now,
     ),
+    finished: justFinished(programs.filter((p) => p.recipientUserId === r.client.id).map((p) => p.program), now),
     toReview: mine.filter((i) => i.reviewedAtMs == null),
     lastCheckinAtMs: r.lastCheckinSubmittedAtMs,
     missed,
@@ -219,6 +233,8 @@ export type NeedsYou =
   | { kind: "message"; at: number; client: ClientSummary }
   | { kind: "missed"; at: number; client: ClientSummary; dueMs: number }
   | { kind: "ending"; at: number; client: ClientSummary; program: ProgramStatus }
+  // Decision 8: their program is over and nothing came after it.
+  | { kind: "finished"; at: number; client: ClientSummary; program: CoachProgram }
   | { kind: "request"; at: number; request: CoachingRequest }
   // Canvas Z2: a client has waited 5+ days for a reply (at 7 they can stop with a refund).
   | { kind: "waiting"; at: number; client: ClientSummary; days: number }
@@ -243,6 +259,7 @@ export function needsYou(o: CoachingOverview, now = Date.now()): NeedsYou[] {
     if (found) out.push({ kind: "weights-found", at: now, client: c, program: p!, phase: found });
     const maxed = p?.state === "running" && p.week != null ? maxTestDue(p.program, p.week) : null;
     if (maxed) out.push({ kind: "maxes-found", at: now, client: c, program: p!, phase: maxed });
+    if (c.finished) out.push({ kind: "finished", at: c.finished.endedAtMs, client: c, program: c.finished.program });
     if (p?.state === "running" && p.endsAtMs != null && p.endsAtMs - now <= 7 * DAY) {
       out.push({ kind: "ending", at: p.endsAtMs - 7 * DAY, client: c, program: p });
     }

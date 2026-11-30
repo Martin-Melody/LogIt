@@ -2,17 +2,19 @@
 // Clean phone on a Sunday evening → onboarding → first workout → "when will you train" → Home →
 // Monday, Wednesday, Friday from the plan → the next Monday. Nothing is seeded: every value comes from the screens.
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout, kgOnScreen, switchToLb } from "./support/lifter";
+import { at, closeTour, doWorkout, kgOnScreen, phoneUnit, switchToLb } from "./support/lifter";
 
-// Twice: in kg, and in lb (onboarding doesn't ask, so an lb lifter changes it in Settings before starting).
+// Twice: in the units the phone starts in (kg; lb under a US locale), and switched to lb in Settings before
+// starting (onboarding doesn't ask).
 for (const unit of ["kg", "lb"] as const) {
-  const lb = unit === "lb";
-  // What the lifter picks where nothing is planned, in their unit.
-  const w = (kg: number, lbs: number) => (lb ? lbs : kg);
-  const noKg = async (page: import("@playwright/test").Page) => {
-    if (lb) expect.soft(await kgOnScreen(page), `kg on screen at ${new URL(page.url()).pathname}`).toEqual([]);
-  };
-  test(lb ? "J1-lb new lifter's first week, no account, in lb" : "J1 new lifter's first week, no account", async ({ journey }) => {
+  const switchLb = unit === "lb";
+  test(switchLb ? "J1-lb new lifter's first week, no account, in lb" : "J1 new lifter's first week, no account", async ({ journey }) => {
+    const lb = switchLb || phoneUnit() === "lb";
+    // What the lifter picks where nothing is planned, in their unit.
+    const w = (kg: number, lbs: number) => (lb ? lbs : kg);
+    const noKg = async (page: import("@playwright/test").Page) => {
+      if (lb) expect.soft(await kgOnScreen(page), `kg on screen at ${new URL(page.url()).pathname}`).toEqual([]);
+    };
     const { page, step, tap } = journey;
     journey.noAccount();
     await at(page, "2026-11-29T18:00:00");
@@ -27,7 +29,7 @@ for (const unit of ["kg", "lb"] as const) {
     await step("plan");
 
     // The first workout: empty bar on the barbell lifts, dumbbells picked by the lifter.
-    if (lb) {
+    if (switchLb) {
       await tap(page.getByRole("button", { name: "I'll start later" }));
       await closeTour(journey);
       await switchToLb(journey);
@@ -59,7 +61,7 @@ for (const unit of ["kg", "lb"] as const) {
     await tap(page.getByRole("button", { name: "Mark complete" }).first());
     await tap(page.getByRole("group", { name: /how many more could you have done/ }).getByRole("button").filter({ hasText: /^3\+$/ }));
     await expect(page.getByText("You had 3 or more left, so sets 2 and 3 go up.")).toBeVisible();
-    await expect(page.getByRole("textbox", { name: `Set 2 weight (${unit})` })).toHaveAttribute("placeholder", lb ? "55" : "25");
+    await expect(page.getByRole("textbox", { name: `Set 2 weight (${lb ? "lb" : "kg"})` })).toHaveAttribute("placeholder", lb ? "55" : "25");
     await step("easy set moves the next up");
     await doWorkout(journey, {
       weights: { "Lateral Raise": w(6, 15), "Bicep Curl": w(10, 20) },
@@ -70,7 +72,7 @@ for (const unit of ["kg", "lb"] as const) {
     await tap(page.getByRole("button", { name: "Save workout" }));
 
     if (
-      !lb ||
+      !switchLb ||
       (await page
         .getByRole("heading", { name: "Full Body A, done" })
         .waitFor({ timeout: 3000 }).then(() => true, () => false))

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { equipment } from "$lib/stores/equipment.store";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   // Import workouts (design canvas I1 bring your history, E1b does this look right?, I2 match
   // your exercises). The file is read on the phone; nothing is saved until "Import".
@@ -27,6 +28,7 @@
     onrestored,
     exitLabel = "Back",
     shared = null,
+    adoptUnit = false,
   }: {
     /** Back from the first screen. */
     onexit: () => void;
@@ -37,6 +39,8 @@
     exitLabel?: string;
     /** Changes for each file shared to LogIt (Share › LogIt): that file is opened. */
     shared?: string | null;
+    /** A new lifter (onboarding): the unit they say the file is in becomes theirs (21.48). */
+    adoptUnit?: boolean;
   } = $props();
 
   const TEMPLATE = `date,time,workout,exercise,set_type,weight,unit,reps,rpe,seconds,distance_km,notes,workout_notes
@@ -136,6 +140,12 @@
     error = null;
     try {
       const record = await runImport($state.snapshot(parsed) as ParsedImport, { fileName, unit, matches: $state.snapshot(matches) as ExerciseMatch[], choices: $state.snapshot(choices) as Record<string, ExerciseChoice> });
+      // Someone who lifts in lb has an lb file: from here on everything they see is in lb (and back).
+      const theirs = unit === "lb" ? "lbs" : "kg";
+      if (adoptUnit && $profile.weightUnit !== theirs) {
+        profile.save({ weightUnit: theirs });
+        equipment.matchUnit(theirs);
+      }
       imports = listImports();
       result = record;
       if (ondone && record.added > 0) ondone(record);

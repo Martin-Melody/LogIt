@@ -5,7 +5,7 @@
 // Not covered: searching the bundled food database (it's phone-only SQLite; in a browser search falls back to
 // the server and Open Food Facts) and barcode scanning. Those need the emulator.
 import { test, expect } from "./support/journey";
-import { at, closeTour } from "./support/lifter";
+import { at, closeTour, phoneUnit } from "./support/lifter";
 
 test("J6 a day of food against targets", async ({ journey }) => {
   const { page, step, tap } = journey;
@@ -23,28 +23,39 @@ test("J6 a day of food against targets", async ({ journey }) => {
   await expect(page).toHaveURL(/\/$/);
   await closeTour(journey);
 
-  // Goal: the targets need age, height and a weight.
+  // Goal: the goal from onboarding is already picked; the targets need sex, age, height and today's weight,
+  // all on this one screen (decision 4).
   await tap(page.getByRole("button", { name: "More" }));
   await tap(page.getByRole("button", { name: "Nutrition", exact: true }));
   await step("nutrition, no goal");
   await tap(page.getByRole("link", { name: /^Set a goal/ }));
+  await expect(page.getByRole("button", { name: "Lose fat" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/^From your plan: “Lose fat, keep my strength”/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Female", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "Male", exact: true })).toHaveAttribute("aria-pressed", "false");
   await step("goal");
-  await tap(page.getByRole("button", { name: "female" }));
-  await tap(page.getByRole("spinbutton", { name: "month," }));
-  await page.keyboard.type("04151996");
-  await tap(page.getByRole("textbox", { name: "Height (cm)" }));
-  await page.getByRole("textbox", { name: "Height (cm)" }).fill("165");
-  await tap(page.getByRole("button", { name: "lose" }));
+  await tap(page.getByRole("button", { name: "Female", exact: true }));
+  await tap(page.getByRole("spinbutton", { name: "month," }).or(page.getByRole("spinbutton", { name: "day," })).first());
+  // The phone's units: cm and kg, or inches and lb under a US locale (the same person either way).
+  const imperial = phoneUnit() === "lb";
+  await page.keyboard.type(imperial ? "04151996" : "15041996");
+  const height = page.getByRole("textbox", { name: imperial ? "Height (in)" : "Height (cm)" });
+  await tap(height);
+  await height.fill(imperial ? "65" : "165");
+  const bodyweight = page.getByRole("textbox", { name: imperial ? "Weight today (lb)" : "Weight today (kg)" });
+  await tap(bodyweight);
+  await bodyweight.fill(imperial ? "158.7" : "72");
+  await expect(page.getByRole("region", { name: "Your targets" })).toContainText(/1,6\d\d kcal/);
+  await step("goal filled in");
   await tap(page.getByRole("button", { name: "Save goal" }));
-  await expect(page.getByText("Log a recent weight")).toBeVisible();
-  await tap(page.getByRole("link", { name: /^Weight trend/ }));
-  await tap(page.getByRole("textbox", { name: "Weight (kg)" }));
-  await page.getByRole("textbox", { name: "Weight (kg)" }).fill("72");
-  await tap(page.getByRole("button", { name: "Log" }));
-  await tap(page.getByRole("button", { name: "Back" }));
   // "Calories left …", or "Over by …" past the goal.
   const today = page.getByRole("link", { name: /goal − [\d,]+ eaten/ });
-  await expect(today).toContainText("1,682 goal − 0 eaten");
+  await expect(today).toContainText(/goal − 0 eaten/);
+  // 1,682 from 165 cm and 72 kg; the inch and lb version rounds a kcal or two either way.
+  const goal = Number((await today.textContent())!.match(/([\d,]+) goal/)![1]!.replace(",", ""));
+  if (imperial) expect(Math.abs(goal - 1682)).toBeLessThanOrEqual(5);
+  else expect(goal).toBe(1682);
+  const n = (x: number) => x.toLocaleString("en-GB");
   await step("targets");
 
   // Breakfast: a food of their own, per serving.
@@ -60,11 +71,11 @@ test("J6 a day of food against targets", async ({ journey }) => {
   }
   await step("new food");
   await tap(food.getByRole("button", { name: "Save" }));
-  await expect(page.getByText("Calories 1,282 kcal left")).toBeVisible();
+  await expect(page.getByText(`Calories ${n(goal - 400)} kcal left`)).toBeVisible();
   await step("amount");
   await tap(page.getByRole("button", { name: "Add to Breakfast" }));
   await tap(page.getByRole("banner").getByRole("button", { name: "Close" }));
-  await expect(today).toContainText("1,682 goal − 400 eaten");
+  await expect(today).toContainText(`${n(goal)} goal − 400 eaten`);
 
   // ...and kept as a meal for later.
   await tap(page.getByRole("button", { name: "Breakfast options" }));
@@ -87,7 +98,7 @@ test("J6 a day of food against targets", async ({ journey }) => {
   }
   await tap(quick.getByRole("button", { name: /^Add/ }));
   await page.getByRole("banner").getByRole("button", { name: "Close" }).click().catch(() => {});
-  await expect(today).toContainText("1,682 goal − 1,000 eaten");
+  await expect(today).toContainText(`${n(goal)} goal − 1,000 eaten`);
 
   // Dinner: the saved meal.
   await at(page, "2026-11-29T19:00:00");
@@ -99,7 +110,7 @@ test("J6 a day of food against targets", async ({ journey }) => {
   await page.getByRole("banner").getByRole("button", { name: "Close" }).click().catch(() => {});
 
   // The day: 400 + 600 + 400 kcal, P 30 + 45 + 30, C 50 + 60 + 50, F 9 + 20 + 9.
-  await expect(today).toContainText("1,682 goal − 1,400 eaten");
+  await expect(today).toContainText(`${n(goal)} goal − 1,400 eaten`);
   await expect(today).toContainText(/Protein\s*105\/130/);
   await expect(today).toContainText(/Carbs\s*160\/165/);
   await expect(today).toContainText(/Fat\s*38\/56/);

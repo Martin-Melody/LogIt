@@ -1,7 +1,7 @@
 // J3: an experienced lifter imports six weeks from Strong and trains their first week in LogIt
 // (docs/quality-plan.md; flows F0.3, F1.1). The first weights must come from the import, not from zero.
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout, kgOnScreen, switchToLb } from "./support/lifter";
+import { at, closeTour, doWorkout, kgOnScreen } from "./support/lifter";
 import { onboardWithStrongImport } from "./support/onboarding";
 import type { Page } from "@playwright/test";
 
@@ -16,15 +16,13 @@ test(lb ? "J3-lb experienced lifter imports Strong in lb and trains a week" : "J
   const { page, step, tap } = journey;
   journey.noAccount();
   await at(page, "2026-11-29T18:00:00");
-  // Known: the import's lb doesn't become the lifter's unit (bug hunt 21.48), so they switch in Settings.
-  test.fail(lb, "21.48: kg after an lb import");
   await onboardWithStrongImport(journey, unit);
 
-  // Sunday: they start the next day of their split straight away (in lb, after finding the setting).
+  // Sunday: they start the next day of their split straight away. (The lb lifter starts on Monday; the file's
+  // lb already made the app lb, 21.48.)
   if (lb) {
     await tap(page.getByRole("button", { name: "I'll start later" }));
     await closeTour(journey);
-    await switchToLb(journey);
     // Sunday isn't a day of their split: they start on Monday.
     await at(page, "2026-11-30T18:00:00");
     await page.goto("/");

@@ -7,7 +7,7 @@ const now = new Date(2026, 11, 7, 9).getTime(); // Monday 9am
 const share = { workouts: true, checkins: true, nutrition: true, bodyweight: true, photos: true, habits: true };
 const client = (id: string, over: Partial<ClientSummary> = {}): ClientSummary => ({
   relationshipId: `r-${id}`, id, username: id, name: `${id} Surname`, avatarUrl: null, isSample: false, sharing: share as ClientSummary["sharing"],
-  since: null, sessions7d: 0, foodDays7d: null, lastSessionAtMs: null, unread: 0, program: null, toReview: [], lastCheckinAtMs: null,
+  since: null, sessions7d: 0, foodDays7d: null, lastSessionAtMs: null, unread: 0, program: null, finished: null, toReview: [], lastCheckinAtMs: null,
   missed: null, scheduleCount: 0, waitingSinceMs: null, pausedUntil: null, endsAt: null, lastingSwap: false, pluginConsent: {}, answers: [], ...over,
 });
 const running = (daysPerWeek: number, endsAtMs: number | null = null) => ({ state: "running", daysPerWeek, endsAtMs, week: 8, totalWeeks: 8, program: { name: "Block" } }) as unknown as ClientSummary["program"];

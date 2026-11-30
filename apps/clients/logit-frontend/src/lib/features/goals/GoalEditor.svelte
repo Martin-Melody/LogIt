@@ -211,7 +211,7 @@
     <div class="flex items-end gap-3">
       {#if kind === "lift"}
         <label class="flex flex-col gap-1">
-          <span class="text-[11px] text-muted-foreground">Weight ({unit})</span>
+          <span class="text-[11px] text-muted-foreground">Weight ({weightUnitLabel(unit)})</span>
           <input class="{input} w-24" inputmode="decimal" placeholder="100" bind:value={weight} />
         </label>
         <span class="pb-2.5 text-sm text-muted-foreground">×</span>

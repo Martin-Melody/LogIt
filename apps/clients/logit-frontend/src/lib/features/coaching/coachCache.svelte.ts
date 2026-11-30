@@ -2,6 +2,7 @@ import { apiClient } from "@logit/core/api/client";
 import { coachApi } from "@logit/core/api/coachApi";
 import { isSwapRule, type SwapRule } from "@logit/core/domain/swaps";
 import type { CheckinReviewInfo } from "@logit/core/domain/Checkin";
+import type { ClientPayment } from "@logit/core/domain/coachPayments";
 import { getActiveOwnerId } from "$lib/data/activeOwner";
 
 // What the phone needs to know about the user's coaches while offline: who they are (to
@@ -57,11 +58,21 @@ export async function refreshCoaches(): Promise<boolean> {
       name: c.coach.displayName || c.coach.username,
       swapRule: isSwapRule(c.swapRule) ? c.swapRule : "any",
     })));
+    // Paused coaches too: the end of a paid package says what that means (decision 8).
+    write("payments", coaches.map((c) => [c.coach.id, { status: c.status ?? "active", payment: c.payment ?? null, name: c.coach.displayName || c.coach.username }]));
     write("reviews", reviews.map((r) => [r.submissionId, { reviewedAtMs: r.reviewedAtMs, reply: r.reply ?? null, coachId: r.coachId }]));
     return true;
   } catch {
     return false;
   }
+}
+
+export type CoachPaymentInfo = { status: "active" | "paused"; payment: ClientPayment | null; name: string };
+
+/** How the client stands with a coach's payments, paused coaches included. */
+export function coachPayment(coachId: string | undefined): CoachPaymentInfo | null {
+  if (!coachId) return null;
+  return new Map(read<[string, CoachPaymentInfo][]>("payments", [])).get(coachId) ?? null;
 }
 
 export function cachedReviews(): Map<string, CheckinReviewInfo> {

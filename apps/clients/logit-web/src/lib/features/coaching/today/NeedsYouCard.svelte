@@ -20,7 +20,7 @@
   const review = $derived(items.filter((i) => i.kind === "checkin").sort((a, b) => a.at - b.at));
   const reply = $derived(items.filter((i) => i.kind === "message" || i.kind === "waiting" || i.kind === "missed"));
   let checked = $state(new Set<string>());
-  const decide = $derived(items.filter((i) => i.kind === "request" || i.kind === "ending" || i.kind === "lasting-swap" || ((i.kind === "weights-found" || i.kind === "maxes-found") && !checked.has(`${i.client.id}:${i.phase.id}`))));
+  const decide = $derived(items.filter((i) => i.kind === "request" || i.kind === "ending" || i.kind === "finished" || i.kind === "lasting-swap" || ((i.kind === "weights-found" || i.kind === "maxes-found") && !checked.has(`${i.client.id}:${i.phase.id}`))));
   let maxes = $state<Extract<NeedsYou, { kind: "maxes-found" }> | null>(null);
   let maxesOpen = $state(false);
   // Canvas SP4: checking the weights a phase found opens here.
@@ -34,7 +34,7 @@
       case "lasting-swap": case "weights-found": case "maxes-found": return `/clients/${i.client.id}?tab=training`;
       case "message": case "waiting": return `/messages?c=${i.client.relationshipId}`;
       case "missed": return `/messages?c=${i.client.relationshipId}&draft=${encodeURIComponent(NUDGE)}`;
-      case "ending": return `/clients/${i.client.id}/next-block`;
+      case "ending": case "finished": return `/clients/${i.client.id}/next-block`;
       case "request": return `/clients?tab=requests&r=${i.request.relationshipId}`;
     }
   }
@@ -54,6 +54,7 @@
         const late = daysBetween(i.dueMs, Date.now());
         return `${i.client.name}'s check-in is ${late <= 0 ? "due" : `${late} day${late === 1 ? "" : "s"} late`}`;
       }
+      case "finished": return `${i.client.name} finished ${i.program.name}`;
       case "ending": return `${i.client.name}'s program ends ${when(i.program.endsAtMs!) === "today" ? "today" : `on ${weekdayDate(i.program.endsAtMs!)}`}`;
       case "request": {
         const n = i.request.client.displayName || i.request.client.username;
@@ -74,6 +75,7 @@
       case "waiting": return i.days >= 7 ? "They can now stop coaching with a refund" : "After 7 days they can stop coaching with a refund";
       case "missed": return `${i.client.sessions7d} session${i.client.sessions7d === 1 ? "" : "s"} in the last 7 days`;
       case "ending": return `${i.program.program.name}, week ${i.program.week} of ${i.program.totalWeeks}`;
+      case "finished": return `${i.program.weeks.length} ${i.program.weeks.length === 1 ? "week" : "weeks"} · nothing sent after it yet`;
       case "request": return `${i.request.linkName ? `Via "${i.request.linkName}"` : "From your profile"} · ${ago(Date.parse(i.request.requestedAt))}`;
     }
   }
@@ -167,6 +169,8 @@
       <a href="/messages?c={i.client.relationshipId}&draft={encodeURIComponent(NUDGE)}" class="h-8 shrink-0 rounded-[9px] border border-border px-3 text-xs font-medium leading-8 hover:bg-muted">Nudge</a>
     {:else if i.kind === "ending"}
       <a href="/clients/{i.client.id}/next-block" class="h-8 shrink-0 rounded-[9px] border border-border px-3 text-xs font-medium leading-8 hover:bg-muted">Plan next block</a>
+    {:else if i.kind === "finished"}
+      <a href="/clients/{i.client.id}/next-block" class="h-8 shrink-0 rounded-[9px] bg-primary px-3 text-xs font-semibold leading-8 text-primary-foreground">Plan what's next</a>
     {:else}
       <a href="/clients?tab=requests&r={i.request.relationshipId}" class="h-8 shrink-0 rounded-[9px] bg-primary px-3 text-xs font-semibold leading-8 text-primary-foreground">{i.request.stage === "offered" ? "Offer again" : "Answer"}</a>
     {/if}

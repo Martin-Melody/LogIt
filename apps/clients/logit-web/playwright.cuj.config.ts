@@ -18,6 +18,8 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     viewport: { width: 1440, height: 900 },
     trace: "retain-on-failure",
+    // Ireland, explicitly: a browser's own default is en-US, which starts a new phone in lb.
+    locale: "en-IE",
   },
   projects: [
     { name: "default" },

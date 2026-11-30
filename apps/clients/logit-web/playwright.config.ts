@@ -22,6 +22,8 @@ export default defineConfig({
     colorScheme: "dark",
     screenshot: "only-on-failure",
     trace: isCI ? "on-first-retry" : "off",
+    // Ireland, explicitly: a browser's own default is en-US, which starts a new phone in lb.
+    locale: "en-IE",
   },
   webServer: {
     command: "npm run build && npm run preview -- --port 4180 --strictPort",

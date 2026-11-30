@@ -25,8 +25,9 @@ export function fmtWeight(kg: number | null, unit: WeightUnit): string {
 
 // ── Formatting ───────────────────────────────────────────────────────────────
 
+/** "1,682": the same grouping as every other calorie number on the phone. */
 export function fmtKcal(n: number): string {
-  return `${Math.round(n)}`;
+  return Math.round(n).toLocaleString("en-GB");
 }
 export function fmtGrams(n: number): string {
   return `${Math.round(n)} g`;

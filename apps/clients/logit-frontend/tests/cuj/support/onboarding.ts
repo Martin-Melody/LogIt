@@ -31,8 +31,7 @@ export async function onboardWithStrongImport(j: J, unit: "kg" | "lb" = "kg") {
 
   await expect(page.getByRole("heading", { name: "18 workouts, all here" })).toBeVisible();
   // Epley on the last week's top sets: 72.5×5, 105×5, 125×5 (lb: 160×5, 230×5, 275×5).
-  if (unit === "lb") await expect.soft(page.getByText(/^776 lbs?$/), "21.48: the summary in the file's unit").toBeVisible();
-  else await expect(page.getByText("353 kg")).toBeVisible();
+  await expect(page.getByText(unit === "lb" ? "776 lb" : "353 kg")).toBeVisible();
   await expect(page.getByText("3 days a week: Push, Legs, Pull")).toBeVisible();
   await step("your history");
   await tap(page.getByRole("button", { name: "Keep it" }));

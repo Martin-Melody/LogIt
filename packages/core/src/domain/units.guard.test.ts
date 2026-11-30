@@ -10,8 +10,9 @@ import { describe, expect, it } from "vitest";
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const DIRS = ["packages/core/src", "apps/clients/logit-frontend/src", "apps/clients/logit-web/src"].map((d) => join(ROOT, d));
 
-// A number or an expression, then the unit: "${x} kg", "{x}kg", "80kg", "} lbs".
-const HAND_BUILT = /(\}\s?(kg|lbs?)\b|\d(kg|lbs)\b)/;
+// A number or an expression, then the unit: "${x} kg", "{x}kg", "80kg", "} lbs"; or the stored unit printed
+// as a label, "Weight ({unit})", which says "lbs" (use weightUnitLabel).
+const HAND_BUILT = /(\}\s?(kg|lbs?)\b|\d(kg|lbs)\b|\(\$?\{(unit|weightUnit)\}\))/;
 
 // Not a lifter's weight: food in grams and kilos, the plugin playground's sample text.
 const ALLOWED = ["nutrition/plan/grocery/+page.svelte", "coaching/nutrition/MealPlanBuilder.svelte", "plugins/sampleInputs.ts"];

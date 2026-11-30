@@ -1644,7 +1644,7 @@
     onPick={(m) => { forceReplan = true; void onMutate((s: WorkoutSession) => useMachineToday(s, blockId, m.id)); }}
     onEdit={(m) => { machinePickerOpen = false; editorFrom = "picker"; machineEditor = { open: true, machineId: m.id }; }}
     onAdd={() => { machinePickerOpen = false; editorFrom = "picker"; machineEditor = { open: true, machineId: null }; }}
-    onChangePlace={placesStore.active.length > 1 ? () => (whereOpen = true) : undefined}
+    onChangePlace={placesStore.active.length > 0 ? () => (whereOpen = true) : undefined}
   />
 {/if}
 

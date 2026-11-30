@@ -55,6 +55,16 @@ const defaultRestDefaults: Record<string, number | undefined> = {
   failure: 90_000,
 };
 
+/**
+ * A new phone starts in the units of its region (bug hunt 21.45: onboarding never asks): lb and inches in the
+ * US, Liberia and Myanmar, kg and cm everywhere else. Changed any time in Settings › Units & equipment.
+ */
+export function regionUnits(): { weightUnit: "kg" | "lbs"; heightUnit: "cm" | "in" } {
+  const tag = typeof navigator !== "undefined" ? (navigator.languages?.[0] ?? navigator.language ?? "") : "";
+  const region = tag.split("-")[1]?.toUpperCase() ?? "";
+  return ["US", "LR", "MM"].includes(region) ? { weightUnit: "lbs", heightUnit: "in" } : { weightUnit: "kg", heightUnit: "cm" };
+}
+
 export const defaultProfile: UserProfile = {
   name: "",
   bio: "",
@@ -72,7 +82,7 @@ function loadFromStorage(): UserProfile {
   if (!browser) return { ...defaultProfile };
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...defaultProfile };
+    if (!raw) return { ...defaultProfile, ...regionUnits() };
     const parsed = JSON.parse(raw) as Partial<UserProfile>;
     return {
       ...defaultProfile,
