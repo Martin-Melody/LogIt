@@ -23,7 +23,10 @@ async function seed(page: Page, sessions: object[], draft?: object) {
 
 test.describe("sessions history", () => {
   test("list groups by time, shows a stats row, and resumes an in-progress session", async ({ page }) => {
-    const now = Date.now();
+    // A Wednesday noon: "this week" and "this month" mustn't depend on when the test runs (just after
+    // midnight on a Monday, 90 minutes ago was last week).
+    const now = new Date("2026-11-25T12:00:00").getTime();
+    await page.clock.setFixedTime(now);
     const live = { id: "s-live", startedAtMs: now - 3600_000, blocks: [block("b1", 0, "Squat", [set("x1", 0, 5, 100)])] };
     await seed(page, [
       live,

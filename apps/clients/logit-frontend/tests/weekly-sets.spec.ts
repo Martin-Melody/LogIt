@@ -5,6 +5,8 @@
 import { test, expect } from "@playwright/test";
 
 test("shows this week's sets per muscle and scores the split", async ({ page }) => {
+  // A Wednesday noon, so "this week" doesn't depend on when the test runs.
+  await page.clock.setFixedTime(new Date("2026-11-25T12:00:00"));
   await page.addInitScript(() => {
     localStorage.setItem("logit:onboarding:v1", JSON.stringify({ completed: true }));
     localStorage.setItem("logit:tours:v1", JSON.stringify({ home: true, session: true, splits: true }));
