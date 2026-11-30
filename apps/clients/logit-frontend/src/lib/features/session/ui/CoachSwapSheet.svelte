@@ -13,7 +13,7 @@
   } from "@logit/core/domain/swaps";
   import { loadLibrary } from "$lib/data/library/library";
   import { sendMessage } from "$lib/usecases/messages/sendMessage";
-  import type { CachedCoach } from "$lib/features/coaching/coachCache";
+  import type { CachedCoach } from "$lib/features/coaching/coachCache.svelte";
 
   // Swapping an exercise in a workout from a coach's program: the coach's picks first, then
   // what their rule allows. Anything else is greyed out with "Ask <coach> to swap", which

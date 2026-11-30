@@ -21,7 +21,7 @@ import {
 } from "lucide-svelte";
 import { authStore } from "$lib/api/authStore.svelte";
 import { apiClient } from "@logit/core/api/client";
-import { cachedCoaches } from "$lib/features/coaching/coachCache";
+import { cachedCoaches } from "$lib/features/coaching/coachCache.svelte";
 export type NavItemId =
   | "home"
   | "sessions"

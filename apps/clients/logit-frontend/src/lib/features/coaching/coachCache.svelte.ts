@@ -12,7 +12,12 @@ export type CachedCoach = { relationshipId: string; coachId: string; name: strin
 
 const key = (what: string) => `logit:coaching:${what}:v1:${getActiveOwnerId() ?? "local"}`;
 
+// Bumped on every write, and read by every read: a screen showing a coach's name (worked out in a $derived)
+// updates when a sync brings the coaches in after the program, instead of saying "Your coach" until it reloads.
+let version = $state(0);
+
 function read<T>(what: string, fallback: T): T {
+  void version;
   try {
     const raw = localStorage.getItem(key(what));
     return raw ? (JSON.parse(raw) as T) : fallback;
@@ -24,6 +29,7 @@ function read<T>(what: string, fallback: T): T {
 function write(what: string, value: unknown): void {
   try {
     localStorage.setItem(key(what), JSON.stringify(value));
+    version++;
   } catch {
     /* storage full or blocked: the next sync tries again */
   }

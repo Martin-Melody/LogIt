@@ -50,7 +50,7 @@
   import MobilityDrillDetailSheet from "$lib/features/session/ui/MobilityDrillDetailSheet.svelte";
   import { justAdded } from "../justAdded";
   import CoachWords from "$lib/features/session/ui/CoachWords.svelte";
-  import { coachFor } from "$lib/features/coaching/coachCache";
+  import { coachFor } from "$lib/features/coaching/coachCache.svelte";
 
   const {
     blockId,

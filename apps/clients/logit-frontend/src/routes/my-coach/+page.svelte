@@ -10,7 +10,7 @@
   import { back } from "$lib/navigation";
   import { Button } from "$lib/components/ui/button";
   import { reveal } from "$lib/transitions";
-  import { cachedCoaches, cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache";
+  import { cachedCoaches, cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
   import { coachedToday } from "$lib/features/coaching/coachedToday";
   import { getAssignedHabitRepo, getCheckinRepo, getHabitRepo } from "$lib/data/repoProvider";
   import { asksNow, checkinRows, type CheckinRow } from "@logit/core/domain/Checkin";

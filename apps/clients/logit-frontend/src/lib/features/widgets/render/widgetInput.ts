@@ -18,7 +18,7 @@ import { defaultTimelineIndex, nextWorkoutAfter, splitDayName, splitDayTitle } f
 import type { SplitDay, WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 import { get } from "svelte/store";
 import { coachedToday } from "$lib/features/coaching/coachedToday";
-import { coachFor } from "$lib/features/coaching/coachCache";
+import { coachFor } from "$lib/features/coaching/coachCache.svelte";
 import { programNextTargets } from "@logit/core/domain/programTargets";
 
 /**

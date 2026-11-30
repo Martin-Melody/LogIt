@@ -1,5 +1,5 @@
 import { getCheckinRepo, getCoachNutritionPlanRepo, getCoachProgramRepo, getNutritionRepo } from "$lib/data/repoProvider";
-import { cachedCoaches } from "$lib/features/coaching/coachCache";
+import { cachedCoaches } from "$lib/features/coaching/coachCache.svelte";
 import { planOn, type CoachNutritionPlan } from "@logit/core/domain/CoachNutritionPlan";
 import { foodsTheyDontEat } from "@logit/core/domain/givingMealPlan";
 import { localDateIso, type DietTag, type DiaryDay } from "@logit/core/domain/nutrition";

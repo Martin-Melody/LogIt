@@ -15,7 +15,7 @@
     type CheckinSubmission,
   } from "@logit/core/domain/Checkin";
   import { getCheckinRepo } from "$lib/data/repoProvider";
-  import { cachedCoaches, cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache";
+  import { cachedCoaches, cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
 
   // A check-in you sent, read-only: whether your coach reviewed it, their reply, your answers.
 

@@ -36,7 +36,7 @@
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
   import { getWorkoutRepo, getCheckinRepo, getCoachProgramRepo } from "$lib/data/repoProvider";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
-  import { cachedCoaches, cachedReviews, coachFor } from "$lib/features/coaching/coachCache";
+  import { cachedCoaches, cachedReviews, coachFor } from "$lib/features/coaching/coachCache.svelte";
   import { getProgramProgress, type CoachProgram, type ProgramProgress } from "@logit/core/domain/CoachProgram";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
   import { asksNow, checkinRows, type CheckinRow } from "@logit/core/domain/Checkin";

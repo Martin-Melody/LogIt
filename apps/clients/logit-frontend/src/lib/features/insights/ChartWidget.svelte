@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import * as Card from "$lib/components/ui/card";
   import { profile } from "$lib/stores/profile.store";
-  import { coachFor } from "$lib/features/coaching/coachCache";
+  import { coachFor } from "$lib/features/coaching/coachCache.svelte";
   import { insightCharts, drawCharts, type DrawnChart } from "./charts.svelte";
   import ChartView from "./ChartView.svelte";
 

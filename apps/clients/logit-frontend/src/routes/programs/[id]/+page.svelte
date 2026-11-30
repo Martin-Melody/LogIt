@@ -1,7 +1,7 @@
 <script lang="ts">
   import { blockLine, canRunBlock, PROGRAM_BLOCKS_THIS_APP_RUNS, UPDATE_LINE } from "@logit/core/domain/CoachProgram";
   import { getBlockDeclaration } from "$lib/plugins/blockPluginStore";
-  import { coachFor } from "$lib/features/coaching/coachCache";
+  import { coachFor } from "$lib/features/coaching/coachCache.svelte";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";

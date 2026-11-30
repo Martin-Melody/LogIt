@@ -97,7 +97,7 @@
   import { saveSplit } from "$lib/usecases/Splits/saveSplit";
   import CoachSwapSheet from "$lib/features/session/ui/CoachSwapSheet.svelte";
   import { swapTargetFor, type SwapTarget } from "@logit/core/domain/swaps";
-  import { coachFor, type CachedCoach } from "$lib/features/coaching/coachCache";
+  import { coachFor, type CachedCoach } from "$lib/features/coaching/coachCache.svelte";
   import ExerciseDetailSheet from "$lib/features/exercise/components/ExerciseDetailSheet.svelte";
   import CoachWords from "$lib/features/session/ui/CoachWords.svelte";
   import { justAdded } from "../justAdded";

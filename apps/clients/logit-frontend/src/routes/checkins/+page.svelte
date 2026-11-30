@@ -8,7 +8,7 @@
   import { back } from "$lib/navigation";
   import { checkinPeriodLabel, checkinRows, type CheckinRow } from "@logit/core/domain/Checkin";
   import { getCheckinRepo } from "$lib/data/repoProvider";
-  import { cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache";
+  import { cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
 
   // This week's check-ins (and a missed one), then every earlier one: sent, reviewed by the
   // coach, or not sent. Sent ones open read-only with the coach's reply.

@@ -2,7 +2,7 @@ import { writable } from "svelte/store";
 import { getTrainingGoal, isTrainingGoal, setTrainingGoal } from "$lib/features/onboarding/trainingGoal";
 import { getExperience, getKitJson, setKitFromJson } from "$lib/features/kit/kit";
 import { apiClient } from "@logit/core/api/client";
-import { refreshCoaches } from "$lib/features/coaching/coachCache";
+import { refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
 import { syncApi, type RemoteProfile } from "@logit/core/api/syncApi";
 import { checkinSubmissionDto, nutritionRowDto, sessionDto } from "@logit/core/api/syncDtos";
 import { coachProgramApi } from "@logit/core/api/coachProgramApi";

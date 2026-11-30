@@ -14,7 +14,7 @@
   import type { BlockBaseProps } from "$lib/features/session/blocks/types";
   import { justAdded } from "../justAdded";
   import CoachWords from "$lib/features/session/ui/CoachWords.svelte";
-  import { coachFor } from "$lib/features/coaching/coachCache";
+  import { coachFor } from "$lib/features/coaching/coachCache.svelte";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { distanceInputValue, formatDistance, parseDistance, parseDuration } from "./cardioInput";
 
