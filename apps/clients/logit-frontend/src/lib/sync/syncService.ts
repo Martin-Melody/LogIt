@@ -1,4 +1,5 @@
 import { writable } from "svelte/store";
+import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
 import { getTrainingGoal, isTrainingGoal, setTrainingGoal } from "$lib/features/onboarding/trainingGoal";
 import { getExperience, getKitJson, setKitFromJson } from "$lib/features/kit/kit";
 import { apiClient } from "@logit/core/api/client";
@@ -510,6 +511,8 @@ export async function pullAndMergeCoachPrograms(): Promise<boolean> {
     }
 
     setTimestamp(COACH_PROGRAMS_LAST_PULLED_KEY, Date.now());
+    // Screens already open (Home right after signing in) show what came in, without a reload.
+    void assignedPrograms.refresh();
     return true;
   } catch (e) {
     syncWarn("pullAndMergeCoachPrograms", e);

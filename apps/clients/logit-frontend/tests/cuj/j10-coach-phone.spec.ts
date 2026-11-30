@@ -3,7 +3,8 @@
 // Pat reviews and answers Ava, replies to Ben, nudges him, and looks at a client, all without the web. The clients'
 // side is done on the server; their phones are J7 and J12.
 import { test, expect } from "./support/journey";
-import { clientMessage, clientThread, coachInbox, coachedClient, createCoach, sendCheckin, sendCheckinForm, sendProgram } from "./support/coach";
+import { closeTour } from "./support/lifter";
+import { clientMessage, clientSignsIn, coachInbox, coachedClient, createCoach, sendCheckin, sendCheckinForm, sendProgram } from "./support/coach";
 
 test("J10 a coach's day on the phone", async ({ journey }) => {
   const { page, step, tap } = journey;
@@ -77,8 +78,29 @@ test("J10 a coach's day on the phone", async ({ journey }) => {
   await expect(page.getByText(/Weekly check-in · .* Reviewed/)).toBeVisible();
   await expect(page.getByRole("button", { name: /^Strength block 1 1 week$/ })).toBeVisible();
 
-  // What the clients' phones and the web now see.
+  // What the web's Check-ins page now sees.
   expect((await coachInbox(coach)).find((i) => i.clientUserId)?.reviewedAtMs).not.toBeNull();
-  expect((await clientThread(ava)).map((m) => m.body)).toContain("Good week. Keep squats where they are on Monday.");
-  expect((await clientThread(ben)).map((m) => m.body)).toEqual(expect.arrayContaining(["Yes, Friday is fine.", expect.stringMatching(/your check-in is waiting/)]));
+
+  // Ava's phone: the program Pat sent shows straight after signing in, and Pat's answer sits on her check-in.
+  journey.allowFailures("/sync/");
+  const avaPhone = await journey.phone("Ava");
+  await clientSignsIn(avaPhone, ava.username);
+  await expect(avaPhone.page.getByText("From Pat Coach · 1 week")).toBeVisible({ timeout: 15_000 });
+  await closeTour(avaPhone);
+  await avaPhone.step("home");
+  await avaPhone.tap(avaPhone.page.getByRole("link", { name: "Messages" }));
+  await avaPhone.tap(avaPhone.page.getByRole("button", { name: /^P Pat Coach Your coach Good week/ }));
+  await expect(avaPhone.page.getByText(/Check-in · Weekly check-in/)).toBeVisible();
+  await expect(avaPhone.page.getByText("Good week. Keep squats where they are on Monday.")).toBeVisible();
+  await avaPhone.step("Pat's answer");
+
+  // Ben's phone: Pat's yes, and the nudge.
+  const benPhone = await journey.phone("Ben");
+  await clientSignsIn(benPhone, ben.username);
+  await closeTour(benPhone);
+  await benPhone.tap(benPhone.page.getByRole("link", { name: /^Messages/ }));
+  await benPhone.tap(benPhone.page.getByRole("button", { name: /^P Pat Coach Your coach/ }));
+  await expect(benPhone.page.getByText("Yes, Friday is fine.")).toBeVisible();
+  await expect(benPhone.page.getByText(/your check-in is waiting/)).toBeVisible();
+  await benPhone.step("Pat's reply and nudge");
 });

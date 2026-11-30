@@ -2,7 +2,7 @@
 // client does everything on the phone; the coach's side (say yes, send a program) is done on the server.
 import { test, expect } from "./support/journey";
 import { at, closeTour, doWorkout, phoneUnit } from "./support/lifter";
-import { acceptRequest, createCoach, newName, sendProgram } from "./support/coach";
+import { acceptRequest, askCoachOnPhone, createCoach, newName, sendProgram } from "./support/coach";
 
 test("J7 client: coach's code to week 1", async ({ journey }) => {
   const { page, step, tap } = journey;
@@ -13,31 +13,7 @@ test("J7 client: coach's code to week 1", async ({ journey }) => {
   const me = newName("ava");
   await at(page, "2026-11-29T18:00:00");
 
-  await page.goto("/");
-  await tap(page.getByRole("button", { name: "Get started" }));
-  await tap(page.getByRole("button", { name: "I have a coach" }));
-  await step("connect with your coach");
-  await tap(page.getByRole("button", { name: "Create a free account" }));
-  for (const [field, value] of [["Username", me], ["Email", `${me}@journey.test`], ["Password", "journey-pass-123"], ["Confirm password", "journey-pass-123"]]) {
-    await tap(page.getByRole("textbox", { name: field, exact: true }));
-    await page.getByRole("textbox", { name: field, exact: true }).fill(value);
-  }
-  await step("create account");
-  await tap(page.getByRole("button", { name: "Create account" }).last());
-
-  await tap(page.getByRole("textbox", { name: "Coach's code" }));
-  await page.getByRole("textbox", { name: "Coach's code" }).fill(coach.code);
-  await tap(page.getByRole("button", { name: "Connect" }));
-  const ask = page.getByRole("dialog", { name: "Ask Pat to coach you" });
-  await tap(ask.getByRole("textbox", { name: "What do you want from coaching?" }));
-  await ask.getByRole("textbox", { name: "What do you want from coaching?" }).fill("Get strong for my first meet");
-  await tap(ask.getByRole("radio", { name: "Under a year" }));
-  await tap(ask.getByRole("radio", { name: "3", exact: true }));
-  await tap(ask.getByRole("radio", { name: "No", exact: true }));
-  await step("the coach's questions");
-  await tap(ask.getByRole("button", { name: "Send to Pat" }));
-  await expect(page.getByText("You asked Pat to coach you")).toBeVisible();
-  await step("request sent");
+  await askCoachOnPhone(journey, coach.code, me);
 
   // Pat says yes and sends week 1.
   await acceptRequest(coach, me);

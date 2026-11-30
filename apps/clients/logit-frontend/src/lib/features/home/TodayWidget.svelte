@@ -100,6 +100,15 @@
       })
       .catch(() => (week = null));
     void loadWeeklyStreak().then((s) => (streakWeeks = s.currentWeeks)).catch(() => {});
+  });
+
+  // On open, and again when the coach's programs change (the first sync after signing in brings them).
+  // By content: loadCoached refreshes the store itself, which hands back a new (equal) list.
+  let seenPrograms: string | null = null;
+  $effect(() => {
+    const key = $assignedPrograms.map((p) => `${p.id}:${p.updatedAtMs}:${p.clientStartedAtMs ?? ""}:${p.archived ? 1 : 0}`).join("|");
+    if (key === seenPrograms) return;
+    seenPrograms = key;
     void loadCoached();
   });
 

@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { mixProjects } from "../logit-frontend/tests/cuj/support/mixes";
 
-// Critical user journeys on the web dashboard (J8; docs/quality-plan.md). The phone's journeys are in
+// Critical user journeys on the web dashboard (J8, J9, J11, J13–J15; docs/quality-plan.md). The phone's journeys are in
 // apps/clients/logit-frontend/tests/cuj and share its harness. Built against the journey APIs' "cloud".
 const isCI = !!process.env.CI;
 const port = 4193;
@@ -27,10 +27,20 @@ export default defineConfig({
     // "offline during workouts" doesn't apply here.
     ...mixProjects({ width: 1280, height: 720 }, false),
   ],
-  webServer: {
-    command: `npm run preview -- --port ${port} --strictPort`,
-    port,
-    reuseExistingServer: !isCI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: `npm run preview -- --port ${port} --strictPort`,
+      port,
+      reuseExistingServer: !isCI,
+      timeout: 60_000,
+    },
+    // The client's phone in a coach journey (journey.phone): the phone app, built before this runs.
+    {
+      command: "npm run preview -- --port 5193 --strictPort",
+      cwd: "../logit-frontend",
+      port: 5193,
+      reuseExistingServer: !isCI,
+      timeout: 60_000,
+    },
+  ],
 });

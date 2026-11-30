@@ -1,9 +1,10 @@
 // J9: a coach's first client, on the web (docs/quality-plan.md; flows F5.1–F5.3). A new Studio coach sets up from
 // the "Set up coaching" checklist (profile, invite link, a program, a check-in form), answers the first request
-// with an offer, and sends the program. The client's side (asking, taking the spot) is done on the server: their
-// phone is J7.
+// with an offer, and sends the program. Ava does her side on her own phone: the code, Pat's questions, taking the
+// spot, and the program on her Home.
 import { test, expect } from "../../../logit-frontend/tests/cuj/support/journey";
-import { clientAsks, clientProgram, clientTakesOffer, createStudioAccount } from "../../../logit-frontend/tests/cuj/support/coach";
+import { askCoachOnPhone, clientTakesOfferAs, createStudioAccount, newName } from "../../../logit-frontend/tests/cuj/support/coach";
+import { closeTour } from "../../../logit-frontend/tests/cuj/support/lifter";
 
 test("J9 a coach's first client", async ({ journey }) => {
   const { page, step, tap } = journey;
@@ -60,35 +61,51 @@ test("J9 a coach's first client", async ({ journey }) => {
   await expect(checklist).toContainText("4 of 4 done");
   await step("set up done");
 
-  // Ava finds the link and asks.
-  const ava = await clientAsks(code, "Ava Client");
+  // Ava gets the code from Pat and asks on her phone.
+  // Her phone is a Free account in a browser, which the server treats as the web: sync answers 403 (as in J7).
+  journey.allowFailures("/sync/");
+  const ava = await journey.phone("Ava");
+  const avaName = newName("ava");
+  await askCoachOnPhone(ava, code, avaName);
   // Pat looks at Today again (no reload): the request is there.
   await tap(page.getByRole("link", { name: /^Today/ }));
-  await expect(page.getByText("Ava Client asked you to coach them")).toBeVisible();
+  await expect(page.getByText(`${avaName} asked you to coach them`)).toBeVisible();
   await step("a request");
   await tap(page.getByRole("link", { name: "Answer" }));
-  const request = page.getByRole("article", { name: "Ava Client's request" });
-  await expect(request.getByRole("region", { name: "Ava's answers" })).toContainText("Get strong for my first meet");
+  const request = page.getByRole("article", { name: `${avaName}'s request` });
+  await expect(request.getByRole("region", { name: `${avaName}'s answers` })).toContainText("Get strong for my first meet");
   await step("request");
   await tap(request.getByRole("button", { name: "Offer a spot" }));
-  const offer = page.getByRole("dialog", { name: "Offer Ava a spot" });
+  const offer = page.getByRole("dialog", { name: `Offer ${avaName} a spot` });
   await tap(offer.getByRole("button", { name: "Send offer" }));
   await expect(offer).toBeHidden();
   await step("offer sent");
 
-  // Ava takes it; Pat sends the program.
-  await clientTakesOffer(ava);
+  // Ava's phone: the offer is under Messages › Requests (21.60: nothing on Home or in Notifications says so yet).
+  await ava.page.goto("/");
+  await closeTour(ava);
+  await ava.tap(ava.page.getByRole("link", { name: "Messages" }));
+  await ava.tap(ava.page.getByRole("link", { name: /^Requests/ }));
+  await ava.tap(ava.page.getByRole("link", { name: /Pat Coach Offer to look at/ }));
+  await expect(ava.page.getByText("Pat offered you a spot")).toBeVisible();
+  await ava.step("Pat's offer");
+  // "Take the spot" opens the website to take it there (canvas K13; 21.61 asks whether a free offer should be
+  // taken in the app). Until that's decided, the server takes it as the website would.
+  await expect(ava.page.getByRole("link", { name: "Take the spot" })).toHaveAttribute("href", /\/take\//);
+  await clientTakesOfferAs(avaName);
+
+  // Pat sends the program.
   await tap(page.getByRole("link", { name: /^Clients/ }));
   // A new client shows without reloading the page.
   await expect(page.getByRole("tab", { name: /^Clients 1/ })).toBeVisible({ timeout: 20_000 });
   // Taking the spot is a step, not a message from Ava.
-  await expect(page.getByText("Ava Client messaged you")).toHaveCount(0);
+  await expect(page.getByText(`${avaName} messaged you`)).toHaveCount(0);
   await tap(page.getByRole("tab", { name: /^Clients/ }));
-  await tap(page.getByRole("row", { name: /^Ava Client/ }).getByRole("link", { name: /^Ava Client/ }));
+  await tap(page.getByRole("row", { name: new RegExp(`^${avaName}`) }).getByRole("link", { name: new RegExp(`^${avaName}`) }));
   await step("Ava's page");
   await tap(page.getByRole("button", { name: "Assign program" }));
   await step("assign");
-  const give = page.getByRole("dialog", { name: "Give Ava a program" });
+  const give = page.getByRole("dialog", { name: /^Give .* a program$/ });
   await expect(give.getByRole("button", { name: "Program" })).toContainText("Full-Body 3x/week");
   await tap(give.getByRole("button", { name: "Next: check it fits" }));
   await step("check it fits");
@@ -98,7 +115,11 @@ test("J9 a coach's first client", async ({ journey }) => {
   await expect(page.getByRole("main").last()).toContainText("Full-Body 3x/week");
   await step("program sent");
 
-  // What Ava's phone downloads on its next sync: Pat's copy, with Pat's days.
-  const programs = await clientProgram(ava);
-  expect(programs.map((p) => p.name)).toContain("Full-Body 3x/week");
+  // Ava opens her phone again: Pat's program is her Home.
+  await ava.page.goto("/");
+  await closeTour(ava);
+  await expect(ava.page.getByText("Full-Body 3x/week").first()).toBeVisible({ timeout: 15_000 });
+  await expect(ava.page.getByText(/From Pat Coach/)).toBeVisible();
+  await expect(ava.page.getByRole("button", { name: "Start the program" })).toBeVisible();
+  await ava.step("Pat's program");
 });

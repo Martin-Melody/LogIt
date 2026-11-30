@@ -97,6 +97,9 @@ on any console error or any 4xx/5xx the app didn't ask for.
   sessions with the coach's words, and nothing from the app's own plan competes with it.
 - **J8** Check-in arrives → coach sees it next to weight, training and food → replies → changes next
   week's program → the client's phone shows the change on the next open.
+- **Every coach journey ends on the client's phone** (Martin, 2026-11-30): what the coach did has to reach the
+  client as the right words, numbers and units in the right place, not just exist on the server
+  (`journey.phone(who)` opens the client's phone in the same test).
 - **J9** A coach signs up for Studio, fills in their profile and makes an invite link without help; a client opens
   it, asks, gets an offer, says yes; the coach sends a program and the client's phone has it on the next open.
 - **J10** On the phone the coach sees what needs them first, can review a check-in and reply without the web, see a
@@ -126,8 +129,8 @@ on any console error or any 4xx/5xx the app didn't ask for.
 | J6 | ✅ (no food search: phone-only DB) | ✅ | 46 · 13 · 6 | notes in report | – | 2026-11-29 |
 | J7 | ✅ | ✅ | 50 · 6 · 6 | notes in report | – | 2026-11-29 |
 | J8 | ✅ (web) | ✅ | 13 · 4 · 7 | notes in report | – | 2026-11-29 |
-| J9 | ✅ (web) | – | 30 · 3 · 9 | 21.52–21.55 fixed | – | 2026-11-30 |
-| J10 | ✅ (phone) | ✅ 7/7 | 18 · 4 · 7 | 21.56–21.59 fixed | – | 2026-11-30 |
+| J9 | ✅ (web + client's phone) | ✅ 7/7 | 29 · 3 · 9 | 21.52–21.55 fixed; 21.60, 21.61 open (Martin) | – | 2026-11-30 |
+| J10 | ✅ (coach's phone + 2 clients' phones) | ✅ 7/7 | 18 · 4 · 7 | 21.56–21.59, 21.62 fixed | – | 2026-11-30 |
 | J11–J16 | added 2026-11-30 (Martin: more coach journeys) | – | | – | – | |
 
 **Pairwise settings (2026-11-30):** `CUJ_PAIRWISE=1` runs every journey under six mixes (small screen, dark,

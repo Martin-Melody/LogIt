@@ -46,26 +46,21 @@ export async function createStudioAccount(displayName = "Pat Coach") {
 
 const SHARE_ALL = { workouts: true, checkins: true, nutrition: true, bodyweight: true, photos: true, habits: true };
 
-/** Someone opens the coach's link and asks to be coached, answering the coach's questions. */
-export async function clientAsks(code: string, displayName = "Ava Client") {
-  const username = newName("ava");
-  const reg = await call<{ accessToken: string }>("/auth/register", {
-    method: "POST",
-    body: JSON.stringify({ username, email: `${username}@journey.test`, password: "journey-pass-123", displayName }),
-  });
-  const token = reg.accessToken;
-  const link = await call<{ questions: { id: string; kind: string; options: string[] | null }[] }>(`/coach/links/code/${code}`, { token });
-  const answers = Object.fromEntries(link.questions.map((q) => [q.id, q.options?.length ? q.options[Math.min(1, q.options.length - 1)]! : "Get strong for my first meet"]));
-  const req = await call<{ relationshipId: string }>(`/coach/links/code/${code}/request`, { method: "POST", token, body: JSON.stringify({ sharing: SHARE_ALL, answers }) });
-  return { username, token, relationshipId: req.relationshipId };
-}
-
 /** The client takes the spot the coach offered (no payment through LogIt). */
 export async function clientTakesOffer(client: { token: string; relationshipId: string }) {
   const { requests } = await call<{ requests: { relationshipId: string; offer?: { card: { offerId: string } } | null }[] }>("/coach/requests/mine", { token: client.token });
   const offer = requests.find((r) => r.relationshipId === client.relationshipId)?.offer;
   if (!offer) throw new Error(`No offer for ${client.relationshipId}: ${JSON.stringify(requests)}`);
   await call(`/coach/offers/${offer.card.offerId}/take`, { method: "POST", token: client.token, body: JSON.stringify({ sharing: SHARE_ALL, agreed: true }) });
+}
+
+/** A client who asked on their phone takes the coach's offer, as the website's /take page does (signs in first). */
+export async function clientTakesOfferAs(username: string) {
+  const login = await call<{ accessToken: string }>("/auth/login", { method: "POST", body: JSON.stringify({ usernameOrEmail: username, password: "journey-pass-123" }) });
+  const { requests } = await call<{ requests: { relationshipId: string; offer?: { card: { offerId: string } } | null }[] }>("/coach/requests/mine", { token: login.accessToken });
+  const withOffer = requests.find((r) => r.offer);
+  if (!withOffer) throw new Error(`No offer for ${username}: ${JSON.stringify(requests)}`);
+  await clientTakesOffer({ token: login.accessToken, relationshipId: withOffer.relationshipId });
 }
 
 /** The coach says yes to the request waiting from `clientUsername`. */
@@ -138,6 +133,8 @@ export async function coachedClient(coach: { token: string; code: string }, disp
   });
   const req = await call<{ relationshipId: string }>(`/coach/links/code/${coach.code}/request`, { method: "POST", token: reg.accessToken, body: JSON.stringify({}) });
   await acceptRequest(coach, username);
+  // They already use the app (J7 is the journey that starts from nothing): no first-run questions on their phone.
+  await call("/users/me", { method: "PATCH", token: reg.accessToken, body: JSON.stringify({ onboardingCompleted: true }) });
   return { username, token: reg.accessToken, relationshipId: req.relationshipId };
 }
 
@@ -209,14 +206,50 @@ export async function clientProgram(client: { token: string }) {
   return list.map((p) => JSON.parse(p.dataJson) as ReturnType<typeof weekOneProgram>);
 }
 
-/** What the client's phone shows in the conversation with their coach (oldest first). */
-export async function clientThread(client: { token: string; relationshipId: string }) {
-  const { messages } = await call<{ messages: { body: string; mine: boolean; kind?: string | null }[] }>(`/coach/messages?relationshipId=${client.relationshipId}&since=0`, { token: client.token });
-  return messages;
-}
-
 /** The coach's check-in inbox, as the web's Check-ins page loads it. */
 export async function coachInbox(coach: { token: string }) {
   const { items } = await call<{ items: { clientUserId: string; reviewedAtMs: number | null }[] }>("/coach/checkins/inbox?days=120", { token: coach.token });
   return items;
+}
+
+/** The client opens LogIt on their own phone and signs in (journey.phone). */
+export async function clientSignsIn(phone: { page: import("@playwright/test").Page; tap: (l: import("@playwright/test").Locator) => Promise<void> }, username: string) {
+  const { page, tap } = phone;
+  await page.goto("/");
+  await tap(page.getByRole("button", { name: "I already have an account" }));
+  await page.getByRole("textbox", { name: "Username or email" }).fill(username);
+  await page.getByRole("textbox", { name: "Password" }).fill("journey-pass-123");
+  await tap(page.getByRole("button", { name: "Sign in" }).last());
+  await page.waitForURL((u) => !u.pathname.startsWith("/onboarding"));
+}
+
+type PhoneLike = { page: import("@playwright/test").Page; tap: (l: import("@playwright/test").Locator) => Promise<void>; step: (name: string) => Promise<void> };
+
+/** A new lifter on their phone: "I have a coach", an account, the coach's code, the coach's questions (J7, J9). */
+export async function askCoachOnPhone({ page, tap, step }: PhoneLike, code: string, username: string, coachFirstName = "Pat") {
+  await page.goto("/");
+  await tap(page.getByRole("button", { name: "Get started" }));
+  await tap(page.getByRole("button", { name: "I have a coach" }));
+  await step("connect with your coach");
+  await tap(page.getByRole("button", { name: "Create a free account" }));
+  for (const [field, value] of [["Username", username], ["Email", `${username}@journey.test`], ["Password", "journey-pass-123"], ["Confirm password", "journey-pass-123"]]) {
+    await tap(page.getByRole("textbox", { name: field, exact: true }));
+    await page.getByRole("textbox", { name: field, exact: true }).fill(value);
+  }
+  await step("create account");
+  await tap(page.getByRole("button", { name: "Create account" }).last());
+
+  await tap(page.getByRole("textbox", { name: "Coach's code" }));
+  await page.getByRole("textbox", { name: "Coach's code" }).fill(code);
+  await tap(page.getByRole("button", { name: "Connect" }));
+  const ask = page.getByRole("dialog", { name: `Ask ${coachFirstName} to coach you` });
+  await tap(ask.getByRole("textbox", { name: "What do you want from coaching?" }));
+  await ask.getByRole("textbox", { name: "What do you want from coaching?" }).fill("Get strong for my first meet");
+  await tap(ask.getByRole("radio", { name: "Under a year" }));
+  await tap(ask.getByRole("radio", { name: "3", exact: true }));
+  await tap(ask.getByRole("radio", { name: "No", exact: true }));
+  await step("the coach's questions");
+  await tap(ask.getByRole("button", { name: `Send to ${coachFirstName}` }));
+  await page.getByText(`You asked ${coachFirstName} to coach you`).waitFor();
+  await step("request sent");
 }

@@ -2,7 +2,7 @@
 // clean start. Besides "does it work", every journey records what it costs the user (taps, fields typed,
 // screens, sheets, scrolls to reach the next control, words on screen), saves a screenshot per step for the
 // cognitive walkthrough, and fails on console errors or 4xx/5xx the app didn't expect.
-import { test as base, expect, type Locator, type Page, type TestInfo } from "@playwright/test";
+import { test as base, devices, expect, type Browser, type Locator, type Page, type TestInfo } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -29,7 +29,18 @@ type Journey = {
   /** No account in this journey: any call to the LogIt server is a failure (except the URL parts given). */
   noAccount: (...allowedUrlParts: string[]) => void;
   effort: () => Promise<Effort>;
+  /**
+   * Someone else's phone in the same journey (a coach's client): the phone app on a Pixel 5, Irish settings.
+   * Fails the journey on the same errors; screenshots go next to the journey's, named after `who`. Its taps
+   * aren't part of this journey's budget: it's the other person's effort (their own journeys budget it).
+   */
+  phone: (who: string) => Promise<OtherPhone>;
 };
+
+export type OtherPhone = { page: Page; step: (name: string) => Promise<void>; tap: (target: Locator) => Promise<void> };
+
+/** The phone app's preview server (a web journey starts it too: playwright.cuj.config.ts in logit-web). */
+const PHONE_URL = process.env.CUJ_PHONE_URL ?? "http://localhost:5193";
 
 const OUT = path.resolve("test-results/cuj");
 /** The LogIt server the app was built against (VITE_API_URL; the journey APIs' "cloud" in CI). */
@@ -65,30 +76,36 @@ function countInPage() {
   }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["role"] });
 }
 
+/** Fails the journey on console errors, failed requests and 4xx/5xx the journey didn't allow. */
+function guard(page: Page, errors: string[], allowed: string[]) {
+  page.on("console", (m) => {
+    // "Failed to load resource" repeats a failed request, which is reported below with its URL.
+    const t = m.text();
+    if (m.type() === "error" && !t.startsWith("Failed to load resource") && !allowed.some((a) => t.includes(a))) errors.push(`console: ${t}`);
+  });
+  page.on("requestfailed", (r) => {
+    // Cancelled because the page moved on (a navigation), not a failure.
+    if (r.failure()?.errorText === "net::ERR_ABORTED") return;
+    // The pairwise "offline" mix cuts the server off on purpose (below).
+    if (r.failure()?.errorText === "net::ERR_INTERNET_DISCONNECTED") return;
+    if (r.failure()?.errorText === "net::ERR_BLOCKED_BY_CLIENT") return;
+    if (!allowed.some((a) => r.url().includes(a))) errors.push(`failed ${r.method()} ${r.url()} (${r.failure()?.errorText})`);
+  });
+  page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
+  page.on("response", (r) => {
+    if (r.status() >= 400 && !allowed.some((a) => r.url().includes(a))) errors.push(`${r.status()} ${r.request().method()} ${r.url()}`);
+  });
+}
+
 export const test = base.extend<{ journey: Journey }>({
-  journey: async ({ page }, use, info) => {
+  journey: async ({ page, browser }, use, info) => {
     const errors: string[] = [];
     const allowed: string[] = [];
-    page.on("console", (m) => {
-      // "Failed to load resource" repeats a failed request, which is reported below with its URL.
-      const t = m.text();
-      if (m.type() === "error" && !t.startsWith("Failed to load resource") && !allowed.some((a) => t.includes(a))) errors.push(`console: ${t}`);
-    });
-    page.on("requestfailed", (r) => {
-      // Cancelled because the page moved on (a navigation), not a failure.
-      if (r.failure()?.errorText === "net::ERR_ABORTED") return;
-      // The pairwise "offline" mix cuts the server off on purpose (below).
-      if (r.failure()?.errorText === "net::ERR_INTERNET_DISCONNECTED") return;
-      if (r.failure()?.errorText === "net::ERR_BLOCKED_BY_CLIENT") return;
-      if (!allowed.some((a) => r.url().includes(a))) errors.push(`failed ${r.method()} ${r.url()} (${r.failure()?.errorText})`);
-    });
-    page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
+    guard(page, errors, allowed);
+    const others: Awaited<ReturnType<Browser["newContext"]>>[] = [];
     let serverOff: string[] | null = null;
     page.on("request", (r) => {
       if (serverOff && r.url().startsWith(API) && !serverOff.some((a) => r.url().includes(a))) errors.push(`no account, but called ${r.method()} ${r.url()}`);
-    });
-    page.on("response", (r) => {
-      if (r.status() >= 400 && !allowed.some((a) => r.url().includes(a))) errors.push(`${r.status()} ${r.request().method()} ${r.url()}`);
     });
 
     // Totals carried across full page loads (the in-page counters reset on a reload).
@@ -101,10 +118,12 @@ export const test = base.extend<{ journey: Journey }>({
 
     // Never production: a build made without VITE_API_URL talks to getlogit.app, and a journey would sign up
     // real accounts there. Blocked before it leaves the browser, and the journey fails.
-    await page.route(/^https?:\/\/([^/]+\.)?getlogit\.app\//, (r) => {
-      errors.push(`called production: ${r.request().method()} ${r.request().url()} (build with VITE_API_URL=${API})`);
-      return r.abort("blockedbyclient");
-    });
+    const noProduction = (p: Page) =>
+      p.route(/^https?:\/\/([^/]+\.)?getlogit\.app\//, (r) => {
+        errors.push(`called production: ${r.request().method()} ${r.request().url()} (build with VITE_API_URL=${API})`);
+        return r.abort("blockedbyclient");
+      });
+    await noProduction(page);
 
     // Pairwise "offline" mix: the LogIt server can't be reached while a workout is open.
     const variant = info.project.name === "default" ? null : info.project.name;
@@ -180,6 +199,24 @@ export const test = base.extend<{ journey: Journey }>({
         serverOff = parts;
         allowed.push(API);
       },
+      async phone(who) {
+        const ctx = await browser.newContext({ ...devices["Pixel 5"], baseURL: PHONE_URL, locale: "en-IE" });
+        others.push(ctx);
+        const p = await ctx.newPage();
+        guard(p, errors, allowed);
+        await noProduction(p);
+        let k = 0;
+        return {
+          page: p,
+          tap: async (target) => { await target.waitFor({ state: "visible" }); await target.click(); },
+          async step(name) {
+            await p.waitForLoadState("networkidle").catch(() => {});
+            const file = path.join(dir, `${String(++n).padStart(2, "0")}-${slug(who)}-${String(++k).padStart(2, "0")}-${slug(name)}.png`);
+            await p.screenshot({ path: file });
+            await info.attach(`${who}: ${name}`, { path: file, contentType: "image/png" });
+          },
+        };
+      },
       async effort() {
         const t = await snapshot();
         const screens = new Set(urls.map((u) => new URL(u).pathname)).size;
@@ -188,6 +225,7 @@ export const test = base.extend<{ journey: Journey }>({
     };
 
     await use(journey);
+    for (const c of others) await c.close();
 
     const e = await journey.effort();
     fs.writeFileSync(path.join(dir, "effort.json"), JSON.stringify(e, null, 2));

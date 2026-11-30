@@ -127,7 +127,7 @@ jobs:
         run: tail -n 200 "$RUNNER_TEMP"/journey-apis/*.log || true
 
   cuj:
-    # The critical journeys (docs/quality-plan.md): eight things a lifter or coach does end to
+    # The critical journeys (docs/quality-plan.md): what a lifter or coach does end to
     # end, through the real screens from a clean start. Each fails on a console error, a failed
     # request, or costing the user more taps/screens/words than its budget (tests/cuj/budgets.json).
     # Screenshots of every step are kept for the polish pass.
@@ -157,13 +157,14 @@ jobs:
           JOURNEY_API_DIR: ${{ runner.temp }}/journey-apis
         run: ./scripts/journey-apis.sh
 
-      - name: Phone app journeys (J1–J4, J6, J7)
+      - name: Phone app journeys (J1–J4, J6, J7, J10)
         working-directory: apps/clients/logit-frontend
         env:
           VITE_API_URL: http://127.0.0.1:5219
         run: npm run build && npx playwright test -c playwright.cuj.config.ts
 
-      - name: Web dashboard journey (J8)
+      # Coach journeys switch to the client's phone (journey.phone): the phone build above is served too.
+      - name: Web dashboard journeys (J8, J9)
         if: always()
         working-directory: apps/clients/logit-web
         env:
