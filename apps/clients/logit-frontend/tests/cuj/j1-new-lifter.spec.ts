@@ -81,15 +81,19 @@ for (const unit of ["kg", "lb"] as const) {
       await tap(page.getByRole("dialog", { name: "Don't lose today's progress" }).getByRole("button", { name: "Not now" }));
     }
     await expect(page).toHaveURL(/\/$/);
+    // Tomorrow is the next workout in the plan, not the one just done (decision 1).
+    await expect(page.getByText("Full Body B", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Next · tomorrow")).toBeVisible();
     await step("home after the first workout");
 
-    // Mon, Wed, Fri from the plan. Home shows the day's workout with weights from what was done before.
+    // Mon, Wed, Fri from the plan. Sunday's Full Body A counts, so the week carries on with B (decision 1).
+    // Home shows the day's workout with weights from what was done before.
     const week = [
-      ["2026-11-30T18:00:00", "Full Body A"],
-      ["2026-12-02T18:00:00", "Full Body B"],
-      ["2026-12-04T18:00:00", "Full Body C"],
+      ["2026-11-30T18:00:00", "Full Body B"],
+      ["2026-12-02T18:00:00", "Full Body C"],
+      ["2026-12-04T18:00:00", "Full Body A"],
     ] as const;
-    for (const [day, name] of week) {
+    for (const [i, [day, name]] of week.entries()) {
       await at(page, day);
       await page.goto("/");
       await expect(page.getByRole("heading", { name, exact: true }).first()).toBeVisible();
@@ -111,12 +115,12 @@ for (const unit of ["kg", "lb"] as const) {
       await page.waitForURL((u) => !u.pathname.startsWith("/session"));
       await step(`after ${name}`);
 
-      if (name === "Full Body B") {
+      if (i === 1) {
         // Workout 3 without an account: the offer to save comes back once, counting all three.
         await expect(page.getByRole("heading", { name: "3 workouts on this phone only" })).toBeVisible();
         await tap(page.getByRole("button", { name: "Not now" }));
       }
-      if (name === "Full Body C") {
+      if (i === 2) {
         await expect(
           page.getByRole("heading", {
             name: "You're someone who trains 3 days a week.",
@@ -132,7 +136,8 @@ for (const unit of ["kg", "lb"] as const) {
     await page.goto("/");
     await expect(page.getByText("This week · 0 of 3")).toBeVisible();
     await expect(page.getByText("1-week streak").first()).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Full Body A", exact: true }).first()).toBeVisible();
+    // Friday was Full Body A, so the new week starts with B.
+    await expect(page.getByRole("heading", { name: "Full Body B", exact: true }).first()).toBeVisible();
     await noKg(page);
     await step("next monday");
   });

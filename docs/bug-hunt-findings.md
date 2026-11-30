@@ -434,7 +434,7 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.9 | J1 first workout | Card says "if easy, put 2.5 kg on each side"; "3+ left" answered; set 2 stays 20 kg and the card folds away | One first-time flow (decision 2): 3+ left moves the next sets up a step, and the workout says so | fixed |
 | 21.10 | J1 day B | Deadlift (first time) gets a different first-time card from Squat on day A, and no weight | — decision (quality plan #2, concept audit #3) | open |
 | 21.11 | J1 dumbbells | Ticking a set with an empty weight box logs 0 kg without asking | Ticking with no weight asks for it (decision 2) | fixed |
-| 21.12 | J1, J3, J4 | A workout before the first week doesn't move the plan on: Monday repeats it; "Week one · 1 of 1" Sunday, "0 of 3" Monday; "This week · 4 of 3" | — decision (quality plan #1) | open |
+| 21.12 | J1, J3, J4 | A workout before the first week doesn't move the plan on: Monday repeats it; "Week one · 1 of 1" Sunday, "0 of 3" Monday; "This week · 4 of 3" | Decision 1: the split carries on after a workout before the week (Monday is the next day, Sunday's "tomorrow" too); weeks are Monday–Sunday, so Sunday's workout belongs to the week before | fixed |
 | 21.13 | J1 | Home "Squat 20 kg × 10", Today's plan "20 kg × 10 / 9 / 8", Up next "20 × 8, 8, 8", card "3×10 @ 20kg" | One formatter (concept audit #5) | open |
 | 21.14 | J1 | Today's plan screen appears from the second workout on (not the first): the list Home just showed, one more tap | — | open |
 | 21.15 | J1 | "From your strength estimate of 27 kg" to someone on their second workout | Wording | open |

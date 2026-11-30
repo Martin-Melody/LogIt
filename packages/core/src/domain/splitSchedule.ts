@@ -1,5 +1,5 @@
 import { createId } from "./ids";
-import { addDays, dayOfWeek } from "./dateIso";
+import { addDays, dayOfWeek, weekStartIso } from "./dateIso";
 import { touchSplit, type PlannedBlock, type PlannedGroup, type SplitDay, type WorkoutSplit } from "./WorkoutSplit";
 import { dayIdsDoneOn, planWeek } from "./weekPlan";
 
@@ -8,9 +8,16 @@ import { dayIdsDoneOn, planWeek } from "./weekPlan";
  * missed workouts have moved forward; otherwise (and from next week) each is on its weekday.
  */
 function daysOnDate(split: WorkoutSplit, scheduled: SplitDay[], progress: SplitProgress, todayIso: string) {
+  // This week's plan. Next week's too when nothing is left this week (a workout on Sunday): its Monday carries
+  // on from that workout (decision 1). Otherwise later days are on their own weekdays.
   const week = progress.week ? planWeek(split, progress.week.sessions, todayIso, progress.week.planStartIso) : null;
+  const thisMonday = weekStartIso(todayIso);
+  const nextMonday = addDays(thisMonday, 7);
+  const nothingLeft = !!week && !week.slots.some((x) => x.state === "today" || x.state === "planned");
+  const nextWeek = progress.week && nothingLeft ? planWeek(split, progress.week.sessions, nextMonday, progress.week.planStartIso) : null;
+  const weekOf = (iso: string) => (weekStartIso(iso) === thisMonday ? week : weekStartIso(iso) === nextMonday ? nextWeek : null);
   return (iso: string): SplitDay[] => {
-    const slot = week?.slots.find((s) => s.dateIso === iso);
+    const slot = weekOf(iso)?.slots.find((s) => s.dateIso === iso);
     if (!slot) return scheduled.filter((d) => d.weekday === dayOfWeek(iso));
     if (slot.state === "done") return iso === todayIso ? scheduled.filter((d) => d.id === slot.dayId) : [];
     const day = slot.dayId ? scheduled.find((d) => d.id === slot.dayId) : undefined;

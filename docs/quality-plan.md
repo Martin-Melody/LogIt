@@ -98,7 +98,7 @@ How to run them, and what makes one fail: `apps/clients/logit-frontend/tests/cuj
 
 ## Decisions (Martin, 2026-11-30)
 
-1. **A workout before the first week counts, and the plan moves on.** The app never plans the workout just
+1. ✅ **A workout before the first week counts, and the plan moves on.** The app never plans the workout just
    done again: weekdays say *when*, the split's order says *what* (Push on Sunday → Pull on Monday). "This
    week" is Monday–Sunday on every screen.
 2. ✅ **One first-time flow: the Weight finder, everywhere.** First set at a safe start (empty bar, lightest

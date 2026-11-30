@@ -62,15 +62,14 @@ test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   await step("home");
   expect(await kgOnScreen(page)).toEqual([]);
 
-  // Monday: week one starts. It opens on Upper A again, the day done on Sunday (open decision in
-  // docs/quality-plan.md: does a workout before the first week move the plan on?).
+  // Monday: week one starts. Sunday's Upper A counts, so it carries on with Lower A (decision 1).
   await at(page, "2026-11-30T18:00:00");
   await page.goto("/");
   await closeTour(journey);
   await expect(page.getByText("Week one · 0 of 4")).toBeVisible();
   expect(await kgOnScreen(page)).toEqual([]);
   await step("home monday");
-  await tap(page.getByRole("button", { name: /^Start Upper A/ }));
+  await tap(page.getByRole("button", { name: /^Start Lower A/ }));
   await expect(page.getByRole("heading", { name: "Today's plan" })).toBeVisible();
   expect(await kgOnScreen(page)).toEqual([]);
   await step("today's plan");
