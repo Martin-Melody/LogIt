@@ -1,5 +1,6 @@
 import { createId } from "./ids";
 import { nowMs } from "./time";
+import { daysBetween, weekdayDate } from "./coachFormat";
 
 // Structured coach check-ins. A CheckinSchedule is authored by a coach and assigned to a
 // client (coach→client, read-only for the client — same shape as CoachProgram). The
@@ -457,6 +458,24 @@ export function asksNow(row: Pick<CheckinRow, "schedule" | "state" | "dueMs">, a
   const lead = { weekly: 2, biweekly: 3, monthly: 5 }[row.schedule.cadence as "weekly"];
   if (!lead || row.dueMs == null) return true;
   return atMs >= row.dueMs - lead * 24 * 3600_000;
+}
+
+/** The client's line for a check-in, the same on the phone and the web: "Due Mon 7 Dec · 3 questions",
+ * "Late, was due Mon 30 Nov", "Sent Mon 30 Nov · 2 days late" (calendar days: sent on the due day isn't late). */
+export function checkinLine(row: Pick<CheckinRow, "schedule" | "state" | "dueMs" | "submission">): string {
+  const n = row.schedule.questions.length;
+  const qs = `${n} ${n === 1 ? "question" : "questions"}`;
+  switch (row.state) {
+    case "due": return row.dueMs ? `Due ${weekdayDate(row.dueMs)} · ${qs}` : qs;
+    case "draft": return row.dueMs ? `Draft · due ${weekdayDate(row.dueMs)}` : "Draft";
+    case "late": return `Late, was due ${row.dueMs ? weekdayDate(row.dueMs) : "earlier"}${row.submission ? " · draft" : ""}`;
+    case "not-sent": return "Not sent";
+    default: {
+      const sent = row.submission?.submittedAtMs ?? 0;
+      const days = row.dueMs && sent > row.dueMs ? daysBetween(row.dueMs, sent) : 0;
+      return `Sent ${weekdayDate(sent)}${days ? ` · ${days} ${days === 1 ? "day" : "days"} late` : ""}`;
+    }
+  }
 }
 
 /** "Week of Nov 2", "Month of Oct 5", or the form's name for a manual one. */

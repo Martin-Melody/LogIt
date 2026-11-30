@@ -24,6 +24,7 @@
     needsYou,
     type ClientSummary,
     type CoachingOverview,
+    programLine,
   } from "$lib/features/coaching/coachingData";
   import { ago, daysBetween, when } from "$lib/features/coaching/format";
 
@@ -125,13 +126,7 @@
     return { text: c.scheduleCount ? "None yet" : "No form", tone: "" };
   }
 
-  function programCell(c: ClientSummary): string {
-    const p = c.program;
-    if (!p) return "Own plan";
-    if (p.state === "running") return `${p.program.name} · week ${p.week} of ${p.totalWeeks}`;
-    if (p.state === "scheduled") return `${p.program.name} · starts ${when(p.startsAtMs!)}`;
-    return `${p.program.name} · not started`;
-  }
+  const programCell = (c: ClientSummary) => programLine(c.program) ?? "Own plan";
 
   const tone = { warn: "bg-warning/12 text-warning", bad: "bg-destructive/12 text-destructive", "": "" } as const;
 </script>

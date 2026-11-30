@@ -38,8 +38,9 @@
     parseSubmission,
     type ClientSummary,
     type CoachingOverview,
+    programLine,
   } from "$lib/features/coaching/coachingData";
-  import { sinceLabel, when } from "$lib/features/coaching/format";
+  import { sinceLabel } from "$lib/features/coaching/format";
 
   // Canvas K3: five tabs. Programs and Insights are parts of Training (old ?tab= links land
   // there, scrolled to them); the conversation lives in Messages.
@@ -180,13 +181,7 @@
     }
   }
 
-  function programLine(x: ClientSummary): string {
-    const p = x.program;
-    if (!p) return "trains on their own plan";
-    if (p.state === "running") return `${p.program.name}, week ${p.week} of ${p.totalWeeks}`;
-    if (p.state === "scheduled") return `${p.program.name} starts ${when(p.startsAtMs!)}`;
-    return `${p.program.name}, not started yet`;
-  }
+  const programText = (x: ClientSummary) => programLine(x.program) ?? "trains on their own plan";
 </script>
 
 <div class="flex flex-col gap-4">
@@ -204,7 +199,7 @@
         <Avatar name={c.name} url={c.avatarUrl} size={48} />
         <div>
           <h1 class="text-2xl font-bold tracking-tight">{c.name}{#if c.isSample}<SampleBadge />{/if}</h1>
-          <p class="mt-0.5 text-[13px] text-muted-foreground">{c.isSample ? "Sample client" : `@${c.username}`}{sinceLabel(c.since) ? ` · client since ${sinceLabel(c.since)}` : ""} · {programLine(c)}</p>
+          <p class="mt-0.5 text-[13px] text-muted-foreground">{c.isSample ? "Sample client" : `@${c.username}`}{sinceLabel(c.since) ? ` · client since ${sinceLabel(c.since)}` : ""} · {programText(c)}</p>
           {#if c.pausedUntil}
             <p class="mt-1 text-[13px] font-medium text-warning">Paused until {new Date(c.pausedUntil).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })} · payments and check-ins paused</p>
           {:else if c.endsAt}

@@ -1,11 +1,10 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { daysBetween } from "@logit/core/domain/coachFormat";
   import * as Alert from "$lib/components/ui/alert";
   import { Skeleton } from "$lib/components/ui/skeleton";
-  import { checkinPeriodLabel, type CheckinRow } from "@logit/core/domain/Checkin";
+  import { checkinPeriodLabel, type CheckinRow, checkinLine } from "@logit/core/domain/Checkin";
   import { loadMyCheckins, type MyCheckins } from "$lib/features/coaching/myCheckins";
-  import { shortDate, weekdayDate } from "$lib/features/coaching/format";
+  import { shortDate } from "$lib/features/coaching/format";
 
   // My coach › Check-ins: this period's, then every earlier one with whether it was sent
   // and reviewed. Sent ones open read-only with the coach's reply.
@@ -21,21 +20,7 @@
     }
   });
 
-  function line(r: CheckinRow): string {
-    switch (r.state) {
-      case "due": return r.dueMs ? `Due ${weekdayDate(r.dueMs)} · ${r.schedule.questions.length} questions` : `${r.schedule.questions.length} questions`;
-      case "draft": return r.dueMs ? `Draft · due ${weekdayDate(r.dueMs)}` : "Draft";
-      case "late": return `Late, was due ${weekdayDate(r.dueMs)}${r.submission ? " · draft" : ""}`;
-      case "not-sent": return "Not sent";
-      default: {
-        const sent = r.submission?.submittedAtMs ?? 0;
-        // Calendar days, as on the phone: sent on the day it was due isn't late.
-        const days = r.dueMs && sent > r.dueMs ? daysBetween(r.dueMs, sent) : 0;
-        const late = days ? ` · ${days} day${days === 1 ? "" : "s"} late` : "";
-        return `Sent ${weekdayDate(sent)}${late}`;
-      }
-    }
-  }
+  const line = (r: CheckinRow) => checkinLine(r);
 
   const BADGE: Record<CheckinRow["state"], { label: string; cls: string } | null> = {
     due: { label: "Due", cls: "bg-warning/15 text-warning" },

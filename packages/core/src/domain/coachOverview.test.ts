@@ -17,3 +17,15 @@ describe("Needs you wording (web Today and the coach's phone)", () => {
     expect(needsYouDetail({ kind: "message", at: now, client: ben }, now)).toBe("2 unread");
   });
 });
+
+import { checkinLine } from "./Checkin";
+
+describe("the client's check-in line (phone and web)", () => {
+  const schedule = { questions: [{ id: "q" }] } as never;
+  const due = new Date(2026, 10, 30, 9).getTime();
+  it("counts late days by the calendar, and says question once", () => {
+    expect(checkinLine({ schedule, state: "due", dueMs: due, submission: null } as never)).toMatch(/^Due .* · 1 question$/);
+    expect(checkinLine({ schedule, state: "sent", dueMs: due, submission: { submittedAtMs: due + 3600_000 } } as never)).not.toContain("late");
+    expect(checkinLine({ schedule, state: "sent", dueMs: due, submission: { submittedAtMs: due + 2 * 86_400_000 } } as never)).toMatch(/ · 2 days late$/);
+  });
+});

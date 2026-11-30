@@ -225,6 +225,16 @@ export function needsYou(o: CoachingOverview, now = Date.now()): NeedsYou[] {
   return out.sort((a, b) => b.at - a.at);
 }
 
+/** A client's program in one line, the same in the Clients list, their page and the hover card:
+ * "Strength 4, week 2 of 4", "Strength 4, starts Mon", "Strength 4, not started yet"; null without one. */
+export function programLine(p: ProgramStatus | null, now = Date.now()): string | null {
+  if (!p) return null;
+  if (p.state === "running") return `${p.program.name}, week ${p.week} of ${p.totalWeeks}`;
+  if (p.state === "scheduled") return `${p.program.name}, starts ${when(p.startsAtMs!, now)}`;
+  if (p.state === "finished") return `${p.program.name}, finished`;
+  return `${p.program.name}, not started yet`;
+}
+
 /** The message a "Nudge" starts with. */
 export const NUDGE = "Hi! Just a reminder your check-in is waiting. Fill it in when you get a minute.";
 

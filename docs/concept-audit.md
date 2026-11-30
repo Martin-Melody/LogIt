@@ -165,3 +165,19 @@ decision, and the privacy policy should say so.
 | One estimate, three roundings on the exercise page / Progress | `61f4e401` |
 | lb: 171 / 165.5 lb plans, kg in reasons, "79.37866474995592kg" | `90072355` |
 | Phone `/my-coach` missing from the guide (CI) | `960ce8b6` |
+
+## Coaching (30 Nov, after J9–J16)
+
+The coach journeys kept finding one pattern: the phone and the web each worked a coaching idea out on their own,
+and the two copies drifted. Checked by searching both apps for the same wording built in more than one place.
+
+| # | Concept | Where it was built | Drift found | Now |
+|---|---|---|---|---|
+| C1 | Needs you (what needs the coach) | web Today; phone Coaching; phone Home | phone missed late check-ins, finished programs, weights/maxes found; three wordings | one list and its words in core `coachOverview.ts` (21.56, 21.57) |
+| C2 | The client's check-in line | phone Check-ins; web My coach › Check-ins | web said "1 questions"; both rounded lateness up (21.70) | core `checkinLine` |
+| C3 | A client's program in one line | web Clients list, client page, hover card | "· week" vs ", week"; "starts" with and without a comma; "not started" vs "not started yet" | core `programLine` |
+| C4 | Prices in the client's app | offer card, take button, ask sheet, invite card | four places showed prices against decision 8 (21.63) | no price on any client screen |
+| C5 | When something a coach sends shows | phone Home | program, check-in form and new coach only after a reload (21.62, 21.65, 21.71) | Home reloads after every sync and when programs change |
+| C6 | Lateness of a check-in | phone, web (client), web (coach) | rounded up from the due hour | calendar days, in `checkinLine` / `daysBetween` |
+| C7 | Pause wording | phone Coaching; web My coach | none (same facts, same date format) | left as is |
+| C8 | What a client keeps when coaching ends | client's Stop (phone) vs coach's End coaching (web) | phone: "their program … leaves your app"; web: "They keep their program" | open: Martin's call (J16 mock-up) |
