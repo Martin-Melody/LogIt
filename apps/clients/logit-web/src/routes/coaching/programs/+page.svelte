@@ -65,6 +65,8 @@
   const archived = $derived(library.filter((p) => p.archived));
   const selectedId = $derived(page.url.searchParams.get("id"));
   const selected = $derived(library.find((p) => p.id === selectedId) ?? null);
+  // Assign copies the saved program: the builder saves what's waiting first (21.66).
+  let builder = $state<{ saveNow: () => Promise<void> } | undefined>();
 
   const nameOf = (userId: string | null) => {
     const c = clients.find((x) => x.client.id === userId)?.client;
@@ -237,7 +239,7 @@
         <Button variant="outline" size="sm" disabled={busy} onclick={() => void duplicate()}>Duplicate</Button>
         <Button variant="outline" size="sm" onclick={() => void setArchived(!selected.archived)}>{selected.archived ? "Unarchive" : "Archive"}</Button>
         {#if !selected.archived}
-          <Button size="sm" data-guide="programs-assign" disabled={clients.length === 0} onclick={() => { assignFor = selected; assignOpen = true; }}>Assign…</Button>
+          <Button size="sm" data-guide="programs-assign" disabled={clients.length === 0} onclick={async () => { await builder?.saveNow(); assignFor = selected; assignOpen = true; }}>Assign…</Button>
         {/if}
       </span>
     </header>
@@ -246,7 +248,7 @@
       {#key selected.id}
         {@const shaped = forBuilder(selected)}
         {#if shaped}
-          <ProgramBuilder program={shaped} mode="library" {copies} {swapRule} updateCopies={pushToCopies}
+          <ProgramBuilder bind:this={builder} program={shaped} mode="library" {copies} {swapRule} updateCopies={pushToCopies}
             preview={copiesOf(selected.id).filter((r) => r.recipientUserId).map((r) => ({ clientId: r.recipientUserId!, label: nameOf(r.recipientUserId) }))}
             onchange={(p) => (rows = rows.map((r) => (r.program.id === p.id ? { ...r, program: p } : r)))} />
         {:else}

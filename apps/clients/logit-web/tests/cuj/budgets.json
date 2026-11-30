@@ -16,5 +16,14 @@
     "sheets": 3,
     "scrolls": 3,
     "maxWords": 574
+  },
+  "J11": {
+    "taps": 34,
+    "fields": 6,
+    "chars": 60,
+    "screens": 4,
+    "sheets": 5,
+    "scrolls": 4,
+    "maxWords": 369
   }
 }

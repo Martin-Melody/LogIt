@@ -144,6 +144,14 @@
     timer = setTimeout(() => void flush(), 700);
   }
 
+  /** Save what's still waiting, before something copies the saved program (Assign: 21.66). */
+  export async function saveNow() {
+    for (let i = 0; i < 40 && status !== "saved"; i++) {
+      if (status === "saving") await new Promise((r) => setTimeout(r, 150));
+      else await flush();
+    }
+  }
+
   /** Save now, merging in anything saved elsewhere since (canvas Z6). */
   async function flush() {
     clearTimeout(timer);
