@@ -148,8 +148,10 @@
     const target = place ? { place, created: false } : placesStore.placeForNewMachine();
     const at = placesStore.byId(target.place.id) ?? target.place;
     const others = at.machines.filter((m) => m.id !== machine.id);
-    // Added from a workout: it's the one used for that exercise here from now on.
-    const choices = forExercise && !existing ? { ...(at.choices ?? {}), [forExercise.id]: machine.id } : at.choices;
+    // Added from a workout: the first machine for that exercise here is its usual one. A second one (the usual
+    // one taken) is only for today: the workout keeps it on its sets (21.36).
+    const first = !!forExercise && !at.machines.some((m) => m.exerciseIds.includes(forExercise.id) && m.status !== "removed");
+    const choices = forExercise && !existing && first ? { ...(at.choices ?? {}), [forExercise.id]: machine.id } : at.choices;
     const saved = placesStore.save({ ...at, machines: [...others, machine], ...(choices ? { choices } : {}) });
     onDone({ machine, place: saved, createdPlace: target.created });
   }

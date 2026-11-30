@@ -41,6 +41,8 @@
     isUntouchedPlannedSet,
     targetRepsAt,
     getExercises,
+    machineToday,
+    useMachineToday,
   } from "@logit/core/domain/workout";
   import { suggestionToPlan } from "@logit/core/domain/progression";
   import { warmupSets } from "@logit/core/domain/warmup";
@@ -171,7 +173,9 @@
   // plates on any bench; Martin 2026-11-18).
   const onMachine = $derived(!!exercise && usesMachine(exercise.equipment));
   const placeMachines = $derived(place && exercise && onMachine ? machinesFor(place, exercise.id) : []);
-  const chosen = $derived(place && exercise && onMachine ? chosenMachine(place, exercise.id) : null);
+  // A machine picked in this workout is on the sets, for today only; next time starts on the usual one.
+  const todayMachine = $derived(machineToday(data));
+  const chosen = $derived(place && exercise && onMachine ? chosenMachine(place, exercise.id, todayMachine) : null);
   let machinePickerOpen = $state(false);
   // The machine editor over the workout (M2): a new machine (machineId null) or fixing one.
   let machineEditor = $state<{ open: boolean; machineId: string | null }>({ open: false, machineId: null });
@@ -385,6 +389,8 @@
     if (editorPlace === undefined && get(currentSession)?.placeId !== r.place.id) {
       await onMutate((s: WorkoutSession) => ({ ...s, placeId: r.place.id, placeAsked: true }));
     }
+    // Another machine added in a workout (the usual one taken) is today's; the usual one stays usual.
+    if (!machineEditor.machineId && editorPlace === undefined) await onMutate((s: WorkoutSession) => useMachineToday(s, blockId, r.machine.id));
   }
 
   /** "Change the plan too": the split day this workout came from gets the new exercise. */
@@ -475,6 +481,7 @@
     const name = data.exerciseName;
     const at = place;
     void at?.updatedAtMs;
+    void todayMachine;
     untrack(() => void loadExerciseData(exId, name, at));
   });
 
@@ -521,7 +528,7 @@
       // this exercise there, else the first that's in. No place, no machines: weights are typed.
       const machineWork = !!ex && usesMachine(ex.equipment);
       const here = ex && at && machineWork ? machinesFor(at, ex.id) : [];
-      const chosen = ex && at && machineWork ? chosenMachine(at, ex.id) : null;
+      const chosen = ex && at && machineWork ? chosenMachine(at, ex.id, machineToday(data)) : null;
       exerciseData = ex
         ? { id: ex.id, machines: here.map(effectiveMachine), defaultMachineId: chosen?.id, exerciseType: ex.exerciseType }
         : null;
@@ -1597,7 +1604,7 @@
     currentId={chosen?.id ?? null}
     lastTimeOn={(id) => lastOnMachine.get(id) ?? null}
     onOpenChange={(v) => (machinePickerOpen = v)}
-    onPick={() => (forceReplan = true)}
+    onPick={(m) => { forceReplan = true; void onMutate((s: WorkoutSession) => useMachineToday(s, blockId, m.id)); }}
     onEdit={(m) => { machinePickerOpen = false; editorFrom = "picker"; machineEditor = { open: true, machineId: m.id }; }}
     onAdd={() => { machinePickerOpen = false; editorFrom = "picker"; machineEditor = { open: true, machineId: null }; }}
     onChangePlace={placesStore.active.length > 1 ? () => (whereOpen = true) : undefined}

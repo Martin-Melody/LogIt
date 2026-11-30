@@ -283,10 +283,11 @@ export function defaultPlaceFor(places: Place[], weekday: number, lastUsedId: st
 }
 
 /** The machine an exercise is done on here: the one picked last time, else the first that's in. */
-export function chosenMachine(place: Place | null | undefined, exerciseId: string): PlaceMachine | null {
+export function chosenMachine(place: Place | null | undefined, exerciseId: string, today?: string): PlaceMachine | null {
   const options = machinesFor(place, exerciseId);
   if (options.length === 0) return null;
-  const picked = place?.choices?.[exerciseId];
+  // Picked in this workout (the usual one was taken), else the usual one here.
+  const picked = (today && options.some((m) => m.id === today) ? today : undefined) ?? place?.choices?.[exerciseId];
   return options.find((m) => m.id === picked && m.status === "in") ?? options.find((m) => m.status === "in") ?? options[0]!;
 }
 

@@ -176,5 +176,8 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await tap(page.getByRole("button", { name: "Expand exercise" }).last());
   // One history: last time is last Friday's sets, on whichever machine they were done.
   await expect(page.getByRole("button", { name: /^Lat Pulldown — open details/ })).toContainText(/60 × 6|58\.5 × 6/);
+  // The other machine was for that day only (Martin, 2026-11-30): back on the usual one, in its 5 kg steps.
+  await expect(page.getByRole("button", { name: "Machine: Lat pulldown at My gym. Change" })).toBeVisible();
+  for (const w of await plannedWeights(page, "Lat Pulldown")) expect(w % 5, `Lat Pulldown planned ${w} kg on the usual 5 kg stack`).toBe(0);
   await step("back at my gym");
 });

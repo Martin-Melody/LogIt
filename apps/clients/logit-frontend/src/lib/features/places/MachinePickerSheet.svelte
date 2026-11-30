@@ -1,13 +1,12 @@
 <!-- "Which machine?" for an exercise at a place (design canvas G2, M1), opened from the machine
      chip on the exercise card: the only machine door in a workout. Tap a row to use it (the
-     sets not done yet move onto it), the pencil to fix it, or add one here. The pick is
-     remembered for this exercise at this place. -->
+     sets not done yet move onto it), the pencil to fix it, or add one here. The pick is for
+     today only: next time starts on the usual machine (Martin, 2026-11-30). -->
 <script lang="ts">
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Pencil, Plus } from "lucide-svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import type { Place, PlaceMachine } from "@logit/core/domain/place";
-  import { placesStore } from "./places.svelte";
 
   let {
     open,
@@ -51,8 +50,6 @@
   }
 
   function pick(m: PlaceMachine) {
-    const p = placesStore.byId(place.id);
-    if (p && m.id !== currentId) placesStore.save({ ...p, choices: { ...(p.choices ?? {}), [exerciseId]: m.id } });
     if (m.id !== currentId) onPick(m);
     onOpenChange(false);
   }
@@ -85,7 +82,7 @@
         <Plus class="h-4 w-4" /> Add a machine at {place.name}
       </button>
     </div>
-    <p class="text-[13px] text-muted-foreground">The sets you haven't done yet move to the one you pick. Next time at {place.name} it starts there.</p>
+    <p class="text-[13px] text-muted-foreground">The sets you haven't done yet move to the one you pick, for today. Next time starts on your usual one.</p>
     {#if onChangePlace}
       <Button variant="outline" class="h-11" onclick={() => { onOpenChange(false); onChangePlace?.(); }}>
         Not at {place.name} today?

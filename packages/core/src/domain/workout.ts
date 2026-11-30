@@ -543,6 +543,21 @@ export function addSet(
   });
 }
 
+/** Today's machine for an exercise (the usual one is taken): the sets not done yet move onto it. Kept on the
+ * sets, so the place's usual machine stays as it was for next time (Martin, 2026-11-30). */
+export function useMachineToday(session: WorkoutSession, exerciseEntryId: string, machineId: string): WorkoutSession {
+  return updateStrengthBlock(session, exerciseEntryId, (data) => ({
+    ...data,
+    sets: data.sets.map((s) => (s.completed ? s : { ...s, machineId })),
+  }));
+}
+
+/** The machine an exercise is on today: the one its next set is planned on, else its last set's. */
+export function machineToday(data: StrengthBlockData): string | undefined {
+  const sorted = [...data.sets].sort((a, b) => a.orderIndex - b.orderIndex);
+  return sorted.find((s) => !s.completed && s.machineId)?.machineId ?? sorted.findLast((s) => s.machineId)?.machineId ?? undefined;
+}
+
 export function updateSet(
   session: WorkoutSession,
   exerciseEntryId: string,
