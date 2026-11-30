@@ -134,7 +134,8 @@ on any console error or any 4xx/5xx the app didn't ask for.
 | J11 | ✅ (web + client's phone, 4 weeks) | ✅ 7/7 | 34 · 6 · 4 | 21.66 fixed; 21.67–21.69 polish | – | 2026-11-30 |
 | J12 | ✅ (client's phone in lb + web in kg) | ✅ 7/7 | 6 · 3 · 4 | 21.70, 21.71 fixed | – | 2026-11-30 |
 | J13 | ✅ (client's phone + web) | ✅ 7/7 | 5 · 2 · 5 | 21.72, 21.73 fixed; 21.74, 21.75 open | – | 2026-11-30 |
-| J14–J16 | added 2026-11-30 (Martin: more coach journeys) | – | | – | – | |
+| J14 | ✅ (web + client's phone) | ✅ 7/7 | 17 · 6 · 7 | 21.76 fixed; 21.77 polish | – | 2026-11-30 |
+| J15–J16 | added 2026-11-30 (Martin: more coach journeys) | – | | – | – | |
 
 **Pairwise settings (2026-11-30):** `CUJ_PAIRWISE=1` runs every journey under six mixes (small screen, dark,
 Los Angeles time, en-US, server unreachable during workouts; `tests/cuj/support/mixes.ts`) that cover every pair

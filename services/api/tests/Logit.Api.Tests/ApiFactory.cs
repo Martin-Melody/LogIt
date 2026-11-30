@@ -17,6 +17,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"logit-test-{Guid.NewGuid():N}.db");
 
+    /// One database with every migration applied, made once per test run; each server starts from a copy. Every
+    /// server running all 88 migrations itself, many at once, saturated the CPU and pushed requests past the
+    /// 100 s HttpClient limit (CI, 30 Nov: stack dumps showed the time in migration SQL and endpoint compiling).
+    private static readonly Lazy<string> Template = new(() =>
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"logit-test-template-{Guid.NewGuid():N}.db");
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
+        using (var db = new AppDbContext(options)) db.Database.Migrate();
+        return path;
+    });
+
     /// Sets Admin:Key (ADMIN_KEY) for this server; null leaves it unset.
     public string? AdminKey { get; init; }
 
@@ -28,6 +39,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        // A copy of the migrated template: the app's own start-up migrate then has nothing to do.
+        if (!File.Exists(_dbPath)) File.Copy(Template.Value, _dbPath);
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={_dbPath}");
         builder.UseSetting("Jwt:Secret", "test-secret-that-is-at-least-32-characters-long");

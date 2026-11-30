@@ -44,14 +44,16 @@ public class ServerSetupAndLoginTests
         using var api = new ApiFactory();
         await api.SignUpAsync("sarah");
         var http = api.CreateClient();
-        HttpResponseMessage Try(string password) =>
-            http.PostAsJsonAsync("/auth/login", new { usernameOrEmail = "sarah", password }).Result;
+        // Awaited, never .Result: a blocking wait in an async test holds one of xUnit's few shared test
+        // threads, and every test in flight at that moment stalls (CI timeouts of 100 s, 30 Nov).
+        Task<HttpResponseMessage> Try(string password) =>
+            http.PostAsJsonAsync("/auth/login", new { usernameOrEmail = "sarah", password });
 
         for (var i = 0; i < LoginLockout.MaxWrongPasswords; i++)
-            Assert.Equal(HttpStatusCode.Unauthorized, Try("wrong-password").StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await Try("wrong-password")).StatusCode);
 
         // Locked out now, even with the right password, and it says why.
-        var locked = Try("Passw0rd!long");
+        var locked = await Try("Passw0rd!long");
         Assert.Equal(HttpStatusCode.TooManyRequests, locked.StatusCode);
         Assert.Contains("Too many wrong passwords", await locked.Content.ReadAsStringAsync());
     }

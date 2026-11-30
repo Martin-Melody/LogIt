@@ -234,3 +234,10 @@ export async function askCoachOnPhone({ page, tap, step }: PhoneLike, code: stri
   await page.getByText(`You asked ${coachFirstName} to coach you`).waitFor();
   await step("request sent");
 }
+
+/** Their account's plan (as if they bought it): Pro syncs from a browser, which the phone-in-a-browser needs to
+ * send food or workouts to the coach (Free syncs only from the native app). */
+export async function setTier(username: string, tier: "Free" | "Pro" | "Studio") {
+  const login = await call<{ user: { id: string } }>("/auth/login", { method: "POST", body: JSON.stringify({ usernameOrEmail: username, password: "journey-pass-123" }) });
+  await call(`/admin/api/users/${login.user.id}`, { method: "PATCH", headers: { "X-Admin-Key": ADMIN_KEY }, body: JSON.stringify({ tier }) });
+}

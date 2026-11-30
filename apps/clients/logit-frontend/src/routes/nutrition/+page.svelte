@@ -493,9 +493,10 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
             <span class="mt-4 grid grid-cols-3 gap-3.5">
               {#each [["Protein", eaten.proteinG, target.proteinG, "bg-macro-protein"], ["Carbs", eaten.carbsG, target.carbsG, "bg-macro-carbs"], ["Fat", eaten.fatG, target.fatG, "bg-macro-fat"]] as [label, got, goal, color] (label)}
                 <span class="block">
-                  <span class="flex justify-between text-xs"><span class="font-semibold">{label}</span><span class="text-muted-foreground tabular-nums">{Math.round(got as number)}/{Math.round(goal as number)}</span></span>
+                  <span class="flex justify-between text-xs"><span class="font-semibold">{label}</span><span class="text-muted-foreground tabular-nums">{(goal as number) > 0 ? `${Math.round(got as number)}/${Math.round(goal as number)}` : `${Math.round(got as number)} g`}</span></span>
                   <span class="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-muted"><span class="block h-full rounded-full {color}" style="width: {pct(got as number, goal as number)}%"></span></span>
-                  <span class="mt-1 block text-[11px] text-muted-foreground tabular-nums">{(goal as number) - (got as number) >= 0 ? `${Math.round((goal as number) - (got as number))} g left` : `${Math.round((got as number) - (goal as number))} g over`}</span>
+                  <!-- No target for it (a coach left it to theirs, and they have none): not "0 g left" (J14). -->
+                  {#if !((goal as number) > 0)}<span class="mt-1 block text-[11px] text-muted-foreground">No target</span>{:else}<span class="mt-1 block text-[11px] text-muted-foreground tabular-nums">{(goal as number) - (got as number) >= 0 ? `${Math.round((goal as number) - (got as number))} g left` : `${Math.round((got as number) - (goal as number))} g over`}</span>{/if}
                 </span>
               {/each}
             </span>
