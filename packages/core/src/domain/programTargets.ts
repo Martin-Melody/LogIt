@@ -1,17 +1,24 @@
 // What a coach's program has next, in the words Home shows (20.20, canvas row 5): the numbers the
 // workout will start with, not the ones the coach typed in week 1. The same plan as the workout
 // (programWeekSession), so Home and the workout never disagree.
-import { formatWeight, type WeightUnit } from "./units";
+import type { WeightUnit } from "./units";
+import { planText } from "./planText";
 import { dayForWeek, phaseAt, phaseBlock, withHandoffs, type CoachProgram, type ProgramStrength } from "./CoachProgram";
 import { estimatesFrom, planForWeek, type PlanCell } from "./programPlan";
 import { needsPlan } from "./programDaySession";
 import { programToday } from "./programToday";
 import type { WorkoutSession } from "./workout";
 
-/** "60 kg × 8", "3 × 8", or the rule's words ("8, from their estimate"). */
+/** Every set, in the one wording plans use (concept audit #5): "60 kg × 8 / 8 / 8"; "5/3/1" is per set. */
+function setsText(weight: number, reps: string | undefined, sets: number, u: WeightUnit): string {
+  const per = reps?.includes("/") ? reps.split("/") : Array.from({ length: Math.max(1, sets) }, () => reps ?? "?");
+  return planText(per.map((r) => ({ weight, reps: r })), u);
+}
+
+/** "60 kg × 8 / 8 / 8", "3 × 8", or the rule's words ("8, from their estimate"). */
 export function cellTarget(c: PlanCell, u: WeightUnit = "kg"): string | null {
   if (c.source === "words") return c.words ?? null;
-  if (c.weight) return `${formatWeight(c.weight, u)} × ${c.reps ?? "?"}`;
+  if (c.weight) return setsText(c.weight, c.reps, c.sets, u);
   return c.reps ? `${c.sets} × ${c.reps}` : null;
 }
 
@@ -24,7 +31,10 @@ function typedTarget(b: ProgramStrength, u: WeightUnit = "kg"): string | null {
   if (b.measure === "time") return `${count0} × ${first.durationSec ?? "?"} s`;
   if (b.measure === "distance") return `${count0} × ${first.distanceM ?? "?"} m`;
   const reps = first.reps ?? (first.repsMin != null ? `${first.repsMin}–${first.repsMax ?? ""}` : null);
-  if (first.weight) return `${formatWeight(first.weight, u)} × ${reps ?? "?"}`;
+  if (first.weight) {
+    const work = b.sets.filter((s) => s.setType !== "warmup");
+    return planText((work.length ? work : b.sets).map((s) => ({ weight: s.weight ?? first.weight!, reps: s.reps ?? (s.repsMin != null ? `${s.repsMin}–${s.repsMax ?? ""}` : reps ?? "?") })), u);
+  }
   const load = first.percent1RM ? ` · ${first.percent1RM}%` : "";
   const count = b.sets.filter((s) => s.setType !== "warmup").length || b.sets.length;
   return reps != null ? `${count} × ${reps}${load}` : `${count} sets${load}`;

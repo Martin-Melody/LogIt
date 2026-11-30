@@ -97,7 +97,7 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   async function find(jumps: [number, string][]) {
     for (const [kg, left] of jumps) {
       // A jump that's done stops being a field: the next one is always the first left.
-      const w = phone.page.getByRole("textbox", { name: "kg" }).first();
+      const w = phone.page.getByRole("textbox", { name: "Weight" }).first();
       await phone.tap(w);
       await w.fill(String(kg));
       await phone.tap(phone.page.getByRole("group", { name: "How many more could you have done?" }).first().getByRole("button", { name: left, exact: true }));

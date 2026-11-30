@@ -8,7 +8,7 @@
     { "key": "lift", "type": "exercise", "label": "Lift" }
   ],
   "fields": [
-    { "key": "kg", "type": "weight", "label": "kg", "column": true },
+    { "key": "kg", "type": "weight", "label": "Weight", "column": true },
     { "key": "reps", "type": "number", "label": "Reps", "default": 1, "step": 1, "min": 1, "max": 3, "column": true },
     { "key": "left", "type": "choice", "label": "How much more was there?", "options": ["Plenty", "A little", "Nothing left"], "column": true }
   ],

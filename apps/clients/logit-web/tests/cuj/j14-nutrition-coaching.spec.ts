@@ -37,8 +37,10 @@ test("J14 nutrition coaching", async ({ journey }) => {
   const give = page.getByRole("dialog").last();
   await tap(give.getByRole("button", { name: "Add a client" }));
   await tap(page.getByRole("option", { name: "Ava Client" }));
-  await expect(give.getByRole("heading", { name: 'Give "Lean bulk" to Ava' })).toBeVisible();
-  await tap(give.getByRole("button", { name: "Give to Ava" }));
+  // Named by its title before and after picking (21.77).
+  const giveAva = page.getByRole("dialog", { name: 'Give "Lean bulk" to Ava' });
+  await expect(giveAva).toBeVisible();
+  await tap(giveAva.getByRole("button", { name: "Give to Ava" }));
   await expect(give).toBeHidden();
   await step("given");
 
@@ -81,7 +83,7 @@ test("J14 nutrition coaching", async ({ journey }) => {
   await expect(days).toContainText(/Their copy · since (30 Nov|Nov 30) · 2,100 kcal · protein 160 g · targets only/);
   // Not a table (21.77): the region, and its first day (today).
   const week = page.getByRole("region", { name: "Last 7 days" });
-  await expect(week).toContainText(/(Mon 30|30 Mon)\s*650 of 2,100\s*48 g/);
+  await expect(week).toContainText(/(Mon 30|30 Mon)\s*650 of 2,100\s*48 of 160 g/);
   await step("how close she got");
   await tap(week.getByRole("button", { name: "Comment" }).first());
   const note = "Good start: protein at lunch is spot on. Add a shake tonight.";

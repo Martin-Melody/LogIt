@@ -20,11 +20,11 @@ describe("what Home shows of a coach's program (20.20)", () => {
   it("the numbers the workout will use, not the ones typed in week 1", () => {
     const p = program({ rule: { kind: "linear", stepKg: 5 } });
     const t = weekTargets(p, 3, [], START + 15 * DAY);
-    expect(t(days[1]!.blocks[0] as never)).toBe("110 kg × 5");
+    expect(t(days[1]!.blocks[0] as never)).toBe("110 kg × 5 / 5 / 5");
   });
 
   it("as typed when the program doesn't plan", () => {
-    expect(weekTargets(program(), 2, [])(days[0]!.blocks[0] as never)).toBe("60 kg × 8");
+    expect(weekTargets(program(), 2, [])(days[0]!.blocks[0] as never)).toBe("60 kg × 8 / 8 / 8");
   });
 
   it("a finding week says so", () => {
@@ -35,7 +35,7 @@ describe("what Home shows of a coach's program (20.20)", () => {
   it("each lift's next numbers, from the next day on", () => {
     const done = [{ id: "s", startedAtMs: START + DAY, endedAtMs: START + DAY + 3600_000, blocks: [], source: { kind: "program" as const, parentId: "p", parentName: "P", dayId: "a", dayName: "Upper" } }];
     const rows = programNextTargets(program({ rule: { kind: "linear", stepKg: 5 } }), done, START + 2 * DAY);
-    expect(rows).toEqual([{ exerciseName: "Squat", target: "100 kg × 5" }, { exerciseName: "Bench", target: "65 kg × 8" }]);
+    expect(rows).toEqual([{ exerciseName: "Squat", target: "100 kg × 5 / 5 / 5" }, { exerciseName: "Bench", target: "65 kg × 8 / 8 / 8" }]);
   });
 
   it("nothing when the program isn't running", () => {

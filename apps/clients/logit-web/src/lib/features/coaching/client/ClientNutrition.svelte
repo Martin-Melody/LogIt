@@ -80,7 +80,7 @@
   // The last 7 days, newest first, each against the target that applied then.
   const week = $derived.by(() => {
     if (!ctx) return [];
-    const out: { iso: string; label: string; kind: string | null; day: DiaryDay | null; target: number | null; protein: number; kcal: number; logged: string | null }[] = [];
+    const out: { iso: string; label: string; kind: string | null; day: DiaryDay | null; target: number | null; proteinTarget: number | null; protein: number; kcal: number; logged: string | null }[] = [];
     for (let i = 0; i < 7; i++) {
       const dt = new Date();
       dt.setDate(dt.getDate() - i);
@@ -96,6 +96,7 @@
         kind: plan?.mode === "training-rest" ? (training ? "training" : "rest") : plan?.mode === "own" && pd ? pd.name.toLowerCase() : null,
         day,
         target: pd?.kcalTarget ?? null,
+        proteinTarget: pd?.proteinG ?? null,
         kcal: Math.round(t?.kcal ?? 0),
         protein: Math.round(t?.proteinG ?? 0),
         logged: pd && day && plan ? mealsLogged(plan, pd.meals, day) : null,
@@ -171,24 +172,27 @@
     {:else}
       <section class="flex flex-col rounded-[12px] border border-border bg-card" aria-label="Last 7 days">
         <h2 class="px-[18px] pb-2 pt-4 text-sm font-semibold">Last 7 days</h2>
-        <div class="grid grid-cols-[minmax(7rem,1fr)_minmax(7rem,1fr)_5rem_minmax(6rem,1fr)_auto] gap-x-3 border-t border-border px-[18px] py-2 text-[11px] font-medium text-muted-foreground">
-          <span>Day</span><span>Calories</span><span>Protein</span><span>Plan meals logged</span><span></span>
+        <!-- A table to a screen reader (21.77): columns named, one row per day. -->
+        <div role="table" aria-label="Last 7 days">
+        <div role="row" class="grid grid-cols-[minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(6rem,1fr)_auto] gap-x-3 border-t border-border px-[18px] py-2 text-[11px] font-medium text-muted-foreground">
+          <span role="columnheader">Day</span><span role="columnheader">Calories</span><span role="columnheader">Protein</span><span role="columnheader">Plan meals logged</span><span role="columnheader"><span class="sr-only">Comments</span></span>
         </div>
         {#each week as d (d.iso)}
           {@const over = d.target && d.kcal > d.target * 1.1}
           <div class="border-t border-border">
-            <div class="grid grid-cols-[minmax(7rem,1fr)_minmax(7rem,1fr)_5rem_minmax(6rem,1fr)_auto] items-center gap-x-3 px-[18px] py-2 text-[13px]">
-              <button type="button" class="flex items-center gap-1.5 text-left font-medium" aria-expanded={openDay === d.iso} disabled={!d.day} onclick={() => (openDay = openDay === d.iso ? null : d.iso)}>
+            <div role="row" class="grid grid-cols-[minmax(7rem,1fr)_minmax(7rem,1fr)_6rem_minmax(6rem,1fr)_auto] items-center gap-x-3 px-[18px] py-2 text-[13px]">
+              <span role="rowheader"><button type="button" class="flex items-center gap-1.5 text-left font-medium" aria-expanded={openDay === d.iso} disabled={!d.day} onclick={() => (openDay = openDay === d.iso ? null : d.iso)}>
                 {#if d.day}<ChevronDownIcon class="size-3.5 transition-transform {openDay === d.iso ? 'rotate-180' : ''}" />{/if}{d.label}{#if d.kind}<span class="font-normal text-muted-foreground">{d.kind}</span>{/if}
-              </button>
+              </button></span>
               {#if d.day}
-                <span class="tabular-nums {over ? 'text-warning' : ''}">{d.kcal.toLocaleString("en-GB")}{d.target ? ` of ${d.target.toLocaleString("en-GB")}` : ""}</span>
-                <span class="tabular-nums">{d.protein} g</span>
-                <span class="text-muted-foreground">{d.logged ?? "–"}</span>
+                <span role="cell" class="tabular-nums {over ? 'text-warning' : ''}">{d.kcal.toLocaleString("en-GB")}{d.target ? ` of ${d.target.toLocaleString("en-GB")}` : ""}</span>
+                <!-- Against its target, as calories are ("48 of 160 g"). -->
+                <span role="cell" class="tabular-nums">{d.proteinTarget ? `${d.protein} of ${d.proteinTarget} g` : `${d.protein} g`}</span>
+                <span role="cell" class="text-muted-foreground">{d.logged ?? "–"}</span>
               {:else}
-                <span class="col-span-3 text-muted-foreground">Nothing logged</span>
+                <span role="cell" class="col-span-3 text-muted-foreground">Nothing logged</span>
               {/if}
-              <Button variant="ghost" size="sm" onclick={() => { commenting = commenting === d.iso ? null : d.iso; draft = ""; }}>Comment{(comments[d.iso] ?? []).length ? ` (${comments[d.iso]!.length})` : ""}</Button>
+              <span role="cell"><Button variant="ghost" size="sm" aria-label="Comment on {d.label}{(comments[d.iso] ?? []).length ? ` (${comments[d.iso]!.length})` : ''}" onclick={() => { commenting = commenting === d.iso ? null : d.iso; draft = ""; }}>Comment{(comments[d.iso] ?? []).length ? ` (${comments[d.iso]!.length})` : ""}</Button></span>
             </div>
             {#if openDay === d.iso && d.day}
               <ul class="flex flex-col gap-1 px-[18px] pb-3 text-[13px]">
@@ -216,6 +220,7 @@
             {/if}
           </div>
         {/each}
+        </div>
       </section>
 
       <section class="flex flex-col gap-1.5 rounded-[12px] border border-border bg-card px-[18px] py-4 text-[13px]" aria-label="Targets and weight">
