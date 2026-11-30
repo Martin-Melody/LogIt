@@ -465,3 +465,5 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.40 | J5 | The "why this weight" chip disagrees with the numbers: Deadlift "Same weight" planned 127.5 × 6 after 125 × 5; Lat Pulldown "+2.5 kg" planned 63 after 60 / 58.5; "+5 kg" stays after the sets move to 58.5 | — | open |
 | 21.41 | J5 | "Which machine?" lists the machine just used for a set as "not used yet" | — | open |
 | 21.42 | J5 | After "Make it", the new place's page opens scrolled down (its name and first section off-screen) | — | open |
+| 21.43 | Pairwise (all mixes) | Exercise page "Up 2.5kg from last session": built by hand in `basicAnalytics.ts`, no space, always kg (concept audit #1, one of the 95) | Lands with the weight-formatter fix | open |
+| 21.44 | Pairwise (all mixes) | Exercise chart tooltip reads "Value 72.5" (no unit, generic label) | — | open |

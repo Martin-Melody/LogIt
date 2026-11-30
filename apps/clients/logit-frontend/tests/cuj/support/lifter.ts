@@ -3,9 +3,10 @@ import { expect, type Page } from "@playwright/test";
 
 type J = { page: Page; tap: (l: ReturnType<Page["locator"]>) => Promise<void> };
 
-/** The phone's clock. Timers still run; only the date and time are pinned. */
+/** The phone's clock, in the phone's own time zone. Timers still run; only the date and time are pinned. */
 export async function at(page: Page, localIso: string) {
-  await page.clock.setFixedTime(new Date(localIso));
+  // Read in the page, so "18:00" is 18:00 where the phone is (the pairwise mixes change its time zone).
+  await page.clock.setFixedTime(await page.evaluate((iso) => new Date(iso).getTime(), localIso));
 }
 
 /**

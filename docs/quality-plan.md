@@ -86,6 +86,11 @@ on any console error or any 4xx/5xx the app didn't ask for.
 | J7 | ✅ | ✅ | 50 · 6 · 6 | notes in report | – | 2026-11-29 |
 | J8 | ✅ (web) | ✅ | 13 · 4 · 7 | notes in report | – | 2026-11-29 |
 
+**Pairwise settings (2026-11-30):** `CUJ_PAIRWISE=1` runs J1–J7 under six mixes (small screen 360×640, dark,
+Los Angeles time, en-US, server unreachable during workouts) that cover every pair of those settings: 49 of 49
+passed. Account, coach, gym set up and new/experienced are covered by which journey it is; lb by J4. Not yet: J8
+(web) in the mixes, lb in J1/J3.
+
 How to run them, and what makes one fail: `apps/clients/logit-frontend/tests/cuj/README.md`.
 
 ## Decisions (Martin, 2026-11-30)

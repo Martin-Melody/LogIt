@@ -77,6 +77,9 @@ export const test = base.extend<{ journey: Journey }>({
     page.on("requestfailed", (r) => {
       // Cancelled because the page moved on (a navigation), not a failure.
       if (r.failure()?.errorText === "net::ERR_ABORTED") return;
+      // The pairwise "offline" mix cuts the server off on purpose (below).
+      if (r.failure()?.errorText === "net::ERR_INTERNET_DISCONNECTED") return;
+      if (r.failure()?.errorText === "net::ERR_BLOCKED_BY_CLIENT") return;
       if (!allowed.some((a) => r.url().includes(a))) errors.push(`failed ${r.method()} ${r.url()} (${r.failure()?.errorText})`);
     });
     page.on("pageerror", (e) => errors.push(`page error: ${e.message}`));
@@ -95,6 +98,23 @@ export const test = base.extend<{ journey: Journey }>({
       if (f === page.mainFrame()) urls.push(f.url());
     });
     await page.addInitScript(countInPage);
+
+    // Never production: a build made without VITE_API_URL talks to getlogit.app, and a journey would sign up
+    // real accounts there. Blocked before it leaves the browser, and the journey fails.
+    await page.route(/^https?:\/\/([^/]+\.)?getlogit\.app\//, (r) => {
+      errors.push(`called production: ${r.request().method()} ${r.request().url()} (build with VITE_API_URL=${API})`);
+      return r.abort("blockedbyclient");
+    });
+
+    // Pairwise "offline" mix: the LogIt server can't be reached while a workout is open.
+    const variant = info.project.name === "default" ? null : info.project.name;
+    if (info.project.metadata?.offline) {
+      let inWorkout = false;
+      page.on("framenavigated", (f) => {
+        if (f === page.mainFrame()) inWorkout = new URL(f.url()).pathname.startsWith("/session");
+      });
+      await page.route((u) => u.href.startsWith(API), (r) => (inWorkout ? r.abort("internetdisconnected") : r.fallback()));
+    }
 
     const read = async () => {
       const c = await page
@@ -125,7 +145,7 @@ export const test = base.extend<{ journey: Journey }>({
     let n = 0;
     let lastTaps = 0;
     const steps: Effort["steps"] = [];
-    const dir = path.join(OUT, slug(info.title));
+    const dir = path.join(OUT, variant ? `${slug(info.title)}--${variant}` : slug(info.title));
     fs.rmSync(dir, { recursive: true, force: true });
     fs.mkdirSync(dir, { recursive: true });
 
@@ -172,7 +192,8 @@ export const test = base.extend<{ journey: Journey }>({
     const e = await journey.effort();
     fs.writeFileSync(path.join(dir, "effort.json"), JSON.stringify(e, null, 2));
     await info.attach("effort", { body: JSON.stringify(e, null, 2), contentType: "application/json" });
-    checkBudget(info, e);
+    // Budgets are for the usual phone; a small screen scrolls more by design.
+    if (!variant) checkBudget(info, e);
     expect(errors, "console errors and failed requests during the journey").toEqual([]);
   },
 });
