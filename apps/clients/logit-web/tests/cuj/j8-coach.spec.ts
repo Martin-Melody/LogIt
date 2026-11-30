@@ -23,6 +23,9 @@ test("J8 coach reviews a check-in and changes the program", async ({ journey }) 
   await tap(page.getByRole("tab", { name: /^Coaching/ }));
   await expect(page.getByText("Ava Client sent a check-in")).toBeVisible();
   await step("coaching today");
+  // A reload keeps them signed in without a 401 first (bug hunt 21.33).
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Today" }).first()).toBeVisible();
   await tap(page.getByRole("link", { name: "Review" }));
   const review = page.getByRole("main");
   await expect(review.getByText("72.4 kg")).toBeVisible();

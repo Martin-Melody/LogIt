@@ -442,7 +442,7 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.17 | J1 workout | Reps placeholder "8–12" clipped at Pixel 5 width | — | open |
 | 21.18 | J1 finish | "Next time 20 kg × 10 same" while reps go 8 → 10 | "same weight" (the reps can still change) | fixed |
 | 21.19 | J1 | Effort question after every set = 13 of ~35 taps for a workout | — decision (quality plan #7) | open |
-| 21.20 | J1 next Monday | 8 notifications on the bell for an account-less lifter | not looked at yet | open |
+| 21.20 | J1 next Monday | 8 notifications on the bell for an account-less lifter | A workout's records and next weights are kept in the inbox as read (the finish screen showed them); the bell counts news | fixed |
 | 21.21 | J2 import summary | "Bench 73 to 85 kg, +12": best of October to best of November; the first session was 70 kg | The chart says "best each month" | fixed |
 | 21.22 | J2 Progress | Tricep Pushdown "Last PR 35 kg": an estimate labelled as a lift that never happened | The record line is the heaviest real lift, named so (concept audit #6) | fixed |
 | 21.23 | J2 finish | Rest timer still counting on the summary; "≈34.75 kg 1RM" | — | open |
@@ -455,7 +455,7 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.30 | J7 | "Before your first session" still on Home after both sessions (by design the how-tos stay all of week 1) | Titled "How-tos for your first week" once a session is done | fixed |
 | 21.31 | J7 | End of a one-week program: "Upper done · week 1 of 1" and "Empty workout", nothing about what's next | Decision 8: the program-end card on Home (what's next, or the package ended) and "finished" in the coach's Needs you | fixed |
 | 21.32 | J8 web | A Studio coach signs in to "Me" (their own empty training) with "Coaching · 2" in a tab; "Coach › My coach" in the sidebar of a coach with no coach | Studio opens on Coaching; hide My coach without one | open |
-| 21.33 | J8 web | Reloading /coaching: one 401 from `/coach/roster` (same as 20.18); in-app navigation doesn't | — | open |
+| 21.33 | J8 web | Reloading /coaching: one 401 from `/coach/roster` (same as 20.18); in-app navigation doesn't | The web's Studio check waited for nothing: it now runs once the session is loaded; requests also wait for init and renew an expired token first. J8 reloads to check | fixed |
 | 21.35 | J7 on CI | The workout was saved after the next screen opened: closing the app (or reloading) in that moment left it "Workout in progress", unsaved | Save first, then leave; the summary stays up while saving | fixed |
 | 21.34 | J5 | ~~Switching machines mid-workout isn't built~~: it is (machine picker, places, "Where are you today?"); the `TODO.md` item was stale | J5 written | not a bug |
 | 21.36 | J5 | Machine taken: after switching to the backup machine, the next workout at the same gym plans on the backup (Lat pulldown 2, 63 kg), and the picker says "Next time at My gym it starts there". The 2026-11-12 agreement was "today only; plan with the default machine". Two decisions disagree | Today only (Martin, 2026-11-30): the pick, or a machine added in the workout, is kept on the sets; the usual one stays usual | fixed |

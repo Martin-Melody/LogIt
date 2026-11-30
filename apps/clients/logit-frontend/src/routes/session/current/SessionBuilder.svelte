@@ -482,7 +482,10 @@
 
       if (sessionSnapshot) {
         const now = Date.now();
-        localInbox.add(prNotifications(recapPrs, now));
+        // The finish screen has just shown the records and the next weights: kept in the inbox to look back on,
+        // but read, so the bell counts news, not this workout again (bug hunt 21.20: 8+ after a beginner's week).
+        const seen = <T extends { read: boolean }>(xs: T[]): T[] => xs.map((x) => ({ ...x, read: true }));
+        localInbox.add(seen(prNotifications(recapPrs, now)));
 
         const deps = getProgressionDeps();
         // One per exercise, even when it's in the session twice.
@@ -506,7 +509,7 @@
           ),
         ]);
         localInbox.add(
-          strength.flatMap((ex, i) => progressionNotification(ex, outputs[i]?.change, now, i) ?? []),
+          seen(strength.flatMap((ex, i) => progressionNotification(ex, outputs[i]?.change, now, i) ?? [])),
         );
         void notifyGoalsReached(sessionSnapshot.startedAtMs, now);
       }

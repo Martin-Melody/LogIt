@@ -131,7 +131,9 @@
   // coaching pages (403). Asked once; the page shows why instead of a raw error.
   let studioEnded = $state(false);
   $effect(() => {
-    // Not known to be Studio yet (the user loads after the first render): the server's answer decides.
+    // Not known to be Studio yet (the user loads after the first render): the server's answer decides. Only
+    // once the session is loaded: before it, this went out with no token, a 401 on every reload (21.33).
+    if (!ready) return;
     if (apiClient.getUser()?.tier === "Studio" || apiClient.isSelfHosted() || !isCoachingPath(page.url.pathname, page.url.searchParams)) return;
     void coachApi.getRoster().then(() => (studioEnded = false), (e) => (studioEnded = e instanceof Error && /requires a Studio/i.test(e.message)));
   });
