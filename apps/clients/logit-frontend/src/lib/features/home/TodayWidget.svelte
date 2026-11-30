@@ -285,6 +285,12 @@
     {#if learning && card.kind !== "continue" && !ended}
       <BeforeFirstSession program={learning} coachName={coachFor(learning.coachId)?.name ?? "your coach"} />
     {/if}
+    {#if waiting && waiting.progress.status === "scheduled" && split && card.kind !== "continue" && !coached}
+      <div class="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-3">
+        <span class="text-[13px]">{coachFor(waiting.program.coachId)?.name ?? "Your coach"}'s {waiting.program.name} starts {new Date(waiting.progress.status === "scheduled" ? waiting.progress.startsAtMs : Date.now()).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</span>
+        <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(`/programs/${waiting!.program.id}`)}>See it</button>
+      </div>
+    {/if}
     {#if ended && card.kind !== "continue"}
       <ProgramEndedCard end={ended} onchosen={() => { ended = null; void loadCoached(); }} />
     {:else if coached && card.kind !== "continue" && (coached.next || coached.doneToday.length)}
@@ -340,8 +346,9 @@
           <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
         </div>
       {/if}
-    {:else if waiting && card.kind !== "continue"}
-      <!-- A coach's program waiting for Start (or its date): it leads Home, not "No plan yet". -->
+    {:else if waiting && card.kind !== "continue" && !(waiting.progress.status === "scheduled" && split)}
+      <!-- A coach's program waiting for Start (or its date): it leads Home, not "No plan yet". With its own
+           start date and a plan of their own meanwhile (decision 8), the plan keeps Home until then (J13). -->
       {@const wc = coachFor(waiting.program.coachId)?.name ?? "Your coach"}
       <div class="flex flex-col gap-1.5">
         <h2 class="text-2xl font-bold tracking-tight">{waiting.program.name}</h2>

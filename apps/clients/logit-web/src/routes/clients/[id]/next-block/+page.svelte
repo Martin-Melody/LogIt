@@ -19,7 +19,7 @@
   import AssignProgramDialog from "$lib/features/coaching/programs/AssignProgramDialog.svelte";
   import { getWebCoachProgramRepo, getWebDeps, getWebNutritionDeps } from "$lib/deps";
   import { loadExerciseIndex, type ExerciseIndex } from "$lib/features/plan/exerciseIndex";
-  import { loadCoachingOverview, currentProgram, parseSubmission, type ClientSummary, type ProgramStatus } from "$lib/features/coaching/coachingData";
+  import { loadCoachingOverview, currentProgram, justFinished, parseSubmission, programStatus, type ClientSummary, type ProgramStatus } from "$lib/features/coaching/coachingData";
   import { coachApi } from "@logit/core/api/coachApi";
   import { messagesApi } from "@logit/core/api/messagesApi";
   import { createId } from "@logit/core/domain/ids";
@@ -69,7 +69,10 @@
       client = o.clients.find((c) => c.id === clientId) ?? null;
       if (!client) throw new Error("Not one of your clients.");
       const mine = await getWebCoachProgramRepo().listMyPrograms({ recipientId: clientId });
-      status = currentProgram(mine.map((m) => m.program));
+      // Running, or (decision 8) the block that just finished: what Today's "Plan what's next" is about.
+      const programs = mine.map((m) => m.program);
+      const done = justFinished(programs);
+      status = currentProgram(programs) ?? (done ? programStatus(done.program) : null);
       const p = status?.program;
       if (p) {
         weeks = p.weeks.length;

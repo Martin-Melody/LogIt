@@ -34,5 +34,14 @@
     "sheets": 0,
     "scrolls": 3,
     "maxWords": 280
+  },
+  "J13": {
+    "taps": 5,
+    "fields": 2,
+    "chars": 30,
+    "screens": 5,
+    "sheets": 0,
+    "scrolls": 3,
+    "maxWords": 447
   }
 }
