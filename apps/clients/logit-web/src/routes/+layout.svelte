@@ -116,6 +116,8 @@
   const isSocialPath = $derived(
     page.url.pathname.startsWith("/social") || page.url.pathname.startsWith("/groups") || page.url.pathname.startsWith("/my-coach"),
   );
+  // J15: the page that starts trying coaching is open to every plan.
+  const isTryCoaching = $derived(page.url.pathname.startsWith("/try-coaching"));
   // A Free account trying coaching with sample clients gets the Coaching workspace (W3);
   // its own training dashboard still needs Pro, so "Me" lands on /upgrade.
   const isTrialCoaching = $derived.by(() => {
@@ -154,7 +156,7 @@
       return;
     }
     if (isBlockedFreeTier) {
-      if (!isUpgrade && !isFreeAccount && !isInviteLink && !isPayFix && !isWelcome && !isTrialCoaching && !isAdminPath && !isSocialPath) {
+      if (!isUpgrade && !isFreeAccount && !isInviteLink && !isPayFix && !isWelcome && !isTrialCoaching && !isAdminPath && !isSocialPath && !isTryCoaching) {
         // An admin on a Free account runs the server from here: the console, not the upgrade page (bug hunt 11.1).
         await adminState.refresh();
         await goto(adminState.isAdmin ? "/admin" : "/upgrade");

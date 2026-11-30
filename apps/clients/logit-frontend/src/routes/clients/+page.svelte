@@ -54,6 +54,19 @@
   let openCoach = $state<string | null>(null);
   let confirmStop = $state<string | null>(null);
   let keepTheirs = $state(true);
+  // J15: the Try coaching page on the web, signed in as this account (the offers hand-off).
+  const WEB_HOST = new URL(WEB_URL).host;
+  let tryingCoaching = $state(false);
+  async function tryCoaching() {
+    tryingCoaching = true;
+    try {
+      window.open(await apiClient.handoffLink(`${WEB_URL}/try-coaching`), "_blank", "noopener");
+    } catch {
+      toast.error("Couldn't open the website. Check your connection.");
+    } finally {
+      tryingCoaching = false;
+    }
+  }
   let sent = $state<SentInvite[]>([]);
   let inviteUsername = $state("");
   let inviteError = $state<string | null>(null);
@@ -412,6 +425,9 @@
             title="Coach your own clients"
             text="With Studio you can invite clients, see their training, nutrition and habits once they accept, and give them programs, macro targets and check-ins."
           />
+          <!-- J15: try it first, with sample clients, on the web (programs and forms are built on a big screen). -->
+          <Button class="mt-3 h-12 w-full text-[15px]" disabled={tryingCoaching} onclick={() => void tryCoaching()}>Try it with sample clients</Button>
+          <p class="mt-1.5 text-xs text-muted-foreground">Opens {WEB_HOST}, already signed in: coaching is tried on a big screen, where programs and forms are built.</p>
         </div>
       {:else}
         {#if clientRequests.length > 0}

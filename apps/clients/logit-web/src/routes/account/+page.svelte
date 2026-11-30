@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { canCoach } from "$lib/workspace";
   import { DOCS_BASE } from "$lib/features/guide/docs";
   import { apiClient, ApiError, type BillingStatus } from "@logit/core/api/client";
   import * as Card from "$lib/components/ui/card";
@@ -146,6 +147,16 @@
         {#if plan.title === "Free" && !apiClient.isSelfHosted()}
           <a href={PRICING_URL} class="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground">Compare plans</a>
         {/if}
+      {/if}
+      {#if !canCoach()}
+        <!-- J15: coaching can be tried from here on any plan (canvas TryCoachingPlan). -->
+        <div class="flex items-center justify-between gap-4 border-t border-border pt-3">
+          <span class="flex flex-col gap-0.5">
+            <span class="text-sm font-medium">Coach other people?</span>
+            <span class="text-[13px] text-muted-foreground">Try the coaching space with three sample clients. Real clients come with Studio.</span>
+          </span>
+          <Button variant="outline" size="sm" href="/try-coaching">Try coaching</Button>
+        </div>
       {/if}
     </Card.Content>
   </Card.Root>

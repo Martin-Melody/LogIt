@@ -102,6 +102,14 @@ export const clientGroup: NavGroup = {
   items: [{ label: "My coach", href: "/my-coach", icon: UserRoundIcon, badge: () => coachBadges.myCoach }],
 };
 
+/** J15: an account that can't coach yet can try it with sample clients from here, any day, not only the first. */
+export const tryCoachingItem: NavItem = { label: "Try coaching", href: "/try-coaching", icon: UsersRoundIcon };
+
+/** The Coach group: My coach, and Try coaching for an account that can't coach. */
+export function clientGroupFor(canCoach: boolean): NavGroup {
+  return canCoach ? clientGroup : { ...clientGroup, items: [...clientGroup.items, tryCoachingItem] };
+}
+
 // "Admin": the server's admin console, its own space like Coaching (admins only; the
 // pages themselves check with the server).
 export function adminNav(selfHosted: boolean): NavGroup[] {
@@ -146,6 +154,6 @@ export function workspaceOf(pathname: string, search: URLSearchParams, coach: bo
   return coach && isCoachingPath(pathname, search) ? "coaching" : "me";
 }
 
-export function navFor(ws: Workspace, selfHosted: boolean): NavGroup[] {
-  return ws === "admin" ? adminNav(selfHosted) : ws === "coaching" ? coachGroups : [...meGroups, clientGroup];
+export function navFor(ws: Workspace, selfHosted: boolean, canCoach = true): NavGroup[] {
+  return ws === "admin" ? adminNav(selfHosted) : ws === "coaching" ? coachGroups : [...meGroups, clientGroupFor(canCoach)];
 }

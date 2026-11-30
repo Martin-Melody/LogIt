@@ -2,6 +2,7 @@
      is always first on Today. Your month steps back through months. V4: in Practice view the
      income card is a marked Example; everything else is what the samples really did. -->
 <script lang="ts">
+  import { coachTrial } from "$lib/workspace";
   import { onSampleActivity } from "$lib/features/guide/sampleActivity";
   import { practice } from "$lib/features/guide/sandbox.svelte";
   import CoachStart from "$lib/features/onboarding/CoachStart.svelte";
@@ -62,6 +63,8 @@
   // Canvas Z4: Stripe needs something (restricted, or details due), in Stripe's words.
   let stripeNeeds = $state<string | null | false>(false);
   onMount(async () => {
+    // Trying coaching (sample clients, below Studio): payments come with Studio, and the server says so (403).
+    if (coachTrial()) { payments = []; return; }
     try {
       const o = await coachPaymentsApi.overview();
       payments = needsCoach(o.clients);

@@ -136,7 +136,7 @@ on any console error or any 4xx/5xx the app didn't ask for.
 | J13 | ✅ (client's phone + web) | ✅ 7/7 | 5 · 2 · 5 | 21.72, 21.73 fixed; 21.74, 21.75 open | – | 2026-11-30 |
 | J14 | ✅ (web + client's phone) | ✅ 7/7 | 17 · 6 · 7 | 21.76 fixed; 21.77 polish | – | 2026-11-30 |
 | J16 | ✅ (web + 2 clients' phones) | ✅ 7/7 | 16 · 3 · 6 | 21.78–21.80 fixed; 21.81 open | – | 2026-11-30 |
-| J15 | waiting on the Try coaching entry (building) | – | | – | – | |
+| J15 | ✅ (web + phone hand-off) | ✅ 7/7 | 12 · 3 · 7 | 21.82, 21.83 fixed | – | 2026-11-30 |
 
 **Pairwise settings (2026-11-30):** `CUJ_PAIRWISE=1` runs every journey under six mixes (small screen, dark,
 Los Angeles time, en-US, server unreachable during workouts; `tests/cuj/support/mixes.ts`) that cover every pair

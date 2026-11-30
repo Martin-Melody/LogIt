@@ -36,7 +36,7 @@
   import { cardTitle, readCard, readCoachInvite, readGroupInvite, readStoryPhoto, readStoryQuote, recordCard, workoutCard } from "@logit/core/domain/messageCard";
   import { formatMoney } from "@logit/core/domain/coachPayments";
   import { coachApi } from "@logit/core/api/coachApi";
-  import { canCoach } from "$lib/workspace";
+  import { canCoach, coachTrial } from "$lib/workspace";
   import InviteToCoachingDialog from "$lib/features/coaching/invite/InviteToCoachingDialog.svelte";
   import AskDialog from "$lib/features/coaching/ask/AskDialog.svelte";
 
@@ -55,7 +55,7 @@
   async function findCoaching(username: string) {
     const [clients, asks, coaches, mine] = await Promise.all([
       canCoach() ? coachApi.listClients().catch(() => []) : Promise.resolve([]),
-      canCoach() ? coachApi.listRequests().catch(() => []) : Promise.resolve([]),
+      canCoach() && !coachTrial() ? coachApi.listRequests().catch(() => []) : Promise.resolve([]),
       coachApi.listCoaches().catch(() => []),
       coachApi.listMyRequests().catch(() => []),
     ]);

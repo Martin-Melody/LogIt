@@ -25,7 +25,8 @@
   import { useSidebar } from "$lib/components/ui/sidebar";
   import { viewingClient } from "$lib/viewingClient.svelte";
   import { isCoachingPath } from "$lib/workspace";
-  import { adminNav, clientGroup, coachGroups, meGroups } from "$lib/nav";
+  import { adminNav, clientGroupFor, coachGroups, meGroups } from "$lib/nav";
+  import { canCoach } from "$lib/workspace";
   import SearchIcon from "@lucide/svelte/icons/search";
   import { Kbd } from "$lib/components/ui/kbd";
   import { commands, modKey } from "$lib/features/commands/commands.svelte";
@@ -55,7 +56,7 @@
 
   const admin = $derived(page.url.pathname === "/admin" || page.url.pathname.startsWith("/admin/"));
   const coaching = $derived(!admin && isStudio && isCoachingPath(page.url.pathname, page.url.searchParams));
-  const groups = $derived(admin ? adminGroups : coaching ? coachGroups : [...meGroups, clientGroup]);
+  const groups = $derived(admin ? adminGroups : coaching ? coachGroups : [...meGroups, clientGroupFor(isStudio || canCoach())]);
   const serverHost = $derived.by(() => {
     try { return new URL(apiClient.getBaseUrl()).host; } catch { return ""; }
   });

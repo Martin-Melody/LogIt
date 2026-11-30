@@ -370,7 +370,7 @@ export const FEATURES: Feature[] = [
     plan: "Studio",
     freeWithSamples: true,
     summary: "The Coaching side of the dashboard, your Today page, and the sandbox of sample clients.",
-    web: ["/coaching"],
+    web: ["/coaching", "/try-coaching"],
     whereWeb: "Coaching › Today",
     docs: "/docs/coaching",
     server: ["/coach/sandbox", "/coach/sandbox/clients/{userId}/token", "/coach/month"],

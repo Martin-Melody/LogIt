@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { canCoach } from "$lib/workspace";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { formatWeight } from "@logit/core/domain/units";
   import { coachAway } from "$lib/features/coaching/away.svelte";
@@ -45,7 +46,7 @@
   let { coach }: { coach: boolean } = $props();
 
   const ws = $derived(workspaceOf(page.url.pathname, page.url.searchParams, coach));
-  const pages = $derived<NavItem[]>(navFor(ws, apiClient.isSelfHosted()).flatMap((g) => g.items));
+  const pages = $derived<NavItem[]>(navFor(ws, apiClient.isSelfHosted(), canCoach()).flatMap((g) => g.items));
 
   let search = $state("");
   // A client (Coaching) or an account (admin) whose actions fill the palette.

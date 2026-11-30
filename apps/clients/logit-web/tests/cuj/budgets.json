@@ -61,5 +61,14 @@
     "sheets": 2,
     "scrolls": 3,
     "maxWords": 280
+  },
+  "J15": {
+    "taps": 12,
+    "fields": 3,
+    "chars": 55,
+    "screens": 7,
+    "sheets": 2,
+    "scrolls": 3,
+    "maxWords": 348
   }
 }

@@ -10,7 +10,7 @@
   import { onSampleActivity } from "$lib/features/guide/sampleActivity";
   import { inView, loadCoachingOverview, type ClientSummary } from "$lib/features/coaching/coachingData";
   import ClientHoverCard from "$lib/features/coaching/ClientHoverCard.svelte";
-  import { canCoach } from "$lib/workspace";
+  import { canCoach, coachTrial } from "$lib/workspace";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -58,7 +58,8 @@
       const [overview, all, reqs] = await Promise.all([
         loadCoachingOverview(),
         messagesApi.listAll(0).catch(() => []),
-        coachApi.listRequests().catch(() => [] as CoachingRequest[]),
+        // Requests come through invite links (Studio): none while trying with sample clients.
+        coachTrial() ? Promise.resolve([] as CoachingRequest[]) : coachApi.listRequests().catch(() => [] as CoachingRequest[]),
       ]);
       const clientRows: Row[] = overview.clients.map((c) => {
         const last = all.filter((m) => m.relationshipId === c.relationshipId).sort((a, b) => b.createdAtMs - a.createdAtMs)[0];
