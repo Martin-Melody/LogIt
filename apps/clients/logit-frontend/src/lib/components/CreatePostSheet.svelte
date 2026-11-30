@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { get } from "svelte/store";
   import { profile } from "$lib/stores/profile.store";
   import { formatWeight } from "@logit/core/domain/units";
   import { fade } from "svelte/transition";
@@ -182,7 +184,8 @@
 
   function selectPr(pr: PersonalRecord) {
     prExercise = pr.exerciseName;
-    prWeight = String(pr.weight);
+    // In the poster's unit; stored in kg below.
+    prWeight = String(Math.round(toDisplayWeight(pr.weight, get(profile).weightUnit) * 10) / 10);
     prReps = String(pr.reps);
   }
 
@@ -205,7 +208,7 @@
         if (!prExercise.trim()) return undefined;
         return JSON.stringify({
           exerciseName: prExercise.trim(),
-          weight: Number(prWeight) || undefined,
+          weight: Number(prWeight) ? fromDisplayWeight(Number(prWeight), get(profile).weightUnit) : undefined,
           unit: "kg",
           reps: Number(prReps) || undefined,
         });
@@ -528,7 +531,7 @@
               <input type="number" min="0" inputmode="decimal" placeholder="Weight"
                 class="h-10 flex-1 min-w-0 px-3 text-sm bg-transparent focus:outline-none"
                 bind:value={prWeight} />
-              <span class="pr-3 text-xs text-muted-foreground">kg</span>
+              <span class="pr-3 text-xs text-muted-foreground">{weightUnitLabel($profile.weightUnit)}</span>
             </div>
             <div class="flex items-center rounded-md border bg-background overflow-hidden">
               <input type="number" min="0" inputmode="numeric" placeholder="Reps"

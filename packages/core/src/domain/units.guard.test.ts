@@ -12,10 +12,13 @@ const DIRS = ["packages/core/src", "apps/clients/logit-frontend/src", "apps/clie
 
 // A number or an expression, then the unit: "${x} kg", "{x}kg", "80kg", "} lbs"; or the stored unit printed
 // as a label, "Weight ({unit})", which says "lbs" (use weightUnitLabel).
-const HAND_BUILT = /(\}\s?(kg|lbs?)\b|\d(kg|lbs)\b|\(\$?\{(unit|weightUnit)\}\))/;
+// Also a unit written straight into markup, "/> kg</span>" (a check-in answer and a PR box said kg to everyone).
+const HAND_BUILT = /(\}\s?(kg|lbs?)\b|\d(kg|lbs)\b|\(\$?\{(unit|weightUnit)\}\))|>\s*(kg|lbs?)\s*</;
 
 // Not a lifter's weight: food in grams and kilos, the plugin playground's sample text.
-const ALLOWED = ["nutrition/plan/grocery/+page.svelte", "coaching/nutrition/MealPlanBuilder.svelte", "plugins/sampleInputs.ts"];
+const ALLOWED = ["nutrition/plan/grocery/+page.svelte", "coaching/nutrition/MealPlanBuilder.svelte", "plugins/sampleInputs.ts",
+  // The kg / lb switch itself.
+  "profileWidgets/components/BodyStatsWidget.svelte"];
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {

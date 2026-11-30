@@ -75,8 +75,10 @@ Goals stay yours. If your coach suggests a change to your goal, it shows in your
 ## Stopping
 
 **Stop coaching** on My coach. With a monthly plan it stops renewing, and coaching carries on until
-the end of what you paid for; otherwise it ends straight away. Your program, meal plan and history
-stay yours. If your card fails, **Update card** opens Stripe's page and the payment is tried again as
+the end of what you paid for; otherwise it ends straight away. Your own workouts, food and weigh-ins
+stay yours, and the program you were following stays as your own plan (switch that off if you'd rather
+not keep it); check-ins, habits and meal plans from your coach leave the app. Your coach is told. The
+same happens if your coach ends coaching: their program stays as your plan. If your card fails, **Update card** opens Stripe's page and the payment is tried again as
 soon as you're back. If your coach hasn't replied for a week, you can stop with the unused days
 refunded. Blocking your coach also ends coaching, with the unused days refunded.
 

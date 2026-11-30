@@ -81,6 +81,8 @@ export interface CoachRelationship {
   swapRule?: SwapRule;
   /** Canvas SW2: the food swaps I may make in this coach's meal plans (missing = mine). */
   foodSwapRule?: FoodSwapRule;
+  /** Canvas E1: the coach paused coaching until then (missing on older servers). */
+  pausedUntil?: string | null;
   /** Canvas PG8: what I said about each plugin this coach's programs use. */
   pluginConsent?: PluginConsent;
   /** "paused" = coaching stopped until it's paid (missing on older servers = active). */

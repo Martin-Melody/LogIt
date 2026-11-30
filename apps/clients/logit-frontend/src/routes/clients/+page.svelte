@@ -29,6 +29,7 @@
   import CheckinQuickSheet from "$lib/features/coaching/CheckinQuickSheet.svelte";
   import OfferButton from "$lib/components/coaching/OfferButton.svelte";
   import { keepProgramAsPlan } from "$lib/features/coaching/keepProgram";
+  import { refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
   import Switch from "$lib/components/ui/switch/Switch.svelte";
   import { toast } from "$lib/components/ui/sonner/index";
@@ -378,6 +379,8 @@
                           // Kept before stopping: the coach's program leaves with the coaching.
                           if (theirs && keepTheirs) toast(`${await keepProgramAsPlan(theirs)} is your plan now`);
                           await coachApi.stopCoaching(c.relationshipId);
+                          // Everything that names the coach (Home, the program) lets go of them now.
+                          await refreshCoaches().catch(() => false);
                         })}>Stop coaching</Button>
                       <Button size="sm" variant="outline" onclick={() => (confirmStop = null)}>Keep</Button>
                     </div>

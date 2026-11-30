@@ -9,7 +9,7 @@ import { getActiveOwnerId } from "$lib/data/activeOwner";
 // message them), and the swap rule each one set for them. Plus the coaches' reviews of
 // their check-ins, with any reply. Refreshed on every sync; read from here everywhere else.
 
-export type CachedCoach = { relationshipId: string; coachId: string; name: string; swapRule: SwapRule };
+export type CachedCoach = { relationshipId: string; coachId: string; name: string; swapRule: SwapRule; pausedUntil?: string | null };
 
 const key = (what: string) => `logit:coaching:${what}:v1:${getActiveOwnerId() ?? "local"}`;
 
@@ -57,6 +57,7 @@ export async function refreshCoaches(): Promise<boolean> {
       coachId: c.coach.id,
       name: c.coach.displayName || c.coach.username,
       swapRule: isSwapRule(c.swapRule) ? c.swapRule : "any",
+      pausedUntil: c.pausedUntil ?? null,
     })));
     // Paused coaches too: the end of a paid package says what that means (decision 8).
     write("payments", coaches.map((c) => [c.coach.id, { status: c.status ?? "active", payment: c.payment ?? null, name: c.coach.displayName || c.coach.username }]));

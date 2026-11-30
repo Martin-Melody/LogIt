@@ -532,6 +532,9 @@
   let stretchEditing = $state<Stretch | null>(null);
   let stretchStart = $state<{ from: number; to: number }>({ from: 1, to: 1 });
   const stretches = $derived(stretchesOf(prog));
+  // Stretches can set the progression for their weeks (21.68): the header says whose weeks its rule is for.
+  const ownWeeks = $derived(stretches.some((x) => x.plain));
+  const byStretch = $derived(stretches.some((x) => !x.plain));
   function openStretch(s: Stretch | null) {
     stretchEditing = s && !s.plain ? s : null;
     // A plain stretch opens as a new one over its weeks.
@@ -835,8 +838,8 @@
   <!-- Rule, length, lighter weeks, start -->
   <section class="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[10px] bg-muted/60 px-4 py-3 text-[13px]">
     <span class="flex items-center gap-2">
-      <span class="text-muted-foreground">Progression for every exercise</span>
-      <b class="font-semibold">{P.ruleLabel(prog.rule, weightUnit())}</b>
+      <span class="text-muted-foreground">{byStretch ? (ownWeeks ? "Progression for the other weeks" : "Progression") : "Progression for every exercise"}</span>
+      <b class="font-semibold">{byStretch && !ownWeeks ? "By stretch, below" : P.ruleLabel(prog.rule, weightUnit())}</b>
       <Button variant="outline" size="sm" onclick={() => { pickingFor = null; picking = true; }}>Change</Button>
     </span>
     <span class="flex items-center gap-2">

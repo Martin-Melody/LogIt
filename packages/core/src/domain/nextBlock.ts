@@ -91,12 +91,20 @@ export type NextBlockOptions = {
 
 /** The block again from a new start: their copy, numbers no longer pinned so the rules plan
  * from today's estimates, with the small changes picked. */
+/** The next block's name: "Strength block 1" → "Strength block 2", "Hypertrophy" → "Hypertrophy 2", so the
+ * client's Home and messages can tell the new block from the one before (21.75). */
+export function nextBlockName(name: string): string {
+  const m = /^(.*?)(\d+)\s*$/.exec(name.trim());
+  return m ? `${m[1]}${Number(m[2]) + 1}` : `${name.trim()} 2`;
+}
+
 export function nextBlockFrom(current: CoachProgram, opts: NextBlockOptions, musclesOf: (exerciseName: string) => MuscleGroup[]): CoachProgram {
   const now = Date.now();
   const { clientStartedAtMs: _c, ...rest } = current;
   let p: CoachProgram = {
     ...rest,
     id: createId("cprog"),
+    name: nextBlockName(current.name),
     archived: false,
     startMode: "fixed-date",
     startDateMs: opts.startDateMs,

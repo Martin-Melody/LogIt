@@ -44,13 +44,15 @@ test("J13 a block ends and the next one arrives", async ({ journey }) => {
   await tap(page.getByRole("button", { name: "Set up the next block" }));
   // In the coach's own date order (a US browser says "Dec 7").
   await expect(page.getByText("Their copy · starts Mon, 7 Dec").or(page.getByText("Their copy · starts Mon, Dec 7"))).toBeVisible();
+  // The new block has its own name (21.75).
+  await expect(page.getByRole("heading", { name: "Strength block 2 · their copy" })).toBeVisible();
   await step("next block set up");
 
   // Ava's phone today: her own plan carries on (21.73), and Pat's block is on its way.
   journey.allowFailures("/boards/me");
   await phone.page.goto("/");
   await closeTour(phone);
-  await expect(phone.page.getByText("Pat Coach's Strength block 1 starts Monday, 7 Dec")).toBeVisible({ timeout: 15_000 });
+  await expect(phone.page.getByText("Pat Coach's Strength block 2 starts Monday, 7 Dec")).toBeVisible({ timeout: 15_000 });
   await expect(phone.page.getByRole("button", { name: /^Start Lower/ })).toBeVisible();
   await phone.step("own plan until Monday");
 
@@ -58,7 +60,7 @@ test("J13 a block ends and the next one arrives", async ({ journey }) => {
   await at(phone.page, "2026-12-07T18:00:00");
   await phone.page.goto("/");
   await closeTour(phone);
-  await expect(phone.page.getByText("Pat Coach's program · Strength block 1 · week 1 of 1").first()).toBeVisible({ timeout: 15_000 });
+  await expect(phone.page.getByText("Pat Coach's program · Strength block 2 · week 1 of 1").first()).toBeVisible({ timeout: 15_000 });
   await expect(phone.page.getByRole("button", { name: "My own plan today" })).toBeVisible();
   await phone.step("Pat's next block");
 

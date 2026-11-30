@@ -7,6 +7,7 @@ import { getProgramProgress, type CoachProgram } from "@logit/core/domain/CoachP
 import { get } from "svelte/store";
 import { activeSplit } from "$lib/stores/activeSplit.store";
 import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
+import { goalsStore } from "$lib/features/goals/goalsStore";
 
 const KEPT = (id: string) => `logit:program-kept:${id}`;
 
@@ -22,6 +23,11 @@ export async function keepProgramAsPlan(program: CoachProgram, week?: number, op
   await saveSplit(split);
   setAccountItem(KEPT(program.id), "1");
   // When it was kept for them (the coach ended it), it doesn't push aside a plan of their own.
-  if (opts.activate !== false || !get(activeSplit)) await splits.setActive(split.id);
+  if (opts.activate !== false || !get(activeSplit)) {
+    await splits.setActive(split.id);
+    // Its days are the week's goal, as with a starter plan: not "0 of 3" for a 2-day plan (21.74).
+    const days = split.days.filter((d) => !d.rest).length;
+    if (days > 0) goalsStore.setWeeklyTarget(days);
+  }
   return split.name;
 }

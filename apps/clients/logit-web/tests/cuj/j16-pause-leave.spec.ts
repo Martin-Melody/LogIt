@@ -47,6 +47,10 @@ test("J16 coaching pauses, then the client leaves", async ({ journey }) => {
   await phone.tap(phone.page.getByRole("button", { name: /^P Pat Coach Your coach/ }));
   await expect(phone.page.getByText("Away at a competition this week. Keep training on the program.")).toBeVisible();
   await phone.step("Pat's message");
+  // Home says so too.
+  await phone.page.goto("/");
+  await expect(phone.page.getByText(/^Pat Coach paused coaching until .*\. Your program keeps going; check-ins pause\.$/)).toBeVisible({ timeout: 15_000 });
+  await phone.step("paused, on Home");
   await phone.page.goto("/clients");
   await expect(phone.page.getByText(/Pat Coach paused coaching until Mon, (7 Dec|Dec 7)\. Payments and check-ins pause; your program keeps going\./)).toBeVisible();
   await phone.step("paused on her phone");

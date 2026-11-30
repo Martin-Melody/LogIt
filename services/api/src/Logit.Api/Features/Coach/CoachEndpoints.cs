@@ -373,6 +373,8 @@ public static class CoachEndpoints
             payment = CoachPaymentEndpoints.ClientPaymentDto(r.Payment, accounts.GetValueOrDefault(r.CoachId)),
             // Canvas Z7: pinned in the conversation while the coach is away.
             away = CoachAway.Dto(r.Coach, DateTime.UtcNow),
+            // Canvas E1: the coach paused coaching until then (Home says so).
+            pausedUntil = r.PausedUntil,
         }));
     }
 

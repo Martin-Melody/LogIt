@@ -68,3 +68,12 @@ describe("next block (canvas W3)", () => {
     expect((w3[0] as ProgramStrength).sets).toHaveLength(3);
   });
 });
+
+import { nextBlockName } from "./nextBlock";
+describe("the next block's name", () => {
+  it("counts up, or starts at 2", () => {
+    expect(nextBlockName("Strength block 1")).toBe("Strength block 2");
+    expect(nextBlockName("Hypertrophy")).toBe("Hypertrophy 2");
+    expect(nextBlockName("Block 9")).toBe("Block 10");
+  });
+});
