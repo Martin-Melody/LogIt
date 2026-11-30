@@ -7,5 +7,14 @@
     "sheets": 0,
     "scrolls": 1,
     "maxWords": 450
+  },
+  "J9": {
+    "taps": 30,
+    "fields": 3,
+    "chars": 64,
+    "screens": 9,
+    "sheets": 3,
+    "scrolls": 3,
+    "maxWords": 574
   }
 }

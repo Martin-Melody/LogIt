@@ -251,8 +251,9 @@ public static class CoachEndpoints
             .Select(g => new { UserId = g.Key, N = g.Count() })
             .ToListAsync()).ToDictionary(x => x.UserId, x => x.N);
 
+        // "Messaged you" counts what the client wrote: request steps ("took the spot") and swaps have their own items.
         var unread = (await db.CoachMessages
-            .Where(m => m.SenderUserId != coachId && m.ReadAtMs == null
+            .Where(m => m.SenderUserId != coachId && m.ReadAtMs == null && m.Kind == null
                 && m.Relationship.CoachId == coachId && m.Relationship.Status == CoachClientStatus.Active)
             .GroupBy(m => m.Relationship.ClientId)
             .Select(g => new { UserId = g.Key, N = g.Count() })

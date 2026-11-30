@@ -473,4 +473,8 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.48 | J3-lb | Import: the lifter says the Strong file is in lb, the weights convert right, then the summary and everything after shows kg ("352 kg", "74 to 85 kg"): the file's unit doesn't become the lifter's unit (same root as 21.45) | Onboarding's import makes the file's unit the lifter's | fixed |
 | 21.50 | Weight formatter work | Phone check-in form: the weight box says "kg" for everyone, so an lb client typed kilograms | Shown and typed in the client's unit, stored in kg | fixed |
 | 21.51 | J6 (en-IE) | Date fields (phone and web) always took month first: an Irish lifter typing 15/04/1996 got 5 April | The field follows the device's locale | fixed |
+| 21.52 | J9 | Web Clients page didn't show a client who had just taken the spot until a reload (going to Clients from the request kept the old list) | Clients reloads on every visit and when the tab comes back | fixed |
+| 21.53 | J9 | Web coaching Today: a new request didn't show in Needs you without a reload | Same: reload on visit and tab focus | fixed |
+| 21.54 | J9 | "Make a form" on the Set up coaching checklist opened Check-ins › To review ("All caught up"), not Forms | Opens Forms | fixed |
+| 21.55 | J9 | The automatic "Ava took the spot" step counted as "Ava Client messaged you · 1 unread" on the coach's Clients page | Only what the client wrote counts as a message | fixed |
 | 21.49 | J7 on CI | Client's Home: "From Your coach · 1 week" when the program synced before the coach list; it stayed until something else changed (the name was worked out from a cache Svelte can't watch) | The coach cache is reactive: a screen updates when a sync writes it | fixed |

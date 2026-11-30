@@ -32,6 +32,42 @@ export async function createCoach(displayName = "Pat Coach") {
   return { username, token, code: link.code };
 }
 
+/** A Studio account with nothing set up: no link, no program (J9 sets those up on the web). */
+export async function createStudioAccount(displayName = "Pat Coach") {
+  const username = newName("pat");
+  const reg = await call<{ accessToken: string; user: { id: string } }>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ username, email: `${username}@journey.test`, password: "journey-pass-123", displayName }),
+  });
+  // Stands in for buying Studio: payments are a journey of their own, later.
+  await call(`/admin/api/users/${reg.user.id}`, { method: "PATCH", headers: { "X-Admin-Key": ADMIN_KEY }, body: JSON.stringify({ tier: "Studio" }) });
+  return { username, token: reg.accessToken };
+}
+
+const SHARE_ALL = { workouts: true, checkins: true, nutrition: true, bodyweight: true, photos: true, habits: true };
+
+/** Someone opens the coach's link and asks to be coached, answering the coach's questions. */
+export async function clientAsks(code: string, displayName = "Ava Client") {
+  const username = newName("ava");
+  const reg = await call<{ accessToken: string }>("/auth/register", {
+    method: "POST",
+    body: JSON.stringify({ username, email: `${username}@journey.test`, password: "journey-pass-123", displayName }),
+  });
+  const token = reg.accessToken;
+  const link = await call<{ questions: { id: string; kind: string; options: string[] | null }[] }>(`/coach/links/code/${code}`, { token });
+  const answers = Object.fromEntries(link.questions.map((q) => [q.id, q.options?.length ? q.options[Math.min(1, q.options.length - 1)]! : "Get strong for my first meet"]));
+  const req = await call<{ relationshipId: string }>(`/coach/links/code/${code}/request`, { method: "POST", token, body: JSON.stringify({ sharing: SHARE_ALL, answers }) });
+  return { username, token, relationshipId: req.relationshipId };
+}
+
+/** The client takes the spot the coach offered (no payment through LogIt). */
+export async function clientTakesOffer(client: { token: string; relationshipId: string }) {
+  const { requests } = await call<{ requests: { relationshipId: string; offer?: { card: { offerId: string } } | null }[] }>("/coach/requests/mine", { token: client.token });
+  const offer = requests.find((r) => r.relationshipId === client.relationshipId)?.offer;
+  if (!offer) throw new Error(`No offer for ${client.relationshipId}: ${JSON.stringify(requests)}`);
+  await call(`/coach/offers/${offer.card.offerId}/take`, { method: "POST", token: client.token, body: JSON.stringify({ sharing: SHARE_ALL, agreed: true }) });
+}
+
 /** The coach says yes to the request waiting from `clientUsername`. */
 export async function acceptRequest(coach: { token: string }, clientUsername: string) {
   const { requests } = await call<{ requests: { relationshipId: string; client: { username: string } }[] }>("/coach/requests", { token: coach.token });

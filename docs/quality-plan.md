@@ -1,4 +1,4 @@
-# Quality plan: eight journeys that must never break
+# Quality plan: the journeys that must never break
 
 Agreed 2026-11-29. The app had grown faster than its parts were joined up: 121 phone screens and 73 web
 pages, 612 commits in 30 days (124 of them fixes), 20 bug-hunt rounds. Testing every combination is
@@ -65,6 +65,14 @@ tests, tap-target and "can't get stuck" checks; the journeys are the paths that 
 | J6 | A day of food against targets | L6 nutrition | `tests/cuj/j6-food-day.spec.ts` |
 | J7 | Client: coach's link → account → week 1 of the program | F0.6, F4.3 | `tests/cuj/j7-client.spec.ts` |
 | J8 | Coach reviews a check-in and changes the program (web) | F5.5, F5.4 | `logit-web/tests/cuj/j8-coach.spec.ts` |
+| J9 | A coach's first client: Studio sign-up → invite link → offer → first program (web; client on phone) | F5.1–F5.3, F0.6 | `logit-web/tests/cuj/j9-first-client.spec.ts` |
+| J10 | A coach's day on the phone: Needs you, review, reply, nudge | F5.5 (phone) | `tests/cuj/j10-coach-phone.spec.ts` |
+| J11 | Build a program from scratch (web) and the client's weeks follow it (phone) | F5.4, F4.3 | `logit-web/tests/cuj/j11-program-builder.spec.ts` |
+| J12 | The check-in loop: client fills it on the phone, coach reviews, client sees the reply | F4.4, F5.5 | `tests/cuj/j12-checkin-loop.spec.ts` |
+| J13 | A block ends: client's end card, coach's "finished", next block arrives | F5.4, decision 8 | `logit-web/tests/cuj/j13-next-block.spec.ts` |
+| J14 | Nutrition coaching: coach sets targets or a meal plan, client logs, coach sees adherence | F5.6, L6 | `logit-web/tests/cuj/j14-nutrition-coaching.spec.ts` |
+| J15 | Trying coaching: a Pro user with sample clients, then Studio | F5.0 | `logit-web/tests/cuj/j15-try-coaching.spec.ts` |
+| J16 | A client pauses or leaves: both sides, and what the client keeps | F4.6 | `tests/cuj/j16-pause-leave.spec.ts` |
 
 ### What good looks like (draft, for Martin to correct)
 
@@ -89,6 +97,22 @@ on any console error or any 4xx/5xx the app didn't ask for.
   sessions with the coach's words, and nothing from the app's own plan competes with it.
 - **J8** Check-in arrives → coach sees it next to weight, training and food → replies → changes next
   week's program → the client's phone shows the change on the next open.
+- **J9** A coach signs up for Studio, fills in their profile and makes an invite link without help; a client opens
+  it, asks, gets an offer, says yes; the coach sends a program and the client's phone has it on the next open.
+- **J10** On the phone the coach sees what needs them first, can review a check-in and reply without the web, see a
+  client's week, and nudge a late check-in; nothing on the phone contradicts the web.
+- **J11** A multi-week program with a progression rule and a find-your-weights week is built on the web; every
+  week's numbers on the client's phone are the ones the builder showed.
+- **J12** The client fills the check-in on the phone (weight in their unit, photos optional), the coach sees it
+  next to their numbers, replies, and the client sees the reply where they sent it.
+- **J13** The block ends; the client's Home says so and offers something to do; the coach is told and plans the
+  next block from what happened; the client's phone moves to it without a gap or a repeat.
+- **J14** The coach sets targets (or a meal plan); the client's Nutrition shows them as the coach's; the client logs
+  a day; the coach sees how close they got, in both apps.
+- **J15** A Pro user tries coaching with sample clients, every sample screen behaves like a real client's, and going
+  to Studio keeps what they set up.
+- **J16** A client pauses (or leaves) from the phone; the coach sees it at once; the client keeps their workouts,
+  history and a copy of the program; coming back works.
 
 ## Status
 
@@ -102,6 +126,7 @@ on any console error or any 4xx/5xx the app didn't ask for.
 | J6 | ✅ (no food search: phone-only DB) | ✅ | 46 · 13 · 6 | notes in report | – | 2026-11-29 |
 | J7 | ✅ | ✅ | 50 · 6 · 6 | notes in report | – | 2026-11-29 |
 | J8 | ✅ (web) | ✅ | 13 · 4 · 7 | notes in report | – | 2026-11-29 |
+| J9–J16 | added 2026-11-30 (Martin: more coach journeys) | – | | – | – | |
 
 **Pairwise settings (2026-11-30):** `CUJ_PAIRWISE=1` runs every journey under six mixes (small screen, dark,
 Los Angeles time, en-US, server unreachable during workouts; `tests/cuj/support/mixes.ts`) that cover every pair

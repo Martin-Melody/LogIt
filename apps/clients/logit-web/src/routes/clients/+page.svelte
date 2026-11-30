@@ -9,7 +9,7 @@
   import SampleBadge from "$lib/features/guide/SampleBadge.svelte";
   import SandboxCard from "$lib/features/guide/SandboxCard.svelte";
   import { onMount } from "svelte";
-  import { goto } from "$app/navigation";
+  import { goto, afterNavigate } from "$app/navigation";
   import { apiClient, ApiError } from "@logit/core/api/client";
   import { coachApi } from "@logit/core/api/coachApi";
   import * as Alert from "$lib/components/ui/alert";
@@ -90,6 +90,14 @@
     else void load();
   });
   onMount(() => onSampleActivity(() => void load()));
+  // A client who takes a spot, or a new request, shows without a reload: again on every visit to this page
+  // (going to Clients from a request here kept the page, and its data, as they were) and when the tab comes back.
+  afterNavigate(({ type }) => { if (type !== "enter" && canCoach()) void load(); });
+  onMount(() => {
+    const again = () => { if (document.visibilityState === "visible" && canCoach()) void load(); };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  });
 
   // Practice view already decides which clients these are (samples or real ones).
   const shownClients = $derived(overview?.clients ?? []);
