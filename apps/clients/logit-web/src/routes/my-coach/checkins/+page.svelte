@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { daysBetween } from "@logit/core/domain/coachFormat";
   import * as Alert from "$lib/components/ui/alert";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import { checkinPeriodLabel, type CheckinRow } from "@logit/core/domain/Checkin";
@@ -28,7 +29,9 @@
       case "not-sent": return "Not sent";
       default: {
         const sent = r.submission?.submittedAtMs ?? 0;
-        const late = r.dueMs && sent > r.dueMs ? ` · ${Math.ceil((sent - r.dueMs) / 86_400_000)} day${Math.ceil((sent - r.dueMs) / 86_400_000) === 1 ? "" : "s"} late` : "";
+        // Calendar days, as on the phone: sent on the day it was due isn't late.
+        const days = r.dueMs && sent > r.dueMs ? daysBetween(r.dueMs, sent) : 0;
+        const late = days ? ` · ${days} day${days === 1 ? "" : "s"} late` : "";
         return `Sent ${weekdayDate(sent)}${late}`;
       }
     }

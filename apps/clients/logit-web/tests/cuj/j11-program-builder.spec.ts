@@ -73,7 +73,7 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   await expect(assign).toBeHidden();
   // Ava's copy is the program as Pat left it, squat at 5 reps (21.66: Assign copied the last save).
   const copy = (await clientProgram(ava))[0]!;
-  expect(copy.weeks.map((w) => w.days[0]!.blocks[0]!.sets.map((x) => x.reps).join(","))).toEqual(["5,5,5", "5,5,5", "5,5,5", "5,5,5"]);
+  expect(copy.weeks.map((w) => w.days[0]!.blocks[0]!.sets.map((x) => (x as { reps?: number }).reps).join(","))).toEqual(["5,5,5", "5,5,5", "5,5,5", "5,5,5"]);
   await step("assigned");
 
   // Ava's phone, Monday evening: the program, then week 1 finds her weights.

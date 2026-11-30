@@ -34,6 +34,7 @@
   import type { SplitDay } from "@logit/core/domain/WorkoutSplit";
   import type { StrengthBlockData } from "@logit/core/domain/workout";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
+  import { syncRunning } from "$lib/sync/syncService";
   import ProgramEndedCard from "$lib/features/coaching/ProgramEndedCard.svelte";
   import { getAccountItem } from "$lib/data/accountStorage";
   import { endedProgram, type ProgramEnd } from "@logit/core/domain/programEnd";
@@ -103,6 +104,15 @@
   });
 
   // On open, and again when the coach's programs change (the first sync after signing in brings them).
+  // After every sync: check-in forms (and anything else a coach sent) come in with it, not only on a reload
+  // (J12: a client signing in saw no check-in until they reloaded).
+  let wasSyncing = false;
+  $effect(() => {
+    const now = $syncRunning;
+    if (wasSyncing && !now) void loadCoached();
+    wasSyncing = now;
+  });
+
   // By content: loadCoached refreshes the store itself, which hands back a new (equal) list.
   let seenPrograms: string | null = null;
   $effect(() => {

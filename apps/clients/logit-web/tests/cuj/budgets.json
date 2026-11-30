@@ -25,5 +25,14 @@
     "sheets": 5,
     "scrolls": 4,
     "maxWords": 369
+  },
+  "J12": {
+    "taps": 6,
+    "fields": 3,
+    "chars": 98,
+    "screens": 4,
+    "sheets": 0,
+    "scrolls": 3,
+    "maxWords": 280
   }
 }

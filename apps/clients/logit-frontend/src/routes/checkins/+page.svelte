@@ -1,5 +1,6 @@
 <script lang="ts">
   import { remindCheckins } from "$lib/features/coaching/checkinReminders";
+  import { daysBetween } from "@logit/core/domain/coachFormat";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
@@ -49,7 +50,8 @@
       case "not-sent": return "Not sent";
       default: {
         const sent = r.submission?.submittedAtMs ?? 0;
-        const days = r.dueMs && sent > r.dueMs ? Math.ceil((sent - r.dueMs) / 86_400_000) : 0;
+        // Calendar days: sent on the day it was due isn't late, even after the hour it was set for.
+        const days = r.dueMs && sent > r.dueMs ? daysBetween(r.dueMs, sent) : 0;
         return `Sent ${weekday(sent)}${days ? ` · ${days} day${days === 1 ? "" : "s"} late` : ""}`;
       }
     }

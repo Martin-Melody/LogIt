@@ -34,7 +34,7 @@ type Journey = {
    * Fails the journey on the same errors; screenshots go next to the journey's, named after `who`. Its taps
    * aren't part of this journey's budget: it's the other person's effort (their own journeys budget it).
    */
-  phone: (who: string) => Promise<OtherPhone>;
+  phone: (who: string, opts?: { locale?: string }) => Promise<OtherPhone>;
 };
 
 export type OtherPhone = { page: Page; step: (name: string) => Promise<void>; tap: (target: Locator) => Promise<void> };
@@ -200,8 +200,9 @@ export const test = base.extend<{ journey: Journey }>({
         serverOff = parts;
         allowed.push(API);
       },
-      async phone(who) {
-        const ctx = await browser.newContext({ ...devices["Pixel 5"], baseURL: PHONE_URL, locale: "en-IE" });
+      async phone(who, opts = {}) {
+        // Irish unless the journey says otherwise ("en-US": a phone that starts in lb).
+        const ctx = await browser.newContext({ ...devices["Pixel 5"], baseURL: PHONE_URL, locale: opts.locale ?? "en-IE" });
         others.push(ctx);
         const p = await ctx.newPage();
         guard(p, errors, allowed);
