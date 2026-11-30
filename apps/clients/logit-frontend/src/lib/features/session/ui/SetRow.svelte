@@ -36,6 +36,7 @@
     onRemove,
     optionsOpen = false,
     focusReps = false,
+    focusWeight = false,
     label = null,
     lastPrefix = "",
   } = $props<{
@@ -65,6 +66,8 @@
     optionsOpen?: boolean;
     /** Put the cursor in reps (a set ticked with nothing entered, or one just added). */
     focusReps?: boolean;
+    /** Ticked with no weight and none planned: the weight box asks for it (decision 2). */
+    focusWeight?: boolean;
     /** A letter tile instead of the set number: a superset's round, "A" and "B" (merged design). */
     label?: string | null;
     /** Before last time, e.g. the exercise's name in a round. */
@@ -114,6 +117,10 @@
   );
 
   let repsEl = $state<HTMLInputElement | null>(null);
+  let weightEl = $state<HTMLInputElement | null>(null);
+  $effect(() => {
+    if (focusWeight && weightEl) weightEl.focus();
+  });
 
   $effect(() => {
     if (focusReps && repsEl) {
@@ -243,6 +250,7 @@
       onkeydown={onWeightKeydown}
       onchange={(e) => void onWeightChange(fromDisplayWeight(num((e.currentTarget as HTMLInputElement).value), weightUnit))}
       data-testid="set-weight"
+      bind:this={weightEl}
     />
     {#if was?.weight}
       <span class="pointer-events-none absolute inset-x-0 bottom-0.5 text-center text-[9px] leading-none text-muted-foreground line-through tabular-nums" transition:popIn aria-hidden="true">{was.weight}</span>

@@ -486,4 +486,10 @@ describe("getSuggestion — the lifter's unit sets the weight step", () => {
     expect((await getSuggestion({ name: "Bench" }, unitDeps(undefined)))?.label).toBe("step:none");
     expect((await getSuggestion({ name: "Bench" }, unitDeps("lbs", { increment: 1.25 })))?.label).toBe("step:none");
   });
+  it("a plan that starts on the empty bar starts on the lifter's own bar (21.46)", async () => {
+    const echoWeight: ProgressionAlgorithm = { ...echoStep, suggest: (input) => ({ sets: [], nextState: null, label: `w:${input.plannedTargets?.weight}` }) };
+    const d = { ...unitDeps("lbs"), algorithmRegistry: { get: async () => echoWeight }, emptyBarKg: () => 20.41 } as unknown as ProgressionDeps;
+    expect((await getSuggestion({ name: "Squat" }, d, { sets: 3, weight: 20, emptyBar: true }))?.label).toBe("w:20.41");
+    expect((await getSuggestion({ name: "Squat" }, d, { sets: 3, weight: 60 }))?.label).toBe("w:60");
+  });
 });

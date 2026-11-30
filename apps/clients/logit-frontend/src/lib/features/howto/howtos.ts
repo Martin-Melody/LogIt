@@ -26,6 +26,15 @@ export function firstWeekExercises(program: CoachProgram): { name: string; exerc
   return out;
 }
 
+/** Whether week 1 leaves any lift's weight to the client: the coach's numbers win, so a program with a weight
+ * on every working set doesn't offer "How to find your working weight" (decision 3, Martin 2026-11-30). */
+export function firstWeekNeedsWorkingWeight(program: CoachProgram): boolean {
+  const w = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber)[0];
+  return (w?.days ?? []).some((d) => dayForWeek(d, w!.weekNumber).blocks.some((b) =>
+    b.type === "strength" && !["reps", "time", "distance"].includes(b.measure ?? "weight") &&
+    b.sets.some((s) => s.setType !== "warmup" && !(s.weight && s.weight > 0) && !(s.percent1RM && s.percent1RM > 0))));
+}
+
 /** Before it starts, or in its first week. */
 export function inFirstWeek(program: CoachProgram): boolean {
   const p = getProgramProgress(program);

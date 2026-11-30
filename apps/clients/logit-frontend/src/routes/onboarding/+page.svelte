@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { equipment } from "$lib/stores/equipment.store";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   // First launch (design canvas row 2: welcome, O1 goal, E0 experience, O2 days, O3 plan).
   // One tap per question, no Continue buttons, no account or name: four taps from "Get
@@ -507,7 +508,7 @@
           {#each [["kg", "kg"], ["lbs", "lb"]] as [u, label] (u)}
             <button type="button" aria-pressed={unit === u}
               class="h-8 min-w-11 rounded-md text-[13px] transition-colors {unit === u ? 'bg-background font-semibold shadow-sm' : 'font-medium text-muted-foreground'}"
-              onclick={() => profile.save({ weightUnit: u as "kg" | "lbs" })}>{label}</button>
+              onclick={() => { profile.save({ weightUnit: u as "kg" | "lbs" }); equipment.matchUnit(u as "kg" | "lbs"); }}>{label}</button>
           {/each}
         </div>
       {/snippet}

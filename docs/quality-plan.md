@@ -101,11 +101,11 @@ How to run them, and what makes one fail: `apps/clients/logit-frontend/tests/cuj
 1. **A workout before the first week counts, and the plan moves on.** The app never plans the workout just
    done again: weekdays say *when*, the split's order says *what* (Push on Sunday → Pull on Monday). "This
    week" is Monday–Sunday on every screen.
-2. **One first-time flow: the Weight finder, everywhere.** First set at a safe start (empty bar, lightest
+2. ✅ **One first-time flow: the Weight finder, everywhere.** First set at a safe start (empty bar, lightest
    machine or dumbbell step); the effort answer moves the next set (3+ left → up a step, 2 → stay, 0–1 → that's
    the working weight). The empty-bar card and "Find your working weight" card go. Ticking a set with an
    empty weight box asks for the weight instead of logging 0 kg (bodyweight exercises excepted).
-3. **The coach's numbers win.** A weight set by the coach means no first-time card or how-to; a blank one
+3. ✅ **The coach's numbers win.** A weight set by the coach means no first-time card or how-to; a blank one
    gets the Weight finder.
 4. **The onboarding goal fills in the nutrition goal** (Lose fat → lose, Build muscle → gain slowly, else
    maintain; changeable). First nutrition set-up asks only goal, sex (nothing preselected), birth date,
@@ -114,7 +114,7 @@ How to run them, and what makes one fail: `apps/clients/logit-frontend/tests/cuj
 5. ✅ **Estimates are rounded to the plate step and say "about"** ("about 85 kg"); logged weights show as
    logged. One formatter (concept audit #1).
 6. ✅ **"lb" on screen everywhere**; the stored setting can stay `lbs`.
-7. **The effort question once per exercise, after its last set**, except during the Weight finder (every
+7. ✅ **The effort question once per exercise, after its last set**, except during the Weight finder (every
    set, it moves the next one). Short sets already re-plan. The progression algorithm gets less effort data:
    needs its own tests.
 8. **The end of a coach's program**: Home shows "<program> is done" with sessions and best lifts, "<coach>

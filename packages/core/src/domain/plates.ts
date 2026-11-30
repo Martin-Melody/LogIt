@@ -16,6 +16,26 @@ export const DEFAULT_BARBELL: BarbellConfig = {
   platesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
 };
 
+const LB = 0.45359237;
+/** A standard lb bar and plates (45 lb bar; 45, 35, 25, 10, 5, 2.5 lb plates), in kg. */
+export const DEFAULT_BARBELL_LB: BarbellConfig = {
+  barKg: 45 * LB,
+  platesKg: [45, 35, 25, 10, 5, 2.5].map((p) => p * LB),
+};
+
+const same = (a: BarbellConfig, b: BarbellConfig) =>
+  Math.abs(a.barKg - b.barKg) < 0.01 && a.platesKg.length === b.platesKg.length && a.platesKg.every((p, i) => Math.abs(p - b.platesKg[i]!) < 0.01);
+
+/**
+ * The bar for a change of units: an untouched kg bar becomes the lb one and back (bug hunt 21.46: an lb
+ * lifter was told to start on a "44 lb" bar). A bar someone set up themselves stays as it is.
+ */
+export function barbellForUnit(current: BarbellConfig, unit: "kg" | "lbs"): BarbellConfig {
+  if (unit === "lbs" && same(current, DEFAULT_BARBELL)) return { ...DEFAULT_BARBELL_LB, platesKg: [...DEFAULT_BARBELL_LB.platesKg] };
+  if (unit === "kg" && same(current, DEFAULT_BARBELL_LB)) return { ...DEFAULT_BARBELL, platesKg: [...DEFAULT_BARBELL.platesKg] };
+  return current;
+}
+
 export type PlateBreakdown = {
   /** Plates loaded on ONE side of the bar, heaviest first. */
   perSide: number[];

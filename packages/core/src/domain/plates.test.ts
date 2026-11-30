@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { platesPerSide, plateLabel, DEFAULT_BARBELL } from "./plates";
+import { platesPerSide, plateLabel, DEFAULT_BARBELL, barbellForUnit } from "./plates";
 
 describe("platesPerSide", () => {
   it("breaks a clean target into heaviest-first plates per side", () => {
@@ -35,5 +35,14 @@ describe("platesPerSide", () => {
   it("plateLabel formats", () => {
     expect(plateLabel([25, 15])).toBe("25 + 15");
     expect(plateLabel([])).toBe("bar only");
+  });
+});
+
+describe("the bar follows the unit (21.46)", () => {
+  it("an untouched kg bar becomes the 45 lb bar and back; one set up by hand stays", () => {
+    expect(barbellForUnit(DEFAULT_BARBELL, "lbs").barKg).toBeCloseTo(20.41, 2);
+    expect(barbellForUnit(barbellForUnit(DEFAULT_BARBELL, "lbs"), "kg")).toEqual(DEFAULT_BARBELL);
+    const own = { barKg: 15, platesKg: [20, 10, 5] };
+    expect(barbellForUnit(own, "lbs")).toBe(own);
   });
 });

@@ -71,6 +71,6 @@ test("plans every set from the strength estimate, not last session's light sets"
 
   await page.getByTestId("reason-line").first().click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("Your strength estimate is 117 kg");
+  await expect(dialog).toContainText("Your strength estimate is 117.5 kg");
   await expect(dialog).toContainText("68 kg and 60 kg sets were well under");
 });

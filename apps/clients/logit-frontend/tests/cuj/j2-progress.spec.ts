@@ -40,7 +40,8 @@ test("J2 progress you can trust", async ({ journey }) => {
   await step("bench before");
 
   // Monday: Push. Bench set 1 is a record (75 × 5); set 2 is two reps short at the planned weight, so set 3 is
-  // made lighter; the lifter keeps the plan instead.
+  // made lighter; the lifter keeps the plan instead. How hard it was is only asked after the last set (decision 7).
+  const ask = page.getByTestId("effort-prompt");
   await at(page, "2026-11-30T18:00:00");
   await page.goto("/");
   await closeTour(journey);
@@ -54,11 +55,10 @@ test("J2 progress you can trust", async ({ journey }) => {
   await weight(1).fill("75");
   await reps(1).fill("5");
   await tap(page.getByRole("button", { name: "Mark complete" }).first());
-  await tap(page.getByRole("button", { name: "1 left" }));
   await tap(reps(2));
   await reps(2).fill("3");
   await tap(page.getByRole("button", { name: "Mark complete" }).first());
-  await tap(page.getByRole("button", { name: "Nothing left" }));
+  await expect(ask).toHaveCount(0);
   await expect(page.getByText("Set 2 was 2 reps short, so set 3 is lighter.")).toBeVisible();
   await expect(weight(3)).toHaveAttribute("placeholder", "67.5");
   await step("short set re-planned");

@@ -41,6 +41,7 @@
     isUntouchedPlannedSet,
     targetRepsAt,
     getExercises,
+    stepUpAfterEasySet,
     machineToday,
     useMachineToday,
   } from "@logit/core/domain/workout";
@@ -219,7 +220,16 @@
   // the plan and its reason show, and the first set checks it.
   const fromEstimate = $derived(suggestion?.change?.kind === "first" && /^From your /.test(suggestion.change.text ?? ""));
   const firstEver = $derived(prevLoaded && prevSets === null && !fromBestLift && !fromEstimate);
-  const showFirstSetHint = $derived(firstEver && !data.sets.some((s) => s.completed));
+  // The coach set this lift's weights: their numbers win, no first-time help (decision 3, Martin 2026-11-30).
+  // A coach's workout says so on the session itself, before their program has loaded; their numbers can be the
+  // plan or already in the boxes.
+  const coachWeights = $derived(
+    !!$currentSession?.source?.coachId && data.sets.some((s) => s.setType !== "warmup" && ((s.target?.weight ?? 0) > 0 || s.weight > 0)),
+  );
+  // The one first-time flow (decision 2, the Weight finder): start light, and after each set "3+ left"
+  // moves the next ones up a step; 2 or fewer, that's the working weight.
+  const firstTimeFlow = $derived(firstEver && !coachWeights);
+  const showFirstSetHint = $derived(firstTimeFlow && !data.sets.some((s) => s.completed));
   // A beginner's first barbell lift is planned on the empty bar (decision D3): say so plainly
   // instead of "pick a weight you could lift 8 times", which means nothing on day one.
   const emptyBarKg = $derived($equipment.barbell.barKg);
@@ -311,6 +321,8 @@
       const by = overIdx >= 0 ? Math.round(-shortBy(working[overIdx]!)!) : null;
       const verb = nums.length === 1 ? "goes up" : "go up";
       text = by ? `Set ${overIdx + 1} beat its aim by ${by} reps, so ${sets} ${verb}.` : `${sets[0]!.toUpperCase()}${sets.slice(1)} ${verb}.`;
+    } else if (why === "easy") {
+      text = `You had 3 or more left, so ${sets} ${nums.length === 1 ? "goes" : "go"} up.`;
     } else {
       text = `Re-planned ${dir ? `${dir} ` : ""}for its new place in the workout.`;
     }
@@ -700,11 +712,15 @@
     await onMutate((s: WorkoutSession) => updateSet(s, blockId, setId, patch));
   }
 
-  /** "How many more could you have done?" after a tick (S-D), until answered, the next set, or the rest ends. */
+  /** "How many more could you have done?" after a tick (S-D), until answered, the next set, or the rest ends.
+   * Once per exercise, after its last set (decision 7); every set the first time on a lift, where the answer
+   * moves the next set (decision 2). A set short of its aim already re-plans without asking. */
   function askEffort(set: SetEntry) {
     if (effortTimer) clearTimeout(effortTimer);
     effortSetId = null;
     if (!get(profile).askEffortAfterSet || set.setType === "warmup" || set.rpe != null) return;
+    const lastSet = !data.sets.some((s) => s.id !== set.id && !s.completed && s.setType !== "warmup" && !isContinuationSet(s.setType));
+    if (!firstTimeFlow && !lastSet) return;
     effortSetId = set.id;
     effortOpenIn.set(blockId);
     effortTimer = setTimeout(() => { if (effortSetId === set.id) effortSetId = null; }, restFor(set) ?? 90_000);
@@ -724,6 +740,21 @@
     const load = bodyweight ? formatLoad(kg, get(profile).weightUnit, true) : formatWeight(kg, get(profile).weightUnit);
     toast(`Logged ${load} × ${reps}. Did more?`, { id: "logged-as-planned", action: { label: "Change", onClick: () => openEditSet(setId) } });
   }
+
+  /** One step up from a weight. On a bar with no place set up, a beginner's jump on their own bar. */
+  function stepUp(kg: number): number {
+    const source = weightSource ?? (exercise?.equipment === "barbell" ? { kind: "bar" as const, barbell: get(equipment).barbell } : null);
+    return loadsFor(source, get(profile).weightUnit).up(kg);
+  }
+
+  async function answerEffort(set: SetEntry, rpe: number) {
+    await onMutate((s: WorkoutSession) => {
+      const rated = updateSet(s, blockId, set.id, { rpe });
+      return firstTimeFlow && !bodyweight && rpe <= 7 ? stepUpAfterEasySet(rated, blockId, set.id, stepUp) : rated;
+    });
+  }
+
+  let focusWeightSetId = $state<string | null>(null);
 
   async function handleComplete(setId: string) {
     const set = data.sets.find((s) => s.id === setId);
@@ -747,6 +778,13 @@
     // No weight and none planned: carry the set before it rather than logging 0 kg.
     const before = !wasCompleted && !fill?.weight ? carriedWeight(data.sets, set) : undefined;
     if (before !== undefined) fill = { reps: fill?.reps ?? set.reps, weight: before };
+    // Still no weight (a first dumbbell set): ask for it rather than log 0 kg (decision 2).
+    if (!wasCompleted && !bodyweight && set.weight === 0 && !fill?.weight) {
+      focusWeightSetId = null;
+      queueMicrotask(() => (focusWeightSetId = set.id));
+      toast("What weight did you use?", { id: "weight-needed" });
+      return;
+    }
     // In a superset / circuit the group's rest wins; else the set's own override,
     // else the per-type default. A group rest of 0 goes straight on.
     const effectiveRest = groupRest() ?? set.restDurationMs ?? get(profile).restDefaults[set.setType];
@@ -1352,6 +1390,7 @@
           target={roundSet.target ?? null}
           optionsOpen={optionsSetId === roundSet.id}
           focusReps={focusSetId === roundSet.id}
+          focusWeight={focusWeightSetId === roundSet.id}
           onPickWeight={weightSource ? () => openWeightPicker(roundSet, roundNum) : undefined}
           completed={roundSet.completed ?? false}
           disabled={saving}
@@ -1374,15 +1413,11 @@
         {#if bodyweight}
           <p class="text-sm font-semibold">First time? Do as many good reps as you can.</p>
           <p class="text-xs text-muted-foreground">LogIt plans every set after this one from it.</p>
-        {:else if emptyBarStart}
-          <p class="text-sm font-semibold">Start with the empty bar: {formatWeight(emptyBarKg, $profile.weightUnit)}</p>
-          <p class="text-xs text-muted-foreground">Do {firstTimeMin > 1 && firstTimeMin < firstTimeReps ? `${firstTimeMin}–${firstTimeReps}` : firstTimeReps} slow reps. If they felt easy, put {$profile.weightUnit === "lbs" ? "5 lb" : "2.5 kg"} on each side for the next set. LogIt plans next time from what you do today.</p>
-          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={openHowTo}>How to</button>
         {:else}
-          <!-- Canvas HT2: worded like "how many more could you have done?" everywhere else. -->
-          <p class="text-sm font-semibold">First time? Find your working weight.</p>
-          <p class="text-xs text-muted-foreground">Start light; stop going up when you'd have 2 more left at {firstTimeReps} reps. LogIt plans every set after it.</p>
-          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (weightHelpOpen = true)}>How</button>
+          <!-- One first-time flow for every lift (decision 2): the app moves the next set, the lifter only answers. -->
+          <p class="text-sm font-semibold">{emptyBarStart ? `Start with the empty bar: ${formatWeight(emptyBarKg, $profile.weightUnit)}` : "First time: start light"}</p>
+          <p class="text-xs text-muted-foreground">Do {firstTimeMin > 1 && firstTimeMin < firstTimeReps ? `${firstTimeMin}–${firstTimeReps}` : firstTimeReps} slow reps. After each set, say how many more you could have done: 3 or more and the next set goes up; 2 or fewer, that's your weight.</p>
+          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (emptyBarStart ? openHowTo() : (weightHelpOpen = true))}>How to</button>
         {/if}
       </div>
     {/if}
@@ -1415,6 +1450,7 @@
               target={lead.target ?? null}
               optionsOpen={optionsSetId === lead.id}
               focusReps={focusSetId === lead.id}
+              focusWeight={focusWeightSetId === lead.id}
               onPickWeight={weightSource ? () => openWeightPicker(lead, group.leadNum) : undefined}
               completed={lead.completed ?? false}
               disabled={saving || setDragId !== null}
@@ -1448,6 +1484,7 @@
                   target={drop.target ?? null}
                   optionsOpen={optionsSetId === drop.id}
                   focusReps={focusSetId === drop.id}
+                  focusWeight={focusWeightSetId === drop.id}
                   onPickWeight={weightSource ? () => openWeightPicker(drop, 0) : undefined}
                   completed={drop.completed ?? false}
                   disabled={saving || setDragId !== null}
@@ -1554,7 +1591,7 @@
 {#snippet setExtras(set: SetEntry, num: number | null)}
   {#if effortSetId === set.id && optionsSetId !== set.id}
     <div transition:reveal>
-      <EffortPrompt setNumber={num} onAnswer={(rpe) => { effortSetId = null; void patchSet(set.id, { rpe }); }} />
+      <EffortPrompt setNumber={num} onAnswer={(rpe) => { effortSetId = null; void answerEffort(set, rpe); }} />
     </div>
   {/if}
 {/snippet}

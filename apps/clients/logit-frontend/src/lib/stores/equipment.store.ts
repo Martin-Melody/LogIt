@@ -1,9 +1,9 @@
 import { browser } from "$app/environment";
 import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
 import { onActiveOwnerChange } from "$lib/data/activeOwner";
-import { writable } from "svelte/store";
+import { get, writable } from "svelte/store";
 import type { BarbellConfig } from "@logit/core/domain/plates";
-import { DEFAULT_BARBELL } from "@logit/core/domain/plates";
+import { DEFAULT_BARBELL, barbellForUnit } from "@logit/core/domain/plates";
 
 /**
  * Gym equipment config — barbell weight + available plates. Kept in localStorage,
@@ -59,6 +59,12 @@ function createEquipmentStore() {
         }
         return next;
       });
+    },
+    /** The weight unit changed: an untouched default bar follows it (45 lb in lb). */
+    matchUnit(unit: "kg" | "lbs") {
+      const cur = get(store).barbell;
+      const next = barbellForUnit(cur, unit);
+      if (next !== cur) this.save({ barbell: next });
     },
     reset() {
       this.save({ barbell: { ...DEFAULT_BARBELL, platesKg: [...DEFAULT_BARBELL.platesKg] } });

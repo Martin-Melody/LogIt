@@ -13,8 +13,6 @@ for (const unit of ["kg", "lb"] as const) {
     if (lb) expect.soft(await kgOnScreen(page), `kg on screen at ${new URL(page.url()).pathname}`).toEqual([]);
   };
   test(lb ? "J1-lb new lifter's first week, no account, in lb" : "J1 new lifter's first week, no account", async ({ journey }) => {
-    // Known: the empty bar reads 44 lb (bug hunt 21.46). Remove when the first-time flow (decision #2) lands.
-    test.fail(lb, "21.46: empty bar 44 lb");
     const { page, step, tap } = journey;
     journey.noAccount();
     await at(page, "2026-11-29T18:00:00");
@@ -51,11 +49,18 @@ for (const unit of ["kg", "lb"] as const) {
     } else {
       await tap(page.getByRole("button", { name: "Start Full Body A now" }));
     }
-    await expect.soft(page.getByText(lb ? "Start with the empty bar: 45 lb" : "Start with the empty bar: 20 kg")).toBeVisible();
+    await expect(page.getByText(lb ? "Start with the empty bar: 45 lb" : "Start with the empty bar: 20 kg")).toBeVisible();
     // The tour opens a moment after the workout does; a new lifter reads it, then closes it.
     await expect(page.getByRole("dialog", { name: "Tick a set when it's done" })).toBeVisible();
     await step("first workout");
     await noKg(page);
+    // The empty bar felt easy: "3+ left" puts the next sets up a beginner's jump (decision 2).
+    await closeTour(journey, 0);
+    await tap(page.getByRole("button", { name: "Mark complete" }).first());
+    await tap(page.getByRole("group", { name: /how many more could you have done/ }).getByRole("button").filter({ hasText: /^3\+$/ }));
+    await expect(page.getByText("You had 3 or more left, so sets 2 and 3 go up.")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: `Set 2 weight (${unit})` })).toHaveAttribute("placeholder", lb ? "55" : "25");
+    await step("easy set moves the next up");
     await doWorkout(journey, {
       weights: { "Lateral Raise": w(6, 15), "Bicep Curl": w(10, 20) },
       effort: "2",

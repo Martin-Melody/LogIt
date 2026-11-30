@@ -1,60 +1,60 @@
 {
   "J1": {
-    "taps": 158,
+    "taps": 146,
     "fields": 9,
     "chars": 17,
     "screens": 6,
     "sheets": 2,
-    "scrolls": 10,
-    "maxWords": 242
+    "scrolls": 11,
+    "maxWords": 232
   },
   "J1-lb": {
-    "taps": 165,
+    "taps": 153,
     "fields": 9,
     "chars": 18,
     "screens": 8,
     "sheets": 2,
-    "scrolls": 12,
+    "scrolls": 11,
     "maxWords": 232
   },
   "J2": {
-    "taps": 47,
+    "taps": 41,
     "fields": 3,
     "chars": 4,
     "screens": 6,
     "sheets": 0,
-    "scrolls": 6,
-    "maxWords": 286
+    "scrolls": 8,
+    "maxWords": 267
   },
   "J3": {
-    "taps": 78,
+    "taps": 62,
     "fields": 0,
     "chars": 0,
     "screens": 4,
     "sheets": 0,
-    "scrolls": 4,
-    "maxWords": 272
+    "scrolls": 5,
+    "maxWords": 252
   },
   "J3-lb": {
-    "taps": 83,
+    "taps": 67,
     "fields": 0,
     "chars": 0,
     "screens": 6,
     "sheets": 0,
     "scrolls": 5,
-    "maxWords": 262
+    "maxWords": 252
   },
   "J4": {
-    "taps": 54,
+    "taps": 50,
     "fields": 11,
     "chars": 23,
     "screens": 5,
     "sheets": 1,
-    "scrolls": 4,
-    "maxWords": 273
+    "scrolls": 5,
+    "maxWords": 255
   },
   "J5": {
-    "taps": 141,
+    "taps": 119,
     "fields": 12,
     "chars": 68,
     "screens": 7,
@@ -68,16 +68,16 @@
     "chars": 43,
     "screens": 6,
     "sheets": 4,
-    "scrolls": 3,
-    "maxWords": 215
+    "scrolls": 4,
+    "maxWords": 205
   },
   "J7": {
-    "taps": 48,
+    "taps": 40,
     "fields": 6,
     "chars": 110,
     "screens": 6,
     "sheets": 1,
     "scrolls": 3,
-    "maxWords": 208
+    "maxWords": 172
   }
 }

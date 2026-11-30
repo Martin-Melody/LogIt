@@ -6,7 +6,7 @@
   import { Button } from "$lib/components/ui/button";
   import { profile } from "$lib/stores/profile.store";
   import { equipment } from "$lib/stores/equipment.store";
-  import { DEFAULT_BARBELL } from "@logit/core/domain/plates";
+  import { DEFAULT_BARBELL, DEFAULT_BARBELL_LB } from "@logit/core/domain/plates";
   import { toDisplayWeight, fromDisplayWeight } from "@logit/core/domain/units";
 
   const trimNum = (n: number) => Number(n.toFixed(2)).toString();
@@ -29,15 +29,8 @@
     equipment.save({ barbell: { ...$equipment.barbell, platesKg: list } });
   }
   function applyBarPreset(kind: "kg" | "lb") {
-    equipment.save({
-      barbell:
-        kind === "kg"
-          ? { barKg: 20, platesKg: [...DEFAULT_BARBELL.platesKg] }
-          : {
-              barKg: fromDisplayWeight(45, "lbs"),
-              platesKg: [45, 35, 25, 10, 5, 2.5].map((p) => fromDisplayWeight(p, "lbs")),
-            },
-    });
+    const preset = kind === "kg" ? DEFAULT_BARBELL : DEFAULT_BARBELL_LB;
+    equipment.save({ barbell: { ...preset, platesKg: [...preset.platesKg] } });
   }
   const unit = $derived($profile.weightUnit === "lbs" ? "lb" : "kg");
 </script>
@@ -49,7 +42,7 @@
       <div class={segmentTrack}>
         {#each [["kg", "kg"], ["lbs", "lb"]] as ["kg" | "lbs", string][] as [value, label] (value)}
           <button type="button" class={segment($profile.weightUnit === value)} aria-pressed={$profile.weightUnit === value}
-            onclick={() => profile.save({ weightUnit: value })}>{label}</button>
+            onclick={() => { profile.save({ weightUnit: value }); equipment.matchUnit(value); }}>{label}</button>
         {/each}
       </div>
     </div>

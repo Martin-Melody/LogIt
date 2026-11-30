@@ -12,7 +12,7 @@
   import type { Exercise } from "@logit/core/domain/exercise";
   import HowToCard from "./HowToCard.svelte";
   import WorkingWeight from "./WorkingWeight.svelte";
-  import { WORKING_WEIGHT, firstWeekExercises, markHowToRead, readHowTos } from "./howtos";
+  import { WORKING_WEIGHT, firstWeekExercises, firstWeekNeedsWorkingWeight, markHowToRead, readHowTos } from "./howtos";
   import { recentSessions } from "$lib/stores/recentSessions.store";
 
   const { program, coachName }: { program: CoachProgram; coachName: string } = $props();
@@ -24,7 +24,7 @@
     void loadLibrary("strength").then((l) => (library = l.flatMap((e) => (e.kind === "strength" ? [e.item] : []))), () => {});
   });
   const items = $derived([
-    { key: WORKING_WEIGHT, title: "How to find your working weight", detail: "For every exercise · 2 min" },
+    ...(firstWeekNeedsWorkingWeight(program) ? [{ key: WORKING_WEIGHT, title: "How to find your working weight", detail: "For every exercise · 2 min" }] : []),
     ...firstWeekExercises(program).map((x) => ({ key: x.name.toLowerCase(), title: x.name, detail: `${x.day} · 30 s`, exerciseId: x.exerciseId })),
   ]);
   const done = $derived(items.filter((i) => read.includes(i.key)).length);

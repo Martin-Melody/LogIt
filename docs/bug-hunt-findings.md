@@ -431,9 +431,9 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.6 | J1, J7 workout; J2, J6 Home | Tours open ~1 s after the screen: over the effort question (spotlight on a row that moved), over the More menu, over sheets | A tour that starts by itself skips if the lifter tapped since the screen opened or a sheet/menu/dialog is open | fixed (1b3fee3f) |
 | 21.7 | J6 log screen, day list | "400 kcal · P 30· 1,282 kcal left"; a quick add read "Quick add Quick add · 13:00" | Text fixes | fixed |
 | 21.8 | CI on feat/coaching-notifications | Guide consistency test failed: phone `/my-coach` in no feature | Listed under Having a coach | fixed (960ce8b6) |
-| 21.9 | J1 first workout | Card says "if easy, put 2.5 kg on each side"; "3+ left" answered; set 2 stays 20 kg and the card folds away | — decision (quality plan #2) | open |
+| 21.9 | J1 first workout | Card says "if easy, put 2.5 kg on each side"; "3+ left" answered; set 2 stays 20 kg and the card folds away | One first-time flow (decision 2): 3+ left moves the next sets up a step, and the workout says so | fixed |
 | 21.10 | J1 day B | Deadlift (first time) gets a different first-time card from Squat on day A, and no weight | — decision (quality plan #2, concept audit #3) | open |
-| 21.11 | J1 dumbbells | Ticking a set with an empty weight box logs 0 kg without asking | — decision (quality plan #2) | open |
+| 21.11 | J1 dumbbells | Ticking a set with an empty weight box logs 0 kg without asking | Ticking with no weight asks for it (decision 2) | fixed |
 | 21.12 | J1, J3, J4 | A workout before the first week doesn't move the plan on: Monday repeats it; "Week one · 1 of 1" Sunday, "0 of 3" Monday; "This week · 4 of 3" | — decision (quality plan #1) | open |
 | 21.13 | J1 | Home "Squat 20 kg × 10", Today's plan "20 kg × 10 / 9 / 8", Up next "20 × 8, 8, 8", card "3×10 @ 20kg" | One formatter (concept audit #5) | open |
 | 21.14 | J1 | Today's plan screen appears from the second workout on (not the first): the list Home just showed, one more tap | — | open |
@@ -451,7 +451,7 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.26 | Hand-built "kg" text | 95 lines print weights without `units.ts`; each wrong for lb (goals, coach cards, insights, profile PRs, coach targets on Home…) | Only `units.ts` prints weights + a CI grep (concept audit #1) | open |
 | 21.27 | J6 | "Lose fat" in onboarding; Nutrition still says "Set a goal"; the goal screen defaults to maintain and male, shows Mifflin–St Jeor / trend window / max adjustment, needs a weight it has no field for | — decision (quality plan #4) | open |
 | 21.28 | J6 | Food search for an account-less lifter goes to the LogIt server and Open Food Facts | Decide; say so in the privacy policy | open |
-| 21.29 | J7 | Coach set every weight; the workout still says "First time? Find your working weight", Home offers that how-to | — decision (quality plan #3) | open |
+| 21.29 | J7 | Coach set every weight; the workout still says "First time? Find your working weight", Home offers that how-to | The coach's numbers win (decision 3): no first-time card on a coach-set lift, no working-weight how-to when week 1 has every weight | fixed |
 | 21.30 | J7 | "Before your first session" still on Home after both sessions (by design the how-tos stay all of week 1) | Titled "How-tos for your first week" once a session is done | fixed |
 | 21.31 | J7 | End of a one-week program: "Upper done · week 1 of 1" and "Empty workout", nothing about what's next | — decision (quality plan #8) | open |
 | 21.32 | J8 web | A Studio coach signs in to "Me" (their own empty training) with "Coaching · 2" in a tab; "Coach › My coach" in the sidebar of a coach with no coach | Studio opens on Coaching; hide My coach without one | open |
@@ -468,7 +468,7 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.43 | Pairwise (all mixes) | Exercise page "Up 2.5kg from last session": built by hand in `basicAnalytics.ts`, no space, always kg (concept audit #1, one of the 95) | Weight formatter (concept audit #1) | fixed |
 | 21.44 | Pairwise (all mixes) | Exercise chart tooltip reads "Value 72.5" (no unit, generic label) | — | open |
 | 21.45 | J1-lb | Onboarding for a new lifter never asks kg or lb, and the default is kg whatever the phone's region: an American beginner finds Settings › Units & equipment on their own | — | open |
-| 21.46 | J1-lb | lb lifter, empty bar: "Start with the empty bar: 44 lbs", sets at 44. The starter plan saves the bar as 20 kg when it's made (`starterPlan.ts` EMPTY_BAR_KG), and switching to lb doesn't change the bar (the 45 lb preset is a separate control lower on the Units page) | Decision #2 (Weight finder, safe start from the lifter's own bar) | open |
+| 21.46 | J1-lb | lb lifter, empty bar: "Start with the empty bar: 44 lbs", sets at 44. The starter plan saves the bar as 20 kg when it's made (`starterPlan.ts` EMPTY_BAR_KG), and switching to lb doesn't change the bar (the 45 lb preset is a separate control lower on the Units page) | The starter plan marks the empty bar; the workout uses the lifter's own bar, and an untouched kg bar becomes the 45 lb one when they switch | fixed |
 | 21.47 | J1-lb | lb numbers not rounded for reading: Recent sessions "Top: Squat 44.1 lbs × 8", "From your strength estimate of 61.5 lbs" | Weight formatter: logged weights rounded to the unit, estimates to the plate step (decision 5) | fixed |
 | 21.48 | J3-lb | Import: the lifter says the Strong file is in lb, the weights convert right, then the summary and everything after shows kg ("352 kg", "74 to 85 kg"): the file's unit doesn't become the lifter's unit (same root as 21.45) | — | open |
 | 21.50 | Weight formatter work | Phone check-in form: the weight box says "kg" for everyone, so an lb client typed kilograms | Shown and typed in the client's unit, stored in kg | fixed |

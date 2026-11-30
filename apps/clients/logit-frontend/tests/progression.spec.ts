@@ -583,7 +583,7 @@ test.describe("analytics — excluded sessions", () => {
     // The excluded 120kg session must not lift Max weight (would be 120kg) or
     // the Sessions count (would be 2). Est. 1RM legitimately reads 120kg here
     // (Epley of 100kg × 6), so assert the tiles rather than raw text.
-    await expect(metricTile(page, "Max weight")).toHaveText("100kg");
+    await expect(metricTile(page, "Max weight")).toHaveText("100 kg");
     await expect(metricTile(page, "Sessions")).toHaveText("1");
   });
 });
@@ -662,7 +662,7 @@ test.describe("bodyweight loads", () => {
     await expect(page.getByRole("button", { name: /Warm-up ramp/ })).toHaveCount(0);
   });
 
-  test("a set's details open under it from the swipe's edit; a tick asks how hard it was", async ({ page }) => {
+  test("a set's details open under it from the swipe's edit; the last tick asks how hard it was", async ({ page }) => {
     await seed(page, {
       draft: makeDraftSession(makeStrengthBlock("b1", "Dips", [])),
       history: [
@@ -685,13 +685,17 @@ test.describe("bodyweight loads", () => {
     await page.keyboard.press("Escape");
     await expect(options).toHaveCount(0);
 
-    // Ticking set 1 asks how many more were in it (S-D); one tap answers.
-    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    // How many more were in it (S-D) is asked once per exercise, after its last set (decision 7).
     const ask = page.getByTestId("effort-prompt");
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    await expect(ask).toHaveCount(0);
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    await expect(ask).toHaveCount(0);
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
     await expect(ask).toBeVisible();
     await ask.getByRole("button", { name: "1 left" }).click();
     await expect(ask).toHaveCount(0);
-    await expect(page.getByTestId("set-number").first()).toContainText("1 left");
-    await expect(page.getByTestId("set-reps").first()).toHaveValue("7");
+    await expect(page.getByTestId("set-number").nth(2)).toContainText("1 left");
+    await expect(page.getByTestId("set-reps").nth(2)).toHaveValue("7");
   });
 });

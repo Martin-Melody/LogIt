@@ -143,7 +143,7 @@ export type SetTarget = {
   replanned?: { reps: number; weight: number; why: ReplanReason };
 };
 
-export type ReplanReason = "short" | "over" | "order";
+export type ReplanReason = "short" | "over" | "order" | "easy";
 
 /** A planned set nobody has done yet: still at 0 reps and not ticked. */
 export function isUnloggedPlannedSet(s: SetEntry): boolean {
@@ -674,6 +674,27 @@ export function replanAfterSet(
     }
     if (next.size === 0) return data;
     return { ...data, sets: data.sets.map((x) => next.get(x.id) ?? x) };
+  });
+}
+
+/**
+ * The first time on a lift (decision 2, the Weight finder): a set answered "3+ left" moves the planned sets
+ * after it that nobody has touched up one step (`up`: the next loadable weight, a beginner's 2.5 kg a side
+ * on a bar). "2" or fewer keeps them: that's the working weight. Keeps the original in `target.planned`,
+ * like the other re-plans, so "Keep the plan" puts it back.
+ */
+export function stepUpAfterEasySet(session: WorkoutSession, exerciseEntryId: string, setId: string, up: (kg: number) => number): WorkoutSession {
+  return updateStrengthBlock(session, exerciseEntryId, (data) => {
+    const sorted = [...data.sets].sort((a, b) => a.orderIndex - b.orderIndex);
+    const done = sorted.find((x) => x.id === setId);
+    if (!done?.completed || done.setType === "warmup" || isContinuationSet(done.setType) || !(done.weight > 0)) return data;
+    const next = new Map<string, SetEntry>();
+    for (const set of sorted) {
+      if (set.orderIndex <= done.orderIndex || !isUntouchedPlannedSet(set)) continue;
+      const weight = up(Math.max(done.weight, set.target!.weight));
+      if (weight > set.target!.weight + 0.001) next.set(set.id, replanSet(set, set.target!.reps, weight, "easy"));
+    }
+    return next.size ? { ...data, sets: data.sets.map((x) => next.get(x.id) ?? x) } : data;
   });
 }
 

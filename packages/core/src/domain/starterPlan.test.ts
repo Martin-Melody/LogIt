@@ -30,7 +30,7 @@ describe("the plan onboarding builds", () => {
     const squat = all.find((e) => e.id === "core_squat");
     expect(squat?.startKg).toBe(20);
     expect(all.find((e) => e.id === "core_deadlift")?.startKg).toBeUndefined();
-    expect(starterPlanToSplit(plan).days[0]!.blocks.find((b) => b.type === "strength" && b.exerciseName === "Squat")).toMatchObject({ targets: { weight: 20 } });
+    expect(starterPlanToSplit(plan).days[0]!.blocks.find((b) => b.type === "strength" && b.exerciseName === "Squat")).toMatchObject({ targets: { weight: 20, emptyBar: true } });
     const under2 = buildStarterPlan({ goal: "fit", experience: "under2", days: 3, equipment: "gym", minutes: 45 });
     expect(under2.days.flatMap((d) => d.exercises).some((e) => e.startKg)).toBe(false);
   });

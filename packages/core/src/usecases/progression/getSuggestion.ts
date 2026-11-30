@@ -29,7 +29,7 @@ const LB_STEP_KG = fromDisplayWeight(5, "lbs");
 
 export async function getSuggestion(
   exercise: { id?: string; name: string },
-  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood" | "weightUnit">,
+  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood" | "weightUnit" | "emptyBarKg">,
   plannedTargets?: PlannedTargets,
   currentSession?: WorkoutSession,
   liveInput?: { rpe?: number; readiness?: number },
@@ -40,6 +40,8 @@ export async function getSuggestion(
   options?: { machine?: Machine; week?: ProgressionInput["week"] },
 ): Promise<ProgressionOutput | null> {
   const { progressionRepo, workoutRepo, exerciseRepo, algorithmRegistry: registry } = deps;
+  // "Start on the empty bar" is the lifter's own bar, not a fixed 20 kg (21.46).
+  if (plannedTargets?.emptyBar && deps.emptyBarKg) plannedTargets = { ...plannedTargets, weight: deps.emptyBarKg() };
 
   // This exercise's own algorithm if it has one, else the general one. An override
   // whose plugin has since been removed falls back to the general one too.
