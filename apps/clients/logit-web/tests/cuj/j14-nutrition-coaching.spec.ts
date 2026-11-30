@@ -17,7 +17,8 @@ test("J14 nutrition coaching", async ({ journey }) => {
   await page.getByRole("textbox", { name: "Password" }).fill("journey-pass-123");
   await tap(page.getByRole("button", { name: "Sign in" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-  await tap(page.getByRole("tab", { name: /^Coaching/ }));
+  // A Studio coach lands on Coaching (21.32).
+  await expect(page.getByRole("tab", { name: /^Coaching/ })).toHaveAttribute("aria-selected", "true");
   await tap(page.getByRole("link", { name: "Nutrition", exact: true }).first());
 
   // Targets only: no meals.

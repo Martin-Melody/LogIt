@@ -20,7 +20,8 @@ test("J8 coach reviews a check-in and changes the program", async ({ journey }) 
   await tap(page.getByRole("button", { name: "Sign in" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await step("signed in");
-  await tap(page.getByRole("tab", { name: /^Coaching/ }));
+  // A Studio coach lands on Coaching (21.32).
+  await expect(page.getByRole("tab", { name: /^Coaching/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Ava Client sent a check-in")).toBeVisible();
   await step("coaching today");
   // A reload keeps them signed in without a 401 first (bug hunt 21.33).

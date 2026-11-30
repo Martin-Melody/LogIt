@@ -19,7 +19,8 @@ test("J9 a coach's first client", async ({ journey }) => {
   await tap(page.getByRole("button", { name: "Sign in" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await step("signed in");
-  await tap(page.getByRole("tab", { name: /^Coaching/ }));
+  // A Studio coach lands on Coaching (21.32).
+  await expect(page.getByRole("tab", { name: /^Coaching/ })).toHaveAttribute("aria-selected", "true");
   const checklist = page.getByRole("region", { name: "Set up coaching" });
   await expect(checklist).toContainText("0 of 4 done");
   await step("set up coaching");
