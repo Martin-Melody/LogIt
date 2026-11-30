@@ -35,7 +35,7 @@ test("J2 progress you can trust", async ({ journey }) => {
   await expect(facts).toContainText("72.5 kg × 5");
   await expect(facts).toContainText("about 85 kg for one rep");
   await expect(facts).toContainText("6 workouts");
-  await expect(page.getByText(/Last PR 84\.5 kg/)).toBeVisible();
+  await expect(page.getByText(/Heaviest 72\.5 kg/)).toBeVisible();
   await expect(page.getByRole("region", { name: "History" }).getByRole("link")).toHaveCount(6);
   await step("bench before");
 
@@ -79,9 +79,10 @@ test("J2 progress you can trust", async ({ journey }) => {
   await closeTour(journey);
   await openBench(page, tap);
   await expect(facts).toContainText("75 kg × 5");
-  await expect(facts).toContainText("87.5 kg for one rep");
+  // 75 × 5 with one left in the tank: the estimate the next plan uses.
+  await expect(facts).toContainText("about 90 kg for one rep");
   await expect(facts).toContainText("7 workouts");
-  await expect(page.getByText(/Last PR 87\.5 kg/)).toBeVisible();
+  await expect(page.getByText(/Heaviest 75 kg/)).toBeVisible();
   await expect(page.getByRole("region", { name: "History" }).getByRole("link")).toHaveCount(7);
   await step("bench after");
 });

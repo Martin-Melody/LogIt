@@ -37,6 +37,8 @@ precise an *estimate* is shown (0.25 kg reads as false precision: "≈34.75 kg")
 
 ## 2. "How strong is this lifter now?"
 
+**Done (2026-11-30):** the lifter sees one estimate, Adaptive's `strengthEstimate` (recent sessions, reps left counted): Today's plan, the Why sheet and the exercise page ("Strength estimate") agree. The import chart says "best each month". Coach programs keep their 12-week `estimatesFrom` for percentages (a coach-side choice, said in its doc comment).
+
 **Copies:** `estimated1RM` (Epley, shared, good) is the formula. The *window* differs per screen:
 - Adaptive's `strengthEstimate`: best set of the last 4 sessions / 42 days (`adaptiveProgression.ts`).
 - Progress / exercise page: best e1RM ever (`getExerciseProgressStory` series max).
@@ -92,6 +94,8 @@ Progression card ("3×10 @ 20kg"), and the first-workout screen ("Next time, Squ
 **Fix:** one formatter in `planFormat.ts`, one wording. Small.
 
 ## 6. A record
+
+**Done (2026-11-30):** the story's record line is a lift that happened ("Heaviest 75 kg"), named by kind (`recordKind`); an estimate is never called a PR.
 
 **Copies:** `getPersonalRecords` (phone), the finish screen's `recapPrs`, `prNotifications`, profile
 `progressStats`, the import summary's PR count (e1RM PRs: "34 PRs found"), the story's "Last PR" (the best of

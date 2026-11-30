@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
   // The narrative half of an ExerciseProgressStory — status, headline, next-session
   // target, reasoning, nudge, plateau next-steps. Factored out of ExerciseProgressionPanel
   // so a page that already renders its own metrics/chart (e.g. /exercises/[id]) can embed
@@ -6,7 +7,7 @@
   import ProgressStatusChip from "./ProgressStatusChip.svelte";
   import ReasoningDialog from "$lib/components/Dialogs/ReasoningDialog.svelte";
   import type { ExerciseProgressStory } from "@logit/core/usecases/progression/getExerciseProgressStory";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatWeight, formatEstimate } from "@logit/core/domain/units";
 
   const {
     story,
@@ -69,7 +70,7 @@
   {/if}
   {#if story.lastPr}
     <p class="text-xs text-muted-foreground">
-      Last PR {story.lastPr.kg != null ? formatWeight(story.lastPr.kg, "kg") : story.lastPr.value} ·
+      {story.lastPr.label} {story.lastPr.kg != null ? (story.lastPr.estimate ? formatEstimate(story.lastPr.kg, weightUnit(), { about: false }) : formatWeight(story.lastPr.kg, weightUnit())) : story.lastPr.value} ·
       {new Date(story.lastPr.whenMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
     </p>
   {/if}

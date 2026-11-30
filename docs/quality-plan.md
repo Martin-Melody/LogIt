@@ -36,7 +36,24 @@ gets measured four ways, from cheapest to most honest:
 After launch the same journeys become funnels in the app's metrics: how many who start each one finish
 it, and where they drop off.
 
-## The journeys
+## When the freeze ends
+
+The freeze ends when all four are true, checked in this order:
+
+1. **Every journey passes everywhere**: all eight in CI, under all six settings mixes, with no `test.fail`
+   marks left.
+2. **The concept audit is closed**: each idea in `docs/concept-audit.md` has one owner, and a guard test where a
+   grep can catch a copy (like `units.guard.test.ts`).
+3. **The polish pass is clean**: each journey's screenshots walked through with the four questions, and every
+   "no" fixed; one fresh-eyes run per journey with nothing new.
+4. **Five testers say so**: each journey done by all five, average Single Ease Question 6 or more, nothing 5 or
+   under left unexplained and unfixed.
+
+Then features come back, one at a time, each naming the journey it touches. A new journey is added when a
+feature makes one (it ships with its test), or when testers or the app's metrics show people walking a path
+that isn't one of the eight. Not every screen gets a journey: every screen *working* is the job of the screen
+tests, tap-target and "can't get stuck" checks; the journeys are the paths that have to feel right.
+
 
 | ID | Journey | Flows | Test |
 |---|---|---|---|

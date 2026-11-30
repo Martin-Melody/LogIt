@@ -21,7 +21,7 @@ function deps(history: WorkoutSession[]): Pick<ProgressionDeps, "workoutRepo" | 
 describe("getExerciseStats", () => {
   it("returns nulls/zeros with no history", async () => {
     const stats = await getExerciseStats({ name: "Bench" }, deps([]));
-    expect(stats).toEqual({ bestSet: null, bestEstimated1RM: null, totalSessions: 0, lastPerformedMs: null });
+    expect(stats).toEqual({ bestSet: null, bestEstimated1RM: null, currentEstimateKg: null, totalSessions: 0, lastPerformedMs: null });
   });
 
   it("picks the heaviest working set as bestSet, and the highest estimated 1RM independently", async () => {

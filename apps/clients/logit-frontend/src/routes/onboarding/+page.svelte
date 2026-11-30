@@ -576,14 +576,14 @@
         {#if history.lifts.length}
           <div class="flex flex-col rounded-xl border border-border">
             <div class="flex items-baseline justify-between px-3.5 pt-3 pb-1">
-              <span class="text-sm font-semibold">Estimated max{history.lifts[0]!.months.length > 1 ? `, since ${new Date(history.lifts[0]!.months[0]!.monthMs).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : ""}</span>
+              <span class="text-sm font-semibold">Estimated max{history.lifts[0]!.months.length > 1 ? `, best each month since ${new Date(history.lifts[0]!.months[0]!.monthMs).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : ""}</span>
               <span class="text-xs text-muted-foreground">{unitLabel}</span>
             </div>
             {#each history.lifts as lift (lift.name)}
               {@const gain = Math.round(toDisplay(lift.lastKg - lift.firstKg))}
               <div class="grid grid-cols-[92px_minmax(0,1fr)_88px] items-center gap-2 px-3.5 py-2">
                 <span class="truncate text-sm">{lift.name}</span>
-                <svg viewBox="0 0 120 28" class="h-7 w-full" role="img" aria-label="{lift.name} estimated max, {Math.round(toDisplay(lift.firstKg))} to {Math.round(toDisplay(lift.lastKg))} {unitLabel}">
+                <svg viewBox="0 0 120 28" class="h-7 w-full" role="img" aria-label="{lift.name} estimated max, best each month, {Math.round(toDisplay(lift.firstKg))} to {Math.round(toDisplay(lift.lastKg))} {unitLabel}">
                   <polyline points={sparkPoints(lift.months.map((m) => m.kg))} fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
                 <span class="text-right text-sm tabular-nums"><strong>{Math.round(toDisplay(lift.lastKg))}</strong>{#if gain > 0} <span class="text-xs text-green-700 dark:text-green-400">+{gain}</span>{/if}</span>

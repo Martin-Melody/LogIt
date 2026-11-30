@@ -443,8 +443,8 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.18 | J1 finish | "Next time 20 kg × 10 same" while reps go 8 → 10 | Wording | open |
 | 21.19 | J1 | Effort question after every set = 13 of ~35 taps for a workout | — decision (quality plan #7) | open |
 | 21.20 | J1 next Monday | 8 notifications on the bell for an account-less lifter | not looked at yet | open |
-| 21.21 | J2 import summary | "Bench 73 to 85 kg, +12": best of October to best of November; the first session was 70 kg | Say "best each month", or use the first session | open |
-| 21.22 | J2 Progress | Tricep Pushdown "Last PR 35 kg": an estimate labelled as a lift that never happened | Name the kind of record (concept audit #6) | open |
+| 21.21 | J2 import summary | "Bench 73 to 85 kg, +12": best of October to best of November; the first session was 70 kg | The chart says "best each month" | fixed |
+| 21.22 | J2 Progress | Tricep Pushdown "Last PR 35 kg": an estimate labelled as a lift that never happened | The record line is the heaviest real lift, named so (concept audit #6) | fixed |
 | 21.23 | J2 finish | Rest timer still counting on the summary; "≈34.75 kg 1RM" | — | open |
 | 21.24 | J4 plan screen | Best lifts typed, but the plan shows only sets × reps | Show the first weights | open |
 | 21.25 | J4 | "lb" in onboarding, "(lbs)" on every weight box | — decision (quality plan #6) | open |

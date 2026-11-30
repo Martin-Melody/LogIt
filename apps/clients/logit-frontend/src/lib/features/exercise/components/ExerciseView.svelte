@@ -310,7 +310,8 @@
       {#if stats && stats.totalSessions > 0}
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           {#if stats.bestSet}<dt class="text-muted-foreground">Best set</dt><dd class="font-semibold tabular-nums">{formatLoad(stats.bestSet.weight, unit, bodyweight)} × {stats.bestSet.reps}</dd>{/if}
-          {#if stats.bestEstimated1RM && !bodyweight}<dt class="text-muted-foreground">Estimated max</dt><dd class="font-semibold tabular-nums">{formatEstimate(stats.bestEstimated1RM, unit)} for one rep</dd>{/if}
+          <!-- One estimate, the one every plan comes from (concept audit #2). -->
+          {#if stats.currentEstimateKg && !bodyweight}<dt class="text-muted-foreground">Strength estimate</dt><dd class="font-semibold tabular-nums">{formatEstimate(stats.currentEstimateKg, unit)} for one rep</dd>{/if}
           <dt class="text-muted-foreground">Done</dt><dd class="font-semibold">{stats.totalSessions} {stats.totalSessions === 1 ? "workout" : "workouts"}</dd>
         </dl>
       {/if}

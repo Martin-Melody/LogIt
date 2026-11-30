@@ -17,7 +17,7 @@ export type ExerciseProgressStory = {
   /** `kg` when the metric is a weight (see lastPr). */
   headline: { label: string; value: string; kg?: number };
   /** `kg` when the metric is a weight, so screens show it like every other weight (unit, rounding). */
-  lastPr?: { value: string; whenMs: number; kg?: number };
+  lastPr?: { value: string; whenMs: number; kg?: number; label: string; estimate: boolean };
   nextTarget?: string;
   nextNote?: string;
   lastTrainedMs: number;
@@ -200,10 +200,26 @@ export async function getExerciseProgressStory(
         }
       : trend.reasoning;
 
-  // Last PR in the primary series.
+  // A record named for what it is (concept audit #6): an estimate is never called a lift that happened.
+  function recordKind(metricId: string): { label: string; estimate: boolean } {
+    switch (metricId) {
+      case "estimated_1rm": return { label: "Best estimate", estimate: true };
+      case "max_weight": return { label: "Heaviest", estimate: false };
+      case "total_volume": return { label: "Most volume", estimate: false };
+      case "max_reps": return { label: "Most reps", estimate: false };
+      case "min_assist": return { label: "Least help", estimate: false };
+      default: return { label: "Best", estimate: false };
+    }
+  }
+  // The record line is a lift that happened: the heaviest weight when the exercise has one, else the primary
+  // series' best (reps, assistance). The exercise page has its own line for the estimate.
+  const recordSeries = analytics.output.series.find((x) => x.metricId === "max_weight" && x.points.length) ?? primary;
+  const recordPoints = [...recordSeries.points].sort((a, b) => a.date - b.date);
+  const recordValues = recordPoints.map((p) => p.value);
+  const recordDef = analytics.metricDefinitions.find((d) => d.id === recordSeries.metricId);
   let runningMax = -Infinity;
   let lastPrIdx = -1;
-  values.forEach((v, i) => {
+  recordValues.forEach((v, i) => {
     if (v > runningMax) { runningMax = v; lastPrIdx = i; }
   });
 
@@ -234,9 +250,10 @@ export async function getExerciseProgressStory(
     lastPr:
       lastPrIdx >= 0
         ? {
-            value: `${Math.round(values[lastPrIdx]! * 10) / 10}${def?.unit ? ` ${def.unit}` : ""}`,
-            whenMs: points[lastPrIdx]!.date,
-            ...(def?.unit === "kg" ? { kg: values[lastPrIdx]! } : {}),
+            value: `${Math.round(recordValues[lastPrIdx]! * 10) / 10}${recordDef?.unit ? ` ${recordDef.unit}` : ""}`,
+            whenMs: recordPoints[lastPrIdx]!.date,
+            ...(recordDef?.unit === "kg" ? { kg: recordValues[lastPrIdx]! } : {}),
+            ...recordKind(recordSeries.metricId),
           }
         : undefined,
     nextTarget: suggestion?.label ?? undefined,
