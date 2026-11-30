@@ -2,14 +2,7 @@
 // F0.2, F1.1). In lb, so the journeys cover both units: every weight planned must be one an lb bar or rack can
 // make, and nothing the lifter sees may say kg.
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout } from "./support/lifter";
-import type { Page } from "@playwright/test";
-
-/** Text on screen that shows a weight in kg ("80 kg", "80kg"). */
-async function kgOnScreen(page: Page) {
-  const text = await page.locator("body").innerText();
-  return text.match(/\d\s?kg\b/g) ?? [];
-}
+import { at, closeTour, doWorkout, kgOnScreen } from "./support/lifter";
 
 test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   const { page, step, tap } = journey;

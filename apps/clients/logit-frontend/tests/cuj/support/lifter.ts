@@ -59,3 +59,18 @@ export async function doWorkout(j: J, opts: { weights?: Record<string, number>; 
   }
   await tap(page.getByRole("button", { name: "Finish workout" }));
 }
+
+/** Any "<number> kg" on screen: an lb lifter should never see one. */
+export async function kgOnScreen(page: Page) {
+  const text = await page.locator("body").innerText();
+  return text.match(/\d\s?kg\b/g) ?? [];
+}
+
+/** An lb lifter switches units the only way the app offers: More › Settings › Units & equipment. */
+export async function switchToLb({ page, tap }: J) {
+  await tap(page.getByRole("link", { name: "More" }).or(page.getByRole("button", { name: "More" })).first());
+  await tap(page.getByRole("link", { name: /^Settings/ }).or(page.getByRole("button", { name: /^Settings/ })).first());
+  await tap(page.getByRole("link", { name: /^Units & equipment/ }).or(page.getByRole("button", { name: /^Units & equipment/ })).first());
+  await tap(page.getByRole("button", { name: "lb", exact: true }).first());
+  await expect(page.getByRole("button", { name: "lb", exact: true }).first()).toHaveAttribute("aria-pressed", "true");
+}

@@ -467,3 +467,7 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.42 | J5 | After "Make it", the new place's page opens scrolled down (its name and first section off-screen) | — | open |
 | 21.43 | Pairwise (all mixes) | Exercise page "Up 2.5kg from last session": built by hand in `basicAnalytics.ts`, no space, always kg (concept audit #1, one of the 95) | Lands with the weight-formatter fix | open |
 | 21.44 | Pairwise (all mixes) | Exercise chart tooltip reads "Value 72.5" (no unit, generic label) | — | open |
+| 21.45 | J1-lb | Onboarding for a new lifter never asks kg or lb, and the default is kg whatever the phone's region: an American beginner finds Settings › Units & equipment on their own | — | open |
+| 21.46 | J1-lb | lb lifter, empty bar: "Start with the empty bar: 44 lbs", sets at 44. The starter plan saves the bar as 20 kg when it's made (`starterPlan.ts` EMPTY_BAR_KG), and switching to lb doesn't change the bar (the 45 lb preset is a separate control lower on the Units page) | Decision #2 (Weight finder, safe start from the lifter's own bar) | open |
+| 21.47 | J1-lb | lb numbers not rounded for reading: Recent sessions "Top: Squat 44.1 lbs × 8", "From your strength estimate of 61.5 lbs" | Concept audit #1 / decision #5 | open |
+| 21.48 | J3-lb | Import: the lifter says the Strong file is in lb, the weights convert right, then the summary and everything after shows kg ("352 kg", "74 to 85 kg"): the file's unit doesn't become the lifter's unit (same root as 21.45) | — | open |

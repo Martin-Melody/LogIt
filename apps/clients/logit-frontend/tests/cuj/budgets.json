@@ -8,6 +8,15 @@
     "scrolls": 10,
     "maxWords": 242
   },
+  "J1-lb": {
+    "taps": 165,
+    "fields": 9,
+    "chars": 18,
+    "screens": 8,
+    "sheets": 2,
+    "scrolls": 12,
+    "maxWords": 232
+  },
   "J2": {
     "taps": 47,
     "fields": 3,
@@ -25,6 +34,15 @@
     "sheets": 0,
     "scrolls": 4,
     "maxWords": 272
+  },
+  "J3-lb": {
+    "taps": 83,
+    "fields": 0,
+    "chars": 0,
+    "screens": 6,
+    "sheets": 0,
+    "scrolls": 5,
+    "maxWords": 262
   },
   "J4": {
     "taps": 54,

@@ -26,6 +26,12 @@ CI runs both as the **Critical journeys** job and keeps the screenshots.
 Each `step()` saves a screenshot to `test-results/cuj/<journey>/NN-<step>.png` and the costs to `effort.json`.
 Those screenshots are what the cognitive walkthrough and the polish pass read.
 
+## Settings mixes
+
+`CUJ_PAIRWISE=1` adds six Playwright projects (`support/mixes.ts`): every pair of small screen, dark, Los Angeles
+time, en-US and an unreachable server during workouts appears in one of them. Budgets are only checked on the
+default project. Any request to getlogit.app fails a journey: build with `VITE_API_URL` first.
+
 ## Writing one
 
 - Do what a person would do, on screen. Set up *other* people (a coach, a client) on the server
