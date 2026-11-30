@@ -457,4 +457,11 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.32 | J8 web | A Studio coach signs in to "Me" (their own empty training) with "Coaching · 2" in a tab; "Coach › My coach" in the sidebar of a coach with no coach | Studio opens on Coaching; hide My coach without one | open |
 | 21.33 | J8 web | Reloading /coaching: one 401 from `/coach/roster` (same as 20.18); in-app navigation doesn't | — | open |
 | 21.35 | J7 on CI | The workout was saved after the next screen opened: closing the app (or reloading) in that moment left it "Workout in progress", unsaved | Save first, then leave; the summary stays up while saving | fixed |
-| 21.34 | J5 | Switching machines mid-workout isn't built (`TODO.md`, agreed 2026-11-12), so J5 can't be written | — | open |
+| 21.34 | J5 | ~~Switching machines mid-workout isn't built~~: it is (machine picker, places, "Where are you today?"); the `TODO.md` item was stale | J5 written | not a bug |
+| 21.36 | J5 | Machine taken: after switching to the backup machine, the next workout at the same gym plans on the backup (Lat pulldown 2, 63 kg), and the picker says "Next time at My gym it starts there". The 2026-11-12 agreement was "today only; plan with the default machine". Two decisions disagree | — | open, Martin |
+| 21.37 | J5 | One place only: no way to say "I'm somewhere else today" in a workout. "Somewhere else" and "Not at My gym today?" only show with two or more places, so a lifter at a hotel has to find Settings › Places first | — | open |
+| 21.38 | J5 | Adding a second place defaults to "Home" with the home-rack template (adjustable dumbbells to 24 kg) even when it's named "Hotel gym" | — | open |
+| 21.39 | J5, J3 | An import keeps the weights but not the reps: 3×10 pulldowns become 3×6 at +5 kg, 3×12 pushdowns 3×8, 3×8 overhead press 3×6, with nothing saying the rep range changed | — | open |
+| 21.40 | J5 | The "why this weight" chip disagrees with the numbers: Deadlift "Same weight" planned 127.5 × 6 after 125 × 5; Lat Pulldown "+2.5 kg" planned 63 after 60 / 58.5; "+5 kg" stays after the sets move to 58.5 | — | open |
+| 21.41 | J5 | "Which machine?" lists the machine just used for a set as "not used yet" | — | open |
+| 21.42 | J5 | After "Make it", the new place's page opens scrolled down (its name and first section off-screen) | — | open |

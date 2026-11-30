@@ -6,7 +6,7 @@ into storage). J8 is on the web dashboard (`apps/clients/logit-web/tests/cuj`) a
 ```
 ./scripts/journey-apis.sh                                       # from the repo root: the "cloud" API on :5219
 VITE_API_URL=http://127.0.0.1:5219 npm run build                # this app, against it
-npx playwright test -c playwright.cuj.config.ts                 # J1–J4, J6, J7
+npx playwright test -c playwright.cuj.config.ts                 # J1–J7
 cd ../logit-web && VITE_API_URL=http://127.0.0.1:5219 npm run build && npx playwright test -c playwright.cuj.config.ts   # J8
 ```
 
@@ -38,5 +38,4 @@ Those screenshots are what the cognitive walkthrough and the polish pass read.
 ## Not covered here
 
 The bundled food database and barcode scanning (phone-only), real purchases, push notifications, and the
-native Android shell. J5 (machine taken / another gym) waits for switching machines mid-workout to be built
-(`TODO.md`, agreed 2026-11-12).
+native Android shell.

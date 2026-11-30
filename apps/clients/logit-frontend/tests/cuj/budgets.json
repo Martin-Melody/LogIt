@@ -35,6 +35,15 @@
     "scrolls": 4,
     "maxWords": 273
   },
+  "J5": {
+    "taps": 141,
+    "fields": 12,
+    "chars": 68,
+    "screens": 7,
+    "sheets": 7,
+    "scrolls": 13,
+    "maxWords": 160
+  },
   "J6": {
     "taps": 45,
     "fields": 13,
