@@ -54,7 +54,6 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Push/ }));
-  await tap(page.getByRole("button", { name: "Start workout" }));
   await expect(page).toHaveURL(/\/session\/current/);
   await closeTour(journey);
   await tap(page.getByRole("button", { name: "Expand exercise" }).nth(1));
@@ -75,7 +74,6 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Legs/ }));
-  await tap(page.getByRole("button", { name: "Start workout" }));
   await doWorkout(journey, { effort: "2" });
   await tap(page.getByRole("button", { name: "Save workout" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/session"));
@@ -86,7 +84,6 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Pull/ }));
-  await tap(page.getByRole("button", { name: "Start workout" }));
   await expect(page).toHaveURL(/\/session\/current/);
   // Deadlift and row first, as planned, until the lat pulldown is up.
   for (let i = 0; i < 12 && !(await page.getByRole("button", { name: "Add the machine you use" }).isVisible()); i++) {
@@ -144,7 +141,6 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Push/ }));
-  await tap(page.getByRole("button", { name: "Start workout" }));
   const where = page.getByRole("dialog", { name: "Where are you today?" });
   await expect(where).toBeVisible();
   await step("where are you today");
@@ -166,7 +162,6 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start (Legs|Pull)/ }));
-  await tap(page.getByRole("button", { name: "Start workout" }));
   const where2 = page.getByRole("dialog", { name: "Where are you today?" });
   if (await where2.waitFor({ timeout: 1500 }).then(() => true, () => false)) {
     await tap(where2.getByRole("radio", { name: /My gym/ }));

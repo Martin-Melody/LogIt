@@ -46,8 +46,9 @@ test("J2 progress you can trust", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: "Start Push" }));
-  await tap(page.getByRole("button", { name: "Start workout" }));
-  await closeTour(journey);
+  // Straight into the workout (21.14); its tour opens a moment after.
+  await expect(page).toHaveURL(/\/session\/current/);
+  await closeTour(journey, 3000);
 
   const weight = (n: number) => page.getByRole("textbox", { name: `Set ${n} weight (kg)` });
   const reps = (n: number) => page.getByRole("spinbutton", { name: `Set ${n} reps` });

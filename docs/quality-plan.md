@@ -40,7 +40,7 @@ it, and where they drop off.
 
 The freeze ends when all four are true, checked in this order:
 
-1. **Every journey passes everywhere**: all eight in CI, under all six settings mixes, with no `test.fail`
+1. **Every journey passes everywhere**: all sixteen in CI, under all six settings mixes, with no `test.fail`
    marks left.
 2. **The concept audit is closed**: each idea in `docs/concept-audit.md` has one owner, and a guard test where a
    grep can catch a copy (like `units.guard.test.ts`).
@@ -48,6 +48,15 @@ The freeze ends when all four are true, checked in this order:
    "no" fixed; one fresh-eyes run per journey with nothing new.
 4. **Five testers say so**: each journey done by all five, average Single Ease Question 6 or more, nothing 5 or
    under left unexplained and unfixed.
+
+**Where it stands (30 Nov, night):**
+1. Sixteen journeys (J1–J16), all in CI, all passing in all six mixes locally, no `test.fail` left. ✅
+   (CI runs the default mix; the mixes run locally before each batch.)
+2. Concept audit: #1–#10 and coaching C1–C8 closed (#10 and C8 decided; guards: units, planText, one Needs you,
+   checkinLine, programLine). ✅
+3. Polish pass: logged items fixed in two batches; screenshot walkthrough of the new coach screens done (two blank
+   switches fixed). Still to do: a fresh-eyes run per journey with nothing new. ◐
+4. Testers: not started. Next, once 3 is done.
 
 Then features come back, one at a time, each naming the journey it touches. A new journey is added when a
 feature makes one (it ships with its test), or when testers or the app's metrics show people walking a path

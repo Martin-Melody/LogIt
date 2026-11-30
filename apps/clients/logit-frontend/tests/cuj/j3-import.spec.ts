@@ -28,7 +28,6 @@ test(lb ? "J3-lb experienced lifter imports Strong in lb and trains a week" : "J
     await page.goto("/");
     await closeTour(journey);
     await tap(page.getByRole("button", { name: /^Start Push/ }));
-    await tap(page.getByRole("button", { name: "Start workout" }));
   } else {
     await tap(page.getByRole("button", { name: "Start Push now" }));
   }
@@ -58,9 +57,9 @@ test(lb ? "J3-lb experienced lifter imports Strong in lb and trains a week" : "J
     await step(`home ${day.slice(0, 10)}`);
     await closeTour(journey);
     await tap(page.getByRole("button", { name: `Start ${name}` }));
-    await expect(page.getByRole("heading", { name: "Today's plan" })).toBeVisible();
-    await step(`today's plan ${name}`);
-    await tap(page.getByRole("button", { name: "Start workout" }));
+    // Straight into the workout (21.14).
+    await expect(page).toHaveURL(/\/session\/current/);
+    await step(`workout ${name}`);
     await expect(page.getByRole("button", { name: new RegExp(`^${lift} — open details`) })).toContainText(new RegExp(`Last time ${last}`));
     await noKg(page);
     await doWorkout(journey, { effort: "1" });

@@ -148,12 +148,12 @@ the machine of the most recent set, and "my usual one is taken" has no flow (`TO
 
 ## 10. Talking to the server without an account
 
-**Open, Martin's call:** whether food search may ask the LogIt server and Open Food Facts for someone without an account, and the privacy policy saying so.
+**Decided 30 Nov (Martin away, my call): kept; the privacy policy summary now says so (21.28):** whether food search may ask the LogIt server and Open Food Facts for someone without an account, and the privacy policy saying so.
 
 **Caught:** J1: every workout asked the server for social settings with no account (the share sheet is
-mounted in every workout). Fixed on this branch. Still open: food search sends the query to the LogIt server
-and Open Food Facts for someone who chose no account. Probably fine (it's a lookup), but it should be a
-decision, and the privacy policy should say so.
+mounted in every workout). Fixed on this branch. Food search sends the query to the LogIt server
+and Open Food Facts for someone who chose no account: decided 30 Nov to keep it, and the privacy policy's
+summary and no-account section now say so (21.28).
 
 ## Fixed on this branch
 

@@ -28,6 +28,8 @@ test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   await tap(page.getByRole("button", { name: "Continue" }));
   await tap(page.getByRole("button", { name: /^4 days/ }));
   await expect(page.getByRole("heading", { name: "Stronger in 4 days a week" })).toBeVisible();
+  // The plan says it starts from what was typed (21.24), in lb as typed.
+  await expect(page.getByText("from your 205 lb × 5")).toBeVisible();
   await step("plan");
   await tap(page.getByRole("button", { name: "Continue" }));
   await expect(page.getByRole("heading", { name: "Train your way" })).toBeVisible();
@@ -70,7 +72,8 @@ test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   expect(await kgOnScreen(page)).toEqual([]);
   await step("home monday");
   await tap(page.getByRole("button", { name: /^Start Lower A/ }));
-  await expect(page.getByRole("heading", { name: "Today's plan" })).toBeVisible();
+  // Straight into the workout (21.14).
+  await expect(page).toHaveURL(/\/session\/current/);
   expect(await kgOnScreen(page)).toEqual([]);
-  await step("today's plan");
+  await step("lower a");
 });

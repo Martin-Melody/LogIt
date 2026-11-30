@@ -46,7 +46,7 @@
   import { loadBodyweightLookup, saveBodyweight } from "$lib/features/bodyweight/bodyweight";
   import { getNutritionRepo } from "$lib/data/repoProvider";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
-  import { fromDisplayWeight, toDisplayWeight, trimWeight, weightUnitLabel, formatEstimate } from "@logit/core/domain/units";
+  import { fromDisplayWeight, toDisplayWeight, trimWeight, weightUnitLabel, formatEstimate, formatWeight } from "@logit/core/domain/units";
   import {
     buildStarterPlan, otherPlanKinds, planKindFor,
     EQUIPMENT_LABELS, GOAL_LABELS, LENGTH_LABELS,
@@ -391,6 +391,15 @@
 
   function setsLabel(ex: { sets: number; repRange: [number, number] }) {
     return `${ex.sets} × ${ex.repRange[0]}–${ex.repRange[1]}`;
+  }
+
+  /** The best lift typed for this exercise, as the plan's starting point (21.24): "from your 100 kg × 5".
+   *  Not a guessed first weight, which could disagree with the workout's own plan. */
+  function startsFrom(name: string): string | null {
+    if (!experienced || answers.fresh) return null;
+    const row = answers.lifts.find((l) => l.name.trim().toLowerCase() === name.trim().toLowerCase());
+    const w = Number((row?.weight ?? "").replace(",", ".")), r = Number(row?.reps ?? "");
+    return w > 0 && r > 0 ? `from your ${formatWeight(fromDisplayWeight(w, unit), unit)} × ${r}` : null;
   }
 </script>
 
@@ -752,7 +761,7 @@
               <li class="h-5 rounded bg-background/70 animate-pulse" style="animation-delay: {i * 120}ms"></li>
             {:else}
               <li class="flex justify-between gap-3" in:fade={{ duration: 120, delay: i * 60 }}>
-                <span>{ex.name}</span><span class="text-muted-foreground tabular-nums">{setsLabel(ex)}</span>
+                <span>{ex.name}</span><span class="text-right text-muted-foreground tabular-nums">{setsLabel(ex)}{#if startsFrom(ex.name)}<span class="block text-xs">{startsFrom(ex.name)}</span>{/if}</span>
               </li>
             {/if}
           {/each}

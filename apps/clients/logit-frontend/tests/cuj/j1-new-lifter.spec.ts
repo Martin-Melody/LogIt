@@ -42,12 +42,7 @@ for (const unit of ["kg", "lb"] as const) {
       );
       await closeTour(journey);
       await tap(page.getByRole("button", { name: /^Start Full Body A/ }));
-      if (
-        await page
-          .getByRole("heading", { name: "Today's plan" })
-          .waitFor({ timeout: 1500 }).then(() => true, () => false)
-      )
-        await tap(page.getByRole("button", { name: "Start workout" }));
+      await expect(page).toHaveURL(/\/session\/current/);
     } else {
       await tap(page.getByRole("button", { name: "Start Full Body A now" }));
     }
@@ -102,10 +97,9 @@ for (const unit of ["kg", "lb"] as const) {
       await step(`home ${day.slice(0, 10)}`);
       await closeTour(journey);
       await tap(page.getByRole("button", { name: `Start ${name}` }));
-      await expect(page.getByRole("heading", { name: "Today's plan" })).toBeVisible();
-      await step(`today's plan ${name}`);
-      await noKg(page);
-      await tap(page.getByRole("button", { name: "Start workout" }));
+      // Straight into the workout: the day was on the button (21.14).
+      await expect(page).toHaveURL(/\/session\/current/);
+      await step(`workout ${name}`);
       await noKg(page);
       // First time on a lift (Deadlift on B…): the lifter picks a weight, as the card asks.
       await doWorkout(journey, {
