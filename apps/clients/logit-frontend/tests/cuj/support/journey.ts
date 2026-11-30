@@ -200,8 +200,9 @@ export const test = base.extend<{ journey: Journey }>({
 
 /**
  * Fails a journey that costs more than its budget (tests/cuj/budgets.json). Raise a budget on purpose, in the PR.
- * Every number is exact except scrolls (+2: whether the next button is on screen can depend on the rest bar
- * sliding in, and on how fast the machine is) and maxWords (+10: dates and times change the wording a little).
+ * Every number is exact except two, whose slack is written into budgets.json itself: scrolls (+3 over the
+ * measured count: whether the next button is on screen depends on the rest bar sliding in, and on how fast the
+ * machine is) and maxWords (+10: dates and times change the wording a little).
  */
 function checkBudget(info: TestInfo, e: Effort) {
   const file = path.resolve("tests/cuj/budgets.json");

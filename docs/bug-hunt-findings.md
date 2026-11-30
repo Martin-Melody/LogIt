@@ -440,7 +440,7 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.15 | J1 | "From your strength estimate of 27 kg" to someone on their second workout | Wording | open |
 | 21.16 | J1 plan screen | Chip "About 45 min", card "about 40 min"; "Other plans" is a text link; day grid reads "M A T W B T F C S S" to a screen reader | — | open |
 | 21.17 | J1 workout | Reps placeholder "8–12" clipped at Pixel 5 width | — | open |
-| 21.18 | J1 finish | "Next time 20 kg × 10 same" while reps go 8 → 10 | Wording | open |
+| 21.18 | J1 finish | "Next time 20 kg × 10 same" while reps go 8 → 10 | "same weight" (the reps can still change) | fixed |
 | 21.19 | J1 | Effort question after every set = 13 of ~35 taps for a workout | — decision (quality plan #7) | open |
 | 21.20 | J1 next Monday | 8 notifications on the bell for an account-less lifter | not looked at yet | open |
 | 21.21 | J2 import summary | "Bench 73 to 85 kg, +12": best of October to best of November; the first session was 70 kg | The chart says "best each month" | fixed |
@@ -460,13 +460,13 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.34 | J5 | ~~Switching machines mid-workout isn't built~~: it is (machine picker, places, "Where are you today?"); the `TODO.md` item was stale | J5 written | not a bug |
 | 21.36 | J5 | Machine taken: after switching to the backup machine, the next workout at the same gym plans on the backup (Lat pulldown 2, 63 kg), and the picker says "Next time at My gym it starts there". The 2026-11-12 agreement was "today only; plan with the default machine". Two decisions disagree | Today only (Martin, 2026-11-30): the pick, or a machine added in the workout, is kept on the sets; the usual one stays usual | fixed |
 | 21.37 | J5 | One place only: no way to say "I'm somewhere else today" in a workout. "Somewhere else" and "Not at My gym today?" only show with two or more places, so a lifter at a hotel has to find Settings › Places first | "Not at My gym today?" with one place too; "Somewhere else" is in it | fixed |
-| 21.38 | J5 | Adding a second place defaults to "Home" with the home-rack template (adjustable dumbbells to 24 kg) even when it's named "Hotel gym" | — | open |
+| 21.38 | J5 | Adding a second place defaults to "Home" with the home-rack template (adjustable dumbbells to 24 kg) even when it's named "Hotel gym" | A name with "gym" in it makes the place a gym, until the kind is picked by hand | fixed |
 | 21.39 | J5, J3 | An import keeps the weights but not the reps: 3×10 pulldowns become 3×6 at +5 kg, 3×12 pushdowns 3×8, 3×8 overhead press 3×6, with nothing saying the rep range changed | — | open |
-| 21.40 | J5 | The "why this weight" chip disagrees with the numbers: Deadlift "Same weight" planned 127.5 × 6 after 125 × 5; Lat Pulldown "+2.5 kg" planned 63 after 60 / 58.5; "+5 kg" stays after the sets move to 58.5 | — | open |
-| 21.41 | J5 | "Which machine?" lists the machine just used for a set as "not used yet" | — | open |
-| 21.42 | J5 | After "Make it", the new place's page opens scrolled down (its name and first section off-screen) | — | open |
+| 21.40 | J5 | The "why this weight" chip disagrees with the numbers: Deadlift "Same weight" planned 127.5 × 6 after 125 × 5; Lat Pulldown "+2.5 kg" planned 63 after 60 / 58.5; "+5 kg" stays after the sets move to 58.5 | The chip is worded from the sets on screen when the live suggestion planned something else | fixed |
+| 21.41 | J5 | "Which machine?" lists the machine just used for a set as "not used yet" | "Which machine?" counts sets done on it today | fixed |
+| 21.42 | J5 | After "Make it", the new place's page opens scrolled down (its name and first section off-screen) | Forward navigation starts at the top of the page (the app scrolls in <main>) | fixed |
 | 21.43 | Pairwise (all mixes) | Exercise page "Up 2.5kg from last session": built by hand in `basicAnalytics.ts`, no space, always kg (concept audit #1, one of the 95) | Weight formatter (concept audit #1) | fixed |
-| 21.44 | Pairwise (all mixes) | Exercise chart tooltip reads "Value 72.5" (no unit, generic label) | — | open |
+| 21.44 | Pairwise (all mixes) | Exercise chart tooltip reads "Value 72.5" (no unit, generic label) | The tooltip names the metric and its unit; weight charts in the lifter's unit (phone and web) | fixed |
 | 21.45 | J1-lb | Onboarding for a new lifter never asks kg or lb, and the default is kg whatever the phone's region: an American beginner finds Settings › Units & equipment on their own | A new phone starts in its region's units: lb and inches under a US locale, kg and cm elsewhere | fixed |
 | 21.46 | J1-lb | lb lifter, empty bar: "Start with the empty bar: 44 lbs", sets at 44. The starter plan saves the bar as 20 kg when it's made (`starterPlan.ts` EMPTY_BAR_KG), and switching to lb doesn't change the bar (the 45 lb preset is a separate control lower on the Units page) | The starter plan marks the empty bar; the workout uses the lifter's own bar, and an untouched kg bar becomes the 45 lb one when they switch | fixed |
 | 21.47 | J1-lb | lb numbers not rounded for reading: Recent sessions "Top: Squat 44.1 lbs × 8", "From your strength estimate of 61.5 lbs" | Weight formatter: logged weights rounded to the unit, estimates to the plate step (decision 5) | fixed |

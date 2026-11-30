@@ -46,7 +46,7 @@
     else if (m.weights?.kind === "linear") what = `Stack ${m.weights.min}–${m.weights.max ?? "?"} ${u}`;
     else if (m.loading === "plates") what = "Plates you load";
     else if (m.loading === "assisted") what = "Assisted";
-    return `${what} · ${last ? `last time ${last}` : "not used yet"}`;
+    return `${what} · ${last ? (last.endsWith(" today") ? last : `last time ${last}`) : "not used yet"}`;
   }
 
   function pick(m: PlaceMachine) {

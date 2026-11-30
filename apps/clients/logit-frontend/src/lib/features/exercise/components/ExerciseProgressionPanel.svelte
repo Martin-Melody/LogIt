@@ -12,7 +12,7 @@
   import type { AnalyticsSeries } from "@logit/core/domain/analytics";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { profile } from "$lib/stores/profile.store";
-  import { formatWeight, formatEstimate } from "@logit/core/domain/units";
+  import { formatWeight, formatEstimate, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import ProgressStatusChip from "./ProgressStatusChip.svelte";
   import ReasoningDialog from "$lib/components/Dialogs/ReasoningDialog.svelte";
   import TrainingBlockTagDialog from "./TrainingBlockTagDialog.svelte";
@@ -23,9 +23,6 @@
     showMetrics?: boolean;
   } = $props();
 
-  const chartConfig = {
-    value: { label: "Value", color: "var(--chart-1)" },
-  } satisfies Chart.ChartConfig;
 
   let loading = $state(true);
   let analyticsResult = $state<ExerciseAnalyticsResult | null>(null);
@@ -39,13 +36,19 @@
     analytics?.series.find((s) => s.metricId === activeSeries),
   );
 
+  const currentDef = $derived(metricDefs.find((d) => d.id === activeSeries));
+  // Weights in the lifter's unit (the series are kg): the axis, the points and the tooltip (bug hunt 21.44).
+  const isWeight = $derived(currentDef?.unit === "kg");
+  const axisUnit = $derived(isWeight ? weightUnitLabel($profile.weightUnit) : currentDef?.unit);
   const chartData = $derived(
     (currentSeries?.points ?? [])
-      .map((p) => ({ date: new Date(p.date), value: p.value }))
+      .map((p) => ({ date: new Date(p.date), value: isWeight ? Math.round(toDisplayWeight(p.value, $profile.weightUnit) * 10) / 10 : p.value }))
       .sort((a, b) => a.date.getTime() - b.date.getTime()),
   );
-
-  const currentDef = $derived(metricDefs.find((d) => d.id === activeSeries));
+  // The tooltip names the metric shown ("Max weight (kg)"), not "Value".
+  const chartConfig = $derived({
+    value: { label: `${currentSeries?.label ?? ""}${axisUnit ? ` (${axisUnit})` : ""}`, color: "var(--chart-1)" },
+  } satisfies Chart.ChartConfig);
 
   async function refreshStory() {
     story = await getExerciseProgressStory(exercise, getProgressionDeps()).catch(() => null);
@@ -221,7 +224,7 @@
             yAxis: {
               format: (v: number) => {
                 const n = Number.isInteger(v) ? String(v) : v.toFixed(1);
-                return currentDef?.unit ? `${n} ${currentDef.unit}` : n;
+                return axisUnit ? `${n} ${axisUnit}` : n;
               },
               ticks: 4,
             },

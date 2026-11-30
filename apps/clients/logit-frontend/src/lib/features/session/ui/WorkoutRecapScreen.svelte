@@ -71,11 +71,11 @@
       const s = await getSuggestion({ id: ex.exerciseId, name: ex.exerciseName }, deps, { sets: working }).catch(() => null);
       const first = s?.sets[0];
       if (!s || !first) continue;
-      // Against today's heaviest working set: "+2" when it goes up, "same" when it doesn't.
+      // Against today's heaviest working set: "+2" when it goes up, "same weight" when it doesn't (the reps can still change, 21.18).
       const today = Math.max(0, ...ex.sets.filter((x) => x.setType !== "warmup" && x.completed !== false).map((x) => x.weight));
       const diff = first.weight - today;
       const change = today > 0 && first.weight > 0
-        ? Math.abs(diff) < 0.01 ? "same" : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
+        ? Math.abs(diff) < 0.01 ? "same weight" : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
         : null;
       out.push({ name: ex.exerciseName, text: formatPrescription(s.sets, weightUnit, !!s.bodyweightLoad), change, up: diff > 0.01 });
     }

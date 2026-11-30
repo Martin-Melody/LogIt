@@ -113,6 +113,8 @@ screen says which kind.
 
 ## 7. Guided tours
 
+**Done (2026-11-29):** `autoTour` skips while the lifter is tapping or a dialog, menu or sheet is open (bug hunt 21.6); tour taps aren't counted in the journeys.
+
 **Copies:** each screen starts its own tour on a timer (about 0.9 s after the screen).
 
 **Caught:** J1: tick a set within that second and the workout tour opens on top of the effort question,
@@ -123,6 +125,8 @@ still there the next day; after the first workout it covers the "you did it" mom
 open; never on top of a celebration screen. Small.
 
 ## 8. Goals
+
+**Done (2026-11-30):** decision 4: the onboarding goal fills the nutrition goal; first set-up asks only what it needs, today's weight included; the rest is under Advanced.
 
 **Copies:** the training goal from onboarding (`setTrainingGoal`: "Lose fat, keep my strength") and the
 nutrition goal (`/nutrition/goal`: lose / maintain / gain) don't know about each other.
@@ -136,11 +140,15 @@ weight), the algorithm settings move behind "Adjust". Needs a mock-up.
 
 ## 9. Which machine
 
+**Done (2026-11-30):** it was built (machine picker, places); a machine picked in a workout is for today only (21.36). J5 tests it.
+
 Not a duplicate but a known gap that J5 needs: the machine is chosen per set (`EditSetDialog`), the plan uses
 the machine of the most recent set, and "my usual one is taken" has no flow (`TODO.md`, agreed first version
 2026-11-12, not built). J5 waits on it.
 
 ## 10. Talking to the server without an account
+
+**Open, Martin's call:** whether food search may ask the LogIt server and Open Food Facts for someone without an account, and the privacy policy saying so.
 
 **Caught:** J1: every workout asked the server for social settings with no account (the share sheet is
 mounted in every workout). Fixed on this branch. Still open: food search sends the query to the LogIt server

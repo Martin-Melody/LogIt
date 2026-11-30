@@ -193,6 +193,11 @@
   let forceReplan = false;
   // The last time on each machine, "59 × 10", for "Which machine?".
   let lastOnMachine = $state<Map<string, string>>(new Map());
+  /** A set done on a machine in this workout: "60 × 6 today" (it isn't "not used yet", 21.41). */
+  function usedToday(machineId: string): string | null {
+    const x = [...data.sets].sort((a, b) => b.orderIndex - a.orderIndex).find((s) => s.completed && s.machineId === machineId && s.setType !== "warmup" && s.reps > 0);
+    return x ? `${formatLoad(x.weight, get(profile).weightUnit, false, { withUnit: false })} × ${x.reps} today` : null;
+  }
   const machineKinds = ["machine", "cable", "smith"];
   // Last time this exercise was performed — shown as a "prev" hint per set row.
   let prevSets = $state<SetEntry[] | null>(null);
@@ -240,9 +245,25 @@
   );
   // The hint says how heavy to go and the first set plans the rest, so the algorithm's own
   // "First time" line would only repeat it, before and after that set.
-  const cardSuggestion = $derived(
-    firstEver && suggestion?.change?.kind === "first" ? { ...suggestion, change: undefined, label: undefined } : suggestion,
-  );
+  // The chip says what the sets on screen do against last time (bug hunt 21.40): the workout was planned
+  // when it started, and the live suggestion can round or rebase differently.
+  const cardSuggestion = $derived.by(() => {
+    const base = firstEver && suggestion?.change?.kind === "first" ? { ...suggestion, change: undefined, label: undefined } : suggestion;
+    const ch = base?.change;
+    if (!base || !ch || !["increase", "reps", "deload"].includes(ch.kind)) return base;
+    const planned = data.sets.filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType)).map((x) => x.target?.weight ?? x.weight).filter((w) => w > 0);
+    const lastTop = prevLeadSets.length ? Math.max(...prevLeadSets.map((x) => x.weight)) : null;
+    if (!planned.length || lastTop == null || !(lastTop > 0) || bodyweight || exerciseData?.exerciseType === "assisted") return base;
+    // Its own words stand when it planned the weight on screen.
+    const suggestedTop = Math.max(0, ...base.sets.map((x) => x.weight));
+    if (Math.abs(suggestedTop - Math.max(...planned)) < 0.01) return base;
+    const diff = Math.max(...planned) - lastTop;
+    const unit = $profile.weightUnit;
+    const change = Math.abs(diff) < 0.01
+      ? { ...ch, kind: "reps" as const, text: "Same weight" }
+      : diff > 0 ? { ...ch, kind: "increase" as const, text: `+${formatWeight(diff, unit)}` } : { ...ch, kind: "deload" as const, text: `−${formatWeight(-diff, unit)}` };
+    return { ...base, change };
+  });
 
   /** The first working set of a never-done exercise plans the empty sets after it. */
   function withFirstSetPlan(s: WorkoutSession, setId: string): WorkoutSession {
@@ -1641,7 +1662,7 @@
     exerciseName={data.exerciseName}
     machines={placeMachines}
     currentId={chosen?.id ?? null}
-    lastTimeOn={(id) => lastOnMachine.get(id) ?? null}
+    lastTimeOn={(id) => usedToday(id) ?? lastOnMachine.get(id) ?? null}
     onOpenChange={(v) => (machinePickerOpen = v)}
     onPick={(m) => { forceReplan = true; void onMutate((s: WorkoutSession) => useMachineToday(s, blockId, m.id)); }}
     onEdit={(m) => { machinePickerOpen = false; editorFrom = "picker"; machineEditor = { open: true, machineId: m.id }; }}

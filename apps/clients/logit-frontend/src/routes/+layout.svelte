@@ -1,4 +1,11 @@
 <script lang="ts">
+  import { afterNavigate as afterNav } from "$app/navigation";
+  // The app scrolls inside <main>, which SvelteKit doesn't reset: a page opened forward started where the last
+  // one was scrolled to (bug hunt 21.42). Back keeps its place; a #link scrolls to its target.
+  let mainEl = $state<HTMLElement | null>(null);
+  afterNav(({ type, to }) => {
+    if (type !== "popstate" && !to?.url.hash && mainEl) mainEl.scrollTop = 0;
+  });
   import { sendBoardWeekOnce } from "$lib/features/groups/boardSync";
   import CheerPill from "$lib/components/social/CheerPill.svelte";
   import InviteFriendSheet from "$lib/components/social/InviteFriendSheet.svelte";
@@ -133,6 +140,7 @@
       <AppHeader />
 
       <main
+        bind:this={mainEl}
         class="flex-1 overflow-y-auto overscroll-contain"
         use:tabSwipe={swipeParams}
       >
