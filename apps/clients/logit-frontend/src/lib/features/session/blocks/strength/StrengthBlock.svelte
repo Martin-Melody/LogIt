@@ -140,29 +140,18 @@
   // Done waits while the last set's effort question is open.
   let seenStage = untrack(() => stage);
   let foldPending = false;
-  let wasAsking = false;
-  let foldTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     const st = stage;
     const asking = $effortOpenIn === blockId;
     untrack(() => {
       if (st && st !== seenStage) { seenStage = st; foldPending = true; }
-      const justAnswered = wasAsking && !asking;
-      wasAsking = asking;
       if (!st || !foldPending || (st === "done" && asking)) return;
       foldPending = false;
-      clearTimeout(foldTimer);
-      // Just answered "how many more" on the last set: a moment to fix a rep before it folds (agent round 23:
-      // it folded under the thumb, and a wrong rep couldn't be fixed). A touch in the exercise keeps it open.
-      if (st === "done" && justAnswered) foldTimer = setTimeout(() => {
-        // Typing a fix: stay open (it folds when the stage next changes, or by hand).
-        if (document.activeElement?.tagName === "INPUT") return;
-        if (stage === "done") collapsed = foldFor("done", get(profile).blocksCollapsedByDefault);
-      }, 3000);
-      else collapsed = foldFor(st, get(profile).blocksCollapsedByDefault);
+      // Straight away: folding a moment later moved the page under the next tap (agent round 24, Róisín, after
+      // a 3 s wait was tried for round 23). A tap on the exercise opens it again to fix a rep.
+      collapsed = foldFor(st, get(profile).blocksCollapsedByDefault);
     });
   });
-  onDestroy(() => clearTimeout(foldTimer));
 
   // "Open every exercise" in the workout menu.
   let seenOpenAll = get(openAllSignal);

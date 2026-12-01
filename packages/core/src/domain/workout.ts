@@ -764,12 +764,15 @@ export function addWarmupSets(
 ): WorkoutSession {
   if (warmups.length === 0) return session;
   return updateStrengthBlock(session, exerciseEntryId, (data) => {
+    // Planned, like any set the app suggests: done when ticked, and dropped at the finish when not. With the reps
+    // filled in, four warm-ups nobody did were logged and counted (agent round 24, Róisín).
     const warmSets: SetEntry[] = warmups.map((w, i) => ({
       id: createId("set"),
       setType: "warmup",
-      reps: w.reps,
+      reps: 0,
       weight: w.weight,
       orderIndex: i,
+      target: { reps: w.reps, weight: w.weight },
     }));
     const shifted = data.sets.map((s) => ({ ...s, orderIndex: s.orderIndex + warmSets.length }));
     return { ...data, sets: [...warmSets, ...shifted] };

@@ -102,6 +102,7 @@
 
   let sharingLink = $state(false);
   let shareError = $state<string | null>(null);
+  let shareUrl = $state<string | null>(null);
 
   /** Shares the coach's invite link (their first active one, or a new one) through Android's share sheet. */
   async function shareInviteLink() {
@@ -111,12 +112,19 @@
       const links = await coachApi.listLinks().catch(() => []);
       const link = links.find((l) => l.state === "active" && !l.packageId) ?? (await coachApi.createLink({ name: "My invite link" }));
       const url = `${import.meta.env.VITE_WEB_URL || "https://app.getlogit.app"}/c/${link.code}`;
+      shareUrl = url;
       try {
         const { Share } = await import("@capacitor/share");
         await Share.share({ title: "Train with me on LogIt", text: "Here's my coaching link on LogIt:", url });
       } catch {
-        await navigator.clipboard?.writeText(url);
-        shareError = "Link copied. Paste it to your client.";
+        // No share sheet: copy it, and if that's refused too, the link is on screen to copy by hand (agent round 24:
+        // Orla got "Failed to execute 'writeText' on 'Clipboard'" and never saw the link).
+        try {
+          await navigator.clipboard.writeText(url);
+          shareError = "Link copied. Paste it to your client.";
+        } catch {
+          shareError = "Copy didn't work here. Press and hold the link to copy it.";
+        }
       }
     } catch (e) {
       shareError = e instanceof Error ? e.message : "Couldn't make your link";
@@ -461,6 +469,7 @@
             <button type="button" class="h-11 rounded-lg bg-primary-foreground text-sm font-semibold text-primary disabled:opacity-60"
               disabled={sharingLink} onclick={() => void shareInviteLink()}>{sharingLink ? "Making your link…" : "Share link"}</button>
             {#if shareError}<span class="text-xs">{shareError}</span>{/if}
+            {#if shareUrl}<span class="select-all break-all rounded-md bg-muted px-2 py-1 font-mono text-xs">{shareUrl}</span>{/if}
           </div>
         {:else}
           <ul class="divide-y divide-border" data-guide="phone-clients-list">

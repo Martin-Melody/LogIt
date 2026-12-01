@@ -20,6 +20,14 @@
 
   import { onboarding } from "$lib/stores/onboarding.store";
   import { resetTours } from "$lib/tour/index";
+  import { page as appPage } from "$app/state";
+  // From "Set up my coaching" with "I train too": say so, and let them go straight to their clients.
+  const coachingReady = $derived(appPage.url.searchParams.get("coaching") === "ready");
+  async function skipToClients() {
+    resetTours();
+    onboarding.complete();
+    await goto("/clients");
+  }
   import { splits } from "$lib/stores/splits.store";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { goalsStore } from "$lib/features/goals/goalsStore";
@@ -455,6 +463,12 @@
   {:else if step === 1}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
+      {#if coachingReady}
+        <div class="mb-4 flex items-center justify-between gap-3 rounded-xl bg-muted px-4 py-3 text-sm">
+          <span><b class="font-semibold">Coaching is set up.</b> Now your own training.</span>
+          <button type="button" class="min-h-11 shrink-0 rounded-[10px] border border-border bg-background px-3 font-medium" onclick={skipToClients}>Skip</button>
+        </div>
+      {/if}
       <h2 class="text-2xl font-bold leading-tight mb-1.5">What do you want from training?</h2>
       <p class="text-sm text-muted-foreground mb-6">Your plan and weights are built around it.</p>
       <div class="flex flex-col gap-2">

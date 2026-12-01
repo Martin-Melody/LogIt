@@ -30,7 +30,8 @@
     }
     if (trainToo) {
       onboarding.setStep(1);
-      await goto("/onboarding");
+      // Says where they are: the same goal question with no word of coaching read as a loop (agent round 24, Orla).
+      await goto("/onboarding?coaching=ready");
       return;
     }
     resetTours();

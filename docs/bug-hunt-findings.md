@@ -672,3 +672,51 @@ Found: "beat its aim by 4 reps" for a heavier set (now "was heavier than planned
 "lighter" (now "aims for fewer reps"); next time 20-rep curls at 2.5 kg (Adaptive adds reps until the next dumbbell
 isn't a 100% jump: a design choice, open); "Week one · 2 of 2" with another workout planned tomorrow (open); a tick
 logging the bottom of an 8–12 range when she did 10 (call 1 logs the plan; a range has no single number: open).
+
+## Round 24 — agent testers, other ways in and social (2026-12-01, quality/journeys)
+
+Róisín (Hevy, 4 days), Paddy (log only), Sam (solo three weeks, then Niamh's client), Orla (coach, phone only), Kev
+(PT trying coaching, web), Tom on a new phone, Gráinne (web only), Saoirse and Liam (friends). 12 visits; tool audit with
+round 23: 37 agents, 2,821 calls, none outside the rules.
+
+**Production touched once (my harness, fixed):** "Help and docs" in the web app opens getlogit.app/docs; from there Kev
+followed "Sign in" to app.getlogit.app and pressed Continue with the test username kev_pt4511, so production got one
+sign-in lookup for a username that doesn't exist there. No password, nothing created. The driver now blocks
+getlogit.app, logit.ie and the lab (melodyresidence.org) with a "not available in this test" page.
+
+| Tester | Keep using (1–10) | In their words |
+|---|---|---|
+| Róisín (Hevy) | 7 | Import and split detection beat Hevy; would switch once unticked warm-ups stop counting |
+| Liam / Saoirse (social) | – / – | Following is one tap; a friend's workouts are nowhere to be seen |
+| Sam (solo → coached) | – | Joining from the web never mentions the app he has; nothing says what happens to his plan |
+| Kev (trying coaching) | trial, not pay yet | Sample clients in two clicks; the check-in screen "sold me"; day one empty |
+| Paddy (log only) | 4 | No "I've my own routine, just let me log" |
+| Orla (coach, phone only) | 3 | Told twice to use a computer; no sample clients or programs on the phone |
+| Gráinne (web only) | 2 | After sign-up, everything leads to installing the phone app |
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| D1 | Róisín | Four warm-ups nobody ticked were logged and counted (sets, volume, the log) | Warm-up sets are planned until ticked; unticked ones drop at the finish | fixed |
+| D2 | Róisín, Sam, Paddy | A card folding a moment after the last answer moved the page under the next tap (the 3 s wait tried in round 23 made it worse) | Folds straight away again; a tap reopens it | fixed |
+| D3 | Orla | "Set up my coaching" with "I train too" went to the goal question with no word of coaching (read as a loop) | "Coaching is set up. Now your own training", with Skip to clients | fixed |
+| D4 | Orla | "Share link" showed "Failed to execute 'writeText' on 'Clipboard'…" and never the link | The link is always shown; copy failure says to press and hold | fixed |
+| D5 | Kev | A client's program header "@sample.conor.a2d767d52b62's copy" | The client's name | fixed |
+| D6 | Orla | Split editor reps: typing "10" kept "1" (focus lost after each key) | – | open (check on a phone) |
+| D7 | Paddy | Search "chest press machine" doesn't find "Machine Chest Press"; the search box keeps "row" after a pick ("rowleg press") | – | open |
+| D8 | Róisín | Import summary still says "1 not recognised" after matching it | – | open |
+| D9 | Tom (new phone) | Tours and "Before your first session" again for a returning user on a new phone; the coach chat titled "Conversation" ("Conversation offered you a spot") | – | open |
+| D10 | Sam | "Not backed up yet" right after signing in | – | open |
+| D11 | Kev | Practice: Today empty on day one; Niamh (sample) promised but invite links need Studio; LogIt's programs not offered when giving a sample client a program; "Get Studio" goes to the Pro dashboard | – | open: needs a Studio page (mock-up) |
+| D12 | Liam | Messages has no "new message"; "New group" only behind an icon on Messages | – | open |
+
+**Martin's calls from round 24:**
+1. **Web only** (Gráinne 2/10): after sign-up the web is an install page; no logging or plan on the web, Pro bought only in the Android app; nothing for iPhone. The sample cards there look clickable and aren't.
+2. **Coach on the phone only** (Orla 3/10): no programs, sample clients or walkthroughs on the phone; she paid and was told twice to use a computer.
+3. **Just logging** (Paddy 4/10): no "I've my own routine" start; the plan, "start light" cards, predicted reps and "That's my plan" all push a plan.
+4. **New accounts are public and on Google by default** (Sam, signing up only to ask a coach).
+5. **A friend's workouts** (Liam): following someone shows nothing unless they post; the group says members never see workouts, so "who trains most" isn't there.
+6. **Joining a coach when you already have the app** (Sam, and round 22's Tom): the web page doesn't know about the app; an account with a username you didn't pick; nothing says what happens to your own plan or what the coach will see before you accept.
+
+Artefacts left out: server-stamped times ("Request sent 27 days ago", "1 Dec 14:34", "5 of 1" sessions), Tom's new phone set
+to 7 Dec while his data ran to January (my mistake: future dates, empty Home, streak 0), Back in a browser phone not going
+through the app's Android Back (the More sheet), the local server's "make this account the admin" card.
