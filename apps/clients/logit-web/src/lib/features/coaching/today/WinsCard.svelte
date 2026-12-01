@@ -38,7 +38,7 @@
     <dl class="grid grid-cols-[1fr_auto] gap-x-3">
       <dt class="border-t border-border py-2 text-muted-foreground">Personal records</dt><dd class="border-t border-border py-2 text-right font-semibold tabular-nums {wins.records ? 'text-warning' : ''}">{wins.records}</dd>
       {#if wins.sessions}<dt class="border-t border-border py-2 text-muted-foreground">Sessions done</dt><dd class="border-t border-border py-2 text-right tabular-nums">{wins.sessions.done}{wins.sessions.planned ? ` of ${wins.sessions.planned} planned` : ""}</dd>{/if}
-      {#if wins.checkins}<dt class="border-t border-border py-2 text-muted-foreground">Check-ins answered</dt><dd class="border-t border-border py-2 text-right tabular-nums">{wins.checkins.sent} of {wins.checkins.due}{wins.checkins.reviewedAll ? " · you replied to all" : ""}</dd>{/if}
+      {#if wins.checkins}<dt class="border-t border-border py-2 text-muted-foreground">Check-ins sent in</dt><dd class="border-t border-border py-2 text-right tabular-nums">{wins.checkins.sent} of {wins.checkins.due}{wins.checkins.reviewedAll ? " · you replied to every one" : ""}</dd>{/if}
     </dl>
     {#if wins.highlights.length}<p class="border-t border-border pt-2.5 text-muted-foreground">{wins.highlights.join(" ")}</p>{/if}
   {/if}

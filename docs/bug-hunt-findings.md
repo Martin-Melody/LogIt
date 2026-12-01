@@ -724,3 +724,43 @@ through the app's Android Back (the More sheet), the local server's "make this a
 **CI flakes seen on 2026-12-01 (watch):** J11 once copied the program before the last reps edit was saved ("8,8,8" for
 "5,5,5", the 21.66 race; passed on rerun and locally); J5's busiest workout screen counted 208 words on two CI runs
 against 165 locally (a ~40-word line that shows only sometimes; passed on the next run).
+
+## Round 26 — a coach with four clients (2026-12-01, quality/journeys)
+
+Niamh (coach since round 22) with Tom (training, missed check-ins, says he'll stop at the end of the month), Ciarán
+(training, a check-in to review and a knee question), Aoife (said yes to, nothing sent yet) and Sam (a request from round
+24). Three visits: Wed 6 Jan morning on the laptop, the same lunchtime on her phone (first time on the phone), Mon 1 Feb
+ending Tom's coaching. A client paying through Stripe test mode was left out: the local API has no Stripe Connect.
+
+| Visit | Score | In her words |
+|---|---|---|
+| Morning, laptop | keep paying 6/10 | Check-in reply and assigning with a find-your-weights week "feel made for coaches"; a quit message left the list when read |
+| Lunch, phone | coach from the phone 6/10 | Needs you, messages and the program swap work; the program page is read-only |
+| Ending Tom | ending 6, afterwards 3 | Easy to end; then Tom is gone everywhere, chat included |
+
+| # | Visit | Finding | Fix | Status |
+|---|---|---|---|---|
+| E1 | morning | Tom's "I'm going to stop" message left Needs you as soon as it was opened, unanswered | A message stays until the coach replies ("Not answered yet") | fixed |
+| E2 | morning | "Missed 3 check-ins" stayed after Niamh messaged Tom | Missed-check-in and gone-quiet items clear once the coach has written since (roster sends lastCoachMessageMs) | fixed |
+| E3 | morning | Your month "Paid to you" and "Clients" stayed grey boxes when loading failed | "Couldn't load this month. Try again later." | fixed |
+| E4 | morning | Giving a client a program listed only her own programs; the setup card promised LogIt's (Kev in round 24 too) | "Start from one of LogIt's programs" button in the dialog | fixed |
+| E5 | morning | End dialog "Can't coach Tom for now?" (he was leaving) and "Their plan stops now. They keep their program" | "Pause or end coaching with Tom"; "Coaching stops today. They keep…" | fixed |
+| E6 | phone | After "Coaching is set up", the goal screen still offered "I coach people / I have a coach" | Hidden on that screen | fixed |
+| E7 | phone | Set-up progress bar 4 → 7 → 6 segments (Liam in round 24 too) | One bar that fills | fixed |
+| E8 | phone | Swap in a client's program: "box squat" showed nothing, not even "no results" | Says there's no such exercise; words match in any order | fixed |
+| E9 | end | "Check-ins answered 1 of 5 · you replied to all" | "Check-ins sent in 1 of 5 · you replied to every one" | fixed |
+| E10 | morning, phone | Check-in bodyweight (84.2 kg) next to "Weight, 7-day avg: No weigh-ins" | – | open (count check-in weights as weigh-ins?) |
+| E11 | phone | On a new phone, chats pulled from the server look unread in Messages while Needs you says nothing | – | open |
+| E12 | morning | Clients: "Late 1 day" for someone Today says missed 7 in a row | – | open |
+
+**Martin's calls from round 26:**
+1. **Ending on a date.** Tom asked to stop "after this month"; ending is now-only for the coach (a date only exists when the client pays monthly through Stripe). Recommend: "End on" with a date, and Today reminds the coach the week before.
+2. **After coaching ends, the coach loses everything:** the client leaves Clients, the chat (with her goodbye in it) disappears, search finds nothing, and last month's numbers drop their sessions. Recommend: a "Past clients" tab with the chat kept read-only and a "Invite back" button; month numbers frozen once the month is over.
+3. **After coaching ends, a Free client loses their server copy:** Tom (Free) signing in on a new phone got no workouts and no program (sync is Pro, or coached). The end dialog says he keeps his history: true on the old phone only. Recommend: on ending, the client's synced data becomes their free backup (the one-phone backup Free already has).
+4. **Program editing on the phone** (also round 24's call 2): the client's program page is read-only; the swap is only reachable from the chat.
+
+Artefacts left out (server clock is real time, 1 Dec; browsers were on 6 Jan / 1 Feb): Sam's offer "ran out" straight away
+both times (expiry stamped by the server), "client since December 2026", "1mo ago" notifications, "4 of 3" and
+"5 of 1" sessions in the last 7 days (the server counts all of Tom's future-dated workouts), January "hasn't happened yet",
+Ciarán's "program not started" and squat/goblet mismatch (my seeded workouts were copies of Tom's), the old block summary
+with "→ –" (sent in round 23, before that fix), the local server's admin card.

@@ -1,6 +1,7 @@
 <!-- Canvas W6 on the phone: swap an exercise in a client's program from their message ("Can I swap
      the hack squat?"), for the rest of it. Only their copy changes. Same as the web's dialog. -->
 <script lang="ts">
+  import { nameMatches } from "@logit/core/domain/exercise";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import Switch from "$lib/components/ui/switch/Switch.svelte";
@@ -43,7 +44,7 @@
     if (!program) return [];
     return [...new Set(program.weeks.flatMap((w) => w.days.flatMap((d) => d.blocks.filter((b) => b.type === "strength").map((b) => (b as { exerciseName: string }).exerciseName))))];
   }
-  const results = $derived(query.trim().length < 2 ? [] : library.filter((e) => e.item.name.toLowerCase().includes(query.trim().toLowerCase()) && e.item.name !== from).slice(0, 8));
+  const results = $derived(query.trim().length < 2 ? [] : library.filter((e) => nameMatches(e.item.name, query.trim().toLowerCase()) && e.item.name !== from).slice(0, 8));
 
   async function save() {
     if (!program || !to || !from || busy) return;
@@ -87,6 +88,9 @@
         <ul class="flex flex-col gap-1">
           {#each results as e (e.item.id)}
             <li><button type="button" class="flex min-h-12 w-full items-center rounded-[12px] border border-border px-3.5 text-left text-[15px] active:bg-muted" onclick={() => (to = { name: e.item.name, id: e.item.id })}>{e.item.name}</button></li>
+          {:else}
+            <!-- Said, not blank: "box squat" showed nothing and read as broken search (agent round 26). -->
+            {#if query.trim().length >= 2}<li class="px-1 py-2 text-[13px] text-muted-foreground">No exercise called "{query.trim()}" in the library. Try another word.</li>{/if}
           {/each}
         </ul>
       {/if}

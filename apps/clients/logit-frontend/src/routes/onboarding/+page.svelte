@@ -422,10 +422,10 @@
     </button>
     {@render extra?.()}
   </div>
-  <div class="grid gap-1 mt-2 mb-7" style="grid-template-columns: repeat({progress[1]}, minmax(0, 1fr))" role="img" aria-label="Step {progress[0]} of {progress[1]}">
-    {#each Array.from({ length: progress[1] }, (_, i) => i + 1) as s (s)}
-      <span class="h-1 rounded-full transition-colors {s <= progress[0] ? 'bg-primary' : 'bg-muted'}"></span>
-    {/each}
+  <!-- One bar, not a segment per step: the step count is only known as the answers come in, and segments
+       went 4, 7, 6 in one setup (agent rounds 24 and 26). -->
+  <div class="mt-2 mb-7 h-1 rounded-full bg-muted" role="img" aria-label="Step {progress[0]} of {progress[1]}">
+    <div class="h-1 rounded-full bg-primary transition-[width] duration-300" style="width: {Math.round((progress[0] / progress[1]) * 100)}%"></div>
   </div>
 {/snippet}
 
@@ -481,10 +481,10 @@
           </button>
         {/each}
       </div>
-      <div class="mt-4 grid grid-cols-2 gap-2">
+      {#if !coachingReady}<div class="mt-4 grid grid-cols-2 gap-2">
         <button type="button" class="min-h-11 rounded-[10px] bg-muted text-sm font-medium" onclick={() => goto("/onboarding/coaching")}>I coach people</button>
         <button type="button" class="min-h-11 rounded-[10px] bg-muted text-sm font-medium" onclick={() => goto("/onboarding/coach")}>I have a coach</button>
-      </div>
+      </div>{/if}
     </div>
 
   {:else if step === 2}
