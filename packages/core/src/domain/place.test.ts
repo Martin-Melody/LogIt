@@ -208,3 +208,12 @@ describe("what a place can do (call 9)", () => {
       .toEqual([true, false, false, false, false, true]);
   });
 });
+
+describe("missingKit (mock-up A6)", () => {
+  it("names what a place lacks, or null", async () => {
+    const { missingKit, newPlace } = await import("./place");
+    const hotel = { ...newPlace("Hotel gym", "home", "kg"), dumbbells: null, barbell: null } as never;
+    expect(missingKit(hotel, { name: "Lateral Raise", equipment: "dumbbell" })).toBe("dumbbells");
+    expect(missingKit(hotel, { name: "Push-up", equipment: "bodyweight" as never })).toBeNull();
+  });
+});

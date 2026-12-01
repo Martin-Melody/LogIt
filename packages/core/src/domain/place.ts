@@ -338,3 +338,20 @@ export function placeCanDo(place: Place, ex: { name: string; equipment?: Equipme
     default: return true;
   }
 }
+
+/** What this place lacks for an exercise, in words ("dumbbells"), or null when it can be done there. For the
+ * "Not here" line in a workout (mock-up A6, approved 2026-12-01). */
+export function missingKit(place: Place, ex: { name: string; equipment?: Equipment | null }): string | null {
+  if (placeCanDo(place, ex)) return null;
+  const name = ex.name.toLowerCase();
+  if (/pull-?ups?\b|chin-?ups?\b/.test(name)) return "pull-up bar";
+  if (/\bdips?\b/.test(name)) return "dip bars";
+  switch (ex.equipment) {
+    case "barbell": return "barbell";
+    case "dumbbell": return "dumbbells";
+    case "cable": return "cable machine";
+    case "machine": case "smith": return "machines";
+    case "band": return "bands";
+    default: return "kit for this";
+  }
+}

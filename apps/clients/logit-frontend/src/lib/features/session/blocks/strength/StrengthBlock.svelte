@@ -63,7 +63,7 @@
   import type { BlockBaseProps, GripAction } from "$lib/features/session/blocks/types";
   import { getExerciseRepo } from "$lib/data/repoProvider";
   import type { Exercise, ExerciseType, Machine } from "@logit/core/domain/exercise";
-  import { barbellFor, chosenMachine, dumbbellWeightsKg, effectiveMachine, machinesFor, usesMachine, type ExtraLoad, type Place, type PlaceMachine } from "@logit/core/domain/place";
+  import { barbellFor, chosenMachine, missingKit, dumbbellWeightsKg, effectiveMachine, machinesFor, usesMachine, type ExtraLoad, type Place, type PlaceMachine } from "@logit/core/domain/place";
   import { placesStore } from "$lib/features/places/places.svelte";
   import { goto } from "$app/navigation";
   import { formatLoad, formatWeight } from "@logit/core/domain/units";
@@ -419,6 +419,12 @@
   );
 
   let swapOpen = $state(false);
+  // Today's place can't do this lift (mock-up A6): say so, and the line opens the swap sheet.
+  const kitWarning = $derived.by(() => {
+    if (!place || !exercise) return null;
+    const kit = missingKit(place, { name: data.exerciseName, equipment: exercise.equipment });
+    return kit ? { text: `${place.name} has no ${kit}. Swap it?`, onSwap: openSwap } : null;
+  });
   // Set when this exercise is from a coach's program: their rule and alternatives apply.
   let coachSwap = $state<{ target: SwapTarget; coach: CachedCoach } | null>(null);
 
@@ -1346,6 +1352,7 @@
 </script>
 
 <ExerciseCard
+  {kitWarning}
   exerciseName={data.exerciseName}
   setCount={workingSetCount}
   {doneCount}
