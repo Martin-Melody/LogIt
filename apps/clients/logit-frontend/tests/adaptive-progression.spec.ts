@@ -66,7 +66,7 @@ test("plans every set from the strength estimate, not last session's light sets"
   await page.goto("/session/current");
   await page.waitForLoadState("networkidle");
 
-  await expect.poll(() => plannedSets(page)).toBe("7×95kg|6×95kg|5×95kg");
+  await expect.poll(() => plannedSets(page)).toBe("7×95kg|7×95kg|7×95kg"); // flat until their own drop is known (agent round 23)
   await expect(page.getByText("Same weight").first()).toBeVisible();
 
   await page.getByTestId("reason-line").first().click();

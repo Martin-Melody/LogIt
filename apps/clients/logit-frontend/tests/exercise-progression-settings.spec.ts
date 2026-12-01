@@ -69,7 +69,7 @@ test("a rep range set on bench changes its plan and shows in Settings", async ({
   await expect(section.getByRole("radio", { name: "3–6" })).toHaveAttribute("aria-checked", "true");
 
   await page.goto("/session/current");
-  await expect.poll(() => plannedSets(page)).toBe("5×100kg|4×100kg|3×100kg");
+  await expect.poll(() => plannedSets(page)).toBe("5×100kg|5×100kg|5×100kg"); // flat until their own drop is known
 
   await page.goto("/settings/progression");
   await expect(page.getByTestId("exercise-overrides")).toContainText("Bench Press");

@@ -329,7 +329,7 @@ test.describe("progression — correct behaviour unchanged", () => {
 
     // No weight to suggest yet: just the rep range.
     const target = await getTargetText(page);
-    expect(target).toContain("5–8reps");
+    expect(target).toContain("5reps"); // the box shows the number a tick logs; the range is under the Reps heading
     expect(target).not.toContain("kg");
   });
 
@@ -424,7 +424,7 @@ test.describe("excludeFromProgression", () => {
 
     // Excluded history means no valid data → no weight yet, just the rep range
     const target = await getTargetText(page);
-    expect(target).toContain("5–8reps");
+    expect(target).toContain("5reps"); // the box shows the number a tick logs; the range is under the Reps heading
     expect(target).not.toContain("80kg");
   });
 

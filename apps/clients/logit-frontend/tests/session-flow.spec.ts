@@ -229,7 +229,7 @@ test.describe("progression targets", () => {
 
     // The block plans its sets straight away: no history yet, so the rep range at 100kg.
     await expect(page.getByTestId("set-reps")).toHaveCount(3);
-    await expect.poll(() => rowText(page, 0)).toBe("5–8 × 100");
+    await expect.poll(() => rowText(page, 0)).toBe("5 × 100");
   });
 
   test("plans the next weight up when last session hit the rep ceiling", async ({ page }) => {
@@ -284,7 +284,8 @@ test.describe("progression targets", () => {
     });
     await goToSession(page);
 
-    await expect.poll(() => rowText(page, 0)).toBe("5–8 × 20");
+    await expect.poll(() => rowText(page, 0)).toBe("5 × 20");
+    await expect(page.getByLabel("aim 5–8").first()).toBeVisible();
   });
 
   test("no target shown when progression is not configured", async ({ page }) => {
