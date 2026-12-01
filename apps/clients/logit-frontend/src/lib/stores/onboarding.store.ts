@@ -1,4 +1,5 @@
 import { log } from "@logit/core/platform/log";
+import { markAllToursSeen } from "$lib/tour/index";
 import { browser } from "$app/environment";
 import { get, writable } from "svelte/store";
 import { profile } from "$lib/stores/profile.store";
@@ -89,6 +90,7 @@ function createOnboardingStore() {
         const next: OnboardingState = { completed: true, step: 0 };
         store.set(next);
         persist(next);
+        markAllToursSeen();
       } else if (!serverCompleted && get(store).completed) {
         apiClient.updateOnboardingCompleted(true).catch((e) => log.warn("onboarding", "Could not save onboarding status to the server", e));
       }

@@ -60,6 +60,12 @@ function save(next: TourState) {
   }
 }
 
+/** Someone who finished setting up on another phone: no first-time tours here (agent round 24, Tom on a new phone). */
+export function markAllToursSeen() {
+  const state = get(_store);
+  save({ ...state, seen: Object.fromEntries(CHAPTERS.map((c) => [c.id, true as const])) });
+}
+
 export function resetTours() {
   save({ seen: {}, done: {} });
   if (browser) removeAccountItem(LEGACY_KEY);

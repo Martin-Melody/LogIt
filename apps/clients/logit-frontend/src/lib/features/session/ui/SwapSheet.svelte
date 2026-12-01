@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { nameMatches } from "@logit/core/domain/exercise";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { ChevronRight, Plus, Search } from "lucide-svelte";
   import type { Exercise } from "@logit/core/domain/exercise";
@@ -79,7 +80,7 @@
           .slice(0, 12)
       : [],
   );
-  const results = $derived(q ? others.filter((e) => e.name.toLowerCase().includes(q)).slice(0, 30) : []);
+  const results = $derived(q ? others.filter((e) => nameMatches(e.name, q)).slice(0, 30) : []);
   const shown = $derived(q ? results : sameMuscles);
   const subtitle = $derived(
     subtitleText ?? (doneCount > 0 && doneCount < totalCount

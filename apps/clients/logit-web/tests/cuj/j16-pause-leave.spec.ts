@@ -23,7 +23,7 @@ test("J16 coaching pauses, then the client leaves", async ({ journey }) => {
   await tap(page.getByRole("link", { name: /^Clients/ }).first());
   await tap(page.getByRole("row", { name: /^Ava Client/ }).getByRole("button", { name: "More for Ava Client" }));
   await tap(page.getByRole("menuitem", { name: "Pause coaching…" }));
-  const pause = page.getByRole("dialog", { name: "Can't coach Ava for now?" });
+  const pause = page.getByRole("dialog", { name: "Pause or end coaching with Ava" });
   const back = new Date(Date.now() + 7 * 86_400_000);
   // In the date field's own order (a US browser puts the month first).
   const field = pause.getByRole("group", { name: "Back on" });
@@ -103,7 +103,7 @@ test("J16 coaching pauses, then the client leaves", async ({ journey }) => {
   await tap(page.getByRole("link", { name: /^Clients/ }).first());
   await tap(page.getByRole("row", { name: /^Ben Client/ }).getByRole("button", { name: "More for Ben Client" }));
   await tap(page.getByRole("menuitem", { name: "End coaching…" }));
-  const end = page.getByRole("dialog", { name: "Can't coach Ben for now?" });
+  const end = page.getByRole("dialog", { name: "Pause or end coaching with Ben" });
   await expect(end.getByRole("radio", { name: /^End coaching/ })).toBeChecked();
   await expect(end).toContainText("They keep their program, meal plan and history");
   await step("end coaching");

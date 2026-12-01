@@ -68,6 +68,9 @@
 
   const summary = $derived(parsed ? summariseImport(parsed) : null);
   const unknown = $derived(matches.filter((m) => m.kind === "unknown"));
+  // Says what the choices on the match step will do, so matching one there changes this count (agent round 24, Róisín).
+  const keptOwn = $derived(unknown.filter((m) => choices[m.name] === "own"));
+  const guessed = $derived(unknown.length - keptOwn.length);
   const matchedCount = $derived(matches.length - unknown.length);
 
   onMount(() => (imports = listImports()));
@@ -277,7 +280,7 @@
         {#if unknown.length}
           <li class={summary.setsWithoutWeight ? "border-b border-border" : ""}>
             <button type="button" class="flex min-h-11 w-full items-center justify-between gap-3 px-3.5 text-left" onclick={() => (step = "match")}>
-              <span>{unknown.length} not recognised, e.g. "{unknown[0]!.name}"</span><span class="shrink-0 text-muted-foreground">Match ›</span>
+              <span>{#if keptOwn.length}{keptOwn.length} kept as your own, e.g. "{keptOwn[0]!.name}"{#if guessed}, {guessed} matched to the closest{/if}{:else}{guessed} matched to the closest of ours{/if}</span><span class="shrink-0 text-muted-foreground">{keptOwn.length ? "Match" : "Check"} ›</span>
             </button>
           </li>
         {/if}

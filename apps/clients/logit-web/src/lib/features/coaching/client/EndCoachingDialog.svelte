@@ -80,7 +80,7 @@
 <Dialog.Root bind:open>
   <Dialog.Content class="max-h-[90svh] overflow-y-auto sm:max-w-lg">
     <Dialog.Header>
-      <Dialog.Title>Can't coach {p} for now?</Dialog.Title>
+      <Dialog.Title>Pause or end coaching with {p}</Dialog.Title>
       <Dialog.Description>{p} gets a message either way.</Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-col gap-4">
@@ -91,7 +91,7 @@
         </label>
         <label class="flex items-start gap-3 rounded-[10px] border px-3.5 py-3 {what === 'end' ? 'border-destructive/50 bg-destructive/5' : 'border-border'}">
           <RadioGroup.Item value="end" class="mt-0.5" />
-          <span class="flex flex-col"><span class="text-sm font-medium">End coaching</span><span class="text-xs text-muted-foreground">Their plan stops now. They keep their program, meal plan and history; you stop seeing their data.</span></span>
+          <span class="flex flex-col"><span class="text-sm font-medium">End coaching</span><span class="text-xs text-muted-foreground">Coaching stops today. They keep their program, meal plan and history; you stop seeing their data.</span></span>
         </label>
       </RadioGroup.Root>
 

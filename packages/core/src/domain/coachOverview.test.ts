@@ -44,3 +44,14 @@ describe("a client gone quiet (call 5)", () => {
     expect(needsYou({ clients: [{ ...tom, pausedUntil: new Date(now + 3 * DAY).toISOString() }], requests: [], left: [] } as never, now).some((i) => i.kind === "quiet")).toBe(false);
   });
 });
+
+describe("a message waiting for an answer (agent round 26)", () => {
+  it("stays on Needs you once read, until the coach replies", async () => {
+    const { needsYou } = await import("./coachOverview");
+    const tom = { id: "t", name: "Tom", relationshipId: "r", toReview: [], unread: 0, waitingSinceMs: now - DAY, missed: null, finished: null,
+      sharing: { workouts: true }, pausedUntil: null, lastSessionAtMs: now - DAY, program: null } as unknown as ClientSummary;
+    const read = needsYou({ clients: [tom], requests: [], left: [] } as never, now).filter((i) => i.kind === "message");
+    expect(read.map((i) => needsYouDetail(i, now))).toEqual(["Not answered yet"]);
+    expect(needsYou({ clients: [{ ...tom, waitingSinceMs: null }], requests: [], left: [] } as never, now).some((i) => i.kind === "message")).toBe(false);
+  });
+});

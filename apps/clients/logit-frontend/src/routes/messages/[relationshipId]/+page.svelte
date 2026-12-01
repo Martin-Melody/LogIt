@@ -46,7 +46,9 @@
   const relationshipId = $derived(props.params.relationshipId);
   let coachOf = $state<{ id: string; username: string; name: string; line: string } | null>(null);
   // The client's name once loaded: links from Needs you and Home carry no ?name.
-  const name = $derived(coachOf?.name ?? page.url.searchParams.get("name") ?? "Conversation");
+  // The client's side: their coach's name (a new phone had no ?name and showed "Conversation"; agent round 24, Tom).
+  let theirCoach = $state<string | null>(null);
+  const name = $derived(coachOf?.name ?? theirCoach ?? page.url.searchParams.get("name") ?? "Conversation");
 
   const ui = $state({ loading: true, sending: false, error: null as string | null });
   let messages = $state<CoachMessage[]>([]);
@@ -57,7 +59,11 @@
   onMount(async () => {
     const roster = await coachApi.getRoster().catch(() => []);
     const r = roster.find((x) => x.relationshipId === relationshipId);
-    if (!r) return;
+    if (!r) {
+      const mine = (await coachApi.listCoaches().catch(() => [])).find((x) => x.relationshipId === relationshipId);
+      if (mine) theirCoach = mine.coach.displayName || mine.coach.username;
+      return;
+    }
     const programs = (await createRemoteCoachProgramRepo().listMyPrograms({ recipientId: r.client.id }).catch(() => [])).map((m) => m.program);
     const program = programs.filter((p) => !p.archived && getProgramProgress(p).status !== "finished").sort((a, b) => b.updatedAtMs - a.updatedAtMs)[0] ?? null;
     coachOf = { id: r.client.id, username: r.client.username, name: r.client.displayName || r.client.username, line: clientLine(r, program) };

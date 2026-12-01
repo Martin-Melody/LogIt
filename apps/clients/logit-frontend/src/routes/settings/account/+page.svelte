@@ -80,7 +80,9 @@
         ? `${waitingText} to back up`
       : $lastSyncedAt
         ? `Backed up · synced ${formatLastSynced($lastSyncedAt).toLowerCase()}`
-        : "Not backed up yet",
+        : $syncRunning
+          ? "Backing up…"
+          : "Not backed up yet",
   );
   function initialsOf(name: string): string {
     return (name || "?").split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase();

@@ -52,6 +52,7 @@ export type ClientSummary = {
   scheduleCount: number;
   /** Their first message since your last reply (canvas Z2). */
   waitingSinceMs: number | null;
+  lastCoachMessageMs?: number | null;
   /** You paused coaching until then (canvas E1). */
   pausedUntil: string | null;
   /** Coaching ends then (they stopped, or moved coach). */
@@ -175,6 +176,7 @@ export function clientSummary(
     missed,
     scheduleCount: clientSchedules.length,
     waitingSinceMs: r.waitingSinceMs ?? null,
+    lastCoachMessageMs: r.lastCoachMessageMs ?? null,
     pausedUntil: r.pausedUntil ?? null,
     endsAt: r.endsAt ?? null,
   };
@@ -208,15 +210,18 @@ export function needsYou(o: CoachingOverview, now = Date.now()): NeedsYou[] {
     const waitedDays = c.waitingSinceMs ? Math.floor((now - c.waitingSinceMs) / DAY) : 0;
     if (waitedDays >= 5) out.push({ kind: "waiting", at: c.waitingSinceMs!, client: c, days: waitedDays });
     else if (c.lastingSwap) out.push({ kind: "lasting-swap", at: now, client: c });
-    else if (c.unread > 0) out.push({ kind: "message", at: now, client: c });
-    if (c.missed) out.push({ kind: "missed", at: c.missed.dueMs, client: c, dueMs: c.missed.dueMs });
+    // Until they get an answer, not just until it's read: "I'm going to stop" left the list on opening (agent round 26).
+    else if (c.unread > 0 || c.waitingSinceMs != null) out.push({ kind: "message", at: now, client: c });
+    // Messaged since it was due (a nudge): handled until the next one is missed (agent round 26, Tom stayed on the list).
+    const nudgedAfter = (ms: number) => (c.lastCoachMessageMs ?? 0) >= ms;
+    if (c.missed && !nudgedAfter(c.missed.dueMs)) out.push({ kind: "missed", at: c.missed.dueMs, client: c, dueMs: c.missed.dueMs });
     const p = c.program;
     // Gone quiet (Martin, 2026-12-01, call 5): a program running and no workout for a week. Today said
     // "Nothing waiting" while a client missed two sessions and went silent over Christmas.
     const paused = !!c.pausedUntil && Date.parse(c.pausedUntil) > now;
     const since = c.lastSessionAtMs ?? p?.startsAtMs ?? null;
     const quietDays = since != null ? Math.floor((now - since) / DAY) : 0;
-    if (p?.state === "running" && c.sharing.workouts && !paused && quietDays >= QUIET_DAYS) {
+    if (p?.state === "running" && c.sharing.workouts && !paused && quietDays >= QUIET_DAYS && !nudgedAfter(since! + QUIET_DAYS * DAY)) {
       out.push({ kind: "quiet", at: since! + QUIET_DAYS * DAY, client: c, days: quietDays });
     }
     const found = p?.state === "running" && p.week != null ? handoffDue(p.program, p.week) : null;
@@ -298,7 +303,7 @@ export function needsYouTitle(i: NeedsYou, now = Date.now()): string {
 export function needsYouDetail(i: NeedsYou, now = Date.now()): string {
   switch (i.kind) {
     case "checkin": return `Check-in · ${ago(i.item.submittedAtMs, now)}`;
-    case "message": return `${i.client.unread} unread`;
+    case "message": return i.client.unread > 0 ? `${i.client.unread} unread` : "Not answered yet";
     case "lasting-swap": return "Keep it, or put it back";
     case "weights-found": return (i.program.week ?? 0) > i.phase.weeks.to
       ? `Applied without your check · week ${i.phase.weeks.to + 1} plans from what they found`

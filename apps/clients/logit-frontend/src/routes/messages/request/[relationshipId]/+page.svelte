@@ -73,6 +73,11 @@
         const [open, shut] = await Promise.all([coachApi.listRequests().catch(() => []), coachApi.listClosedRequests().catch(() => [])]);
         asked = open.find((r) => r.relationshipId === id) ?? shut.find((r) => r.relationshipId === id) ?? null;
       }
+      // Said yes to since (e.g. opened from an old notification on a new phone): it's their coaching chat now (agent round 24, Tom).
+      if (!request && !asked && (await coachApi.listCoaches().catch(() => [])).some((r) => r.relationshipId === id)) {
+        await goto(`/messages/${id}`, { replaceState: true });
+        return;
+      }
       gone = !request && !asked;
       messages = list.sort((a, b) => a.createdAtMs - b.createdAtMs || a.messageId.localeCompare(b.messageId));
       const lastTheirs = messages.filter((m) => !m.mine && m.readAtMs == null).at(-1)?.createdAtMs;

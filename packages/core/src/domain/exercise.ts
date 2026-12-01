@@ -98,3 +98,10 @@ export function usesBodyweightLoad(
   for (const w of weights) if (w < 0) return true;
   return false;
 }
+
+/** A search box match: every typed word somewhere in the name, in any order ("chest press machine" finds
+ * "Machine Chest Press"; agent round 24, Paddy). `q` is already trimmed and lower case. */
+export function nameMatches(name: string, q: string): boolean {
+  const n = name.toLowerCase();
+  return q.split(/\s+/).every((w) => n.includes(w));
+}
