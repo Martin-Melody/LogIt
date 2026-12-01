@@ -140,16 +140,29 @@
   // Done waits while the last set's effort question is open.
   let seenStage = untrack(() => stage);
   let foldPending = false;
+  let wasAsking = false;
+  let foldTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     const st = stage;
     const asking = $effortOpenIn === blockId;
     untrack(() => {
       if (st && st !== seenStage) { seenStage = st; foldPending = true; }
+      const justAnswered = wasAsking && !asking;
+      wasAsking = asking;
       if (!st || !foldPending || (st === "done" && asking)) return;
       foldPending = false;
-      collapsed = foldFor(st, get(profile).blocksCollapsedByDefault);
+      clearTimeout(foldTimer);
+      // Just answered "how many more" on the last set: a moment to fix a rep before it folds (agent round 23:
+      // it folded under the thumb, and a wrong rep couldn't be fixed). A touch in the exercise keeps it open.
+      if (st === "done" && justAnswered) foldTimer = setTimeout(() => {
+        // Typing a fix: stay open (it folds when the stage next changes, or by hand).
+        if (document.activeElement?.tagName === "INPUT") return;
+        if (stage === "done") collapsed = foldFor("done", get(profile).blocksCollapsedByDefault);
+      }, 3000);
+      else collapsed = foldFor(st, get(profile).blocksCollapsedByDefault);
     });
   });
+  onDestroy(() => clearTimeout(foldTimer));
 
   // "Open every exercise" in the workout menu.
   let seenOpenAll = get(openAllSignal);
@@ -811,7 +824,16 @@
   async function answerEffort(set: SetEntry, rpe: number) {
     await onMutate((s: WorkoutSession) => {
       const rated = updateSet(s, blockId, set.id, { rpe });
-      return firstTimeFlow && !bodyweight && rpe <= 7 ? stepUpAfterEasySet(rated, blockId, set.id, stepUp) : rated;
+      if (!firstTimeFlow || bodyweight) return rated;
+      // A coach's sets with no weight have no plan to step: the card promised "the next set goes up" and the
+      // boxes stayed empty (agent round 23, T4). The empty sets after it take the next weight, or this one.
+      if (fromCoach && set.weight > 0) {
+        const next = rpe <= 7 ? stepUp(set.weight) : set.weight;
+        let out = rated;
+        for (const x of data.sets) if (x.orderIndex > set.orderIndex && !x.completed && x.weight === 0 && x.setType !== "warmup") out = updateSet(out, blockId, x.id, { weight: next });
+        return out;
+      }
+      return rpe <= 7 ? stepUpAfterEasySet(rated, blockId, set.id, stepUp) : rated;
     });
   }
 

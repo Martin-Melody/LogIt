@@ -48,7 +48,7 @@ export type ClientSummary = {
   /** Submitted check-ins from this client not yet reviewed. */
   toReview: CheckinInboxItem[];
   lastCheckinAtMs: number | null;
-  missed: { schedule: CheckinSchedule; dueMs: number } | null;
+  missed: { schedule: CheckinSchedule; dueMs: number; inARow?: number } | null;
   scheduleCount: number;
   /** Their first message since your last reply (canvas Z2). */
   waitingSinceMs: number | null;
@@ -146,7 +146,7 @@ export function clientSummary(
   if (sharing.checkins && !paused) {
     for (const s of clientSchedules) {
       const m = missedCheckin(s.schedule, subs, now, excuse);
-      if (m && (!missed || m.dueMs > missed.dueMs)) missed = { schedule: s.schedule, dueMs: m.dueMs };
+      if (m && (!missed || m.dueMs > missed.dueMs)) missed = { schedule: s.schedule, dueMs: m.dueMs, inARow: missedInARow(s.schedule, subs, m.periodIndex) };
     }
   }
   return {
@@ -249,6 +249,17 @@ export function programLine(p: ProgramStatus | null, now = Date.now()): string |
   return `${p.program.name}, not started yet`;
 }
 
+/** Periods in a row with nothing sent, back from `last` (up to 8): "1 day late" read as one when three were
+ * missed (agent round 23, N4). */
+function missedInARow(s: CheckinSchedule, subs: CheckinSubmission[], last: number): number {
+  let n = 0;
+  for (let p = last; p >= 0 && n < 8; p--) {
+    if (subs.some((x) => x.scheduleId === s.id && x.periodIndex === p && x.submittedAtMs !== undefined)) break;
+    n++;
+  }
+  return n;
+}
+
 /** The message a "Nudge" starts with. */
 export const NUDGE = "Hi! Just a reminder your check-in is waiting. Fill it in when you get a minute.";
 /** Days with no workout, while a program runs, before Needs you says so. */
@@ -267,6 +278,8 @@ export function needsYouTitle(i: NeedsYou, now = Date.now()): string {
     case "maxes-found": return (i.program.week ?? 0) > i.phase.weeks.to ? `${i.client.name} found their maxes` : `${i.client.name} is testing their maxes`;
     case "waiting": return `${i.client.name} has waited ${i.days} days for a reply`;
     case "missed": {
+      const row = i.client.missed?.inARow ?? 1;
+      if (row > 1) return `${i.client.name} has missed ${row} check-ins in a row`;
       const late = daysBetween(i.dueMs, now);
       return `${i.client.name}'s check-in is ${late <= 0 ? "due" : `${late} day${late === 1 ? "" : "s"} late`}`;
     }

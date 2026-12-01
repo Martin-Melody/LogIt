@@ -259,7 +259,11 @@ export function balanceAnswer(rows: MuscleBalanceRow[], opts: { anyTagged: boole
 // ── Am I showing up? ────────────────────────────────────────────────────────
 
 export function showingUpAnswer(weeks: WeekResult[], streak: WeeklyStreak): InsightAnswer {
-  const judged = weeks.filter((w) => w.outcome === "met" || w.outcome === "missed");
+  // From the first week they trained: the weeks in the range before it said "0.2 training days a week" to
+  // someone a few weeks in (agent round 23, Aoife).
+  const first = weeks.findIndex((w) => w.done > 0);
+  const since = first > 0 ? weeks.slice(first) : weeks;
+  const judged = since.filter((w) => w.outcome === "met" || w.outcome === "missed");
   const trained = weeks.reduce((s, w) => s + w.done, 0);
   if (trained === 0) {
     return answer("showing-up", {
@@ -269,7 +273,7 @@ export function showingUpAnswer(weeks: WeekResult[], streak: WeeklyStreak): Insi
       mini: { kind: "weeks", weeks: weeks.map((w) => w.outcome) },
     });
   }
-  const basis = judged.length ? judged : weeks;
+  const basis = judged.length ? judged : since;
   const perWeek = round1(basis.reduce((s, w) => s + w.done, 0) / basis.length);
   const met = judged.filter((w) => w.outcome === "met").length;
   const streakText = streak.currentWeeks > 1 ? ` ${streak.currentWeeks} in a row now.` : "";
