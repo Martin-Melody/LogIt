@@ -7,7 +7,8 @@
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { Ban, ChevronRight, Flag, MessageSquare, Trash2, User, Users } from "lucide-svelte";
+  import { Ban, ChevronRight, Flag, MessageSquare, SquarePen, Trash2, User, Users } from "lucide-svelte";
+  import NewMessageSheet from "$lib/features/social/NewMessageSheet.svelte";
   import { toast } from "svelte-sonner";
   import ActionSheet from "$lib/components/ActionSheet.svelte";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
@@ -104,6 +105,8 @@
     try { localStorage.setItem(CHIP_KEY, c); } catch { /* fine */ }
   }
   let creating = $state(false);
+  // The pen: New message, with New group inside it (mock-up B2).
+  let composing = $state(false);
   let requests = $state(0);
   let sent = $state(0);
   // Coaches' offers waiting for an answer: the Requests row says so (21.60).
@@ -218,7 +221,7 @@
   <PageHeader>
     <BackButton onclick={() => back("/social")} />
     <h1 class="page-title flex-1">Messages</h1>
-    <button type="button" aria-label="New group" class="flex size-11 items-center justify-center text-muted-foreground" onclick={() => (creating = true)}><Users class="size-5" /></button>
+    <button type="button" aria-label="New message" class="flex size-11 items-center justify-center text-muted-foreground" onclick={() => (composing = true)}><SquarePen class="size-5" /></button>
   </PageHeader>
 
   {#if requests > 0 || sent > 0}
@@ -252,7 +255,7 @@
   {:else if rows.length === 0}
     <div class="flex flex-col items-center gap-2 px-6 py-14 text-center text-muted-foreground">
       <MessageSquare class="size-6" />
-      <p class="text-sm">No messages yet. Open someone's profile and tap Message, or start a group.</p>
+      <p class="text-sm">No messages yet. Tap the pen to write to someone or start a group.</p>
     </div>
   {:else}
     <ul data-guide="phone-messages-list">
@@ -295,3 +298,4 @@
   <ReportSheet open targetType="User" targetId={reporting.userId} what="@{reporting.username}" onclose={() => (reporting = null)} />
 {/if}
 {#if creating}<GroupFormSheet onclose={() => (creating = false)} />{/if}
+{#if composing}<NewMessageSheet onclose={() => (composing = false)} onnewgroup={() => (creating = true)} />{/if}
