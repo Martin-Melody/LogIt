@@ -2,6 +2,7 @@ import type { SetEntry, SetType, PlannedSet } from "./workout";
 import type { PlannedTargets } from "./WorkoutSplit";
 import type { MuscleGroup, Machine, ExerciseType } from "./exercise";
 import type { Reasoning, ReasoningConfidence } from "./reasoning";
+import { rollingEstimate } from "./strengthEstimate";
 
 export type AlgorithmPreferencesField = {
   key: string;
@@ -423,6 +424,11 @@ export function classifyTrend(params: {
   values: number[];
   sessionPositions?: (number | undefined)[];
   comparableToCurrent?: (boolean | undefined)[];
+  /** Index-aligned session dates: when given, the trend reads the rolling strength estimate. */
+  dates?: number[];
+  /** Index-aligned: the session set a record by the finish screen's rule (heaviest set yet, or
+   * more reps at it), which counts as a new best even when the estimate didn't move. */
+  records?: (boolean | undefined)[];
   lastTrainedMs: number;
   nowMs: number;
 }): {
@@ -434,6 +440,8 @@ export function classifyTrend(params: {
   const keep = params.values.map((_, i) => params.comparableToCurrent?.[i] !== false);
   const values = params.values.filter((_, i) => keep[i]);
   const sessionPositions = params.sessionPositions?.filter((_, i) => keep[i]);
+  const dates = params.dates?.filter((_, i) => keep[i]);
+  const records = params.records?.filter((_, i) => keep[i]);
   const excludedCount = params.values.length - values.length;
   const { lastTrainedMs, nowMs } = params;
 
@@ -446,6 +454,8 @@ export function classifyTrend(params: {
       lastPrIdx = i;
     }
   });
+  const lastRecordIdx = records ? records.lastIndexOf(true) : -1;
+  if (lastRecordIdx > lastPrIdx) lastPrIdx = lastRecordIdx;
   const sessionsSincePr = lastPrIdx === -1 ? values.length : values.length - 1 - lastPrIdx;
 
   if (values.length < MIN_SESSIONS) {
@@ -503,12 +513,13 @@ export function classifyTrend(params: {
   const fatigue = calibrateFatigueDiscount(values, sessionPositions ?? []);
   // Credit position>0 readings back toward their fresh-equivalent before fitting the
   // slope. Position 0 and unknown-position readings pass through unchanged.
-  const adjustedWindow = window.map((v, i) => {
-    if (!fatigue.calibrated || fatigue.discountPct === 0) return v;
-    const pos = windowPositions[i];
-    if (pos === undefined || pos === 0) return v;
-    return v / (1 - fatigue.discountPct);
-  });
+  const credit = (v: number, pos: number | undefined) =>
+    !fatigue.calibrated || fatigue.discountPct === 0 || pos === undefined || pos === 0 ? v : v / (1 - fatigue.discountPct);
+  // With dates, each credited reading becomes the rolling estimate Adaptive plans from (best of
+  // the last few sessions), over the whole series so the window's first points have context.
+  const adjustedWindow = dates
+    ? rollingEstimate(values.map((v, i) => ({ date: dates[i]!, value: credit(v, sessionPositions?.[i]) }))).slice(-TREND_WINDOW)
+    : window.map((v, i) => credit(v, windowPositions[i]));
 
   function fitSlopePct(series: number[]): { slopePctPerSession: number; meanY: number } {
     const m = series.length;
@@ -594,7 +605,7 @@ export function trendSummary(
   const over = `Over your last ${info.n} sessions`;
   const lines: string[] = [];
   if (status === "progressing") {
-    lines.push(info.prRecently ? "You set a new best last session." : `${over} it went up about ${pct}% a session.`);
+    lines.push(info.prRecently ? `You set a new best ${info.sessionsSincePr === 0 ? "last session" : "the session before last"}.` : `${over} it went up about ${pct}% a session.`);
   } else if (status === "regressing") {
     lines.push(`${over} it went down about ${pct}% a session.`);
     if (info.sessionsSincePr > 0) lines.push(`Your best was ${info.sessionsSincePr} ${info.sessionsSincePr === 1 ? "session" : "sessions"} ago.`);

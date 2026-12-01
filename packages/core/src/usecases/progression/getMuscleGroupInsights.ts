@@ -10,7 +10,7 @@ import type {
 } from "../../domain/muscleGroupInsight";
 import { weekBucket, nowMs } from "../../domain/time";
 import { getExerciseAnalytics } from "./getExerciseAnalytics";
-import { pickPrimarySeries } from "./getExerciseProgressStory";
+import { pickPrimarySeries, recordDates, trendInput } from "./getExerciseProgressStory";
 import { DEFAULT_MUSCLE_GROUP_INSIGHT_ALGORITHM_ID } from "./getMuscleGroupInsightConfig";
 import type { ProgressionDeps } from "./deps";
 
@@ -171,11 +171,12 @@ export async function getMuscleGroupInsights(
       if (!primarySeries || primarySeries.points.length === 0) continue;
 
       const points = [...primarySeries.points].sort((a, b) => a.date - b.date);
-      const values = points.map((p) => p.value);
-      const sessionPositions = points.map((p) => p.sessionPosition);
+      const { values, sessionPositions, dates, records } = trendInput(primarySeries.metricId, points, recordDates(analytics!.history));
       const trend = classifyTrend({
         values,
         sessionPositions,
+        dates,
+        records,
         lastTrainedMs: points[points.length - 1]!.date,
         nowMs: nowMs(),
       });

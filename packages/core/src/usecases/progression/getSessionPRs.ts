@@ -12,7 +12,8 @@ export type SessionPR = {
   kind: "weight" | "reps" | "first";
 };
 
-function bestWorkingSet(sets: SetEntry[]): SetEntry | null {
+/** A session's best set by the finish screen's rule: heaviest, then most reps at it. */
+export function bestWorkingSet(sets: SetEntry[]): SetEntry | null {
   const working = sets.filter((s) => (s.setType === "normal" || !s.setType) && (s.reps > 0 || s.weight > 0));
   if (working.length === 0) return null;
   return working.reduce((best, s) =>

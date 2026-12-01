@@ -68,6 +68,10 @@ describe("rebaseForMachine: one history, per-machine start", () => {
     expect(rebaseForMachine([{ sets: [set(80, "a")] }, { sets: [set(60, "b")] }], "a").factor).toBe(1);
     expect(rebaseForMachine([{ sets: [set(80)] }], "a")).toEqual({ factor: 1, firstTime: false });
   });
+  it("unchanged when the latest session had no machine, even if older ones did", () => {
+    // Martin's incline curls, 1 Dec: 22.5 kg untagged last time, 20 kg on the machine before, planned 20.
+    expect(rebaseForMachine([{ sets: [set(22.5)] }, { sets: [set(20, "a")] }], "a")).toEqual({ factor: 1, firstTime: false });
+  });
   it("first time on a machine when others were used before", () => {
     expect(rebaseForMachine([{ sets: [set(80, "a")] }], "b")).toEqual({ factor: 1, firstTime: true });
   });

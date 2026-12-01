@@ -11,7 +11,7 @@ import type {
 import type { MuscleGroup } from "../../domain/exercise";
 import { usesBodyweightLoad } from "../../domain/exercise";
 import type { Reasoning, ReasoningConfidence } from "../../domain/reasoning";
-import { estimated1RM } from "../../domain/oneRepMax";
+import { BREAK_MS, ESTIMATE_SESSIONS, ESTIMATE_WINDOW_MS, MAX_REPS_FOR_ESTIMATE, repsLeft, setEstimateKg } from "../../domain/strengthEstimate";
 import { nowMs } from "../../domain/time";
 import { MAX_FATIGUE_DISCOUNT, calibrateSensitivity, computeFatigueScore } from "../fatigue";
 import { linearProgression } from "./linearProgression";
@@ -79,14 +79,10 @@ type AdaptiveState = {
 };
 
 const DAY_MS = 86_400_000;
-/** Sessions the estimate looks back over, and how far back at most. */
-const ESTIMATE_SESSIONS = 4;
-const ESTIMATE_WINDOW_MS = 42 * DAY_MS;
+
 /** After this long without training it, the estimate is taken 5% lower. */
-const LAYOFF_MS = 21 * DAY_MS;
+const LAYOFF_MS = BREAK_MS;
 const LAYOFF_FACTOR = 0.95;
-/** Epley is unreliable past this many reps, so longer sets count as this many. */
-const MAX_REPS_FOR_ESTIMATE = 15;
 /** Day one from a typed-in best lift: about 10% under it, not every set to failure (decision D4). */
 const FIRST_SESSION_FACTOR = 0.9;
 /** Short of the plan this many sessions running: say so (decision D4). */
@@ -167,8 +163,8 @@ export function strengthEstimate(history: ExerciseHistoryEntry[], now: number): 
       // someone who never answers repeats the same weight for good. Last time only, so a
       // missed session isn't planned from older ones' extra rep.
       const asPlanned = h === newest && s.rpe == null && !!s.target && s.reps === s.target.reps && s.weight >= s.target.weight;
-      const left = s.rpe != null ? Math.min(3, Math.max(0, 10 - s.rpe)) : asPlanned ? 1 : 0;
-      const kg = estimated1RM(s.weight, Math.min(s.reps + left, MAX_REPS_FOR_ESTIMATE));
+      const left = s.rpe != null ? repsLeft(s.rpe) : asPlanned ? 1 : 0;
+      const kg = setEstimateKg(s.weight, s.reps, left);
       if (!best || kg > best.kg) {
         best = { kg, from: { weight: s.weight, reps: s.reps, performedAtMs: h.performedAtMs, ...(left ? { left } : {}), ...(asPlanned ? { asPlanned } : {}) }, sessionsConsidered: recent.length, layoff: false };
       }

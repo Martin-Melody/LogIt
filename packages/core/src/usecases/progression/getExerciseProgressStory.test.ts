@@ -62,6 +62,39 @@ describe("getExerciseProgressStory", () => {
     expect(await getExerciseProgressStory({ name: "Bench" }, deps([]))).toBeNull();
   });
 
+  it("doesn't call one bad session regressing (the rolling estimate Adaptive uses)", async () => {
+    // Martin's High Row, 26 Nov: steady, then one session well down.
+    const history = [115, 121, 112, 112, 116, 77].map((kg, i) => session("High Row", kg, 1, now - (36 - i * 7) * DAY));
+    const story = await getExerciseProgressStory({ name: "High Row" }, deps(history));
+    expect(story!.status).not.toBe("regressing");
+  });
+
+  it("only trends sessions since the latest break of 3+ weeks", async () => {
+    // Strong before a six-week break, lighter but climbing since.
+    const history = [
+      ...[78, 78, 77].map((kg, i) => session("T-Bar Row", kg, 1, now - (70 - i * 7) * DAY)),
+      ...[66, 68, 70].map((kg, i) => session("T-Bar Row", kg, 1, now - (14 - i * 7) * DAY)),
+    ];
+    const story = await getExerciseProgressStory({ name: "T-Bar Row" }, deps(history));
+    expect(story!.status).toBe("progressing");
+    expect(story!.trendReasoning.inputs.excludedBeforeBreak).toBe(3);
+  });
+
+  it("counts a heavier set as a new best, as the finish screen does, even when the estimate is lower", async () => {
+    // Martin's dips: 15 reps at bodyweight estimates higher than +15 kg × 8, but +15 kg is his heaviest yet.
+    const history = [
+      session("Dips", 0, 15, now - 60 * DAY),
+      session("Dips", 0, 15, now - 50 * DAY),
+      session("Dips", 0, 12, now - 40 * DAY),
+      session("Dips", 7.5, 10, now - 14 * DAY),
+      session("Dips", 10, 8, now - 7 * DAY),
+      session("Dips", 15, 8, now - 1 * DAY),
+    ];
+    const story = await getExerciseProgressStory({ name: "Dips" }, deps(history));
+    expect(story!.statusDetail).toBe("New best last session");
+    expect(story!.status).toBe("progressing");
+  });
+
   it("flags a plateau", async () => {
     const history = [
       session("Row", 60, 8, now - 28 * DAY),
@@ -233,9 +266,13 @@ describe("getExerciseProgressStory", () => {
         session("Bench", 102, 1, now - 33 * DAY),
         session("Bench", 104, 1, now - 26 * DAY),
         session("Bench", 106, 1, now - 23 * DAY),
-        // Tagged window — an injury layoff with two bad readings that shouldn't count.
+        // Tagged window — an injury layoff with bad readings that shouldn't count. Long enough
+        // (five sessions) that the rolling estimate can't smooth it over on its own.
         session("Bench", 60, 1, tagStart + 1 * DAY),
-        session("Bench", 61, 1, tagStart + 5 * DAY),
+        session("Bench", 61, 1, tagStart + 3 * DAY),
+        session("Bench", 60, 1, tagStart + 5 * DAY),
+        session("Bench", 62, 1, tagStart + 7 * DAY),
+        session("Bench", 61, 1, tagStart + 9 * DAY),
         // Back to normal, resuming near the pre-injury level (below its max, so this
         // isn't a new PR masking the slope via the "PR recently" shortcut).
         session("Bench", 104, 1, tagEnd + 1 * DAY),
@@ -248,7 +285,7 @@ describe("getExerciseProgressStory", () => {
 
       expect(withoutTag!.status).toBe("regressing");
       expect(withTag!.status).not.toBe("regressing");
-      expect(withTag!.trendReasoning.inputs.excludedForTaggedBlock).toBe(2);
+      expect(withTag!.trendReasoning.inputs.excludedForTaggedBlock).toBe(5);
     });
 
     it("treats an open-ended tag (no endMs) as still in effect through today", async () => {
