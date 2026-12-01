@@ -45,7 +45,7 @@ test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
     expect(planned).toBeGreaterThan(150);
     expect(planned).toBeLessThan(205);
   }
-  await expect(page.getByRole("dialog", { name: "Tick a set when it's done" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Tick a set when it's done" })).toHaveCount(0);
   await step("first workout");
   expect(await kgOnScreen(page)).toEqual([]);
   // Barbell Row has no best lift typed: the lifter picks a weight, as the card asks.
