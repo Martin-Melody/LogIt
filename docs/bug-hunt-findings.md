@@ -587,3 +587,65 @@ C3 (review a check-in) wasn't run: Tom's first check-in is due Sunday. J12 cover
 | C12 | Niamh | Away is only findable by search; nothing shows it's set | – | open |
 | C13 | Tom | His chat with Niamh lost the earlier messages after he joined; the bell stayed on 2 after reading; Social red dot | – | open |
 | C14 | Niamh | The requests view said 0 active / offer open after Tom took the spot, until she switched tabs | – | open |
+
+## Round 23 — agent testers, the first month (2026-12-01, quality/journeys)
+
+Day 1 = Mon 7 Dec, to Mon 4 Jan. 23 visits, each a fresh agent with only a short note of what that person
+would remember, the phone's clock moved between visits (`docs/agent-testing.md`). Aoife on the Android emulator
+(rest alerts and reminders real), Marcus (US, lb, garage gym), Dev (Strong), Tom (coached) on browser phones,
+Niamh on a laptop. Tool audit: 1,784 calls, none outside the rules. Clock artefacts (server-stamped times: message
+and review dates, the sign-in QR expiring, coach "sessions in the last 7 days" counted on the server) are left out.
+
+| Keep using (1–10), a month in | Aoife 6 · Marcus 5 · Dev (Strong) 7, "would switch once the rotation bug's fixed" · Tom 7 · Niamh 6 (move her other 11 clients), €30–40/month |
+|---|---|
+
+Lowest-scoring tasks: Marcus's weight goal 2–3 (three visits), "am I stronger?" 2–3 (Marcus, Dev, Aoife), changing
+training days 3, kit he doesn't have 2, Dev's day of food 3, Tom finding Niamh's reply 3, Niamh's Saturday check 3.
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| B1 | Tom | A coach's set with no weight: typing one hid the first-time card under the tick being tapped, the rows jumped, the tap missed (every exercise); the card said "8 slow reps" against the coach's 5 | Coach weights judged when the exercise shows; the card asks for the coach's reps | fixed |
+| B2 | Tom, Niamh | Check-ins "Late" on the day they're due: a coach's "first one Sunday" was due at midnight going into Sunday | `anchorForFirstDue`; forms show the day they're due | fixed |
+| B3 | Tom | Weight screen's Log button off a phone's edge | Own row; Enter logs; "Logged 82.0 kg" | fixed |
+| B4 | Niamh | "Days a week · 0.3" in a client's first week; "Full Body AMon" (Svelte trims a span's leading space; inbox too) | Since the first workout; margin, not a space | fixed |
+| B5 | Marcus | "From your overhead press 52.163122549971035 × 5" | Formatted in their unit | fixed |
+| B6 | Dev, Marcus | 105 → 97.5 shown as −8.5 | Differences from the shown estimates | fixed |
+| B7 | Marcus | Places in kg for an lb lifter (bar 20, kg plates → later planned 44/33/11 lb plates); "Home rack" turned on a pull-up bar it didn't mention | Bar and plates in their unit; presets too; hint says pull-up bar | fixed |
+| B8 | Marcus | A set done with no weight couldn't be logged ("What weight did you use?" refused 0) | Tick again to log it | fixed |
+| B9 | Marcus, Tom | "Change" on the logged-reps message did nothing visible | Goes to the reps box | fixed |
+| B10 | Aoife | Recipe "Makes" 41 (the cursor landed before the 1); per serving updated only on leaving | Select on tap, update as typed | fixed |
+| B11 | Marcus | Weigh-in dates "2026-12-15"; short goal charts "Dec Dec Dec"; "lbs" and "lb" | Day names; days on short charts; lb | fixed |
+| B12 | Marcus | Weight trend 211.5 after 212, 209, 207 weeks apart: each weigh-in moved it a day's worth | Weighted by the days since the last | fixed |
+| B13 | Dev, Tom, Aoife | Muscle focus "this week" lit up on Monday before any workout (it's 7 days) | Says "last 7 days" | fixed |
+| B14 | Tom | Removing an exercise re-planned the coach's next one to the app's numbers (3 × 10 → 22.5 × 5) | Coach exercises aren't re-planned for their place | fixed |
+| B15 | Tom, Aoife | The finish screen's "next time" (app's plan) disagreed with Home (coach's program) | Not shown on a coach's workout | fixed |
+| B16 | Tom, Niamh | Kept as a plan / copied as the next block, a lift replaced from week 2 came back beside its replacement (barbell squats in the comeback week with a sore knee) | The program as it ran (`asItEnded`, `dayForWeek`) | fixed |
+| B17 | Niamh | "How your block went" sent "Squat: 58.5 kg → –" on every line | Lifts with both ends only | fixed |
+| B18 | Dev, Aoife | A rest started after the workout's last set | None after the last | fixed |
+| B19 | Aoife | "Full Body B today" still in the shade during Full Body B; "Full Body C today", then the app opened on A | Shown reminders cleared when the workout opens; moving plans don't name a workout | fixed |
+| B20 | Tom | The chat opened on the oldest message; "Message Niamh" was words | Newest in view; a button | fixed |
+| B21 | Niamh | Past days not trained said "Planned" | "Not done" | fixed |
+| B22 | Niamh | "Replace from week…" opened on week 4 in week 2 | The client's current week | fixed |
+| B23 | all | Tours on almost every screen (7 for Dev on day 1) | – | open (with A16) |
+| B24 | Marcus, Jess-like | Taps that do nothing: week strip days, "and 2 more", Records rows, Progression rows, the Weight row, a session row on the coach page | – | open: decide tappable or not (with A7) |
+| B25 | Aoife | First launch: "initSqlite timed out after 10000ms" (emulator) | – | open: check on a slow real phone |
+| B26 | Aoife | Rows jump after each set (effort row, banners, cards fold), so taps land on the wrong set | – | open |
+| B27 | Aoife | Answering "how many more" on the last set folds the exercise before a rep can be fixed | – | open |
+| B28 | Tom | First-time card says "3 or more and the next set goes up", but a coach's set with no weight stays empty | – | open |
+| B29 | Aoife | Banana row kept "1 cup mashed" after picking "1 medium"; Recent empty after 4 added; barcode scanner never ready on the emulator | – | open (scanner: check on a phone) |
+| B30 | Marcus | Swap suggestions and the plan ignore the place's kit; "Change the plan too" changes one day | – | open: decision (with A15) |
+| B31 | Aoife | Insights "0.2 training days a week" after a break (over 8 weeks) | – | open |
+| B32 | Dev | A failed 87.5 × 3 is the bench "best set" / record over 85 × 7; three different bench numbers on three screens | – | open: decision (what "best" means) |
+| B33 | Niamh | "Check-in 1 day late" when three were missed; check-ins list shows only the last | – | open |
+
+**Martin's calls** (with round 22's five, which stay as they are until the agent rounds are done):
+1. **The app deciding reps** (5 testers in two rounds, again in round 23 for Marcus and Aoife): a tick logs the plan's reps; a changed weight's reps are a hint, never logged unasked.
+2. **"A set goes up at 5 reps"** doesn't describe LogIt Adaptive (it raises the plan when you beat the reps, often reps before weight).
+3. **Coming back after a break** (Dev, Marcus, Aoife, Tom): the same or heavier weights after three weeks off; nothing says welcome back. A lighter first session, one weight for all sets.
+4. **Goals**: an 80 × 5 bench goal "reached" the day it was set (the estimate says so); a weight goal with no "by spring" date and no "on track: yes/no".
+5. **Coach "Needs you" doesn't flag a client going quiet** (missed sessions, no food, no reply) — Niamh: "that's my whole job".
+6. **"Set up the next block" messages the client before the coach has seen or changed anything.**
+7. **No "log a past workout"** (Aoife trained without the app); no weekly recap (Dev, Aoife); no "Missed" for a skipped day on the client's side.
+8. **Weigh-ins live under Nutrition** (Marcus, Tom): the goal page and Profile can't log one.
+9. **Kit**: places don't change the plan or the swap list (Marcus spent 26 actions telling it he has no dumbbells).
+10. **Food data**: no plain foods (egg, banana, latte, coffee with milk), US brands first, serving units (1 Weetabix = 2 biscuits).

@@ -45,7 +45,10 @@ after, and only people can say whether someone would keep the app, pay for it, o
 
 ## Rounds
 
-### Round 23: the first month (time passing)
+### Round 23: the first month (time passing) — done 2026-12-01
+
+Ran as planned with one emulator (the lab hadn't the memory for two): Aoife on Android, Tom in a browser, so
+Tom's check-in reminder moves to round 25. Results and fixes: `docs/bug-hunt-findings.md`, round 23.
 
 Round 22 only ever saw day one. Real testers will use the app for a week or more (the guide's day-3 and day-7
 check-ins), and the journeys check these paths only with fixed dates and no human eye.
