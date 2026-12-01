@@ -136,8 +136,6 @@ export interface RosterEntry {
   since?: string;
   /** Their first message since your last reply (canvas Z2); missing on older servers. */
   waitingSinceMs?: number | null;
-  /** When the coach last wrote to them (older servers: missing). */
-  lastCoachMessageMs?: number | null;
   /** Canvas Q8: an unread "for the rest of the program" swap from them. */
   lastingSwap?: boolean;
   /** Canvas PG8: what they said about each plugin your programs use. */

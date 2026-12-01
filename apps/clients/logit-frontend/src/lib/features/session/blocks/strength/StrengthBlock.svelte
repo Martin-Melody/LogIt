@@ -247,6 +247,11 @@
   const coachReps = $derived(
     $currentSession?.source?.coachId ? (data.sets.find((s) => s.setType !== "warmup" && (s.target?.reps ?? 0) > 0)?.target?.reps ?? null) : null,
   );
+  // A planned range ("8–12") for the header: the boxes show the number a tick logs.
+  const repRange = $derived.by(() => {
+    const t = data.sets.find((x) => x.setType !== "warmup" && x.target?.repsMax !== undefined && x.target.repsMax !== x.target.reps)?.target;
+    return t ? `${t.reps}–${t.repsMax}` : null;
+  });
   // The one first-time flow (decision 2, the Weight finder): start light, and after each set "3+ left"
   // moves the next ones up a step; 2 or fewer, that's the working weight.
   const firstTimeFlow = $derived(firstEver && !coachWeights);
@@ -1504,7 +1509,7 @@
         {/if}
       </div>
     {/if}
-    <SetsTableHeader weightUnit={$profile.weightUnit} />
+    <SetsTableHeader weightUnit={$profile.weightUnit} {repRange} />
     {@const sortedSets = [...data.sets].sort(sortByOrderIndex)}
     {@const liveSets = liveSetOrder(sortedSets)}
     {@const liveGroups = buildSetGroups(liveSets)}

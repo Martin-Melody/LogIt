@@ -1,6 +1,7 @@
 <!-- Today's Needs you (canvas T2, W1): what needs you, grouped by what you'll do. Always first
      on Today. -->
 <script lang="ts">
+  import { browser } from "$app/environment";
   import ActionMenu from "$lib/features/commands/ActionMenu.svelte";
   import { needsActions } from "$lib/features/commands/commands.svelte";
   import { toast } from "$lib/components/ui/sonner";
@@ -20,7 +21,17 @@
   const items = $derived(needsYou(overview));
   // Canvas W1: grouped by the kind of work, so a batch of check-ins is one button.
   const review = $derived(items.filter((i) => i.kind === "checkin").sort((a, b) => a.at - b.at));
-  const reply = $derived(items.filter((i) => i.kind === "message" || i.kind === "waiting" || i.kind === "missed" || i.kind === "quiet"));
+  // Missed check-ins and gone-quiet clients the coach has dealt with (Mark as done): back when the next one is due.
+  const DONE_KEY = "logit:coach:needs-done";
+  const doneKey = (i: NeedsYou) => (i.kind === "missed" || i.kind === "quiet" ? `${i.kind}:${i.client.id}:${i.at}` : null);
+  let done = $state(new Set<string>(browser ? (JSON.parse(localStorage.getItem(DONE_KEY) ?? "[]") as string[]) : []));
+  function markDone(i: NeedsYou) {
+    const k = doneKey(i);
+    if (!k) return;
+    done = new Set([...done, k]);
+    localStorage.setItem(DONE_KEY, JSON.stringify([...done].slice(-200)));
+  }
+  const reply = $derived(items.filter((i): i is Shown => (i.kind === "message" || i.kind === "waiting" || i.kind === "missed" || i.kind === "quiet") && !done.has(doneKey(i) ?? "")));
   let checked = $state(new Set<string>());
   // J16: Got it on a client who left.
   let gone = $state(new Set<string>());
@@ -136,7 +147,7 @@
 
 {#snippet row(i: Shown)}
   {@const who = i.kind === "request" ? (i.request.client.displayName || i.request.client.username) : i.client.name}
-  <ActionMenu actions={needsActions({ name: who, clientId: i.kind === "request" ? undefined : i.client.id, relationshipId: i.kind === "request" ? undefined : i.client.relationshipId, openHref: openHrefOf(i) })} label="More for {who}">
+  <ActionMenu actions={needsActions({ name: who, clientId: i.kind === "request" ? undefined : i.client.id, relationshipId: i.kind === "request" ? undefined : i.client.relationshipId, openHref: openHrefOf(i), done: i.kind === "missed" || i.kind === "quiet" ? () => markDone(i) : undefined })} label="More for {who}">
   {#snippet children({ props, more })}
   <div {...props} class="group flex items-center gap-3 border-t border-border py-3">
     <Avatar name={who} url={i.kind === "request" ? i.request.client.avatarUrl : i.client.avatarUrl} />

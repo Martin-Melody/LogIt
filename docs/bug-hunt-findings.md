@@ -764,3 +764,16 @@ both times (expiry stamped by the server), "client since December 2026", "1mo ag
 "5 of 1" sessions in the last 7 days (the server counts all of Tom's future-dated workouts), January "hasn't happened yet",
 Ciarán's "program not started" and squat/goblet mismatch (my seeded workouts were copies of Tom's), the old block summary
 with "→ –" (sent in round 23, before that fix), the local server's admin card.
+
+**Seen while taking mock-up screenshots (2026-12-01, dark mode, 390 px wide):**
+
+| # | Finding | Status |
+|---|---|---|
+| S1 | Splits header title cut to "S…" by Browse programs + New | open |
+| S2 | Browse programs: "5×5 Strength · 3x/week … · 2 days/week" | open |
+| S3 | Library search box shows two clear buttons (the browser's and ours) | open |
+| S4 | Library search "squat": plain "Squat" listed last, after Belt/Bulgarian/Front/Goblet… | open |
+| S5 | Squat chart x-axis shows "8 Dec" twice | open |
+| S6 | Setup "Start fresh" is a text link, not a button | open |
+| S7 | Up next shows "3 sets × 3 reps" for a 3–6 range (Home says "3–6 reps") | open (goes with one rep number) |
+| E2 (round 26) | "Any message since" clearing a missed check-in also cleared it when the coach answered something else (J10 caught it) | replaced by "Mark as done" in the item's ⋯ menu |

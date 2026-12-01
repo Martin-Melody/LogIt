@@ -88,7 +88,8 @@ describe("LogIt Adaptive", () => {
   it("plans every set from the strength estimate, not from last session's light sets", async () => {
     // Martin's example: 7 × 95, 9 × 68, 6 × 60.
     const out = await adaptiveProgression.suggest(input({ history: [entry(3, [[95, 7], [68, 9], [60, 6]])] }));
-    expect(out.sets.map((s) => [s.weight, s.reps])).toEqual([[95, 7], [95, 6], [95, 5]]);
+    // The same reps on every set until this lifter's own drop is known (agent round 23).
+    expect(out.sets.map((s) => [s.weight, s.reps])).toEqual([[95, 7], [95, 7], [95, 7]]);
     expect(out.change?.text).toBe("Same weight");
     expect(out.reasoning?.summary?.join(" ")).toMatch(/68 kg and 60 kg sets were well under/);
   });
@@ -129,6 +130,10 @@ describe("LogIt Adaptive", () => {
     const out = await adaptiveProgression.suggest(input({ history: [top([[10, 10], [10, 9], [10, 8]])] }));
     expect(out.sets[0]).toMatchObject({ weight: 10 });
     expect(out.sets[0]!.reps).toBeGreaterThan(10);
+    expect(out.sets[0]!.reps).toBeLessThanOrEqual(11); // the 5–8 range plus 3 at most, not 20
+    // Done 11 there: the next dumbbell, at the range's fewest.
+    const done = await adaptiveProgression.suggest(input({ history: [top([[10, 11], [10, 11], [10, 11]])] }));
+    expect(done.sets[0]).toMatchObject({ weight: 12.5, reps: 5 });
   });
 
   it("after a step up, a set that would fall under the range is lighter by what the estimate allows, not a step per rep", async () => {
@@ -235,7 +240,10 @@ describe("LogIt Adaptive — the lifter's own settings", () => {
   it("uses the exercise's own rep range, but a split day's reps still win", async () => {
     const history = [entry(3, [[100, 5], [100, 4], [100, 3]])];
     const own = await adaptiveProgression.suggest(input({ history, repRange: [3, 5] }));
-    expect(own.sets.map((s) => s.reps)).toEqual([5, 4, 3]);
+    expect(own.sets.map((s) => s.reps)).toEqual([5, 5, 5]);
+    // Once their own drop is known (enough same-weight sets), the sets follow it.
+    const learned = await adaptiveProgression.suggest(input({ history: [entry(3, [[100, 5], [100, 4], [100, 3]]), entry(6, [[100, 5], [100, 4], [100, 3]])], repRange: [3, 5] }));
+    expect(learned.sets.map((s) => s.reps)).toEqual([5, 4, 3]);
     const split = await adaptiveProgression.suggest(input({ history, repRange: [3, 5], plannedTargets: { reps: 8 } }));
     expect(split.sets.every((s) => s.reps === 8)).toBe(true);
   });

@@ -4,7 +4,6 @@
   import type { WeightUnit } from "@logit/core/domain/units";
   import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, formatLoad, weightUnitLabel } from "@logit/core/domain/units";
   import { setTypeMeta, type SetTarget } from "@logit/core/domain/workout";
-  import { formatTargetReps } from "$lib/features/session/planFormat";
   import { effortLabel } from "./effort";
   import { popIn } from "$lib/transitions";
 
@@ -114,7 +113,7 @@
   const repsValue = $derived(reps > 0 || completed ? String(reps) : "");
   const repsPlaceholder = $derived(
     // The plan's reps whatever the weight: a changed weight's reps were logged unasked (Martin, 2026-12-01, call 1).
-    planned && target ? formatTargetReps(target) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 ? String(prev.reps) : "")),
+    planned && target ? String(target.reps) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 ? String(prev.reps) : "")),
   );
 
   let repsEl = $state<HTMLInputElement | null>(null);

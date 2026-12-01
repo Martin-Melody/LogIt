@@ -332,8 +332,6 @@ public static class CoachEndpoints
                 sharing = r.ToSharingDto(),
                 since = r.UpdatedAt,
                 waitingSinceMs = WaitingSince(r.Id),
-                // A nudge answers "missed a check-in" and "gone quiet" on Today (agent round 26).
-                lastCoachMessageMs = lastCoachMs.TryGetValue(r.Id, out var lc) ? lc : (long?)null,
                 lastingSwap = lastingSwaps.Contains(r.Id),
                 pluginConsent = CoachPluginConsent.Read(r.PluginConsentJson),
                 pausedUntil = r.PausedUntil,
