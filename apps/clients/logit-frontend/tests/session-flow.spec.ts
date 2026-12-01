@@ -767,13 +767,16 @@ test.describe("supersets", () => {
   });
 
   test("rest starts only after the last exercise of a superset round", async ({ page }) => {
+    // Two rounds: after the workout's very last set there's no rest at all (agent round 23).
     await seedSession(page, {
       session: makeSession([
         makeStrengthBlock("b1", 0, "Bench Press", [
           { id: "s1", setType: "normal", reps: 8, weight: 60, orderIndex: 0, restDurationMs: 90_000 },
+          { id: "s1b", setType: "normal", reps: 8, weight: 60, orderIndex: 1, restDurationMs: 90_000 },
         ]),
         makeStrengthBlock("b2", 1, "Row", [
           { id: "s2", setType: "normal", reps: 8, weight: 40, orderIndex: 0, restDurationMs: 90_000 },
+          { id: "s2b", setType: "normal", reps: 8, weight: 40, orderIndex: 1, restDurationMs: 90_000 },
         ]),
       ]),
     });
