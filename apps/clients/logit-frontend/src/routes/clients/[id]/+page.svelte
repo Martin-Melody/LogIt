@@ -2,6 +2,7 @@
      plan, the last workout set against its plan, the latest check-in, the program, body weight
      and habits. Reading only: programs, forms, meal plans and habits are built on the web. -->
 <script lang="ts">
+  import { when } from "@logit/core/domain/coachFormat";
   import { profile } from "$lib/stores/profile.store";
   import { formatBodyweight } from "@logit/core/domain/units";
   const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
@@ -163,7 +164,7 @@
       {#if latest}
         <div class="flex min-h-14 items-center gap-3 px-4 py-2">
           <span class="min-w-0 flex-1">
-            <span class="block text-[15px] font-medium">{latest.schedule?.name ?? "Check-in"} · {dayOf(latest.item.submittedAtMs)}</span>
+            <span class="block text-[15px] font-medium">{latest.schedule?.name ?? "Check-in"} · {when(latest.item.submittedAtMs)}</span>
             <span class="block truncate text-[13px] text-muted-foreground">
               <span class={latest.item.reviewedAtMs == null ? "text-info" : ""}>{latest.item.reviewedAtMs == null ? "New" : "Reviewed"}</span> · {checkinGlance(latest.submission, latest.schedule)}
             </span>

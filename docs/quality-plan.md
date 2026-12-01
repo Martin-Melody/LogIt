@@ -55,7 +55,8 @@ The freeze ends when all four are true, checked in this order:
 2. Concept audit: #1–#10 and coaching C1–C8 closed (#10 and C8 decided; guards: units, planText, one Needs you,
    checkinLine, programLine). ✅
 3. Polish pass: logged items fixed in two batches; screenshot walkthrough of the new coach screens done (two blank
-   switches fixed). Still to do: a fresh-eyes run per journey with nothing new. ◐
+   switches fixed). Fresh-eyes run over all sixteen journeys on 1 Dec found 8 more (21.90–21.97), all fixed. The
+   criterion says "a run with nothing new", so one more clean pass is needed before 3 is done. ◐
 4. Testers: not started. Next, once 3 is done.
 
 Then features come back, one at a time, each naming the journey it touches. A new journey is added when a
