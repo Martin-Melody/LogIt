@@ -57,7 +57,8 @@ The freeze ends when all four are true, checked in this order:
 3. Polish pass: logged items fixed in two batches; screenshot walkthrough of the new coach screens done (two blank
    switches fixed). Fresh-eyes run over all sixteen journeys on 1 Dec found 8 more (21.90–21.97), all fixed. The
    criterion says "a run with nothing new", so one more clean pass is needed before 3 is done. ◐
-4. Testers: not started. Next, once 3 is done.
+4. Testers: not started. The brief is `docs/user-testing-guide.md` (tasks mapped to journeys, ease score after each).
+   Next, once 3 is done and the stack is merged (testers need the Play internal build).
 
 Then features come back, one at a time, each naming the journey it touches. A new journey is added when a
 feature makes one (it ships with its test), or when testers or the app's metrics show people walking a path
