@@ -223,7 +223,7 @@ function computeBodyweight(input: AnalyticsInput): AnalyticsOutput {
     metrics.push({ id: "max_extra_load", value: bestLoad, formatted: `+${bestLoad}kg` });
   }
 
-  const series = [
+  const series: { metricId: string; label: string; points: Point[] }[] = [
     { metricId: "max_reps", label: "Max reps", points: maxRepsPoints },
     { metricId: "total_reps", label: "Reps", points: totalRepsPoints },
   ];
