@@ -422,6 +422,9 @@ export function classifyTrend(params: {
   comparableToCurrent?: (boolean | undefined)[];
   /** Index-aligned session dates: when given, the trend reads the rolling strength estimate. */
   dates?: number[];
+  /** Index-aligned: the session set a record by the finish screen's rule (heaviest set yet, or
+   * more reps at it), which counts as a new best even when the estimate didn't move. */
+  records?: (boolean | undefined)[];
   lastTrainedMs: number;
   nowMs: number;
 }): {
@@ -434,6 +437,7 @@ export function classifyTrend(params: {
   const values = params.values.filter((_, i) => keep[i]);
   const sessionPositions = params.sessionPositions?.filter((_, i) => keep[i]);
   const dates = params.dates?.filter((_, i) => keep[i]);
+  const records = params.records?.filter((_, i) => keep[i]);
   const excludedCount = params.values.length - values.length;
   const { lastTrainedMs, nowMs } = params;
 
@@ -446,6 +450,8 @@ export function classifyTrend(params: {
       lastPrIdx = i;
     }
   });
+  const lastRecordIdx = records ? records.lastIndexOf(true) : -1;
+  if (lastRecordIdx > lastPrIdx) lastPrIdx = lastRecordIdx;
   const sessionsSincePr = lastPrIdx === -1 ? values.length : values.length - 1 - lastPrIdx;
 
   if (values.length < MIN_SESSIONS) {
@@ -595,7 +601,7 @@ export function trendSummary(
   const over = `Over your last ${info.n} sessions`;
   const lines: string[] = [];
   if (status === "progressing") {
-    lines.push(info.prRecently ? "You set a new best last session." : `${over} it went up about ${pct}% a session.`);
+    lines.push(info.prRecently ? `You set a new best ${info.sessionsSincePr === 0 ? "last session" : "the session before last"}.` : `${over} it went up about ${pct}% a session.`);
   } else if (status === "regressing") {
     lines.push(`${over} it went down about ${pct}% a session.`);
     if (info.sessionsSincePr > 0) lines.push(`Your best was ${info.sessionsSincePr} ${info.sessionsSincePr === 1 ? "session" : "sessions"} ago.`);

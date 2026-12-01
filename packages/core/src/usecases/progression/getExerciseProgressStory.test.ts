@@ -80,6 +80,21 @@ describe("getExerciseProgressStory", () => {
     expect(story!.trendReasoning.inputs.excludedBeforeBreak).toBe(3);
   });
 
+  it("counts a heavier set as a new best, as the finish screen does, even when the estimate is lower", async () => {
+    // Martin's dips: 15 reps at bodyweight estimates higher than +15 kg × 8, but +15 kg is his heaviest yet.
+    const history = [
+      session("Dips", 0, 15, now - 60 * DAY),
+      session("Dips", 0, 15, now - 50 * DAY),
+      session("Dips", 0, 12, now - 40 * DAY),
+      session("Dips", 7.5, 10, now - 14 * DAY),
+      session("Dips", 10, 8, now - 7 * DAY),
+      session("Dips", 15, 8, now - 1 * DAY),
+    ];
+    const story = await getExerciseProgressStory({ name: "Dips" }, deps(history));
+    expect(story!.statusDetail).toBe("New best last session");
+    expect(story!.status).toBe("progressing");
+  });
+
   it("flags a plateau", async () => {
     const history = [
       session("Row", 60, 8, now - 28 * DAY),

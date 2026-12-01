@@ -163,7 +163,7 @@
                 <!-- Sibling, not nested in the button above — ReasoningDialog renders
                      its own trigger button, and buttons can't nest. -->
                 <ReasoningDialog reasoning={ex.trendReasoning} triggerLabel="Why?" />
-                <Sparkline values={ex.spark} class="shrink-0" />
+                <Sparkline values={ex.spark} status={ex.status} class="shrink-0" />
                 <span class="text-sm font-semibold tabular-nums shrink-0 w-14 text-right">{ex.headline.value}</span>
               </div>
             {/each}

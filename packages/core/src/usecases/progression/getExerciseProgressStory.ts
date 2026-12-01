@@ -8,6 +8,8 @@ import type { MuscleGroup } from "../../domain/exercise";
 import { isWithinTrainingBlockTag } from "../../domain/trainingBlockTag";
 import { getExerciseAnalytics } from "./getExerciseAnalytics";
 import { getSuggestion } from "./getSuggestion";
+import { bestWorkingSet } from "./getSessionPRs";
+import type { ExerciseHistoryEntry } from "../../domain/progression";
 import type { ProgressionDeps } from "./deps";
 
 export type ExerciseProgressStory = {
@@ -142,7 +144,7 @@ export function pickPrimarySeries(series: AnalyticsSeries[]): AnalyticsSeries | 
  * only sessions since the latest break of 3+ weeks, and an estimated 1RM as the rolling estimate
  * Adaptive plans from (best of the last four sessions within six weeks), so one off day isn't a drop.
  */
-export function trendInput(metricId: string, sorted: AnalyticsDataPoint[]) {
+export function trendInput(metricId: string, sorted: AnalyticsDataPoint[], records?: Set<number>) {
   const beforeBreak = sinceLastBreak(sorted);
   const points = sorted.slice(beforeBreak);
   const rolling = metricId === "estimated_1rm";
@@ -151,9 +153,30 @@ export function trendInput(metricId: string, sorted: AnalyticsDataPoint[]) {
     values: points.map((p) => p.value),
     sessionPositions: points.map((p) => p.sessionPosition),
     dates: rolling ? points.map((p) => p.date) : undefined,
+    records: records && metricId !== "min_assist" ? points.map((p) => records.has(p.date)) : undefined,
     beforeBreak,
     rolling,
   };
+}
+
+/**
+ * Dates of sessions that set a record by the finish screen's rule (heaviest set yet, or more
+ * reps at it), so Progress agrees with the PR you were shown: +15 kg × 8 on dips is a best
+ * even when 15 reps at bodyweight months ago estimates higher. Not for assisted lifts, where a
+ * heavier number is more help.
+ */
+export function recordDates(history: ExerciseHistoryEntry[]): Set<number> {
+  const out = new Set<number>();
+  let best: { weight: number; reps: number } | null = null;
+  for (const h of [...history].sort((a, b) => a.performedAtMs - b.performedAtMs)) {
+    const set = bestWorkingSet(h.sets.filter((s) => s.completed !== false));
+    if (!set) continue;
+    if (!best || set.weight > best.weight || (set.weight === best.weight && set.reps > best.reps)) {
+      out.add(h.performedAtMs);
+      best = { weight: set.weight, reps: set.reps };
+    }
+  }
+  return out;
 }
 
 function statusDetail(
@@ -168,8 +191,10 @@ function statusDetail(
       return `Last trained ${days} days ago`;
     }
     case "progressing":
-      return info.sessionsSincePr <= 1
+      return info.sessionsSincePr === 0
         ? "New best last session"
+        : info.sessionsSincePr === 1
+        ? "New best the session before"
         : `≈ +${info.slopePctPerSession.toFixed(1)}% / session`;
     case "regressing":
       return `≈ ${info.slopePctPerSession.toFixed(1)}% / session`;
@@ -199,14 +224,14 @@ export async function getExerciseProgressStory(
   const lastTrainedMs = points[points.length - 1]!.date;
 
   const ladder = (suggestion?.nextState as LinearTrialState | null)?.repRangeLadder;
-  const input = trendInput(primary.metricId, points);
+  const input = trendInput(primary.metricId, points, recordDates(analytics.history));
   const regimeComparable = computeComparableToCurrent(input.points, ladder);
 
   const tags = await deps.trainingBlockTagRepo.listForExercise(exerciseKey(exercise));
   const { comparable: taggedComparable, excludedCount: excludedForTaggedBlock } = computeTaggedComparable(input.points, tags);
 
   const comparableToCurrent = combineComparable(regimeComparable, taggedComparable, input.points.length);
-  const trend = classifyTrend({ values: input.values, sessionPositions: input.sessionPositions, dates: input.dates, comparableToCurrent, lastTrainedMs, nowMs: nowMs() });
+  const trend = classifyTrend({ values: input.values, sessionPositions: input.sessionPositions, dates: input.dates, records: input.records, comparableToCurrent, lastTrainedMs, nowMs: nowMs() });
   const notes = [
     ...(input.rolling ? ["Each session counts as your best of it and the three before it (within six weeks): the same estimate your plans use."] : []),
     ...(input.beforeBreak > 0 ? [`${input.beforeBreak} ${input.beforeBreak === 1 ? "session" : "sessions"} from before your last break of 3+ weeks ${input.beforeBreak === 1 ? "was" : "were"} left out.`] : []),

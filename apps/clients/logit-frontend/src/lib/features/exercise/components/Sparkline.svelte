@@ -1,6 +1,10 @@
 <script lang="ts">
-  const { values = [], width = 72, height = 22, class: klass = "" } = $props<{
+  import type { ProgressStatus } from "@logit/core/domain/progression";
+
+  const { values = [], width = 72, height = 22, class: klass = "", status } = $props<{
     values?: number[];
+    /** The trend's verdict: the line takes its colour, so a "Plateaued" lift isn't drawn red. */
+    status?: ProgressStatus;
     width?: number;
     height?: number;
     class?: string;
@@ -30,7 +34,7 @@
       d={path}
       fill="none"
       stroke="currentColor"
-      class={up ? "text-success" : "text-destructive"}
+      class={status === "progressing" ? "text-success" : status === "regressing" ? "text-destructive" : status === "plateaued" ? "text-warning" : status ? "text-muted-foreground" : up ? "text-success" : "text-destructive"}
       stroke-width="1.5"
       stroke-linecap="round"
       stroke-linejoin="round"
