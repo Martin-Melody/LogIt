@@ -43,7 +43,7 @@
 
   const STUDIO_WHERE = [
     { title: "On your phone", items: ["Who needs you today", "Messages and check-ins", "A client's week, records and program", "Swapping a lift in their program"] },
-    { title: "On a computer, at app.getlogit.app", items: ["Building programs and check-in forms", "Meal plans and targets", "Payments through Stripe, your month in numbers", "Sample clients to practise on, free"] },
+    { title: "On a computer", items: ["Building programs and check-in forms", "Meal plans and targets", "Payments through Stripe, your month in numbers", "Sample clients to practise on, free"] },
   ];
   const canBuy = hasPlayBilling();
   const selfHosted = $derived(authStore.isAuthenticated && apiClient.isSelfHosted());

@@ -4,6 +4,9 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { Button } from "$lib/components/ui/button";
+  import { apiClient } from "@logit/core/api/client";
+
+  const hasStudio = apiClient.getUser()?.tier === "Studio" || apiClient.isSelfHosted();
 
   // The same prices as the website (website/src/lib/site.ts) and the Play Console; the app shows Play's own.
   const PRICE = { monthly: "€14.99", yearly: "€149", trialDays: 14 };
@@ -31,6 +34,12 @@
       </section>
     {/each}
   </div>
+  {#if hasStudio}
+    <div class="flex flex-wrap items-center gap-3 rounded-[12px] border border-border bg-card p-4">
+      <p class="flex-1 text-sm">You have Studio. Change or cancel it in the app, under Settings › Account.</p>
+      <Button onclick={() => void goto("/coaching")}>Open coaching</Button>
+    </div>
+  {:else}
   <div class="flex flex-col gap-3 rounded-[12px] border border-border bg-card p-4">
     <p class="text-sm leading-relaxed">
       Studio is bought in the LogIt Android app: Settings › Account › See plans, then Studio. Google Play takes the
@@ -41,4 +50,5 @@
       <Button onclick={() => void goto("/try-coaching")}>Try sample clients first</Button>
     </div>
   </div>
+  {/if}
 </div>

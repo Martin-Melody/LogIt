@@ -53,7 +53,6 @@
   use:backDismiss={onclose}
   transition:sheetUp
 >
-  <div class="mx-auto h-1 w-9 shrink-0 rounded-full bg-muted-foreground/30"></div>
   <h2 class="text-[17px] font-semibold">New message</h2>
   <label class="flex h-11 shrink-0 items-center gap-2 rounded-[10px] border border-input bg-background px-3">
     <Search class="size-4 text-muted-foreground" aria-hidden="true" />

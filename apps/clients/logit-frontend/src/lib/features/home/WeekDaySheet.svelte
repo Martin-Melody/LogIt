@@ -9,6 +9,11 @@
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
   import type { WeekSlot } from "@logit/core/domain/weekPlan";
   import type { SplitDay } from "@logit/core/domain/WorkoutSplit";
+  import type { StrengthBlockData } from "@logit/core/domain/workout";
+  import { get } from "svelte/store";
+  import { profile } from "$lib/stores/profile.store";
+  import { planSplitDay } from "$lib/usecases/startSessionFromSplitDay";
+  import { formatPrescription } from "$lib/features/session/planFormat";
 
   const { slot, day, dayName, sessionId, isToday, onStart, onClose }: {
     slot: WeekSlot | null;
@@ -33,6 +38,24 @@
   );
   const stateWord = $derived(slot?.state === "done" ? "done" : slot?.state === "rest" ? "rest" : isToday ? "today" : "planned");
   const SHOWN = 5;
+  // The same plan line as the Today card ("3 sets × 3–6 reps", or the weights once known), worked out
+  // when the sheet opens; the stored sets meanwhile.
+  let planned = $state<Record<string, string>>({});
+  $effect(() => {
+    const d = day;
+    planned = {};
+    if (!d || !slot || slot.state === "done" || slot.state === "rest") return;
+    const unit = get(profile).weightUnit;
+    void planSplitDay(d).then((plan) => {
+      if (day !== d) return;
+      const out: Record<string, string> = {};
+      for (const b of plan.session.blocks) {
+        const s = plan.suggestions[b.id];
+        if (b.type === "strength" && s?.sets.length) out[(b.data as StrengthBlockData).exerciseName] = formatPrescription(s.sets, unit, !!s.bodyweightLoad);
+      }
+      planned = out;
+    }).catch(() => {});
+  });
   const rows = $derived(
     (day?.blocks ?? [])
       .slice()
@@ -40,7 +63,8 @@
       .map((b) => {
         const d = b as { exerciseName?: string; activityName?: string; drillName?: string; targets?: { sets?: number; reps?: number } };
         const t = d.targets;
-        return { name: d.exerciseName ?? d.activityName ?? d.drillName ?? "Exercise", plan: t?.sets && t?.reps ? `${t.sets} × ${t.reps}` : t?.sets ? `${t.sets} sets` : "" };
+        const name = d.exerciseName ?? d.activityName ?? d.drillName ?? "Exercise";
+        return { name, plan: planned[name] ?? (t?.sets && t?.reps ? `${t.sets} × ${t.reps}` : t?.sets ? `${t.sets} sets` : "") };
       }),
   );
 </script>
@@ -56,7 +80,6 @@
     use:backDismiss={onClose}
     transition:sheetUp
   >
-    <div class="mx-auto h-1 w-9 shrink-0 rounded-full bg-muted-foreground/30"></div>
     <div class="flex flex-col gap-0.5">
       <span class="text-xs text-muted-foreground">{when} · {stateWord}</span>
       <h2 class="text-xl font-bold tracking-tight">{slot.state === "rest" ? "Rest day" : (dayName ?? "Workout")}</h2>

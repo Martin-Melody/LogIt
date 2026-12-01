@@ -34,6 +34,8 @@
     const v = Number(raw.replace(",", "."));
     const { [exercise]: _x, ...rest } = startWeights;
     startWeights = raw.trim() === "" || !(v > 0) ? rest : { ...rest, [exercise]: fromDisplayWeight(v, unit) };
+    // Every lift with nothing to go on has a weight from the coach now: no week of finding them.
+    if (rows.filter((r) => r.kind === "none").every((r) => startWeights[r.name] != null)) findFirst = false;
   }
 
   const first = $derived(name.split(" ")[0] ?? name);
