@@ -334,8 +334,15 @@
       const first = working.indexOf(affected[0]!);
       const shortIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x) ?? 0) >= 1.99);
       const by = shortIdx >= 0 ? Math.round(shortBy(working[shortIdx]!)!) : null;
-      const verb = `${nums.length === 1 ? "is" : "are"} ${dir ?? "re-planned"}`;
-      text = by ? `Set ${shortIdx + 1} was ${by} reps short, so ${sets} ${verb}.` : `${sets[0]!.toUpperCase()}${sets.slice(1)} ${verb}.`;
+      // A short re-plan only ever comes down; "lighter/heavier" compared with the first plan could say "heavier" (A3).
+      const verb = nums.length === 1 ? "is lighter" : "are lighter";
+      const shortSet = shortIdx >= 0 ? working[shortIdx]! : null;
+      const lighterThanAsked = shortSet?.target && shortSet.weight < shortSet.target.weight;
+      text = !shortSet || !by
+        ? `${sets[0]!.toUpperCase()}${sets.slice(1)} ${verb}.`
+        : lighterThanAsked
+          ? `Set ${shortIdx + 1} was lighter than planned, so ${sets} ${verb}.`
+          : `Set ${shortIdx + 1} was ${by} reps short, so ${sets} ${verb}.`;
     } else if (why === "over") {
       // Up from the plan it had just before, which may still be under the first plan.
       const first = working.indexOf(affected[0]!);
@@ -835,6 +842,10 @@
       // An empty reps box logged the plan's reps (bug hunt 3.12): say so the first few times,
       // so someone who did 12 learns they can change it.
       if (fill && set.target && fill.reps === set.target.reps) loggedAsPlanned(setId, fill.weight ?? set.weight, fill.reps);
+      // The weight was changed by hand, so the reps logged are the ones for that weight, not the plan's:
+      // always say so (agent round A1: three testers typed the weight they'd done and lost a rep unseen).
+      else if (fill && set.target && !bodyweight)
+        toast(`Logged ${formatWeight(fill.weight ?? set.weight, get(profile).weightUnit)} × ${fill.reps}, the reps for that weight. Did more or fewer?`, { id: "logged-at-weight", action: { label: "Change", onClick: () => openEditSet(setId) } });
     } else if (effortSetId === setId) {
       effortSetId = null;
     }
@@ -1399,6 +1410,7 @@
         onSwipeRight={() => { if (optionsSetId === roundSet.id) optionsSetId = null; }}
         onEdit={() => openEditSet(roundSet.id, roundNum || null)}
       >
+        <!-- Set rows stay usable while a change saves (changes queue): disabled, a tick right after typing a weight was lost on Android (agent round A4). -->
         <SetRow
           setNumber={roundNum}
           label={roundLabel ?? null}
@@ -1416,7 +1428,6 @@
           focusWeight={focusWeightSetId === roundSet.id}
           onPickWeight={weightSource ? () => openWeightPicker(roundSet, roundNum) : undefined}
           completed={roundSet.completed ?? false}
-          disabled={saving}
           gripAction={noopGripAction}
           onRepsChange={(r) => handleRepsChange(roundSet.id, r)}
           onWeightChange={(w) => handleWeightChange(roundSet.id, w)}
@@ -1477,7 +1488,7 @@
               focusWeight={focusWeightSetId === lead.id}
               onPickWeight={weightSource ? () => openWeightPicker(lead, group.leadNum) : undefined}
               completed={lead.completed ?? false}
-              disabled={saving || setDragId !== null}
+              disabled={setDragId !== null}
               gripAction={(node) => setGripAction(node, lead.id)}
               onRepsChange={(r) => handleRepsChange(lead.id, r)}
               onWeightChange={(w) => handleWeightChange(lead.id, w)}
@@ -1511,7 +1522,7 @@
                   focusWeight={focusWeightSetId === drop.id}
                   onPickWeight={weightSource ? () => openWeightPicker(drop, 0) : undefined}
                   completed={drop.completed ?? false}
-                  disabled={saving || setDragId !== null}
+                  disabled={setDragId !== null}
                   gripAction={noopGripAction}
                   onRepsChange={(r) => handleRepsChange(drop.id, r)}
                   onWeightChange={(w) => handleWeightChange(drop.id, w)}

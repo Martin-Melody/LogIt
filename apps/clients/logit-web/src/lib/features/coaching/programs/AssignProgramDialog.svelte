@@ -195,10 +195,11 @@
               <label class="flex items-center gap-2.5 rounded-[9px] border px-3 py-2.5 text-[13px] {startMode === 'manual' ? 'border-primary bg-muted' : 'border-border'}">
                 <RadioGroup.Item value="manual" /><span>When they tap Start</span>
               </label>
-              <label class="flex items-center gap-2.5 rounded-[9px] border px-3 py-2 text-[13px] {startMode === 'date' ? 'border-primary bg-muted' : 'border-border'}">
-                <RadioGroup.Item value="date" /><span class="flex-1">On a date</span>
-                <DateField bind:value={startDate} aria-label="Start date" disabled={startMode !== "date"} class="h-8 w-auto text-[13px]" />
-              </label>
+              <!-- The date field outside the label: inside it, a click on the date focused the radio and typing went nowhere (agent round C7). -->
+              <div class="flex items-center gap-2.5 rounded-[9px] border px-3 py-2 text-[13px] {startMode === 'date' ? 'border-primary bg-muted' : 'border-border'}" onfocusin={() => (startMode = "date")}>
+                <label class="flex flex-1 items-center gap-2.5"><RadioGroup.Item value="date" /><span class="flex-1">On a date</span></label>
+                <DateField bind:value={startDate} aria-label="Start date" class="h-8 w-auto text-[13px]" />
+              </div>
             </RadioGroup.Root>
           </div>
           {/if}

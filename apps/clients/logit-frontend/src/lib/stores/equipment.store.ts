@@ -4,7 +4,7 @@ import { onActiveOwnerChange } from "$lib/data/activeOwner";
 import { get, writable } from "svelte/store";
 import type { BarbellConfig } from "@logit/core/domain/plates";
 import { DEFAULT_BARBELL, barbellForUnit } from "@logit/core/domain/plates";
-import { regionUnits } from "./profile.store";
+import { profile, regionUnits } from "./profile.store";
 
 /**
  * Gym equipment config — barbell weight + available plates. Kept in localStorage,
@@ -77,3 +77,6 @@ function createEquipmentStore() {
 export const equipment = createEquipmentStore();
 // Each account on the phone has its own copy (lib/data/accountStorage.ts): reload on a switch.
 onActiveOwnerChange(() => equipment.reloadForAccount());
+// An untouched default bar follows the weight unit however it was set (onboarding, settings, sync): on a US phone
+// in kg it was a 45 lb bar, "Start with the empty bar: 20.5 kg" (agent round A6).
+if (browser) profile.subscribe((p) => equipment.matchUnit(p.weightUnit));

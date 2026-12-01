@@ -25,6 +25,7 @@
   import { goalsStore } from "$lib/features/goals/goalsStore";
   import { saveSplit } from "$lib/usecases/Splits/saveSplit";
   import { saveStarterPlan } from "$lib/features/onboarding/saveStarterPlan";
+  import { setMovesMissed } from "$lib/features/onboarding/weekSessions";
   import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
   import { createSplit } from "@logit/core/domain/WorkoutSplit";
   import { sourceFromSplitDay } from "@logit/core/domain/sessionHistory";
@@ -327,6 +328,9 @@
     // The split found in their history is already saved and active.
     if (answers.historySplitId && historySplit) {
       if (answers.goal) setTrainingGoal(answers.goal);
+      // Like a starter plan, the week moves on from what's done, so Legs done on Tuesday isn't also Wednesday's
+      // (agent round A2: Home said "Legs next" straight after Legs). Not a first week: the split's date is its start.
+      setMovesMissed(historySplit.id);
       resetTours();
       onboarding.complete();
       return historySplit;

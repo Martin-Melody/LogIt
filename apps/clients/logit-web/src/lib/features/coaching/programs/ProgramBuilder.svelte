@@ -388,6 +388,14 @@
     patchBlock(id, (x) => (x.type !== "strength" ? x : r ? P.setNumbersInWeeks(x, r, fn) : fn(x)));
   }
 
+  /** Says a value can't be used. The browser's bubble only while the box still has focus: on leaving it (a click on
+   * the next box) reportValidity pulled focus back, and what was typed next went in here (agent round C10). */
+  function tellInvalid(el: HTMLInputElement, message: string) {
+    el.setCustomValidity(message);
+    if (document.activeElement === el) el.reportValidity();
+    else toast.error(message);
+  }
+
   /** The same targets on every working set of an exercise. */
   function setAll(b: ProgramStrength, field: "reps" | "load" | "rest" | "tempo" | "hold" | "distance", text: string, el: HTMLInputElement) {
     let patch: Partial<ProgramSet> | null = null;
@@ -399,8 +407,7 @@
     else if (field === "rest") { const r = P.parseRestText(text); patch = r === null ? null : { restSec: r }; }
     else patch = { tempo: text.trim() || undefined };
     if (!patch) {
-      el.setCustomValidity(field === "reps" ? "Use 8, 8-10 or AMRAP" : field === "load" ? "Use kilos (60) or a percent (72%)" : field === "distance" ? "Use metres, like 40" : "Use 2:30 or 90");
-      el.reportValidity();
+      tellInvalid(el, field === "reps" ? "Use 8, 8-10 or AMRAP" : field === "load" ? "Use kilos (60) or a percent (72%)" : field === "distance" ? "Use metres, like 40" : "Use 2:30 or 90");
       return;
     }
     el.setCustomValidity("");
@@ -416,7 +423,7 @@
     else if (field === "load") patch = P.parseLoadText(text);
     else if (field === "type") patch = { setType: text as SetType };
     else { const n = text.trim() === "" ? undefined : Number(text.replace(",", ".")); patch = n === undefined || (Number.isFinite(n) && n >= 1 && n <= 10) ? { rpe: n } : null; }
-    if (!patch) { el?.setCustomValidity("Check this number"); el?.reportValidity(); return; }
+    if (!patch) { if (el) tellInvalid(el, "Check this number"); return; }
     el?.setCustomValidity("");
     const p = patch;
     patchNumbers(b.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.id === s.id ? { ...y, ...p } : y)) }));

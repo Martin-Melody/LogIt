@@ -718,6 +718,8 @@ export function replanForOrder(session: WorkoutSession, exerciseEntryId: string,
     untouched.forEach((set, i) => {
       const p = plan[i];
       if (!p || (p.reps === set.target!.reps && p.weight === set.target!.weight)) return;
+      // A plan with no weight (a lift with no history) never replaces a weight: it blanked the boxes (agent round A5).
+      if (!(p.weight > 0) && set.target!.weight > 0) return;
       next.set(set.id, replanSet(set, p.reps, p.weight, "order"));
     });
     if (next.size === 0) return data;

@@ -239,7 +239,15 @@
         <Button variant="outline" size="sm" disabled={busy} onclick={() => void duplicate()}>Duplicate</Button>
         <Button variant="outline" size="sm" onclick={() => void setArchived(!selected.archived)}>{selected.archived ? "Unarchive" : "Archive"}</Button>
         {#if !selected.archived}
-          <Button size="sm" data-guide="programs-assign" disabled={clients.length === 0} onclick={async () => { await builder?.saveNow(); assignFor = selected; assignOpen = true; }}>Assign…</Button>
+          <!-- Not greyed out with no clients: it said nothing about why (agent round C6). -->
+          <Button size="sm" data-guide="programs-assign" onclick={async () => {
+            await builder?.saveNow();
+            if (clients.length === 0) {
+              toast("Programs go to clients. Someone becomes your client when they take a spot you offered.", { action: { label: "Clients", onClick: () => void goto("/clients") } });
+              return;
+            }
+            assignFor = selected; assignOpen = true;
+          }}>Assign…</Button>
         {/if}
       </span>
     </header>

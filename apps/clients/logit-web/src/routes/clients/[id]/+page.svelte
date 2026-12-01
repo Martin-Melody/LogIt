@@ -85,6 +85,8 @@
 
 
 
+  // Bumped when a program is assigned below, so the training card above shows it (agent round C5).
+  let trainingKey = $state(0);
   async function load() {
     try {
       overview = await loadCoachingOverview();
@@ -262,10 +264,12 @@
         <ClientOverview client={c} {overview} />
       {:else if tab === "training"}
         <div class="flex flex-col gap-8">
-          <ClientTraining clientId={c.id} relationshipId={c.relationshipId} username={c.username} name={c.name} sharing={c.sharing} pluginConsent={c.pluginConsent} />
+          {#key trainingKey}
+            <ClientTraining clientId={c.id} relationshipId={c.relationshipId} username={c.username} name={c.name} sharing={c.sharing} pluginConsent={c.pluginConsent} />
+          {/key}
           <section id="client-programs" aria-label="Programs" class="flex scroll-mt-4 flex-col gap-3">
             <h2 class="text-base font-semibold">Programs</h2>
-            <ClientPrograms bind:this={programsTab} openAssign={assignOnOpen} clientId={c.id} relationshipId={c.relationshipId} username={c.username} name={c.name} sharing={c.sharing} />
+            <ClientPrograms bind:this={programsTab} openAssign={assignOnOpen} onassigned={() => { trainingKey++; void load(); }} clientId={c.id} relationshipId={c.relationshipId} username={c.username} name={c.name} sharing={c.sharing} />
           </section>
           <section id="client-insights" aria-label="Insights" class="flex scroll-mt-4 flex-col gap-3">
             <h2 class="text-base font-semibold">Insights</h2>

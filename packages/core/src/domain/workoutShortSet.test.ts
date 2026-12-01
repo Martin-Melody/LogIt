@@ -115,6 +115,11 @@ describe("moving an exercise re-plans its untouched sets", () => {
     expect(replanForOrder(s, "b", [{ reps: 10, weight: 20 }])).toEqual(s);
   });
 
+  it("never swaps a weight for a plan with none (a lift with no history)", () => {
+    const s = session([plan(8, 20), plan(8, 20)]);
+    expect(replanForOrder(s, "b", [{ reps: 8, weight: 0 }, { reps: 8, weight: 0 }])).toEqual(s);
+  });
+
   it("leaves logged and typed-into sets", () => {
     const s = session([{ reps: 10, weight: 20, completed: true, target: { reps: 10, weight: 20 } }, { reps: 0, weight: 22.5, target: { reps: 9, weight: 20 } }, plan(8, 20)]);
     const out = sets(replanForOrder(s, "b", [{ reps: 8, weight: 15 }]));

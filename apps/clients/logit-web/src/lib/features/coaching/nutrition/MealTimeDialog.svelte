@@ -44,10 +44,11 @@
       <Dialog.Description>"Training" is their session time: the start time they set for each program day on their phone.</Dialog.Description>
     </Dialog.Header>
     <RadioGroup.Root value={kind} onValueChange={(v) => (kind = v as typeof kind)} class="flex flex-col gap-2">
-      <label class="flex items-center gap-2.5 rounded-[10px] border px-3 py-2 text-[13px] {kind === 'clock' ? 'border-primary bg-primary/5' : 'border-border'}">
-        <RadioGroup.Item value="clock" aria-label="At a time" /><span class="flex-1">At a time</span>
-        <TimeField bind:value={at} aria-label="Meal time" disabled={kind !== "clock"} />
-      </label>
+      <!-- The time field outside the label, or a click on it focuses the radio (agent round C7). -->
+      <div class="flex items-center gap-2.5 rounded-[10px] border px-3 py-2 text-[13px] {kind === 'clock' ? 'border-primary bg-primary/5' : 'border-border'}" onfocusin={() => (kind = "clock")}>
+        <label class="flex flex-1 items-center gap-2.5"><RadioGroup.Item value="clock" aria-label="At a time" /><span class="flex-1">At a time</span></label>
+        <TimeField bind:value={at} aria-label="Meal time" />
+      </div>
       <label class="flex items-center gap-2.5 rounded-[10px] border px-3 py-2 text-[13px] {kind === 'before-training' ? 'border-primary bg-primary/5' : 'border-border'}">
         <RadioGroup.Item value="before-training" aria-label="Before training" /><span class="flex-1">Before training</span>
         <span class="flex items-center gap-1.5">

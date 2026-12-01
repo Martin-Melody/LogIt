@@ -157,11 +157,26 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await tap(page.getByRole("button", { name: "Save workout" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/session"));
 
+  // Wednesday, Legs at the usual gym (skipped, it would move to Friday and push Pull out: agent round A2).
+  await at(page, "2026-12-09T18:00:00");
+  await page.goto("/");
+  await closeTour(journey);
+  await tap(page.getByRole("button", { name: /^Start Legs/ }));
+  const whereWed = page.getByRole("dialog", { name: "Where are you today?" });
+  if (await whereWed.waitFor({ timeout: 1500 }).then(() => true, () => false)) {
+    await tap(whereWed.getByRole("radio", { name: /My gym/ }));
+    await tap(whereWed.getByRole("button", { name: /^(Start|Done|Here)/ }).first());
+  }
+  await closeTour(journey);
+  await doWorkout(journey, { effort: "2" });
+  await tap(page.getByRole("button", { name: "Save workout" }));
+  await page.waitForURL((u) => !u.pathname.startsWith("/session"));
+
   // Back at the usual gym on Friday: the lat pulldown is still one history.
   await at(page, "2026-12-11T18:00:00");
   await page.goto("/");
   await closeTour(journey);
-  await tap(page.getByRole("button", { name: /^Start (Legs|Pull)/ }));
+  await tap(page.getByRole("button", { name: /^Start Pull/ }));
   const where2 = page.getByRole("dialog", { name: "Where are you today?" });
   if (await where2.waitFor({ timeout: 1500 }).then(() => true, () => false)) {
     await tap(where2.getByRole("radio", { name: /My gym/ }));

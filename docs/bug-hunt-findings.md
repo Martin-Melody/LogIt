@@ -521,3 +521,69 @@ know what it does, see that it worked?). Ideas built in more than one place are 
 | 21.97 | J10 walkthrough | The coach's phone named the latest check-in by weekday only ("Weekly check-in · Tue"), even for one sent today or weeks ago | Shared `when()`: "today", "yesterday", "Thu", "2 Nov" | fixed |
 | 21.98 | CI E2E, fffe241d | nutrition-item-detail "Food not found for an unknown id" hung twice: an unknown food id was looked up on world.openfoodfacts.org even when it isn't a barcode, so the test (and the app, for any missing custom food or recipe) waited on an outside site | Open Food Facts is asked only for barcodes (all digits); unit test in openFoodFactsRepo.test.ts | fixed |
 | 21.49 | J7 on CI | Client's Home: "From Your coach · 1 week" when the program synced before the coach list; it stayed until something else changed (the name was worked out from a cache Svelte can't watch) | The coach cache is reactive: a screen updates when a sync writes it | fixed |
+
+## Round 22 — agent testers (2026-12-01, quality/journeys)
+
+The tester guide's tasks (docs/user-testing-guide.md), done by agents playing five people who'd never seen the app:
+Aoife (beginner, Android emulator), Jess (nurse, new to lifting), Marcus (US, lb, paper logger), Dev (Strong user,
+his real export), and Niamh (coach, laptop) with Tom (her client, phone). They saw only screenshots and could only
+tap, swipe, type and press Back. Dev's workout was played by a fresh agent per set, out of breath, with no memory.
+Screenshots and logs: scratchpad `ux/` (not kept). Ease is the agent's 1–7, not comparable to people's.
+
+| Task | Aoife | Jess | Marcus | Dev | | Coach task | Niamh | Tom |
+|---|---|---|---|---|---|---|---|---|
+| 1 Look around | 6 | 6 | 6 | 6 | | C1 Get Tom in | 6 → 5 | 5 (join), 7 (accept) |
+| 2 Set up the week | 6 | 4 | 4 | 5 | | C2 Program + check-in | 4 | 6 (find it) |
+| 3 Today's workout | 4 | 4 | 6 | 6–7 per set; 3 on the heavier set | | C4 Targets, eating | 4 | 4 (log lunch) |
+| 4 Machine taken | 4 | 5 | 6 | 6 | | C5 Away a week | 6 | – |
+| 5 Bench last time | 6 | 5 | 5 | 5 | | Keep using (1–10) | 7 | – |
+| 6 Log lunch | 5 | 6 | 6 | 5 | | Pay | €30–40/month | – |
+| Keep using (1–10) | 7 | 6 | 7 | 7 | | | | |
+
+C3 (review a check-in) wasn't run: Tom's first check-in is due Sunday. J12 covers it.
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| A1 | Dev, Marcus, Jess | Typing the weight you did, then ticking, logged the reps for that weight (8 → 7, 5 → 4, 8 → 10): the reps box changed only when the weight box was left, which was the tick itself | The reps hint follows the weight as it's typed; a tick that logs reps for a changed weight always says so ("Logged 85 kg × 7, the reps for that weight. Did more or fewer?" · Change) | fixed |
+| A2 | Dev | After a Strong import (Push/Legs/Pull, Mon/Wed/Fri), onboarding said "Start Push now", Home said Legs; after doing Legs on Tuesday, Home still said "Legs, next tomorrow" | An imported weekday split moves the week on like a starter plan (setMovesMissed + plan start) | fixed |
+| A3 | Jess | "Set 2 was 2 reps short, so set 3 is heavier" after a lighter set: the direction was taken from the first plan, not the one it replaced | A short re-plan only ever says "lighter"; a set done lighter than planned says "was lighter than planned" | fixed |
+| A4 | Aoife (Android) | After typing a number, the first tap on the tick only closed the keyboard: every set row was disabled while a change saved, and on the phone the weight's save started on the tick's own touch, so the click never came | Set rows stay usable while a change saves (changes queue in currentSession.mutate). Reproduced on the emulator with an event log | fixed |
+| A5 | Jess, Aoife | Moving an exercise later blanked its kg boxes ("re-planned lighter" with no weight): a lift with no history has a plan with no weight | replanForOrder never swaps a weight for none; core test | fixed |
+| A6 | Aoife | "Start with the empty bar: 20.5 kg" while the boxes said 20: a US phone's default bar is 45 lb, and the unit became kg without the bar following | The default bar follows the weight unit however it changes | fixed |
+| A7 | Marcus, Jess, Aoife, Dev | Tapping a day on Home's week strip does nothing (they expected that day's workout, or to move it) | – | open: needs a mock-up |
+| A8 | Dev | Muscle focus "sets logged this week" lit up with 0 workouts this week (after the import) | – | open |
+| A9 | Dev | Squat "Same weight · a set goes up at 5 reps" after 105 × 5 × 3 in Strong; after 5, 5, 4 "next time 105 × 6 / 6 / 6" | – | open |
+| A10 | Marcus | Bench estimate "about 180 lb for one rep" after he entered 185 × 5 (onboarding had said about 215) | – | open |
+| A11 | Marcus, Jess | Training days only asked after the first workout ("When will you train?"); its "at 4:30" can't be tapped | – | open |
+| A12 | Marcus | Home's Progression rows can't be tapped | – | open |
+| A13 | Marcus, Aoife | The rest bar says the plan's next weight after a different weight was typed ("Rest, then 135 lb × 5" after 140) and once named the wrong exercise | – | open |
+| A14 | Marcus, Jess | "3+ left" on the last set didn't change next time ("same weight"); Jess's "Finding your weight" says 4+, the card says 3+ | – | open |
+| A15 | Marcus | Lifts he didn't enter start very light for a 20-year lifter (deadlift 130 lb, press 50 lb) | – | open |
+| A16 | Aoife, Jess | Tours on almost every screen (Home, Library, workout, Splits…) | – | open |
+| A17 | all lifters | Words they didn't know: Splits, "8@7", PRs, DOTS, Tag training block, In order/By weekday, Bayesian Cable Curl; "Build muscle" → "Bigger" put Aoife off | – | open: wording pass |
+| A18 | Jess, Aoife, Marcus | "First up" shows only Squat for a second before the rest of the list | – | open |
+| A19 | Jess, Aoife | The "Exercises reordered · Undo" toast covers the sheet's Done | – | open |
+| A20 | Aoife | ⋯ on the exercise being done did nothing twice (Android) | Probably A4 (it was disabled while a save ran) | check |
+| A21 | Aoife | The keyboard covered "That's my plan" on the training-time step; Allow for rest alerts opened Android's Alarms settings with no word why | – | open |
+| A22 | Dev | Strong user's import card leads with "From a spreadsheet · Get the template"; "18 · 19 Oct" reads as a date | – | open |
+| A23 | Dev | Progress › Exercises opens on Tricep Pushdown; tapping a lift changes a card that's off screen | – | open |
+| A24 | Dev | Quick add doesn't take the words already typed in search | – | open |
+| A25 | all | Food search: "coke zero" → cakes, "coke can" → nothing, no plain coffee/latte, US brands first, a 1 kcal sandwich | – | open: food data |
+| A26 | Dev | Lucozade: 135 g salt (Open Food Facts has it wrong; under the 100 g sanity limit) | – | data |
+| A27 | Jess, Aoife | How-to is text only; both would pay for videos | – | tester ask (after the freeze) |
+| A28 | Dev, Jess, Aoife | No "do this later" when a machine is taken (they used swap or reorder; both worked) | – | tester ask |
+| A29 | all lifters | Finish screen "8 sets" for 9 | Not a bug: the count-up hadn't finished when the screenshot was taken | not a bug |
+| C1 | Tom | Joining from Niamh's link on the web, then signing into the app: the app asked his goal again and wanted a coach's code no message gave him (he guessed it from the link) | – | open: biggest coaching finding |
+| C2 | Tom | The join page on a phone says "scan with your phone's camera" (a QR code) | – | open |
+| C3 | Niamh | Today didn't show Tom's request; she found it under Clients | – | open |
+| C4 | Niamh | No "start now" for someone she already said yes to in person: request → offer → accept | – | open: decision |
+| C5 | Niamh | After assigning, Tom's page still said "No program from you" above the assigned program | The training card reloads when a program is assigned below it | fixed |
+| C6 | Niamh | Assign greyed out with no reason (Tom hadn't taken the spot) | Assign always works; with no clients it says why, with a Clients button | fixed |
+| C7 | Niamh | The assign dialog's start date couldn't be changed: the date field sat inside the radio's label, so a click focused the radio | Field outside the label; touching it picks "On a date". Same fix in the meal time dialog | fixed |
+| C8 | Niamh | No way to give a known client starting weights (wrote them in notes and a message); Tom only found them in the message | – | open: decision |
+| C9 | Niamh | No timed exercises (plank 30 s refused); plank defaults to 3 × 8, +2.5 kg; the squat's example note is a bench cue | – | open |
+| C10 | Niamh | After a bad value in reps, clicking Rest put her typing back in reps: reportValidity pulled focus back | The message shows without taking focus (toast when the box was left) | fixed |
+| C11 | Niamh | Targets only by making an empty "meal plan"; the Targets card has no button | – | open: decision |
+| C12 | Niamh | Away is only findable by search; nothing shows it's set | – | open |
+| C13 | Tom | His chat with Niamh lost the earlier messages after he joined; the bell stayed on 2 after reading; Social red dot | – | open |
+| C14 | Niamh | The requests view said 0 active / offer open after Tom took the spot, until she switched tabs | – | open |

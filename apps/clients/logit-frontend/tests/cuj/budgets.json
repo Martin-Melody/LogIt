@@ -54,11 +54,11 @@
     "maxWords": 283
   },
   "J5": {
-    "taps": 119,
+    "taps": 133,
     "fields": 12,
     "chars": 68,
     "screens": 7,
-    "sheets": 7,
+    "sheets": 8,
     "scrolls": 13,
     "maxWords": 174
   },
