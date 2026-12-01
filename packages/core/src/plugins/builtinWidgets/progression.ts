@@ -27,7 +27,8 @@ export const progressionWidget: WidgetPlugin = {
       body: [
         {
           kind: "list",
-          items: rows.map((r) => ({ label: r.exerciseName, trailing: r.target })),
+          // A row opens its exercise (agent testers tapped them and nothing happened).
+          items: rows.map((r) => ({ label: r.exerciseName, trailing: r.target, ...(r.exerciseId ? { action: { navigate: `/exercises/${r.exerciseId}` } } : {}) })),
         },
       ],
       action: { navigate: "/progress" },

@@ -36,7 +36,7 @@ test(lb ? "J3-lb experienced lifter imports Strong in lb and trains a week" : "J
   await expect(page.getByRole("button", { name: /^Bench Press — open details/ })).toContainText(new RegExp(`Last time ${lb ? 160 : 72.5} ${u} × 5, 5, 5`));
   await expect(page.getByRole("textbox", { name: `Set 1 weight (${lb ? "lb" : "kg"})` })).toHaveAttribute("placeholder", lb ? "160" : "72.5");
   await noKg(page);
-  await expect(page.getByRole("dialog", { name: "Tick a set when it's done" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Tick a set when it's done" })).toHaveCount(0);
   await step("first workout");
   await doWorkout(journey, { effort: "1" });
   await step("first workout done");

@@ -523,7 +523,7 @@ export const PHONE_CHAPTERS: Chapter[] = [
       ph("quick-start", "/", "quick-start", "Today", "Your next workout and the weights to lift. Tap Start when you're ready."),
       ph("sessions", "/", "nav-sessions", "Your workouts", "Every workout you finish is kept here."),
       ph("customize", "/", "home-customize", "Make Home yours", "Show, hide and move the cards on this page."),
-      ph("more", "/", "nav-more", "Everything else", "Your plan, progress, exercises and settings are under More."),
+      ph("more", "/", "nav-more", "Everything else", "Your plan, progress, exercises and settings are under More. The other short tours are in Settings › Walkthroughs."),
     ],
   },
   {

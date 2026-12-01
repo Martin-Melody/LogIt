@@ -11,6 +11,7 @@
   import { Check } from "lucide-svelte";
   import * as Card from "$lib/components/ui/card";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
+  import WeekDaySheet from "./WeekDaySheet.svelte";
   import { activeSplit } from "$lib/stores/activeSplit.store";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { recentSessions } from "$lib/stores/recentSessions.store";
@@ -52,7 +53,8 @@
 
   const LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
   const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const SHOWN = 3;
+  // Three lines, or all of them after "and N more" (it looked tappable and did nothing: agent round 22).
+  let SHOWN = $state(3);
 
   type Line = { name: string; target: string | null };
   const todayIso = localDateIso();
@@ -188,6 +190,7 @@
   $effect(() => {
     const day = shownDay;
     const unit = $profile.weightUnit;
+    void SHOWN;
     lines = [];
     more = 0;
     if (!day) return;
@@ -228,6 +231,13 @@
     return diff === 1 ? "tomorrow" : diff < 7 ? WEEKDAYS[dayOfWeek(iso)]! : new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   }
 
+  // A day tapped on the week strip (mock-up A2).
+  let openSlot = $state<WeekPlan["slots"][number] | null>(null);
+  const openDay = $derived(openSlot?.dayId && split ? (split.days.find((d) => d.id === openSlot!.dayId) ?? null) : null);
+  const openSessionId = $derived(
+    openSlot?.state === "done" ? ($recentSessions.find((x) => x.endedAtMs && localDateIso(new Date(x.startedAtMs)) === openSlot!.dateIso)?.id ?? null) : null,
+  );
+
   async function start(day: SplitDay) {
     if (!split) return;
     picking = false;
@@ -265,10 +275,9 @@
             <span class="text-[13px] text-muted-foreground tabular-nums">{headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
           {/if}
         </div>
-        <div class="flex justify-between" role="img"
-          aria-label={`This week: ${week.slots.filter((s) => s.state !== "rest").map((s) => `${WEEKDAYS[s.weekday]} ${s.state}`).join(", ")}`}>
+        <div class="-mx-1 flex justify-between" role="group" aria-label="This week">
           {#each week.slots as slot (slot.dateIso)}
-            <span class="flex w-8 flex-col items-center gap-1">
+            <button type="button" class="flex w-10 flex-col items-center gap-1 py-0.5" aria-label="{WEEKDAYS[slot.weekday]}: {slot.state === 'rest' ? 'rest' : `${slot.dayName ?? 'workout'}, ${slot.state}`}" onclick={() => (openSlot = slot)}>
               <span class="text-[11px] {slot.dateIso === todayIso ? 'font-semibold text-foreground' : 'text-muted-foreground'}">{LETTERS[slot.weekday]}</span>
               {#if slot.state === "done"}
                 <span class="flex size-[26px] items-center justify-center rounded-full bg-success text-background"><Check class="size-3.5" strokeWidth={3} /></span>
@@ -279,7 +288,7 @@
               {:else}
                 <span class="flex size-[26px] items-center justify-center"><span class="size-1 rounded-full bg-muted-foreground/40"></span></span>
               {/if}
-            </span>
+            </button>
           {/each}
         </div>
       </div>
@@ -443,6 +452,9 @@
   </Card.Content>
 </Card.Root>
 
+<WeekDaySheet slot={openSlot} day={openDay} dayName={openDay ? name(openDay) : (openSlot?.dayName ?? null)} sessionId={openSessionId}
+  isToday={openSlot?.dateIso === todayIso} onStart={(d) => void start(d)} onClose={() => (openSlot = null)} />
+
 {#snippet exercises()}
   {@render exerciseList(lines, more)}
 {/snippet}
@@ -456,7 +468,7 @@
           {#if line.target}<span class="shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}</span>{/if}
         </li>
       {/each}
-      {#if more > 0}<li class="text-[13px] text-muted-foreground">and {more} more</li>{/if}
+      {#if more > 0}<li><button type="button" class="-my-2 min-h-11 text-[13px] text-muted-foreground" onclick={() => (SHOWN = 99)}>and {more} more</button></li>{/if}
     </ul>
   {/if}
 {/snippet}

@@ -47,8 +47,8 @@ for (const unit of ["kg", "lb"] as const) {
       await tap(page.getByRole("button", { name: "Start Full Body A now" }));
     }
     await expect(page.getByText(lb ? "Start with the empty bar: 45 lb" : "Start with the empty bar: 20 kg")).toBeVisible();
-    // The tour opens a moment after the workout does; a new lifter reads it, then closes it.
-    await expect(page.getByRole("dialog", { name: "Tick a set when it's done" })).toBeVisible();
+    // Only Home's tour starts by itself (Martin, 2026-12-01): the workout opens straight to the sets.
+    await expect(page.getByRole("dialog", { name: "Tick a set when it's done" })).toHaveCount(0);
     await step("first workout");
     await noKg(page);
     // The empty bar felt easy: "3+ left" puts the next sets up a beginner's jump (decision 2).

@@ -42,8 +42,8 @@ test("J7 client: coach's code to week 1", async ({ journey }) => {
   await expect(page.getByRole("textbox", { name: `Set 1 weight (${lb ? "lb" : "kg"})` })).toHaveValue(lb ? "132.5" : "60");
   // The coach set the weight: no first-time help that contradicts it (decision 3).
   await expect(page.getByText("First time: start light")).toHaveCount(0);
-  // Their first workout in LogIt: the tour opens a moment after the screen.
-  await expect(page.getByRole("dialog", { name: "Tick a set when it's done" })).toBeVisible();
+  // Only Home's tour starts by itself (Martin, 2026-12-01).
+  await expect(page.getByRole("dialog", { name: "Tick a set when it's done" })).toHaveCount(0);
   await step("lower");
   await doWorkout(journey, { effort: "2" });
   await step("lower done");

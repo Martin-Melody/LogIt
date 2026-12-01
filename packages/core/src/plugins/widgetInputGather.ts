@@ -233,7 +233,7 @@ export async function gatherWidgetInputFrom(
         const rows = await Promise.all(
           candidates.map(async (c) => {
             const out = await getSuggestion({ id: c.id, name: c.name }, deps).catch(() => null);
-            return out ? { exerciseName: c.name, target: formatTarget(out, src.weightUnit) } : null;
+            return out ? { exerciseName: c.name, target: formatTarget(out, src.weightUnit), ...(c.id ? { exerciseId: c.id } : {}) } : null;
           }),
         );
         input.progressionTargets = rows.filter((r): r is NonNullable<typeof r> => r !== null);

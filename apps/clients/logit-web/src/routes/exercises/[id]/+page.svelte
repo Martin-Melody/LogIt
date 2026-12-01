@@ -248,8 +248,14 @@
         <Card.Content class="pt-0 pb-3 flex flex-col gap-2">
           <div class="flex items-center justify-between text-sm">
             <span class="text-muted-foreground">Best set</span>
-            <span class="tabular-nums">{stats?.bestSet ? `${formatWeight(stats.bestSet.weight, weightUnit())} × ${stats.bestSet.reps}` : "—"}</span>
+            <span class="tabular-nums">{stats?.strongestSet ? `${formatWeight(stats.strongestSet.weight, weightUnit())} × ${stats.strongestSet.reps}` : "—"}</span>
           </div>
+          {#if stats?.bestSet && (stats.bestSet.weight !== stats.strongestSet?.weight || stats.bestSet.reps !== stats.strongestSet?.reps)}
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-muted-foreground">Heaviest</span>
+              <span class="tabular-nums">{formatWeight(stats.bestSet.weight, weightUnit())} × {stats.bestSet.reps}</span>
+            </div>
+          {/if}
           <div class="flex items-center justify-between text-sm">
             <span class="text-muted-foreground">Sessions</span>
             <span class="tabular-nums">{stats?.totalSessions ?? 0}</span>

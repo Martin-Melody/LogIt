@@ -85,11 +85,16 @@ export function requestReplay(id: string) {
 let lastTapAt = -Infinity;
 if (browser) document.addEventListener("pointerdown", () => (lastTapAt = performance.now()), true);
 
+const SELF_STARTING = new Set(["app.home"]);
+
 /** Called by a screen when it opens. `openedAt` (performance.now() when the screen opened): skip if
  * the lifter has tapped since. */
 export function autoTour(id: string, openedAt?: number) {
   if (!browser) return;
   const replay = sessionStorage.getItem(REPLAY_KEY) === id;
+  // Only Home's tour starts by itself; the rest wait in Settings › Walkthroughs. Testers closed them
+  // unread in nearly every visit, over what they came to do (agent rounds 22–26; Martin 2026-12-01).
+  if (!replay && !SELF_STARTING.has(id)) return;
   if (!replay) {
     if (openedAt !== undefined && lastTapAt > openedAt) return;
     if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
