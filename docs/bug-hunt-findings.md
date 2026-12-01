@@ -720,3 +720,7 @@ getlogit.app, logit.ie and the lab (melodyresidence.org) with a "not available i
 Artefacts left out: server-stamped times ("Request sent 27 days ago", "1 Dec 14:34", "5 of 1" sessions), Tom's new phone set
 to 7 Dec while his data ran to January (my mistake: future dates, empty Home, streak 0), Back in a browser phone not going
 through the app's Android Back (the More sheet), the local server's "make this account the admin" card.
+
+**CI flakes seen on 2026-12-01 (watch):** J11 once copied the program before the last reps edit was saved ("8,8,8" for
+"5,5,5", the 21.66 race; passed on rerun and locally); J5's busiest workout screen counted 208 words on two CI runs
+against 165 locally (a ~40-word line that shows only sometimes; passed on the next run).
