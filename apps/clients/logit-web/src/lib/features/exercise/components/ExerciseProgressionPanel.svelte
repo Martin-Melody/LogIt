@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { curveMonotoneX } from "d3-shape";
   import { scaleUtc } from "d3-scale";
   import { AreaChart } from "layerchart";
@@ -14,9 +16,6 @@
 
   const { exercise, clientId }: { exercise: { id?: string; name: string }; clientId?: string } = $props();
 
-  const chartConfig = {
-    value: { label: "Value", color: "var(--chart-1)" },
-  } satisfies Chart.ChartConfig;
 
   let loading = $state(true);
   let analyticsResult = $state<ExerciseAnalyticsResult | null>(null);
@@ -31,17 +30,22 @@
     analytics?.series.find((s) => s.metricId === activeSeries),
   );
 
+  const currentDef = $derived(metricDefs.find((d) => d.id === activeSeries));
+  // Weights in the reader's unit (the series are kg): the axis, the points and the tooltip (bug hunt 21.44).
+  const isWeight = $derived(currentDef?.unit === "kg");
+  const axisUnit = $derived(isWeight ? weightUnitLabel(weightUnit()) : currentDef?.unit);
   const chartData = $derived(
     filterByRangeMonths(
       currentSeries?.points.map((p) => ({
         date: new Date(p.date),
-        value: p.value,
+        value: isWeight ? Math.round(toDisplayWeight(p.value, weightUnit()) * 10) / 10 : p.value,
       })) ?? [],
       range,
     ),
   );
-
-  const currentDef = $derived(metricDefs.find((d) => d.id === activeSeries));
+  const chartConfig = $derived({
+    value: { label: `${currentSeries?.label ?? ""}${axisUnit ? ` (${axisUnit})` : ""}`, color: "var(--chart-1)" },
+  } satisfies Chart.ChartConfig);
 
   async function refreshStory() {
     story = await getExerciseProgressStory(exercise, getWebDeps(clientId)).catch(() => null);
@@ -149,7 +153,7 @@
             yAxis: {
               format: (v: number) => {
                 const n = Number.isInteger(v) ? String(v) : v.toFixed(1);
-                return currentDef?.unit ? `${n} ${currentDef.unit}` : n;
+                return axisUnit ? `${n} ${axisUnit}` : n;
               },
               ticks: 4,
             },

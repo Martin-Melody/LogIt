@@ -33,3 +33,10 @@ describe("starting point (6.11)", () => {
     expect(sp.weeklySets[0]).toEqual({ muscle: "quads", sets: 4 });
   });
 });
+
+describe("a client in their first week", () => {
+  it("two workouts this week is two a week, not 0.3", () => {
+    const sp = startingPoint(sessions.slice(0, 2) as never, now);
+    expect(sp.habits?.perWeek).toBe(2);
+  });
+});

@@ -1,6 +1,7 @@
 // What a social post's attachment carries (its payloadJson) and how it becomes the reader's
 // own split, library item or habit ("Copy to mine"). Shared by the phone and the web so a
 // post made on one copies the same way on the other. Saving is the caller's job.
+import { formatWeight, type WeightUnit } from "./units";
 import { createId } from "./ids";
 import { nowMs } from "./time";
 import type { Exercise, ExerciseType, Machine, MuscleGroup } from "./exercise";
@@ -319,7 +320,7 @@ export function attachmentSummary(type: string, payloadJson: string | null): { l
 }
 
 /** A shared split block's plan in a few characters: "4 × 8 @ 60 kg", "3 × 30 s", "Cardio". */
-export function sharedBlockTarget(b: SharedBlock): string {
+export function sharedBlockTarget(b: SharedBlock, u: WeightUnit = "kg"): string {
   if (b.type === "cardio") return "Cardio";
   if (b.type === "mobility") {
     const t = b.targets;
@@ -330,7 +331,7 @@ export function sharedBlockTarget(b: SharedBlock): string {
   const t = b.targets;
   if (!t?.sets && !t?.reps && !t?.weight) return "";
   const sr = [t.sets, t.reps].filter((x) => x != null).join(" × ");
-  return [sr, t.weight ? `@ ${t.weight} kg` : ""].filter(Boolean).join(" ");
+  return [sr, t.weight ? `@ ${formatWeight(t.weight, u)}` : ""].filter(Boolean).join(" ");
 }
 
 /** Which attachments a reader can copy, and where to (phone-only ones say so). */

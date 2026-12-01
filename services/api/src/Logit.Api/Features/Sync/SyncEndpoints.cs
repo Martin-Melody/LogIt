@@ -502,9 +502,13 @@ public static class SyncEndpoints
         var existingMap = existing.ToDictionary(s => s.ClientId);
 
         var toInsert = new List<SyncedCheckinSubmission>();
+        var justSent = new List<string>(); // schedule ids of check-ins sent in this push
 
         foreach (var dto in req.Submissions)
         {
+            if (!dto.DeletedAtMs.HasValue && CheckinReviewEndpoints.ReadSubmission(dto.DataJson ?? "") is ({ } scheduleId, not null)
+                && !(existingMap.TryGetValue(dto.Id, out var before) && CheckinReviewEndpoints.ReadSubmission(before.DataJson).SubmittedAtMs is not null))
+                justSent.Add(scheduleId);
             if (existingMap.TryGetValue(dto.Id, out var stored))
             {
                 if (dto.DeletedAtMs.HasValue && stored.DeletedAtMs == null)
@@ -538,6 +542,15 @@ public static class SyncEndpoints
 
         if (toInsert.Count > 0)
             db.SyncedCheckinSubmissions.AddRange(toInsert);
+
+        if (justSent.Count > 0 && !await db.Users.AnyAsync(u => u.Id == userId && u.IsSample))
+        {
+            var coaches = await db.CheckinSchedules
+                .Where(s => s.RecipientUserId == userId && s.DeletedAtMs == null && justSent.Contains(s.ScheduleId)
+                    && db.CoachClientRelationships.Any(r => r.CoachId == s.CoachId && r.ClientId == userId && r.Status == CoachClientStatus.Active))
+                .Select(s => s.CoachId).Distinct().ToListAsync();
+            db.Notifications.AddRange(coaches.Select(c => new Notification { UserId = c, ActorId = userId, Type = NotificationType.CoachCheckin }));
+        }
 
         await db.SaveChangesAsync();
         return Results.NoContent();

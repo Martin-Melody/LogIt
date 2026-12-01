@@ -47,6 +47,8 @@ export type AnalyticsInput = {
    * populated for the whole-history analytics view.
    */
   mobilitySessions?: MobilitySessionSummary[];
+  /** The lifter's unit, for the text (`formatted`, label, insights); values stay kg. Default kg. */
+  weightUnit?: "kg" | "lbs";
 };
 
 export type AnalyticsOutput = {

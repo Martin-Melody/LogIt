@@ -66,3 +66,12 @@ describe("programs whose weeks differ open in the builder (6.7)", () => {
     expect(b.weeks[2]!.days[0]!.blocks.map((x) => x.id)).toEqual(b.weeks[0]!.days[0]!.blocks.map((x) => x.id));
   });
 });
+
+describe("a program kept as a plan", () => {
+  it("is the week as it runs: a replaced exercise doesn't come back", async () => {
+    const { programWeekToSplit } = await import("./programToSplit");
+    const p = replaceFromWeek(program, "w1", "d", "bench", 2, { exerciseName: "Paused bench" }, "pblock_new2");
+    const split = programWeekToSplit(p, { ...p.weeks[0]!, weekNumber: 4 });
+    expect(split.days[0]!.blocks.map((b) => (b.type === "strength" ? b.exerciseName : ""))).toEqual(["Paused bench", "Row"]);
+  });
+});

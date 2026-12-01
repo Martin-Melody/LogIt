@@ -67,7 +67,7 @@ export function goalTitle(goal: Goal, unit: WeightUnit): string {
     case "count":
       return t.metric === "sessions"
         ? `${t.target} workouts`
-        : `${formatWeight(t.target, unit, { withUnit: false })} ${unit} lifted`;
+        : `${formatWeight(t.target, unit)} lifted`;
   }
 }
 

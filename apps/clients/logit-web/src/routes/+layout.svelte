@@ -116,6 +116,10 @@
   const isSocialPath = $derived(
     page.url.pathname.startsWith("/social") || page.url.pathname.startsWith("/groups") || page.url.pathname.startsWith("/my-coach"),
   );
+  // J15: the page that starts trying coaching is open to every plan.
+  const isTryCoaching = $derived(page.url.pathname.startsWith("/try-coaching"));
+  // About Studio (mock-up E3): open to every plan, like trying coaching.
+  const isStudioPage = $derived(page.url.pathname.startsWith("/studio"));
   // A Free account trying coaching with sample clients gets the Coaching workspace (W3);
   // its own training dashboard still needs Pro, so "Me" lands on /upgrade.
   const isTrialCoaching = $derived.by(() => {
@@ -131,7 +135,9 @@
   // coaching pages (403). Asked once; the page shows why instead of a raw error.
   let studioEnded = $state(false);
   $effect(() => {
-    // Not known to be Studio yet (the user loads after the first render): the server's answer decides.
+    // Not known to be Studio yet (the user loads after the first render): the server's answer decides. Only
+    // once the session is loaded: before it, this went out with no token, a 401 on every reload (21.33).
+    if (!ready) return;
     if (apiClient.getUser()?.tier === "Studio" || apiClient.isSelfHosted() || !isCoachingPath(page.url.pathname, page.url.searchParams)) return;
     void coachApi.getRoster().then(() => (studioEnded = false), (e) => (studioEnded = e instanceof Error && /requires a Studio/i.test(e.message)));
   });
@@ -152,7 +158,7 @@
       return;
     }
     if (isBlockedFreeTier) {
-      if (!isUpgrade && !isFreeAccount && !isInviteLink && !isPayFix && !isWelcome && !isTrialCoaching && !isAdminPath && !isSocialPath) {
+      if (!isUpgrade && !isFreeAccount && !isInviteLink && !isPayFix && !isWelcome && !isTrialCoaching && !isAdminPath && !isSocialPath && !isTryCoaching && !isStudioPage) {
         // An admin on a Free account runs the server from here: the console, not the upgrade page (bug hunt 11.1).
         await adminState.refresh();
         await goto(adminState.isAdmin ? "/admin" : "/upgrade");
@@ -165,6 +171,8 @@
   onMount(async () => {
     await apiClient.forgetPickedServer();
     await apiClient.init();
+    // Opened from the phone, signed in as the phone's account (a paid offer: 21.61).
+    await apiClient.handoffFromUrl();
     // Reconcile the cached identity (who you are, tier, onboarding) against the server
     // before the guard below runs. The cache only updates on login, so it's stale right
     // after a Stripe checkout, and can even belong to a different account after a
@@ -239,7 +247,7 @@
   {@render children?.()}
 {:else if isInviteLink || isPayFix}
   <div class="min-h-svh bg-background">{@render children?.()}</div>
-{:else if isFreeAccount && isBlockedFreeTier && apiClient.isAuthenticated()}
+{:else if (isFreeAccount || isStudioPage) && isBlockedFreeTier && apiClient.isAuthenticated()}
   <div class="p-4">
     <div class="mx-auto mb-3 max-w-xl">
       <a href="/upgrade" class="text-sm text-muted-foreground hover:text-foreground">← Back</a>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { movesMissed } from "$lib/features/onboarding/weekSessions";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   // After the first workout of a plan from onboarding (design canvas O5, then O6): where the
   // week stands, what next time looks like, and "When will you train?" with a reminder, said
@@ -24,7 +25,7 @@
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
   import { canRemind, getWorkoutReminders, mondayFirst, reminderSentence, setWorkoutReminders } from "$lib/features/onboarding/workoutReminders";
-  import { markSaveAsked } from "$lib/features/onboarding/afterWorkout";
+  import { markSaveAsked, workoutSaved } from "$lib/features/onboarding/afterWorkout";
   import { planWeek } from "@logit/core/domain/weekPlan";
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { planStartIso } from "$lib/features/onboarding/firstWeek";
@@ -60,15 +61,12 @@
   const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
   onMount(async () => {
+    await workoutSaved();
     if (saveOnly) {
       workoutsSoFar = (await getWorkoutRepo().listAllSessions()).length || 3;
       return;
     }
-    // The workout is still being saved when this opens: wait for it briefly.
-    for (let i = 0; i < 30 && !session; i++) {
-      session = await getWorkoutRepo().getSession(sessionId).catch(() => null);
-      if (!session) await new Promise((r) => setTimeout(r, 100));
-    }
+    session = await getWorkoutRepo().getSession(sessionId).catch(() => null);
     split = get(activeSplit);
     weekdays = split?.schedule === "weekdays" ? workoutDaysOf(split) : [];
     const started = session?.startedAtMs ?? Date.now();
@@ -136,8 +134,11 @@
         await saveSplit(next);
         await activeSplit.load();
       }
+      // A plan that moves a missed workout on can't name the day's workout weeks ahead: Monday's reminder said
+      // "Full Body C today" after a missed Friday, and the app opened on A (agent round 23, A5).
+      const named = get(activeSplit);
       const dayNames: Record<number, string> = {};
-      for (const d of get(activeSplit)?.days ?? []) if (d.weekday !== undefined && d.name) dayNames[d.weekday] = d.name;
+      if (named && !movesMissed(named.id)) for (const d of named.days) if (d.weekday !== undefined && d.name) dayNames[d.weekday] = d.name;
       const result = await setWorkoutReminders({ on: remind, weekdays, time, dayNames, permissionDenied: getWorkoutReminders()?.permissionDenied });
       if (result === "denied" && remind) reminderNote = "Reminders are off. You can turn them on in Android's settings for LogIt.";
       if (!apiClient.isAuthenticated()) {

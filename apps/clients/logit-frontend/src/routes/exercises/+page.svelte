@@ -206,7 +206,7 @@
         type="search"
         placeholder="Search {KIND_LABEL[kind].toLowerCase()}…"
         aria-label="Search {KIND_LABEL[kind].toLowerCase()}"
-        class="h-10 w-full rounded-md border bg-background pl-8 pr-8 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
+        class="h-10 w-full rounded-md border bg-background pl-8 pr-8 text-sm focus:outline-none focus:ring-1 focus:ring-ring [&::-webkit-search-cancel-button]:appearance-none"
         bind:value={query}
       />
       {#if query}

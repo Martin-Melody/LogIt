@@ -163,11 +163,13 @@ export function conversationActions(r: { kind: "client" | "dm" | "request"; name
 }
 
 /** A "Needs you" item on Today (canvas T2, X4). */
-export function needsActions(n: { name: string; clientId?: string; relationshipId?: string; openHref: string }): RowAction[] {
+export function needsActions(n: { name: string; clientId?: string; relationshipId?: string; openHref: string; done?: () => void }): RowAction[] {
   return [
     { id: "open", label: "Open", href: n.openHref },
     ...(n.clientId ? [{ id: "client", label: "Open client", href: `/clients/${n.clientId}` }] : []),
     ...(n.relationshipId ? [{ id: "message", label: `Message ${n.name.split(" ")[0]}`, href: `/messages?c=${n.relationshipId}` }] : []),
+    // Agent round 26: a missed check-in stayed after Niamh had nudged Tom, with no way to clear it.
+    ...(n.done ? [{ id: "done", label: "Mark as done", run: n.done, separatorBefore: true }] : []),
   ];
 }
 

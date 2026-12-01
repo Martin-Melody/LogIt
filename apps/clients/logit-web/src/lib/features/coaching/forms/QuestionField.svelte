@@ -1,6 +1,8 @@
 <!-- One question of a coach's form, as the client answers it (canvas F2 "What Aoife sees", J3).
      The same on the client's check-in page and the form editor's preview. -->
 <script lang="ts">
+  import { fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import type { CheckinAnswer, CheckinQuestion } from "@logit/core/domain/Checkin";
   import { Textarea } from "$lib/components/ui/textarea";
   import { Input } from "$lib/components/ui/input";
@@ -27,6 +29,7 @@
     coachName?: string;
     weightHint?: string | null;
   } = $props();
+  const unit = $derived(weightUnit());
 
   const pill = (on: boolean) =>
     `h-9 rounded-lg px-3.5 text-[13px] transition-colors ${on ? "bg-primary font-semibold text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`;
@@ -87,8 +90,10 @@
     {:else if q.type === "number" || q.type === "weight" || q.type === "measurement"}
       <span class="flex items-center gap-2">
         <input id="q-{q.id}" aria-labelledby="label-{q.id}" type="number" step="0.1" inputmode="decimal" {disabled} class="{field} h-[38px] w-32" aria-invalid={invalid}
-          value={answer?.number ?? ""} oninput={(e) => onchange({ number: e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value) })} />
-        {#if q.type === "weight"}<span class="text-[13px] text-muted-foreground">kg</span>{:else if q.type === "measurement"}<span class="text-[13px] text-muted-foreground">cm</span>{/if}
+          value={answer?.number == null ? "" : q.type === "weight" ? Math.round(toDisplayWeight(answer.number, unit) * 10) / 10 : answer.number}
+          oninput={(e) => onchange({ number: e.currentTarget.value === "" ? undefined : q.type === "weight" ? fromDisplayWeight(Number(e.currentTarget.value), unit) : Number(e.currentTarget.value) })} />
+        <!-- A weight answer is kept in kg and typed in the reader's unit, as on the phone. -->
+        {#if q.type === "weight"}<span class="text-[13px] text-muted-foreground">{weightUnitLabel(unit)}</span>{:else if q.type === "measurement"}<span class="text-[13px] text-muted-foreground">cm</span>{/if}
       </span>
       {#if q.type === "weight" && weightHint}<span class="text-xs text-muted-foreground">{weightHint}</span>{/if}
     {:else if q.type === "scale"}

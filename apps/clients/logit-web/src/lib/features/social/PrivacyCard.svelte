@@ -56,9 +56,11 @@
     }
   }
 
-  type Row = { key: "isPrivate" | "showInDiscover" | "hideFromSuggestions" | "hidePeopleSuggestions"; label: string; help: string; invert?: boolean };
+  type Row = { key: "isPrivate" | "showOnWeb" | "showInDiscover" | "hideFromSuggestions" | "hidePeopleSuggestions"; label: string; help: string; invert?: boolean };
   const ROWS: Row[] = [
-    { key: "isPrivate", label: "Private account", help: "Off: anyone can see your profile and posts, in LogIt and on the web at getlogit.app, and find them on Google. On: people ask to follow you, only followers you accept see your posts, and nothing is on the web." },
+    { key: "isPrivate", label: "Private account", help: "On: people ask to follow you, and only followers you accept see your posts. New accounts start here. Off: anyone in LogIt can see them." },
+    // Its own switch since 2026-12-01 (mock-up B4): public in LogIt no longer means on Google.
+    { key: "showOnWeb", label: "On the web and Google", help: "Your profile and posts at getlogit.app, where search engines find them. For public accounts only." },
     { key: "showInDiscover", label: "Show my posts in Discover", help: "Off: only your followers see them in a feed. Always off for a private account." },
     { key: "hideFromSuggestions", label: "Suggest me to people", help: "Your name in other people's \"People you might know\".", invert: true },
     { key: "hidePeopleSuggestions", label: "Show \"People you might know\"", help: "Turn back on here after hiding it.", invert: true },
@@ -80,10 +82,10 @@
     <!-- collapsed -->
   {:else if settings}
     <div id="privacy-body" class="contents">
-    {#each ROWS as row (row.key)}
+    {#each ROWS.filter((r) => r.key !== "showOnWeb" || settings!.showOnWeb !== undefined) as row (row.key)}
       {@const raw = settings[row.key] === true}
       {@const on = row.invert ? !raw : raw}
-      {@const disabled = row.key === "showInDiscover" && settings.isPrivate}
+      {@const disabled = (row.key === "showInDiscover" || row.key === "showOnWeb") && settings.isPrivate}
       <label class="flex items-start gap-2.5 text-[13px] leading-snug {disabled ? 'opacity-60' : ''}">
         <Checkbox checked={on && !disabled} {disabled} class="mt-0.5"
           onCheckedChange={(v) => set({ [row.key]: row.invert ? v !== true : v === true })} />

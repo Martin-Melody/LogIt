@@ -7,7 +7,7 @@
   import { reveal } from "$lib/transitions";
   import type { MobilityMetric, MobilitySet, MobilitySide } from "@logit/core/domain/workout";
   import type { WeightUnit } from "@logit/core/domain/units";
-  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight } from "@logit/core/domain/units";
+  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
 
   type Patch = Partial<
     Pick<
@@ -195,7 +195,7 @@
 
         <!-- Added load -->
         <div class="flex flex-col gap-2">
-          <Label for="ems-load">Added load <span class="text-muted-foreground font-normal">({weightUnit})</span></Label>
+          <Label for="ems-load">Added load <span class="text-muted-foreground font-normal">({weightUnitLabel(weightUnit)})</span></Label>
           <input
             id="ems-load"
             type="number" min="0" step={weightUnit === "lbs" ? "1" : "0.5"} placeholder="—"

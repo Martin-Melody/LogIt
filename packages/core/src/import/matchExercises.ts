@@ -21,6 +21,9 @@ const SHORTHAND: Record<string, string> = {
 function tokens(name: string): string[] {
   return name
     .toLowerCase()
+    // Strong's "Bent Over Row (Barbell)" is a barbell row ("bent over" elsewhere, e.g. a rear-delt
+    // raise, is a different exercise, so only before "row").
+    .replace(/\bbent[\s-]*over\s+row/g, "row")
     .replace(/[()[\],/]/g, " ")
     .replace(/-/g, " ")
     .split(/\s+/)

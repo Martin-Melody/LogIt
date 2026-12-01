@@ -51,6 +51,7 @@
   let step = $state<1 | 2>(1);
   let swaps = $state<Record<string, { exerciseName: string; exerciseId?: string }>>({});
   let findFirst = $state(false);
+  let startWeights = $state<Record<string, number>>({});
 
   $effect(() => {
     if (!open) return;
@@ -59,6 +60,7 @@
     step = 1;
     swaps = {};
     findFirst = false;
+    startWeights = {};
     loaded = false;
     void Promise.all([coachApi.listClients(), getWebCoachProgramRepo().listMyPrograms()]).then(([c, r]) => {
       clients = inView(c);
@@ -129,6 +131,8 @@
         let copy = withHowTos(P.copyProgramForClient(giving, start), howtos);
         // What the fit check changed, in their copy only (canvas SP2).
         if (checking) {
+          // Typed starting weights first, by the names they were typed against (before any swap renames them).
+          for (const [exercise, kg] of Object.entries(startWeights)) if (!swaps[exercise]) copy = P.setStartWeight(copy, exercise, kg);
           for (const [from, to] of Object.entries(swaps)) copy = P.renameExercise(copy, from, to);
           if (findFirst) copy = P.addFindWeekFirst(copy);
         }
@@ -160,7 +164,7 @@
       <p class="text-[13px] text-muted-foreground">Loading…</p>
     {:else if step === 2 && checking && giving}
       {@const c = people[0]!}
-      <FitCheck clientId={c.client.id} name={nameOf(c)} sharesWorkouts={c.sharing?.workouts !== false} sharesCheckins={c.sharing?.checkins !== false} program={giving} bind:swaps bind:findFirst />
+      <FitCheck clientId={c.client.id} name={nameOf(c)} sharesWorkouts={c.sharing?.workouts !== false} sharesCheckins={c.sharing?.checkins !== false} program={giving} bind:swaps bind:findFirst bind:startWeights />
     {:else}
       <div class="flex flex-col gap-4">
         {#if !program}
@@ -168,6 +172,8 @@
             <OptionSelect bind:value={pick} aria-label="Program" class="w-full"
               options={[...library.map((p) => ({ value: p.id, label: `${p.name} · ${P.programSummary(p)}` })), ...(people.length <= 1 ? [{ value: BLANK, label: "Start from scratch, just for them" }] : [])]} />
           </label>
+          <!-- Only your own programs are in the list: LogIt's are a step away (agent rounds 24 and 26 looked for them here). -->
+          <Button variant="outline" size="sm" class="self-start" href="/coaching/programs?start=logit" onclick={() => (open = false)}>Start from one of LogIt's programs</Button>
         {/if}
 
         <div class="flex flex-col gap-1.5">
@@ -195,10 +201,11 @@
               <label class="flex items-center gap-2.5 rounded-[9px] border px-3 py-2.5 text-[13px] {startMode === 'manual' ? 'border-primary bg-muted' : 'border-border'}">
                 <RadioGroup.Item value="manual" /><span>When they tap Start</span>
               </label>
-              <label class="flex items-center gap-2.5 rounded-[9px] border px-3 py-2 text-[13px] {startMode === 'date' ? 'border-primary bg-muted' : 'border-border'}">
-                <RadioGroup.Item value="date" /><span class="flex-1">On a date</span>
-                <DateField bind:value={startDate} aria-label="Start date" disabled={startMode !== "date"} class="h-8 w-auto text-[13px]" />
-              </label>
+              <!-- The date field outside the label: inside it, a click on the date focused the radio and typing went nowhere (agent round C7). -->
+              <div class="flex items-center gap-2.5 rounded-[9px] border px-3 py-2 text-[13px] {startMode === 'date' ? 'border-primary bg-muted' : 'border-border'}" onfocusin={() => (startMode = "date")}>
+                <label class="flex flex-1 items-center gap-2.5"><RadioGroup.Item value="date" /><span class="flex-1">On a date</span></label>
+                <DateField bind:value={startDate} aria-label="Start date" class="h-8 w-auto text-[13px]" />
+              </div>
             </RadioGroup.Root>
           </div>
           {/if}

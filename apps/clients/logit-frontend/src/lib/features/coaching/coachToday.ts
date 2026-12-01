@@ -1,22 +1,23 @@
+import { get as getStore } from "svelte/store";
+import { profile } from "$lib/stores/profile.store";
 // The coach's phone (canvas W6): what needs you, grouped by what you'll do. Replying and a quick
 // look at a check-in happen here; building programs, meal plans, forms and payments stay on
 // the web, and the phone says so.
 
-import { coachApi, isRealClient, type CheckinInboxItem, type CoachingRequest, type RosterEntry } from "@logit/core/api/coachApi";
-import { getProgramProgress, getProgramStartMs, type CoachProgram } from "@logit/core/domain/CoachProgram";
+import { awayExcuse, coachApi, isRealClient, type CheckinInboxItem, type CoachingRequest, type RosterEntry } from "@logit/core/api/coachApi";
+import { clientSummary, needsYou, needsYouDetail, needsYouTitle, NUDGE, QUIET_NUDGE, type NeedsYou } from "@logit/core/domain/coachOverview";
+import { getProgramProgress, type CoachProgram } from "@logit/core/domain/CoachProgram";
 import { questionsFor, type CheckinSchedule, type CheckinSubmission } from "@logit/core/domain/Checkin";
 import { answerText } from "@logit/core/domain/coachCards";
-import { offerStateNow } from "@logit/core/domain/coachRequest";
 import { getMessagesRepo } from "$lib/data/repoProvider";
+import { notificationsApi } from "@logit/core/api/socialApi";
 import { createRemoteCheckinRepo } from "@logit/core/data/remote/remoteCheckinRepo";
 import { createRemoteCoachProgramRepo } from "@logit/core/data/remote/remoteCoachProgramRepo";
 
-const DAY = 86_400_000;
-
-export type ReplyRow = { relationshipId: string; clientId: string; name: string; line: string };
+/** A Needs you row: the shared words (core coachOverview), and where tapping goes. */
+export type NeedsRow = { key: string; title: string; detail: string; href: string; button?: string; web?: boolean; onTap?: () => Promise<void> };
 export type CheckinRow = { item: CheckinInboxItem; submission: CheckinSubmission; previous: CheckinSubmission | null; schedule: CheckinSchedule | null; name: string; line: string; roster: RosterEntry };
-export type DecideRow = { key: string; name: string; line: string; href: string; web?: boolean };
-export type CoachToday = { reply: ReplyRow[]; checkins: CheckinRow[]; decide: DecideRow[]; roster: RosterEntry[]; programs: { clientId: string; program: CoachProgram }[] };
+export type CoachToday = { reply: NeedsRow[]; checkins: CheckinRow[]; decide: NeedsRow[]; known: NeedsRow[]; roster: RosterEntry[]; programs: { clientId: string; program: CoachProgram }[] };
 
 const nameOf = (u: { displayName?: string | null; username: string }) => u.displayName || u.username;
 const first = (n: string) => n.split(" ")[0] || n;
@@ -28,29 +29,66 @@ export function checkinGlance(s: CheckinSubmission, schedule: CheckinSchedule | 
   const get = (id: string) => s.answers.find((a) => a.questionId === id);
   const scale = qs.find((q) => q.type === "scale");
   const weight = qs.find((q) => q.type === "weight");
-  return [scale ? `${scale.prompt.replace(/\s*\(.*\)$/, "")} ${get(scale.id)?.number ?? "–"}` : "", weight && get(weight.id)?.number != null ? answerText(weight, get(weight.id)) : ""].filter(Boolean).join(" · ") || "Sent";
+  return [scale ? `${scale.prompt.replace(/\s*\(.*\)$/, "")} ${get(scale.id)?.number ?? "–"}` : "", weight && get(weight.id)?.number != null ? answerText(weight, get(weight.id), getStore(profile).weightUnit) : ""].filter(Boolean).join(" · ") || "Sent";
 }
 
 export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<CoachToday> {
-  const [roster, inbox, requests, programs, schedules] = await Promise.all([
+  const [roster, inbox, requests, programs, schedules, away, left] = await Promise.all([
     coachApi.getRoster().then((xs) => xs.filter(isRealClient)),
     coachApi.checkinInbox().catch(() => [] as CheckinInboxItem[]),
     coachApi.listRequests().then((xs) => xs.filter(isRealClient)).catch(() => [] as CoachingRequest[]),
     // From the server: programs made on the web aren't kept on the phone.
     createRemoteCoachProgramRepo().listMyPrograms().catch(() => []),
     createRemoteCheckinRepo().listMySchedules().catch(() => []),
+    coachApi.getAway().catch(() => null),
+    coachApi.leftClients().catch(() => []),
   ]);
   const byRel = new Map(roster.map((r) => [r.relationshipId, r]));
+  // The same list the web's Today shows (core coachOverview), laid out for the phone.
+  const clients = roster.map((r) => clientSummary(r, inbox, schedules, programs, now, awayExcuse(away)));
+  const items = needsYou({ clients, inbox, schedules, programs, requests, sent: [], left }, now);
+  const row = (i: NeedsYou, key: string, href: string, extra: Partial<NeedsRow> = {}): NeedsRow =>
+    ({ key, title: needsYouTitle(i, now), detail: needsYouDetail(i, now), href, ...extra });
 
-  const reply: ReplyRow[] = [];
-  for (const r of roster) {
-    const waited = r.waitingSinceMs ? Math.floor((now - r.waitingSinceMs) / DAY) : 0;
-    if (!r.unreadFromClient && !r.lastingSwap && waited < 5) continue;
-    const thread = await getMessagesRepo().listThread(r.relationshipId).catch(() => []);
-    const last = thread.filter((m) => !m.mine).at(-1);
-    const preview = last ? (last.body ? `"${last.body.length > 48 ? `${last.body.slice(0, 47)}…` : last.body}"` : last.photo ? "Photo" : last.voice ? "Voice message" : "") : "";
-    const line = r.lastingSwap ? "Changed an exercise for the rest of the program" : waited >= 5 ? `Waited ${waited} days for a reply` : preview || `${r.unreadFromClient} unread`;
-    reply.push({ relationshipId: r.relationshipId, clientId: r.client.id, name: nameOf(r.client), line });
+  const reply: NeedsRow[] = [];
+  const decide: NeedsRow[] = [];
+  // Nothing to decide (a client left): told, then Got it (21.96).
+  const known: NeedsRow[] = [];
+  for (const i of items) {
+    switch (i.kind) {
+      case "message": {
+        // On the phone the last thing they wrote says more than "1 unread".
+        const thread = await getMessagesRepo().listThread(i.client.relationshipId).catch(() => []);
+        const last = thread.filter((m) => !m.mine).at(-1);
+        const preview = last ? (last.body ? `"${last.body.length > 48 ? `${last.body.slice(0, 47)}…` : last.body}"` : last.photo ? "Photo" : last.voice ? "Voice message" : "") : "";
+        reply.push(row(i, `m:${i.client.id}`, `/messages/${i.client.relationshipId}`, preview ? { detail: preview } : {}));
+        break;
+      }
+      case "waiting": case "lasting-swap":
+        reply.push(row(i, `m:${i.client.id}`, `/messages/${i.client.relationshipId}`));
+        break;
+      case "missed":
+        reply.push(row(i, `n:${i.client.id}`, `/messages/${i.client.relationshipId}?draft=${encodeURIComponent(NUDGE)}`, { button: "Nudge" }));
+        break;
+      case "quiet":
+        reply.push(row(i, `q:${i.client.id}`, `/messages/${i.client.relationshipId}?draft=${encodeURIComponent(QUIET_NUDGE)}`, { button: "Nudge" }));
+        break;
+      case "request": {
+        const who = nameOf(i.request.client);
+        decide.push(row(i, `r:${i.request.relationshipId}`, `/messages/request/${i.request.relationshipId}?name=${encodeURIComponent(who)}`, { button: "Open" }));
+        break;
+      }
+      case "ending": case "finished":
+        decide.push(row(i, `p:${i.client.id}`, `${webUrl}/clients/${i.client.id}/next-block`, { button: "Plan it on the web", web: true }));
+        break;
+      case "left":
+        // J16: a client stopped coaching. Got it clears it here and on the web.
+        known.push(row(i, `l:${i.left.notificationId}`, "/clients", { button: "Got it", onTap: () => notificationsApi.markRead([i.left.notificationId]) }));
+        break;
+      case "weights-found": case "maxes-found":
+        decide.push(row(i, `w:${i.client.id}:${i.phase.id}`, `${webUrl}/clients/${i.client.id}?tab=training`, { button: "Check on the web", web: true }));
+        break;
+    }
   }
 
   const checkins: CheckinRow[] = inbox
@@ -65,24 +103,8 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
       return [{ item: i, submission, previous: before ? parse(before) : null, schedule, name: first(nameOf(roster.client)), line: checkinGlance(submission, schedule), roster }];
     });
 
-  const decide: DecideRow[] = [];
-  for (const q of requests) {
-    const stage = q.stage ?? "asked";
-    const ranOut = stage === "offered" && q.offer && offerStateNow(q.offer, now) === "expired";
-    if (stage !== "asked" && !ranOut) continue;
-    const who = nameOf(q.client);
-    decide.push({ key: `r:${q.relationshipId}`, name: who, line: ranOut ? `${first(who)}'s offer ran out` : `${first(who)} asked to be coached`, href: `/messages/request/${q.relationshipId}?name=${encodeURIComponent(who)}` });
-  }
   const live = programs.filter((p) => p.recipientUserId && !p.program.archived);
-  for (const p of live) {
-    const r = roster.find((x) => x.client.id === p.recipientUserId);
-    const start = getProgramStartMs(p.program);
-    if (!r || !start || getProgramProgress(p.program, now).status !== "running") continue;
-    const end = start + p.program.weeks.length * 7 * DAY;
-    if (end - now > 7 * DAY) continue;
-    decide.push({ key: `p:${p.program.id}`, name: nameOf(r.client), line: `${first(nameOf(r.client))}'s program ends ${new Date(end).toLocaleDateString(undefined, { weekday: "short" })}`, href: `${webUrl}/clients/${r.client.id}/next-block`, web: true });
-  }
-  return { reply, checkins, decide, roster, programs: live.map((p) => ({ clientId: p.recipientUserId!, program: p.program })) };
+  return { reply, checkins, decide, known, roster, programs: live.map((p) => ({ clientId: p.recipientUserId!, program: p.program })) };
 }
 
 /** "Upper/Lower, week 2 of 8 · 1 of 4 sessions this week" for a client's conversation header. */

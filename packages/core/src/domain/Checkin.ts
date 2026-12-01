@@ -1,5 +1,6 @@
 import { createId } from "./ids";
 import { nowMs } from "./time";
+import { daysBetween, weekdayDate } from "./coachFormat";
 
 // Structured coach check-ins. A CheckinSchedule is authored by a coach and assigned to a
 // client (coach→client, read-only for the client — same shape as CoachProgram). The
@@ -226,6 +227,14 @@ export function markSubmitted(submission: CheckinSubmission, schedule?: CheckinS
   return { ...submission, submittedAtMs: nowMs(), updatedAtMs: nowMs(), ...(asked ? { asked } : {}) };
 }
 
+/** A sent check-in's bodyweight answer, kg: it counts as that day's weigh-in (20.19). */
+export function checkinBodyweightKg(submission: CheckinSubmission): number | null {
+  if (!submission.submittedAtMs) return null;
+  const q = submission.asked?.find((a) => a.type === "weight");
+  const kg = q ? submission.answers.find((a) => a.questionId === q.id)?.number : undefined;
+  return kg != null && kg > 0 ? kg : null;
+}
+
 /** The questions to show next to a sent check-in: as asked, else the form as it is now. */
 export function questionsFor(submission: CheckinSubmission, schedule: CheckinSchedule | null): AskedQuestion[] {
   return submission.asked ?? schedule?.questions.filter((q) => q.type !== "heading") ?? [];
@@ -323,6 +332,19 @@ export function readyMadeForm(which: "weekly" | "health" | "monthly" | "startup"
 /** When period `index` closes: its check-in can be filled in any time before then. */
 export function periodDueMs(s: CheckinSchedule, index: number): number {
   return periodStartMs(s, index + 1);
+}
+
+/** The anchor for a schedule whose first check-in is due on the day starting `firstDayStartMs`: period 0
+ * ends when that day does. Anchored at the day's start, "every Sunday" was due at midnight going into Sunday,
+ * so a check-in sent on the Sunday was "Late" (agent round 23, T3). */
+export function anchorForFirstDue(firstDayStartMs: number, cadence: CheckinCadence): number {
+  const step = cadenceMs(cadence);
+  return step === 0 ? firstDayStartMs : firstDayStartMs + DAY_MS - step;
+}
+
+/** The day a schedule's check-ins are due on ("Every Sunday"): the last day of a period. */
+export function dueDay(s: CheckinSchedule): Date {
+  return new Date(periodDueMs(s, 0) - 1);
 }
 
 /** The latest closed period with nothing submitted for it, or null. Only the period just
@@ -449,6 +471,24 @@ export function asksNow(row: Pick<CheckinRow, "schedule" | "state" | "dueMs">, a
   const lead = { weekly: 2, biweekly: 3, monthly: 5 }[row.schedule.cadence as "weekly"];
   if (!lead || row.dueMs == null) return true;
   return atMs >= row.dueMs - lead * 24 * 3600_000;
+}
+
+/** The client's line for a check-in, the same on the phone and the web: "Due Mon 7 Dec · 3 questions",
+ * "Late, was due Mon 30 Nov", "Sent Mon 30 Nov · 2 days late" (calendar days: sent on the due day isn't late). */
+export function checkinLine(row: Pick<CheckinRow, "schedule" | "state" | "dueMs" | "submission">): string {
+  const n = row.schedule.questions.length;
+  const qs = `${n} ${n === 1 ? "question" : "questions"}`;
+  switch (row.state) {
+    case "due": return row.dueMs ? `Due ${weekdayDate(row.dueMs)} · ${qs}` : qs;
+    case "draft": return row.dueMs ? `Draft · due ${weekdayDate(row.dueMs)}` : "Draft";
+    case "late": return `Late, was due ${row.dueMs ? weekdayDate(row.dueMs) : "earlier"}${row.submission ? " · draft" : ""}`;
+    case "not-sent": return "Not sent";
+    default: {
+      const sent = row.submission?.submittedAtMs ?? 0;
+      const days = row.dueMs && sent > row.dueMs ? daysBetween(row.dueMs, sent) : 0;
+      return `Sent ${weekdayDate(sent)}${days ? ` · ${days} ${days === 1 ? "day" : "days"} late` : ""}`;
+    }
+  }
 }
 
 /** "Week of Nov 2", "Month of Oct 5", or the form's name for a manual one. */

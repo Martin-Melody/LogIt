@@ -150,7 +150,7 @@ test.describe("your plan", () => {
     await goToOnboarding(page);
 
     await expect(page.getByText("Upper / Lower", { exact: true })).toBeVisible();
-    await expect(page.getByText(/First up: Upper A · about \d+ min/)).toBeVisible();
+    await expect(page.getByText(/First up: Upper A/)).toBeVisible();
     await expect(page.getByText("Bench Press", { exact: true })).toBeVisible();
     await expect(page.getByText("3 × 5–8").first()).toBeVisible();
   });
@@ -228,7 +228,7 @@ test.describe("first workout", () => {
 
     await page.keyboard.press("Escape"); // the workout walkthrough
     // Bench Press is in the 5–8 range: "about 8 times". The first exercise opens by itself.
-    await expect(page.getByText("First time? Find your working weight.").first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByText("First time: start light").first()).toBeVisible({ timeout: 10_000 });
   });
 
   test("after workout 3, 'Not now' to saving the training goes home", async ({ page }) => {

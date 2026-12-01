@@ -11,6 +11,8 @@
   import { acceptRepRangeExperiment } from "@logit/core/usecases/progression/acceptRepRangeExperiment";
   import type { AnalyticsSeries } from "@logit/core/domain/analytics";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight, formatEstimate, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import ProgressStatusChip from "./ProgressStatusChip.svelte";
   import ReasoningDialog from "$lib/components/Dialogs/ReasoningDialog.svelte";
   import TrainingBlockTagDialog from "./TrainingBlockTagDialog.svelte";
@@ -21,9 +23,6 @@
     showMetrics?: boolean;
   } = $props();
 
-  const chartConfig = {
-    value: { label: "Value", color: "var(--chart-1)" },
-  } satisfies Chart.ChartConfig;
 
   let loading = $state(true);
   let analyticsResult = $state<ExerciseAnalyticsResult | null>(null);
@@ -37,13 +36,19 @@
     analytics?.series.find((s) => s.metricId === activeSeries),
   );
 
+  const currentDef = $derived(metricDefs.find((d) => d.id === activeSeries));
+  // Weights in the lifter's unit (the series are kg): the axis, the points and the tooltip (bug hunt 21.44).
+  const isWeight = $derived(currentDef?.unit === "kg");
+  const axisUnit = $derived(isWeight ? weightUnitLabel($profile.weightUnit) : currentDef?.unit);
   const chartData = $derived(
     (currentSeries?.points ?? [])
-      .map((p) => ({ date: new Date(p.date), value: p.value }))
+      .map((p) => ({ date: new Date(p.date), value: isWeight ? Math.round(toDisplayWeight(p.value, $profile.weightUnit) * 10) / 10 : p.value }))
       .sort((a, b) => a.date.getTime() - b.date.getTime()),
   );
-
-  const currentDef = $derived(metricDefs.find((d) => d.id === activeSeries));
+  // The tooltip names the metric shown ("Max weight (kg)"), not "Value".
+  const chartConfig = $derived({
+    value: { label: `${currentSeries?.label ?? ""}${axisUnit ? ` (${axisUnit})` : ""}`, color: "var(--chart-1)" },
+  } satisfies Chart.ChartConfig);
 
   async function refreshStory() {
     story = await getExerciseProgressStory(exercise, getProgressionDeps()).catch(() => null);
@@ -131,7 +136,7 @@
         {/if}
         {#if story.lastPr}
           <p class="text-xs text-muted-foreground">
-            Last PR {story.lastPr.value} ·
+            {story.lastPr.label} {story.lastPr.kg != null ? (story.lastPr.estimate ? formatEstimate(story.lastPr.kg, $profile.weightUnit, { about: false }) : formatWeight(story.lastPr.kg, $profile.weightUnit)) : story.lastPr.value} ·
             {new Date(story.lastPr.whenMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
           </p>
         {/if}
@@ -212,14 +217,15 @@
             xAxis: {
               format: (v: Date) =>
                 v.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
-              ticks: 4,
+              // A few workouts over a few days: their own dates, or 4 evenly spaced ticks named "8 Dec" twice.
+              ticks: chartData.length <= 4 ? chartData.map((d) => d.date) : 4,
             },
             // No rotated axis title: on a phone it overlapped the tick numbers, and the
             // toggle above already names the metric. The unit rides on the ticks.
             yAxis: {
               format: (v: number) => {
                 const n = Number.isInteger(v) ? String(v) : v.toFixed(1);
-                return currentDef?.unit ? `${n} ${currentDef.unit}` : n;
+                return axisUnit ? `${n} ${axisUnit}` : n;
               },
               ticks: 4,
             },

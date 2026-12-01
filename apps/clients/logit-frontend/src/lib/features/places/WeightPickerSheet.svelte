@@ -9,7 +9,7 @@
   import type { WeightSource } from "./weightSource";
   import { machineUnit, machineWeightsKg } from "@logit/core/domain/machine";
   import { platesPerSide } from "@logit/core/domain/plates";
-  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, type WeightUnit } from "@logit/core/domain/units";
+  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, type WeightUnit, weightUnitLabel } from "@logit/core/domain/units";
 
   let {
     open,
@@ -89,15 +89,15 @@
 
     <div class="flex items-baseline gap-2" aria-live="polite">
       <span class="text-[40px] font-bold leading-none tabular-nums">{show(source.kind === "bar" ? (loaded?.achievableKg ?? picked) : picked)}</span>
-      <span class="text-lg font-semibold">{unit === "lbs" ? "lb" : "kg"}</span>
+      <span class="text-lg font-semibold">{weightUnitLabel(unit)}</span>
       {#if source.kind === "machine" && machineU !== unit}
-        <span class="text-[15px] text-muted-foreground">{show(picked, machineU)} {machineU === "lbs" ? "lb" : "kg"} on the stack</span>
+        <span class="text-[15px] text-muted-foreground">{show(picked, machineU)} {weightUnitLabel(machineU)} on the stack</span>
       {/if}
     </div>
 
     {#if typing}
       <form class="flex gap-2" in:reveal onsubmit={(e) => { e.preventDefault(); useTyped(); }}>
-        <label for="wp-typed" class="sr-only">Weight ({unit})</label>
+        <label for="wp-typed" class="sr-only">Weight ({weightUnitLabel(unit)})</label>
         <!-- svelte-ignore a11y_autofocus -->
         <input id="wp-typed" type="number" inputmode="decimal" bind:value={typed} autofocus class="h-12 min-w-0 flex-1 rounded-lg border bg-background px-3 text-lg font-semibold" />
         <Button type="submit" class="h-12">Set</Button>
@@ -105,20 +105,20 @@
     {:else if source.kind === "bar"}
       <div class="grid grid-cols-[56px_1fr_56px] items-center gap-2.5">
         <button type="button" aria-label="Lighter by {show(barStep)}" class="flex h-14 items-center justify-center rounded-xl border border-border" onclick={() => (picked = Math.max(source.barbell.barKg, picked - barStep))}><Minus class="h-5 w-5" /></button>
-        <p class="text-center text-[13px] text-muted-foreground">Moves by the smallest pair you have: {show(barStep)} {unit === "lbs" ? "lb" : "kg"}</p>
+        <p class="text-center text-[13px] text-muted-foreground">Moves by the smallest pair you have: {show(barStep)} {weightUnitLabel(unit)}</p>
         <button type="button" aria-label="Heavier by {show(barStep)}" class="flex h-14 items-center justify-center rounded-xl border border-border" onclick={() => (picked = picked + barStep)}><Plus class="h-5 w-5" /></button>
       </div>
       {#if loaded}
-        <div class="flex items-center justify-center gap-1 py-2" role="img" aria-label="On each side: {loaded.perSide.join(', ') || 'nothing'} kg on a {source.barbell.barKg} kg bar">
+        <div class="flex items-center justify-center gap-1 py-2" role="img" aria-label="On each side: {loaded.perSide.map((p) => show(p)).join(', ') || 'nothing'} {weightUnitLabel(unit)} on a {show(source.barbell.barKg)} {weightUnitLabel(unit)} bar">
           {#each [...loaded.perSide].reverse() as p, i (i)}
-            <span class="flex w-6 items-center justify-center rounded-sm bg-foreground text-[10px] font-semibold text-background" style="height: {Math.max(28, Math.min(96, p * 3.6))}px">{p}</span>
+            <span class="flex w-6 items-center justify-center rounded-sm bg-foreground text-[10px] font-semibold text-background" style="height: {Math.max(28, Math.min(96, p * 3.6))}px">{show(p)}</span>
           {/each}
           <span class="h-3 w-16 rounded-sm bg-muted-foreground/60"></span>
           {#each loaded.perSide as p, i (i)}
-            <span class="flex w-6 items-center justify-center rounded-sm bg-foreground text-[10px] font-semibold text-background" style="height: {Math.max(28, Math.min(96, p * 3.6))}px">{p}</span>
+            <span class="flex w-6 items-center justify-center rounded-sm bg-foreground text-[10px] font-semibold text-background" style="height: {Math.max(28, Math.min(96, p * 3.6))}px">{show(p)}</span>
           {/each}
         </div>
-        <p class="text-center text-[15px] font-semibold">{loaded.perSide.length ? `Each side: ${loaded.perSide.join(" + ")}` : `Just the ${source.barbell.barKg} kg bar`}</p>
+        <p class="text-center text-[15px] font-semibold">{loaded.perSide.length ? `Each side: ${loaded.perSide.map((p) => show(p)).join(" + ")}` : `Just the ${show(source.barbell.barKg)} ${weightUnitLabel(unit)} bar`}</p>
         {#if loaded.shortfallKg > 0.01}<p class="text-center text-xs text-muted-foreground">Closest your plates can make.</p>{/if}
       {/if}
     {:else}
@@ -127,9 +127,9 @@
           {@const on = near(snapToRung(picked), r)}
           <button type="button" role="option" aria-selected={on} onclick={() => (picked = r)}
             class="flex min-h-12 shrink-0 items-center justify-between border-b border-border/60 px-4 text-left last:border-b-0 {on ? 'bg-primary text-primary-foreground' : ''}">
-            <span class="text-base {on ? 'font-bold' : ''} tabular-nums">{show(r)} {unit === "lbs" ? "lb" : "kg"}</span>
+            <span class="text-base {on ? 'font-bold' : ''} tabular-nums">{show(r)} {weightUnitLabel(unit)}</span>
             <span class="text-[13px] {on ? '' : 'text-muted-foreground'}">
-              {#if source.kind === "machine" && machineU !== unit}{show(r, machineU)} {machineU === "lbs" ? "lb" : "kg"}{/if}
+              {#if source.kind === "machine" && machineU !== unit}{show(r, machineU)} {weightUnitLabel(machineU)}{/if}
               {#if near(plannedKg, r)} · planned{/if}{#if near(lastKg, r)} · last time{/if}
             </span>
           </button>
@@ -146,7 +146,7 @@
       </div>
     {/if}
 
-    <Button class="h-12 text-[15px]" onclick={done}>Use {show(source.kind === "bar" ? (loaded?.achievableKg ?? picked) : rungs.length ? snapToRung(picked) : picked)} {unit === "lbs" ? "lb" : "kg"}</Button>
+    <Button class="h-12 text-[15px]" onclick={done}>Use {show(source.kind === "bar" ? (loaded?.achievableKg ?? picked) : rungs.length ? snapToRung(picked) : picked)} {weightUnitLabel(unit)}</Button>
     {#if !typing}
       <Button variant="outline" class="h-11" onclick={() => { typing = true; typed = show(picked); }}>Type a weight</Button>
     {/if}

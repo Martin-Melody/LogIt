@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import Switch from "$lib/components/ui/switch/Switch.svelte";
   import { back } from "$lib/navigation";
@@ -14,6 +15,8 @@
   let adding = $state(false);
   let name = $state("");
   let kind = $state<PlaceKind>("gym");
+  // Picked by hand: the name no longer changes it.
+  let kindTouched = $state(false);
   let template = $state<PlaceTemplate>("gym");
   let ask = $state(placesStore.askEnabled);
 
@@ -21,7 +24,7 @@
 
   const TEMPLATES: { id: PlaceTemplate; label: string; hint: string }[] = [
     { id: "gym", label: "A full gym", hint: "Barbells, dumbbells to 60 kg, racks, cables" },
-    { id: "home-rack", label: "Home rack", hint: "Bar and plates, a rack, a bench, dumbbells" },
+    { id: "home-rack", label: "Home rack", hint: "Bar and plates, a rack, a bench, a pull-up bar, dumbbells" },
     { id: "dumbbells", label: "Dumbbells", hint: "Adjustable dumbbells and a bench" },
     { id: "bodyweight", label: "Bodyweight", hint: "A pull-up bar, nothing else" },
   ];
@@ -33,7 +36,7 @@
   }
 
   function create() {
-    const p = placesStore.save(newPlace(name.trim() || (kind === "home" ? "Home" : "My gym"), kind, template));
+    const p = placesStore.save(newPlace(name.trim() || (kind === "home" ? "Home" : "My gym"), kind, template, Date.now(), $profile.weightUnit));
     void goto(`/settings/places/${p.id}`);
   }
 
@@ -77,12 +80,13 @@
     <form class="flex flex-col gap-3 rounded-xl border border-border p-3.5" onsubmit={(e) => { e.preventDefault(); create(); }}>
       <div role="group" aria-label="Kind of place" class="grid grid-cols-3 gap-1.5">
         {#each [["gym", "A gym"], ["home", "Home"], ["other", "Other"]] as [k, label] (k)}
-          <button type="button" aria-pressed={kind === k} onclick={() => pickKind(k as PlaceKind)}
+          <button type="button" aria-pressed={kind === k} onclick={() => { kindTouched = true; pickKind(k as PlaceKind); }}
             class="min-h-11 rounded-lg border text-sm {kind === k ? 'border-2 border-foreground font-semibold' : 'border-border'}">{label}</button>
         {/each}
       </div>
       <label for="place-name" class="text-sm font-medium">Name</label>
       <input id="place-name" bind:value={name} placeholder={kind === "home" ? "Home" : "Northside Fitness"}
+        oninput={() => { if (!kindTouched && kind !== "gym" && /\bgym\b/i.test(name)) pickKind("gym"); }}
         class="h-11 rounded-md border bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring" />
       <span id="place-template" class="mb-0 text-sm font-medium">Start from</span>
       <RadioGroup.Root bind:value={template} aria-labelledby="place-template" class="flex flex-col gap-1.5">
@@ -101,7 +105,7 @@
     </form>
   {:else}
     <button type="button" class="flex h-12 items-center justify-center gap-2 rounded-lg border border-dashed border-border text-[15px] font-medium"
-      onclick={() => { adding = true; pickKind(placesStore.active.some((p) => p.kind === "home") ? "gym" : placesStore.active.length ? "home" : "gym"); }}>
+      onclick={() => { adding = true; kindTouched = false; pickKind(placesStore.active.some((p) => p.kind === "home") ? "gym" : placesStore.active.length ? "home" : "gym"); }}>
       <Plus class="h-4 w-4" /> Add a place
     </button>
   {/if}

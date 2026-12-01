@@ -19,7 +19,7 @@
 
   <h2>The short version</h2>
   <ul>
-    <li>You can use the whole app with no account. Nothing is sent anywhere in that mode.</li>
+    <li>You can use the whole app with no account. Nothing you log leaves your device in that mode; a food search with few matches sends only the search words to Open Food Facts (see Third parties).</li>
     <li>There are no third-party analytics, advertising or tracking SDKs in the app.</li>
     <li>We never sell your data or share it for advertising.</li>
     <li>If you create an account, your data syncs to a server so you can use it across devices: the one we host, or one you host yourself.</li>
@@ -31,6 +31,12 @@
     By default, everything you log (workouts, sets, splits, food diary, meal photos, body weight,
     habits, goals and app settings) is stored only in a local database on your device. It is not
     sent to us or anyone else. Uninstalling the app removes it.
+  </p>
+  <p>
+    The one exception is looking a food up online: when the built-in food database has few or no
+    matches, the search words (or barcode) go to Open Food Facts, and in a web browser through the
+    LogIt server on the way. No account, device or diary information goes with them. See Third
+    parties below.
   </p>
 
   <h2>If you create an account</h2>

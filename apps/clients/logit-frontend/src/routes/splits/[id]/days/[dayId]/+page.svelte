@@ -47,7 +47,7 @@
   import { splitDaySession } from "@logit/core/domain/splitDaySession";
   import { estimateCircuitMs } from "@logit/core/domain/circuit";
   import { profile } from "$lib/stores/profile.store";
-  import { fromDisplayWeight, roundDisplayWeight, toDisplayWeight } from "@logit/core/domain/units";
+  import { fromDisplayWeight, roundDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { reveal } from "$lib/transitions";
 
   import { getSplit } from "$lib/usecases/Splits/getSplit";
@@ -333,7 +333,7 @@
   function targetFields(block: PlannedBlock, inGroup: boolean): [string, DraftKey][] {
     const fields: [string, DraftKey][] =
       block.type === "strength"
-        ? [["Sets", "sets"], ["Reps", "reps"], [`Weight (${weightUnit})`, "weight"]]
+        ? [["Sets", "sets"], ["Reps", "reps"], [`Weight (${weightUnitLabel(weightUnit)})`, "weight"]]
         : block.type === "mobility" && block.metric === "hold"
           ? [["Sets", "sets"], ["Hold (s)", "holdSec"]]
           : [["Sets", "sets"], ["Reps", "reps"]];
@@ -834,8 +834,8 @@
                 oninput={(e) => {
                   const v = (e.currentTarget as HTMLInputElement).value;
                   draft[key] = v === "" ? null : Math.max(0, Number(v));
-                  commitDraft(block);
                 }}
+                onchange={() => commitDraft(block)}
               />
             </label>
           {/each}

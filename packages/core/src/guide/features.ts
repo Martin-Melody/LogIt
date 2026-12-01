@@ -347,9 +347,9 @@ export const FEATURES: Feature[] = [
     plan: "Free",
     summary: "Ask a coach to coach you, talk it over, choose what they see, and send check-ins.",
     web: ["/my-coach", "/my-coach/checkin/[scheduleId]", "/my-coach/checkins", "/my-coach/checkins/[submissionId]", "/c/[code]", "/ask/[username]", "/stop-emails", "/take/[offerId]"],
-    phone: ["/checkins", "/checkins/[scheduleId]", "/checkins/sent/[submissionId]", "/messages/request/[relationshipId]"],
+    phone: ["/my-coach", "/checkins", "/checkins/[scheduleId]", "/checkins/sent/[submissionId]", "/messages/request/[relationshipId]"],
     whereWeb: "Coach › My coach",
-    wherePhone: "Settings › Account › Coaching, and Splits › From your coach",
+    wherePhone: "More › My coach, and Splits › From your coach",
     docs: "/docs/having-a-coach",
     table: "Have a coach",
     can: [
@@ -370,7 +370,7 @@ export const FEATURES: Feature[] = [
     plan: "Studio",
     freeWithSamples: true,
     summary: "The Coaching side of the dashboard, your Today page, and the sandbox of sample clients.",
-    web: ["/coaching"],
+    web: ["/coaching", "/try-coaching", "/studio"],
     whereWeb: "Coaching › Today",
     docs: "/docs/coaching",
     server: ["/coach/sandbox", "/coach/sandbox/clients/{userId}/token", "/coach/month"],
@@ -446,7 +446,7 @@ export const FEATURES: Feature[] = [
     wherePhone: "Settings › Account › Coaching",
     docs: "/docs/coaching/clients",
     server: [
-      "/coach/roster", "/coach/clients/{clientId}/charts", "/coach/clients/{clientId}/charts/{chartId}",
+      "/coach/roster", "/coach/left", "/coach/clients/{clientId}/charts", "/coach/clients/{clientId}/charts/{chartId}",
       "/coach/clients/{relationshipId}/ending", "/coach/clients/{relationshipId}/end",
       "/coach/clients/{relationshipId}/pause", "/coach/clients/{relationshipId}/resume", "/coach/away",
     ],
@@ -624,7 +624,8 @@ export const NO_DOCS = {
   // The admin console is for whoever runs the server; the self-hosting guide covers it
   // (docs/admin-console.md, step 5), not the user docs.
   web: ["/login", "/forgot-password", "/reset-password", "/welcome", "/admin", "/admin/people", "/admin/invites", "/admin/reports", "/admin/plugins", "/admin/server", "/admin/subscriptions", "/admin/growth", "/admin/diagnostics", "/admin/discover"],
-  phone: ["/auth"],
+  // /coach-offer/[coachId] only opens the request a notification is about: nothing to document on its own.
+  phone: ["/auth", "/coach-offer/[coachId]"],
 };
 
 export const featureById = (id: string) => FEATURES.find((f) => f.id === id);

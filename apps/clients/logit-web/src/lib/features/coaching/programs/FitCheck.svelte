@@ -14,8 +14,10 @@
   import { weekRangeText, type CoachProgram } from "@logit/core/domain/CoachProgram";
   import { stretchesOf, stretchTitle } from "@logit/core/domain/stretches";
   import type { WorkoutSession } from "@logit/core/domain/workout";
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
 
-  let { clientId, name, sharesWorkouts, sharesCheckins, program, swaps = $bindable({}), findFirst = $bindable(false) }: {
+  let { clientId, name, sharesWorkouts, sharesCheckins, program, swaps = $bindable({}), findFirst = $bindable(false), startWeights = $bindable({}) }: {
     clientId: string;
     name: string;
     sharesWorkouts: boolean;
@@ -24,7 +26,17 @@
     /** Exercise name → what it becomes in their copy. */
     swaps?: Record<string, { exerciseName: string; exerciseId?: string }>;
     findFirst?: boolean;
+    /** Exercise name → the kg the coach typed (mock-up D2). */
+    startWeights?: Record<string, number>;
   } = $props();
+  const unit = $derived(weightUnit());
+  function typeWeight(exercise: string, raw: string) {
+    const v = Number(raw.replace(",", "."));
+    const { [exercise]: _x, ...rest } = startWeights;
+    startWeights = raw.trim() === "" || !(v > 0) ? rest : { ...rest, [exercise]: fromDisplayWeight(v, unit) };
+    // Every lift with nothing to go on has a weight from the coach now: no week of finding them.
+    if (rows.filter((r) => r.kind === "none").every((r) => startWeights[r.name] != null)) findFirst = false;
+  }
 
   const first = $derived(name.split(" ")[0] ?? name);
   let sessions = $state<WorkoutSession[] | null>(null);
@@ -85,7 +97,7 @@
 </script>
 
 <div class="flex flex-col gap-3">
-  <p class="text-[13px] text-muted-foreground">Starting weights for {first}, from {sharesWorkouts ? "their training" : "nothing yet: they don't share workouts"}. Swap any exercise in their copy only.</p>
+  <p class="text-[13px] text-muted-foreground">Starting weights for {first}. Type one if you know it; empty ones come from {sharesWorkouts ? "their training or their first set" : "their first set: they don't share workouts"}. Swap any exercise in their copy only.</p>
   {#if !sessions}
     <p class="py-4 text-center text-[13px] text-muted-foreground">Reading {first}'s training…</p>
   {:else}
@@ -95,8 +107,22 @@
         {#each rows as r (r.blockId)}
           <tr class="border-t border-border align-top">
             <td class="py-2 font-medium">{#if swaps[r.name]}<s class="text-muted-foreground">{r.name}</s> {swaps[r.name]!.exerciseName}{:else}{r.name}{/if}</td>
-            <td class="py-2 tabular-nums {r.kind === 'related' ? 'text-info' : r.kind === 'none' ? 'text-muted-foreground' : ''}">{swaps[r.name] ? "Its own estimate" : opening ? `Found in ${weekRangeText(opening).toLowerCase()}` : r.starts}</td>
-            <td class="py-2 text-xs text-muted-foreground">{r.from}</td>
+            <td class="py-1.5 tabular-nums {r.kind === 'related' ? 'text-info' : r.kind === 'none' ? 'text-muted-foreground' : ''}">
+              {#if swaps[r.name]}Its own estimate
+              {:else if opening}Found in {weekRangeText(opening).toLowerCase()}
+              {:else}
+                <!-- The coach can type it (mock-up D2): what LogIt would start from shows as the placeholder. -->
+                <label class="flex h-8 w-28 items-center rounded-md border border-input bg-background px-2 focus-within:ring-1 focus-within:ring-ring">
+                  <span class="sr-only">{r.name} starting weight</span>
+                  <input type="text" inputmode="decimal" class="w-full min-w-0 bg-transparent text-[13px] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground"
+                    placeholder={r.kind === "none" ? "First set" : r.starts}
+                    value={startWeights[r.name] != null ? String(Math.round(toDisplayWeight(startWeights[r.name]!, unit) * 100) / 100) : ""}
+                    oninput={(e) => typeWeight(r.name, e.currentTarget.value)} />
+                  <span class="shrink-0 text-xs text-muted-foreground">{weightUnitLabel(unit)}</span>
+                </label>
+              {/if}
+            </td>
+            <td class="py-2 text-xs {startWeights[r.name] != null && !swaps[r.name] && !opening ? 'text-foreground' : 'text-muted-foreground'}">{startWeights[r.name] != null && !swaps[r.name] && !opening ? "You" : r.from}</td>
             <td class="py-1.5 text-right">
               {#if swaps[r.name]}
                 <Button variant="ghost" size="sm" onclick={() => { const { [r.name]: _x, ...rest } = swaps; swaps = rest; }}>Undo</Button>

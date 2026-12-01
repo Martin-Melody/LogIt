@@ -203,7 +203,7 @@ export type ReportReason =
   | "SexualContent" | "SelfHarm" | "Misinformation" | "Other";
 
 export type NotificationKind =
-  | "Like" | "Comment" | "Follow" | "Mention" | "Repost" | "Quote" | "FollowRequest" | "FollowAccepted" | "Reply" | "CoachInvite" | "CoachProgram" | "CoachPaymentFailed" | "Cheer" | "StoryCheer" | "GroupNote" | "GroupRequest" | "GroupApproved" | "GroupEvent" | "GroupEventChanged" | "GroupEventCancelled" | "GroupEventReminder" | "GroupReport" | "GroupPostReply" | "GroupDeclined" | "CoachMealPlan";
+  | "Like" | "Comment" | "Follow" | "Mention" | "Repost" | "Quote" | "FollowRequest" | "FollowAccepted" | "Reply" | "CoachInvite" | "CoachProgram" | "CoachPaymentFailed" | "Cheer" | "StoryCheer" | "GroupNote" | "GroupRequest" | "GroupApproved" | "GroupEvent" | "GroupEventChanged" | "GroupEventCancelled" | "GroupEventReminder" | "GroupReport" | "GroupPostReply" | "GroupDeclined" | "CoachMealPlan" | "CoachRequest" | "CoachJoined" | "CoachCheckin" | "CoachHabit" | "CoachOffer" | "CoachOfferEnding";
 
 export interface SocialSettings {
   isPrivate: boolean;
@@ -225,6 +225,8 @@ export interface SocialSettings {
   showReadReceipts: boolean;
   /** "Show me on boards": the friends board and every group's board. */
   showOnBoards: boolean;
+  /** Profile and posts at getlogit.app, findable on Google; only for a public account (mock-up B4). Older servers: missing. */
+  showOnWeb?: boolean;
 }
 
 export interface FollowRequestItem {

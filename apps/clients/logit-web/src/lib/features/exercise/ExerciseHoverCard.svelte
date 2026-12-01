@@ -1,6 +1,8 @@
 <!-- Hover (or focus) an exercise name: 8 weeks of estimated 1RM, your best set and last time
      (canvas board 12). The name still links to the exercise page. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight } from "@logit/core/domain/units";
   import type { Snippet } from "svelte";
   import * as HoverCard from "$lib/components/ui/hover-card";
   import { bestWorkingSet } from "@logit/core/domain/sessionHistory";
@@ -14,7 +16,7 @@
 
   let open = $state(false);
   const WEEK = 7 * 86_400_000;
-  const kg = (n: number) => `${Math.round(n * 10) / 10} kg`;
+  const kg = (n: number) => formatWeight(n, weightUnit());
   const stats = $derived.by(() => {
     if (!open) return null;
     const mine = sessions.filter((s) => s.blocks.some((b) => b.type === "strength" && (b.data as StrengthBlockData).exerciseId === exerciseId));

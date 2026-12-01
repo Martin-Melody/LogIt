@@ -72,7 +72,8 @@ test("a set that beat its aim makes the rest heavier", async ({ page }) => {
   await expect.poll(() => placeholders(page)).toEqual(["42.5"]);
 
   await page.getByRole("button", { name: "Mark complete" }).first().click();
-  await expect(page.getByTestId("replan-line")).toContainText("Set 2 beat its aim by 2 reps, so set 3 goes up.");
+  // Done heavier for the same reps: said as heavier, not as reps it beat by (agent round 23).
+  await expect(page.getByTestId("replan-line")).toContainText("Set 2 was heavier than planned, so set 3 goes up.");
   await expect.poll(() => placeholders(page)).toEqual(["45"]);
 });
 

@@ -18,6 +18,9 @@
   import ConnectionDot from "$lib/components/ConnectionDot.svelte";
   import FirstDownloadNotice from "$lib/sync/FirstDownloadNotice.svelte";
   import BackupNote from "$lib/features/home/BackupNote.svelte";
+  import NeedsYouCard from "$lib/features/home/NeedsYouCard.svelte";
+  import OfferCard from "$lib/features/home/OfferCard.svelte";
+  import CoachPausedLine from "$lib/features/home/CoachPausedLine.svelte";
   import PendingCard from "$lib/sync/PendingCard.svelte";
   import { firstDownloadState } from "$lib/sync/firstDownload";
   import { firstDownloadAt, lastSyncFailed, planIncludesSync, syncRunning } from "$lib/sync/syncService";
@@ -77,8 +80,9 @@
     if (authStore.isAuthenticated) connectionStatus.startPolling();
 
     // Small delay so widgets render before the tour tries to find them
+    const openedAt = performance.now();
     setTimeout(() => {
-      if ($onboarding.completed) autoTour("app.home");
+      if ($onboarding.completed) autoTour("app.home", openedAt);
     }, 400);
   });
 
@@ -113,6 +117,9 @@
   {/if}
 
   <BackupNote />
+  <OfferCard />
+  <CoachPausedLine />
+  <NeedsYouCard />
 
   {#each activeWidgets as widget, i (widget.id)}
     {@const WidgetComponent = widget.component}

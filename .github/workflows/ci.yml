@@ -126,6 +126,68 @@ jobs:
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP"/journey-apis/*.log || true
 
+  cuj:
+    # The critical journeys (docs/quality-plan.md): what a lifter or coach does end to
+    # end, through the real screens from a clean start. Each fails on a console error, a failed
+    # request, or costing the user more taps/screens/words than its budget (tests/cuj/budgets.json).
+    # Screenshots of every step are kept for the polish pass.
+    name: Critical journeys
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Install Playwright browser
+        working-directory: apps/clients/logit-frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the journey APIs (getlogit.app stand-in :5219)
+        env:
+          JOURNEY_API_DIR: ${{ runner.temp }}/journey-apis
+        run: ./scripts/journey-apis.sh
+
+      - name: Phone app journeys (J1–J4, J6, J7, J10)
+        working-directory: apps/clients/logit-frontend
+        env:
+          VITE_API_URL: http://127.0.0.1:5219
+          # The phone's links to the website (an offer, Try coaching) open the local web app, never getlogit.app.
+          VITE_WEB_URL: http://localhost:4193
+        run: npm run build && npx playwright test -c playwright.cuj.config.ts
+
+      # Coach journeys switch to the client's phone (journey.phone): the phone build above is served too.
+      - name: Web dashboard journeys (J8, J9, J11–J16)
+        if: always()
+        working-directory: apps/clients/logit-web
+        env:
+          VITE_API_URL: http://127.0.0.1:5219
+          # The phone's links to the website (an offer, Try coaching) open the local web app, never getlogit.app.
+          VITE_WEB_URL: http://localhost:4193
+        run: npm run build && npx playwright test -c playwright.cuj.config.ts
+
+      - name: API logs on failure
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP"/journey-apis/*.log || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: journeys
+          path: |
+            apps/clients/logit-frontend/test-results/
+            apps/clients/logit-web/test-results/
+          retention-days: 14
+
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
@@ -160,6 +222,8 @@ jobs:
           # the suite registers far more than the default 10 accounts per address per 10 minutes
           Registration__SignupsPer10Minutes: "1000"
           Auth__LoginsPer10Minutes: "1000"
+          # the social tests were written for accounts that start public (private by default since 2026-12-01)
+          Social__NewAccountsPrivate: "false"
         run: |
           nohup dotnet run --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &
           for i in $(seq 1 60); do

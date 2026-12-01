@@ -150,7 +150,7 @@ async function build(id: QuestionId, deps: InsightDeps, opts: InsightOpts): Prom
       return showingUpAnswer(weeks, computeWeeklyStreak(input));
     }
     case "eating":
-      return eatingAnswer((await loadEatingSummary(deps, opts))!);
+      return eatingAnswer((await loadEatingSummary(deps, opts))!, deps.progression.weightUnit?.() ?? "kg");
     case "food-vs-lifts":
       return foodVsLiftsAnswer((await loadFoodVsLifts(deps, opts))!);
     case "goals":

@@ -19,8 +19,10 @@
   import { programStatus, type ProgramStatus } from "../coachingData";
   import { shortDate, weekdayDate } from "../format";
 
-  let { clientId, relationshipId, username, name, sharing, openAssign = false }: {
+  let { clientId, relationshipId, username, name, sharing, openAssign = false, onassigned }: {
     clientId: string; relationshipId: string; username: string; name: string; sharing: Sharing; openAssign?: boolean;
+    /** A program went to them: the rest of the page says so too (agent round C5). */
+    onassigned?: () => void;
   } = $props();
 
   const DAY = 86_400_000;
@@ -240,7 +242,7 @@
   </div>
 {/if}
 
-<AssignProgramDialog bind:open={assignOpen} clientIds={[clientId]} onassigned={load} />
+<AssignProgramDialog bind:open={assignOpen} clientIds={[clientId]} onassigned={() => { void load(); onassigned?.(); }} />
 
 <AlertDialog.Root open={ending !== null} onOpenChange={(o) => { if (!o) ending = null; }}>
   <AlertDialog.Content>

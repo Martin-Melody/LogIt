@@ -1,14 +1,18 @@
 <script lang="ts">
+  import { formatRate, weightUnitLabel } from "@logit/core/domain/units";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
+  import { slide } from "svelte/transition";
+  import { ChevronDown } from "lucide-svelte";
   import { back } from "$lib/navigation";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
   import * as Select from "$lib/components/ui/select";
   import DateField from "$lib/components/ui/date-field";
   import {
+    createWeightEntry,
     defaultNutritionGoal,
     localDateIso,
     resolveAlgorithmId,
@@ -32,7 +36,9 @@
   import type { WeightEntry } from "@logit/core/domain/nutrition";
   import { getNutritionRepo } from "$lib/data/repoProvider";
   import { getNutritionDeps } from "$lib/features/nutrition/deps";
-  import { pushNutritionGoal, lastSyncedAt } from "$lib/sync/syncService";
+  import { pushNutritionGoal, pushWeightEntry, lastSyncedAt } from "$lib/sync/syncService";
+  import { getAccountItem } from "$lib/data/accountStorage";
+  import { GOAL_LABELS, type TrainingGoal } from "@logit/core/domain/starterPlan";
   import { profile } from "$lib/stores/profile.store";
   import AlgorithmPreferencesForm from "$lib/components/AlgorithmPreferencesForm.svelte";
   import {
@@ -52,6 +58,14 @@
   ];
 
   const ui = $state({ loading: true, saved: false });
+  // First set-up (decision 4, Martin 2026-11-30): the goal from onboarding is already picked, sex isn't
+  // (nothing chosen for someone), today's weight is asked here, and the rest waits under Advanced.
+  let firstSetup = $state(false);
+  let sexPicked = $state(true);
+  let advanced = $state(false);
+  let fromPlan = $state<string | null>(null);
+  let weightTodayDisplay = $state("");
+  const GOALS: [GoalType, string][] = [["lose", "Lose fat"], ["maintain", "Maintain"], ["gain", "Gain"]];
   let goal = $state<NutritionGoal>(defaultNutritionGoal());
   let currentWeightKg = $state<number | null>(null);
   let weightEntries = $state<WeightEntry[]>([]);
@@ -87,6 +101,16 @@
     };
   }
 
+  // Their weight: the trend, else the one typed here today.
+  const effectiveWeightKg = $derived(currentWeightKg ?? (Number(weightTodayDisplay) > 0 ? displayToKg(Number(weightTodayDisplay), weightUnit) : null));
+  const paceLine = $derived(goal.goalType === "maintain" ? "" : `About ${formatRate(displayToKg(Number(rateDisplay) || 0, weightUnit), weightUnit)} a week.`);
+  const missing = $derived([
+    !sexPicked && "female or male",
+    !goal.birthDateIso && "your birth date",
+    !heightDisplay && "your height",
+    effectiveWeightKg == null && "your weight",
+  ].filter((x): x is string => !!x));
+
   let previewAlgo = $state<
     import("@logit/core/domain/nutritionAlgorithm").NutritionAlgorithm | null
   >(null);
@@ -106,7 +130,7 @@
   $effect(() => {
     const algo = previewAlgo;
     const g = liveGoal();
-    const w = currentWeightKg;
+    const w = effectiveWeightKg;
     const prefs = algoPrefs;
     const entries = weightEntries;
     const intake = dailyIntake;
@@ -162,6 +186,20 @@
     previewAlgo = algo;
   }
 
+  /** Onboarding's answers: its goal becomes the nutrition goal, its days the activity level. */
+  function fromOnboarding(): { goalType: GoalType; rateKg: number; activity: ActivityLevel; label: string } | null {
+    try {
+      const a = JSON.parse(getAccountItem("logit:onboarding:answers") ?? "null") as { goal?: TrainingGoal | null; days?: number | null } | null;
+      if (!a?.goal) return null;
+      const goalType: GoalType = a.goal === "leaner" ? "lose" : a.goal === "muscle" ? "gain" : "maintain";
+      const days = a.days ?? 3;
+      const activity: ActivityLevel = days <= 2 ? "light" : days >= 6 ? "very" : "moderate";
+      return { goalType, rateKg: goalType === "lose" ? 0.5 : goalType === "gain" ? 0.25 : 0, activity, label: GOAL_LABELS[a.goal].title };
+    } catch {
+      return null;
+    }
+  }
+
   async function load() {
     const repo = getNutritionRepo();
     const deps = getNutritionDeps();
@@ -184,8 +222,16 @@
       if (goal.goalType !== "maintain") rateDisplay = String(kgToDisplay(goal.targetRateKgPerWeek, weightUnit).toFixed(2));
       if (goal.targetWeightKg) targetWeightDisplay = String(kgToDisplay(goal.targetWeightKg, weightUnit).toFixed(1));
       if (goal.heightCm) heightDisplay = String(heightUnit === "in" ? (goal.heightCm / 2.54).toFixed(1) : Math.round(goal.heightCm));
-    } else if ($profile.height != null && $profile.heightUnit === heightUnit) {
-      heightDisplay = String($profile.height);
+    } else {
+      firstSetup = true;
+      sexPicked = false;
+      const plan = fromOnboarding();
+      if (plan) {
+        goal = { ...goal, goalType: plan.goalType, activityLevel: plan.activity };
+        rateDisplay = String(kgToDisplay(plan.rateKg, weightUnit).toFixed(2));
+        fromPlan = plan.label;
+      }
+      if ($profile.height != null && $profile.heightUnit === heightUnit) heightDisplay = String($profile.height);
     }
 
     await loadAlgorithm(resolveAlgorithmId(goal));
@@ -248,6 +294,12 @@
       manualCalorieTarget: goal.manualCalorieTarget || undefined,
     });
     goal = next;
+    // Today's weight typed here is today's weigh-in, so the trend starts now.
+    if (currentWeightKg == null && Number(weightTodayDisplay) > 0) {
+      const entry = createWeightEntry(localDateIso(), displayToKg(Number(weightTodayDisplay), weightUnit));
+      await getNutritionRepo().saveWeightEntry(entry);
+      pushWeightEntry(entry);
+    }
     await getNutritionRepo().saveGoal(next);
     pushNutritionGoal(next);
     ui.saved = true;
@@ -266,29 +318,73 @@
   {#if ui.loading}
     <p class="px-3 py-4 text-sm text-muted-foreground">Loading…</p>
   {:else}
-    <div class="flex flex-col divide-y divide-border">
-      <!-- Body -->
-      <div class="px-3 py-3 flex flex-col gap-2">
-        <span class="text-xs font-semibold">About you</span>
-        <div class={segmentTrack}>
-          {#each ["male", "female"] as s (s)}
-            <button
-              type="button"
-              class={segment(goal.sex === s, "capitalize")} aria-pressed={goal.sex === s}
-              onclick={() => (goal.sex = s as Sex)}
-            >{s}</button>
+    <div class="flex flex-col gap-5 px-4 py-4">
+      <section class="flex flex-col gap-2" aria-labelledby="goal-h">
+        <h2 id="goal-h" class="text-[15px] font-semibold">Your goal</h2>
+        <div class={segmentTrack} role="group" aria-label="Goal">
+          {#each GOALS as [t, label] (t)}
+            <button type="button" class={segment(goal.goalType === t)} aria-pressed={goal.goalType === t}
+              onclick={() => { goal.goalType = t; if (t !== "maintain" && !(Number(rateDisplay) > 0)) rateDisplay = String(kgToDisplay(t === "lose" ? 0.5 : 0.25, weightUnit).toFixed(2)); }}>{label}</button>
           {/each}
         </div>
+        {#if fromPlan || paceLine}
+          <p class="text-[13px] text-muted-foreground">{fromPlan ? `From your plan: “${fromPlan}”. ` : ""}{paceLine}</p>
+        {/if}
+      </section>
+
+      <section class="flex flex-col gap-2.5" aria-labelledby="you-h">
+        <h2 id="you-h" class="text-[15px] font-semibold">About you</h2>
+        <div class={segmentTrack} role="group" aria-label="Sex, for the calorie formula">
+          {#each [["female", "Female"], ["male", "Male"]] as [s, label] (s)}
+            <button type="button" class={segment(sexPicked && goal.sex === s)} aria-pressed={sexPicked && goal.sex === s}
+              onclick={() => { goal.sex = s as Sex; sexPicked = true; }}>{label}</button>
+          {/each}
+        </div>
+        {#if !sexPicked}<p class="-mt-1 text-xs text-muted-foreground">For the calorie formula. Nothing is picked until you pick.</p>{/if}
         <div class="grid grid-cols-2 gap-2">
           <label class="flex flex-col gap-1">
-            <span class="text-[11px] text-muted-foreground">Birth date</span>
+            <span class="text-[13px] text-muted-foreground">Birth date</span>
             <DateField bind:value={goal.birthDateIso} maxIso={localDateIso()} aria-label="Birth date" />
           </label>
           <label class="flex flex-col gap-1">
-            <span class="text-[11px] text-muted-foreground">Height ({heightUnit})</span>
-            <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={heightDisplay} />
+            <span class="text-[13px] text-muted-foreground">Height ({heightUnit})</span>
+            <input class="bg-muted rounded-md px-2 h-11 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={heightDisplay} />
           </label>
         </div>
+        {#if currentWeightKg == null}
+          <label class="flex flex-col gap-1">
+            <span class="text-[13px] text-muted-foreground">Weight today ({weightUnitLabel(weightUnit)})</span>
+            <input class="bg-muted rounded-md px-2 h-11 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={weightTodayDisplay} />
+          </label>
+          <p class="-mt-1 text-xs text-muted-foreground">Saved as today’s weigh-in, so the trend starts now.</p>
+        {/if}
+      </section>
+
+      <section aria-label="Your targets" class="flex flex-col gap-1 rounded-[14px] border border-border bg-muted/40 px-4 py-3.5">
+        {#if goal.manualCalorieTarget}
+          <span class="text-[13px] text-muted-foreground">Your own daily target</span>
+          <span class="text-[26px] font-bold tabular-nums">{fmtKcal(Number(goal.manualCalorieTarget))} kcal</span>
+        {:else if preview && sexPicked}
+          <span class="text-[13px] text-muted-foreground">Your daily target</span>
+          <span class="text-[26px] font-bold tabular-nums">{fmtKcal(preview.kcal)} kcal</span>
+          <span class="text-[13px] tabular-nums">{fmtGrams(preview.macros.proteinG)} protein · {fmtGrams(preview.macros.fatG)} fat · the rest carbs</span>
+          <span class="text-xs text-muted-foreground">Adjusts from your weigh-ins after a couple of weeks.</span>
+        {:else}
+          <span class="text-[13px] text-muted-foreground">Your daily target</span>
+          <span class="text-sm">Add {missing.length > 1 ? `${missing.slice(0, -1).join(", ")} and ${missing.at(-1)}` : (missing[0] ?? "the details")} to see it.</span>
+        {/if}
+      </section>
+
+      <button type="button" aria-expanded={advanced} onclick={() => (advanced = !advanced)}
+        class="flex min-h-[52px] items-center justify-between gap-3 rounded-xl border border-border px-3.5 py-2 text-left">
+        <span class="flex flex-col gap-0.5"><span class="text-[15px] font-medium">Advanced</span>
+          <span class="text-xs text-muted-foreground">Activity, pace, protein and fat, formula, your own calories</span></span>
+        <ChevronDown class="h-4 w-4 shrink-0 text-muted-foreground transition-transform {advanced ? 'rotate-180' : ''}" />
+      </button>
+
+      {#if advanced}
+        <div class="flex flex-col divide-y divide-border rounded-xl border border-border" transition:slide={{ duration: 180 }}>
+          <div class="px-3 py-3 flex flex-col gap-2">
         <div class="flex flex-col gap-1">
           <span class="text-[11px] text-muted-foreground">Activity level</span>
           <Select.Root type="single" bind:value={goal.activityLevel}>
@@ -302,34 +398,19 @@
             </Select.Content>
           </Select.Root>
         </div>
-      </div>
-
-      <!-- Goal -->
-      <div class="px-3 py-3 flex flex-col gap-2">
-        <span class="text-xs font-semibold">Goal</span>
-        <div class={segmentTrack}>
-          {#each ["lose", "maintain", "gain"] as t (t)}
-            <button
-              type="button"
-              class={segment(goal.goalType === t, "capitalize")} aria-pressed={goal.goalType === t}
-              onclick={() => (goal.goalType = t as GoalType)}
-            >{t}</button>
-          {/each}
-        </div>
         {#if goal.goalType !== "maintain"}
           <div class="grid grid-cols-2 gap-2">
             <label class="flex flex-col gap-1">
-              <span class="text-[11px] text-muted-foreground">Rate ({weightUnit}/week)</span>
+              <span class="text-[11px] text-muted-foreground">Rate ({weightUnitLabel(weightUnit)}/week)</span>
               <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={rateDisplay} />
             </label>
             <label class="flex flex-col gap-1">
-              <span class="text-[11px] text-muted-foreground">Target weight ({weightUnit}, optional)</span>
+              <span class="text-[11px] text-muted-foreground">Target weight ({weightUnitLabel(weightUnit)}, optional)</span>
               <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={targetWeightDisplay} />
             </label>
           </div>
         {/if}
-      </div>
-
+          </div>
       <!-- Macros -->
       <div class="px-3 py-3 flex flex-col gap-2">
         <span class="text-xs font-semibold">Macro split</span>
@@ -387,40 +468,12 @@
         </label>
       </div>
 
-      <!-- Preview -->
-      <div class="px-3 py-3 flex flex-col gap-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold">Your target</span>
-          {#if goal.manualCalorieTarget}
-            <Badge variant="outline" class="text-[11px]">Manual</Badge>
-          {:else if preview?.sourceLabel}
-            <Badge variant="outline" class="text-[11px]">{preview.sourceLabel}</Badge>
-          {/if}
         </div>
-        {#if goal.manualCalorieTarget}
-          <div class="text-sm tabular-nums">
-            <span class="font-semibold">{fmtKcal(Number(goal.manualCalorieTarget))} kcal</span>
-          </div>
-        {:else if preview}
-          <div class="text-sm tabular-nums">
-            <span class="font-semibold">{fmtKcal(preview.kcal)} kcal</span>
-            <span class="text-muted-foreground">
-              · P {fmtGrams(preview.macros.proteinG)} · C {fmtGrams(preview.macros.carbsG)} · F {fmtGrams(preview.macros.fatG)}
-            </span>
-          </div>
-          {#if preview.maintenanceKcal}
-            <p class="text-[11px] text-muted-foreground">
-              Maintenance ≈ {fmtKcal(preview.maintenanceKcal)} kcal
-            </p>
-          {/if}
-        {:else}
-          <p class="text-xs text-muted-foreground">Add your birth date, height and a recent weight to see a target.</p>
-        {/if}
-      </div>
+      {/if}
     </div>
 
     <div class="px-3 py-3">
-      <Button class="w-full" onclick={() => void save()} disabled={ui.saved}>
+      <Button class="w-full h-12" onclick={() => void save()} disabled={ui.saved || !sexPicked}>
         {ui.saved ? "Saved" : "Save goal"}
       </Button>
     </div>

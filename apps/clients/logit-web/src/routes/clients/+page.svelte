@@ -9,7 +9,7 @@
   import SampleBadge from "$lib/features/guide/SampleBadge.svelte";
   import SandboxCard from "$lib/features/guide/SandboxCard.svelte";
   import { onMount } from "svelte";
-  import { goto } from "$app/navigation";
+  import { goto, afterNavigate } from "$app/navigation";
   import { apiClient, ApiError } from "@logit/core/api/client";
   import { coachApi } from "@logit/core/api/coachApi";
   import * as Alert from "$lib/components/ui/alert";
@@ -24,6 +24,7 @@
     needsYou,
     type ClientSummary,
     type CoachingOverview,
+    programLine,
   } from "$lib/features/coaching/coachingData";
   import { ago, daysBetween, when } from "$lib/features/coaching/format";
 
@@ -90,6 +91,14 @@
     else void load();
   });
   onMount(() => onSampleActivity(() => void load()));
+  // A client who takes a spot, or a new request, shows without a reload: again on every visit to this page
+  // (going to Clients from a request here kept the page, and its data, as they were) and when the tab comes back.
+  afterNavigate(({ type }) => { if (type !== "enter" && canCoach()) void load(); });
+  onMount(() => {
+    const again = () => { if (document.visibilityState === "visible" && canCoach()) void load(); };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  });
 
   // Practice view already decides which clients these are (samples or real ones).
   const shownClients = $derived(overview?.clients ?? []);
@@ -110,6 +119,9 @@
     if (!c.sharing.checkins) return { text: "Not shared", tone: "" };
     if (c.toReview.length) return { text: c.toReview.length === 1 ? "New" : `${c.toReview.length} new`, tone: "warn" };
     if (c.missed) {
+      // Same count as Today's "missed N in a row" (agent round 26: "Late 1 day" for 7 missed).
+      const row = c.missed.inARow ?? 1;
+      if (row > 1) return { text: `Missed ${row} in a row`, tone: "bad" };
       const late = daysBetween(c.missed.dueMs, Date.now());
       return { text: late > 0 ? `Late ${late} day${late === 1 ? "" : "s"}` : "Due today", tone: "bad" };
     }
@@ -117,13 +129,7 @@
     return { text: c.scheduleCount ? "None yet" : "No form", tone: "" };
   }
 
-  function programCell(c: ClientSummary): string {
-    const p = c.program;
-    if (!p) return "Own plan";
-    if (p.state === "running") return `${p.program.name} · week ${p.week} of ${p.totalWeeks}`;
-    if (p.state === "scheduled") return `${p.program.name} · starts ${when(p.startsAtMs!)}`;
-    return `${p.program.name} · not started`;
-  }
+  const programCell = (c: ClientSummary) => programLine(c.program) ?? "Own plan";
 
   const tone = { warn: "bg-warning/12 text-warning", bad: "bg-destructive/12 text-destructive", "": "" } as const;
 </script>

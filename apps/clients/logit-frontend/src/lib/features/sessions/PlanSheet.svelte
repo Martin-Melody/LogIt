@@ -3,7 +3,7 @@
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import type { WeightUnit } from "@logit/core/domain/units";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatWeight, weightUnitLabel } from "@logit/core/domain/units";
   import type { WorkoutSession, StrengthBlockData, MobilityBlockData, PlannedItem } from "@logit/core/domain/workout";
   import { blockDisplayName, isContinuationSet, mobilitySetGroups } from "@logit/core/domain/workout";
   import type { SplitDay } from "@logit/core/domain/WorkoutSplit";
@@ -60,7 +60,7 @@
     if (!b || row.status === "skipped") return "–";
     if (b.type === "strength") {
       const sets = (b.data as StrengthBlockData).sets.filter((s) => s.setType !== "warmup" && !isContinuationSet(s.setType) && s.reps > 0);
-      return setsSummary(sets, unit).replace(` ${unit}`, "");
+      return setsSummary(sets, unit).replace(` ${weightUnitLabel(unit)}`, "");
     }
     if (b.type === "mobility") {
       const d = b.data as MobilityBlockData;

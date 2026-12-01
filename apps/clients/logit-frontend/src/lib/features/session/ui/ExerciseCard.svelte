@@ -33,6 +33,7 @@
     lastTime = "",
     chip,
     notice,
+    kitWarning = null,
     replan = null,
     onToggleReplan = () => {},
     stage,
@@ -70,6 +71,8 @@
     lastTime?: string;
     /** The machine chip (X1): which machine at which place. */
     chip?: import("svelte").Snippet;
+    /** Today's place has no kit for this lift (mock-up A6): "Hotel gym has no dumbbells. Swap it?" */
+    kitWarning?: { text: string; onSwap: () => void } | null;
     /** A card under the plan, e.g. "Can you add load?" at a place's heaviest weight. */
     notice?: import("svelte").Snippet;
     /** Sets re-planned mid-workout (a short set, the exercise moved): why, and the button that
@@ -103,7 +106,7 @@
   // The reason line, one tap to Why this weight? (was text and an underlined "Why?").
   const reasonText = $derived.by(() => {
     if (!suggestion) return "";
-    if (goal) return goal.weight !== undefined ? `${goal.reps} on every set → ${formatLoad(goal.weight, weightUnit, bodyweight)}` : `A set goes up at ${goal.reps} reps`;
+    if (goal) return goal.weight !== undefined ? `${goal.reps} on every set → ${formatLoad(goal.weight, weightUnit, bodyweight)}` : goal.plan ? "Beat these reps and your plan goes up" : `A set goes up at ${goal.reps} reps`;
     return suggestion.change?.detail ?? suggestion.label ?? "";
   });
 </script>
@@ -182,6 +185,15 @@
       <MoreHorizontal class="h-5 w-5" />
     </button>
   </div>
+
+  {#if !roundView && kitWarning}
+    <button type="button" class="mx-3 mb-2 flex min-h-11 w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg px-2.5 text-left text-xs text-foreground transition-colors hover:bg-muted/50"
+      onclick={kitWarning.onSwap}>
+      <span class={changeTagClass("deload")}>Not here</span>
+      <span class="min-w-0 flex-1">{kitWarning.text}</span>
+      <ChevronRight class="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+    </button>
+  {/if}
 
   {#if !collapsed && !roundView && chip}
     <!-- Lined up under the exercise name (past the grip and collapse buttons). -->

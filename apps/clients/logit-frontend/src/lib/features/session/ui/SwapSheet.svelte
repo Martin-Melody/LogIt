@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { nameMatches } from "@logit/core/domain/exercise";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { ChevronRight, Plus, Search } from "lucide-svelte";
   import type { Exercise } from "@logit/core/domain/exercise";
+  import { placeCanDo, type Place } from "@logit/core/domain/place";
   import type { StrengthBlockData } from "@logit/core/domain/workout";
   import { loadLibrary } from "$lib/data/library/library";
   import { getWorkoutRepo } from "$lib/data/repoProvider";
@@ -16,19 +18,27 @@
     onOpenChange,
     exerciseName,
     exerciseId,
+    place = null,
     doneCount = 0,
     totalCount = 0,
     canChangePlan = false,
+    title,
+    subtitle: subtitleText,
     onPick,
   }: {
     open: boolean;
     onOpenChange: (v: boolean) => void;
     exerciseName: string;
     exerciseId?: string;
+    /** Where they are: suggestions they can't do there are left out (call 9). */
+    place?: Place | null;
     doneCount?: number;
     totalCount?: number;
     /** The workout came from a split day, so the plan can change too. */
     canChangePlan?: boolean;
+    /** Used to pick an exercise rather than swap one (a plugin block's lift). */
+    title?: string;
+    subtitle?: string;
     onPick: (selection: { name: string; exerciseId?: string }, changePlan: boolean) => void | Promise<void>;
   } = $props();
 
@@ -65,17 +75,17 @@
   const sameMuscles = $derived(
     muscle
       ? others
-          .filter((e) => e.primaryMuscles?.includes(muscle))
+          .filter((e) => e.primaryMuscles?.includes(muscle) && (!place || placeCanDo(place, e)))
           .sort((a, b) => Number(lastTimes.has(b.id)) - Number(lastTimes.has(a.id)))
           .slice(0, 12)
       : [],
   );
-  const results = $derived(q ? others.filter((e) => e.name.toLowerCase().includes(q)).slice(0, 30) : []);
+  const results = $derived(q ? others.filter((e) => nameMatches(e.name, q)).slice(0, 30) : []);
   const shown = $derived(q ? results : sameMuscles);
   const subtitle = $derived(
-    doneCount > 0 && doneCount < totalCount
+    subtitleText ?? (doneCount > 0 && doneCount < totalCount
       ? `The ${doneCount === 1 ? "set" : `${doneCount} sets`} done stay as ${exerciseName}. The rest move over.`
-      : doneCount > 0 ? `The sets done stay as ${exerciseName}.` : "Your plan moves over to the new exercise.",
+      : doneCount > 0 ? `The sets done stay as ${exerciseName}.` : "Your plan moves over to the new exercise."),
   );
 
   async function pick(sel: { name: string; exerciseId?: string }) {
@@ -87,7 +97,7 @@
 <Dialog.Root {open} {onOpenChange}>
   <Dialog.Content sheet class="top-24 flex max-h-none flex-col gap-3 bg-card" onOpenAutoFocus={(e) => e.preventDefault()}>
     <div class="flex flex-col gap-0.5 pr-8">
-      <Dialog.Title class="text-[19px] font-semibold">Instead of {exerciseName}</Dialog.Title>
+      <Dialog.Title class="text-[19px] font-semibold">{title ?? `Instead of ${exerciseName}`}</Dialog.Title>
       <Dialog.Description class="text-[13px]">{subtitle}</Dialog.Description>
     </div>
     <label class="flex h-12 shrink-0 items-center gap-2.5 rounded-xl border border-input bg-background px-3.5 text-muted-foreground focus-within:ring-1 focus-within:ring-ring">

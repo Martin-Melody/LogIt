@@ -68,3 +68,26 @@ describe("next block (canvas W3)", () => {
     expect((w3[0] as ProgramStrength).sets).toHaveLength(3);
   });
 });
+
+import { nextBlockName } from "./nextBlock";
+describe("the next block's name", () => {
+  it("counts up, or starts at 2", () => {
+    expect(nextBlockName("Strength block 1")).toBe("Strength block 2");
+    expect(nextBlockName("Hypertrophy")).toBe("Hypertrophy 2");
+    expect(nextBlockName("Block 9")).toBe("Block 10");
+  });
+});
+
+describe("the next block starts from the program as it ended", () => {
+  it("a lift replaced from week 2 stays replaced in the copy's week 1", async () => {
+    const { asItEnded } = await import("./nextBlock");
+    const set = { id: "s", orderIndex: 0, setType: "normal" as const, reps: 5 };
+    const day = { id: "d", orderIndex: 0, blocks: [
+      { type: "strength" as const, id: "sq", orderIndex: 0, exerciseName: "Squat", sets: [set], weeks: { from: 1, to: 1 } },
+      { type: "strength" as const, id: "gs", orderIndex: 0, exerciseName: "Goblet Squat", sets: [set], weeks: { from: 2, to: 4 } },
+    ] };
+    const p = { id: "p", name: "P", weeks: [1, 2, 3, 4].map((n) => ({ id: `w${n}`, weekNumber: n, days: [day] })) } as never;
+    const ended = asItEnded(p) as { weeks: { days: { blocks: { exerciseName: string; weeks?: unknown }[] }[] }[] };
+    expect(ended.weeks[0]!.days[0]!.blocks.map((b) => [b.exerciseName, b.weeks ?? "every week"])).toEqual([["Goblet Squat", "every week"]]);
+  });
+});

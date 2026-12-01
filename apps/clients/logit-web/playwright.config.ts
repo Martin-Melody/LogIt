@@ -8,6 +8,8 @@ const API = process.env.E2E_API_URL ?? "http://127.0.0.1:5118";
 export default defineConfig({
   testDir: "./tests",
   testMatch: "**/*.spec.ts",
+  // The critical journey (J8) runs with playwright.cuj.config.ts in its own CI job.
+  testIgnore: "cuj/**",
   timeout: 240_000,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
@@ -20,6 +22,8 @@ export default defineConfig({
     colorScheme: "dark",
     screenshot: "only-on-failure",
     trace: isCI ? "on-first-retry" : "off",
+    // Ireland, explicitly: a browser's own default is en-US, which starts a new phone in lb.
+    locale: "en-IE",
   },
   webServer: {
     command: "npm run build && npm run preview -- --port 4180 --strictPort",

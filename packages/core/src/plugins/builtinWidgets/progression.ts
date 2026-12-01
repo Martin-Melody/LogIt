@@ -23,10 +23,12 @@ export const progressionWidget: WidgetPlugin = {
 
     return {
       title: "Progression",
+      ...(input.progressionFrom ? { subtitle: `Next time, from ${input.progressionFrom}` } : {}),
       body: [
         {
           kind: "list",
-          items: rows.map((r) => ({ label: r.exerciseName, trailing: r.target })),
+          // A row opens its exercise (agent testers tapped them and nothing happened).
+          items: rows.map((r) => ({ label: r.exerciseName, trailing: r.target, ...(r.exerciseId ? { action: { navigate: `/exercises/${r.exerciseId}` } } : {}) })),
         },
       ],
       action: { navigate: "/progress" },

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
@@ -14,8 +15,10 @@
     type CheckinSchedule,
     type CheckinSubmission,
   } from "@logit/core/domain/Checkin";
+  import { profile } from "$lib/stores/profile.store";
+  import { formatBodyweight } from "@logit/core/domain/units";
   import { getCheckinRepo } from "$lib/data/repoProvider";
-  import { cachedCoaches, cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache";
+  import { cachedCoaches, cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
 
   // A check-in you sent, read-only: whether your coach reviewed it, their reply, your answers.
 
@@ -65,7 +68,7 @@
     if (!a) return null;
     switch (r.q.type) {
       case "boolean": return a.bool === undefined ? null : a.bool ? "Yes" : "No";
-      case "weight": return a.number === undefined ? null : `${a.number} kg`;
+      case "weight": return a.number === undefined ? null : formatBodyweight(a.number, $profile.weightUnit);
       case "measurement": return a.number === undefined ? null : `${a.number} cm`;
       case "choice": return a.choices?.join(", ") || a.text?.trim() || null;
       case "scale": return a.number === undefined ? null : `${a.number} / ${r.q.scaleMax ?? 10}`;
@@ -93,7 +96,7 @@
       <div class="mx-3 mt-3.5 flex flex-col gap-1.5 rounded-xl bg-success/10 px-3.5 py-3">
         <span class="text-[13px] font-semibold text-success">Reviewed by {coachName} on {weekday(review.reviewedAtMs)}</span>
         {#if review.reply}<span class="text-[13px] leading-snug text-muted-foreground">{coachName}'s reply: "{review.reply}"</span>{/if}
-        {#if coach}<button type="button" class="w-fit text-[13px] text-muted-foreground underline" onclick={() => goto(`/messages/${coach.relationshipId}`)}>Open messages</button>{/if}
+        {#if coach}<Button variant="outline" size="sm" class="w-fit" onclick={() => goto(`/messages/${coach.relationshipId}`)}>Open messages</Button>{/if}
       </div>
     {:else}
       <p class="mx-3 mt-3.5 rounded-xl bg-muted px-3.5 py-3 text-[13px] text-muted-foreground">Sent. {coachName} hasn't marked it as reviewed yet.</p>
@@ -126,6 +129,10 @@
         </div>
       {/each}
     </div>
-    <p class="px-4 py-3 text-[13px] leading-normal text-muted-foreground">Sent check-ins can't be changed. Something to add? Message {coachName}.</p>
+    <!-- A real button: as words it read like a link and did nothing (agent round 23, T3). -->
+    <div class="flex flex-col items-start gap-2 px-4 py-3">
+      <p class="text-[13px] leading-normal text-muted-foreground">Sent check-ins can't be changed. Something to add?</p>
+      {#if coach}<Button variant="outline" size="sm" onclick={() => goto(`/messages/${coach.relationshipId}`)}>Message {coachName}</Button>{/if}
+    </div>
   {/if}
 </div>

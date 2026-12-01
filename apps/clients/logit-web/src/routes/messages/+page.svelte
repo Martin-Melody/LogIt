@@ -3,12 +3,14 @@
      separate underneath). Beside a client's conversation, what you'd open a second tab for.
      ⋯: Saved replies (canvas W10). Your own coach's conversation is in My coach. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatBodyweight, formatRate } from "@logit/core/domain/units";
   import SwapInProgramDialog from "$lib/features/coaching/programs/SwapInProgramDialog.svelte";
   import SavedRepliesDialog from "$lib/features/coaching/SavedRepliesDialog.svelte";
   import { onSampleActivity } from "$lib/features/guide/sampleActivity";
   import { inView, loadCoachingOverview, type ClientSummary } from "$lib/features/coaching/coachingData";
   import ClientHoverCard from "$lib/features/coaching/ClientHoverCard.svelte";
-  import { canCoach } from "$lib/workspace";
+  import { canCoach, coachTrial } from "$lib/workspace";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -56,7 +58,8 @@
       const [overview, all, reqs] = await Promise.all([
         loadCoachingOverview(),
         messagesApi.listAll(0).catch(() => []),
-        coachApi.listRequests().catch(() => [] as CoachingRequest[]),
+        // Requests come through invite links (Studio): none while trying with sample clients.
+        coachTrial() ? Promise.resolve([] as CoachingRequest[]) : coachApi.listRequests().catch(() => [] as CoachingRequest[]),
       ]);
       const clientRows: Row[] = overview.clients.map((c) => {
         const last = all.filter((m) => m.relationshipId === c.relationshipId).sort((a, b) => b.createdAtMs - a.createdAtMs)[0];
@@ -215,7 +218,7 @@
             <dt class="text-muted-foreground">Program</dt><dd>{c.program ? `${c.program.program.name}${c.program.week ? `, week ${c.program.week} of ${c.program.totalWeeks}` : ""}` : "None from you"}</dd>
             {#if c.program?.state === "running"}<dt class="text-muted-foreground">This week</dt><dd>{c.sharing.workouts ? `${c.sessions7d} of ${c.program.daysPerWeek} sessions` : "Not shared"}</dd>{/if}
             <dt class="text-muted-foreground">Last check-in</dt><dd>{c.lastCheckinAtMs ? `${weekdayDate(c.lastCheckinAtMs)}${c.toReview.length ? " · to review" : " · reviewed"}` : "None yet"}</dd>
-            {#if panel?.weightKg != null}<dt class="text-muted-foreground">Weight, 7-day</dt><dd>{panel.weightKg.toFixed(1)} kg{panel.rateKg != null ? ` ${panel.rateKg > 0 ? "+" : ""}${panel.rateKg.toFixed(1)}` : ""}</dd>{/if}
+            {#if panel?.weightKg != null}<dt class="text-muted-foreground">Weight, 7-day</dt><dd>{formatBodyweight(panel.weightKg, weightUnit())}{panel.rateKg != null ? ` ${formatRate(panel.rateKg, weightUnit(), { signed: true })} a week` : ""}</dd>{/if}
             {#if panel?.paidUntil}<dt class="text-muted-foreground">Paid until</dt><dd>{weekdayDate(Date.parse(panel.paidUntil))}</dd>{/if}
           </dl>
           <span class="flex flex-wrap gap-1.5">

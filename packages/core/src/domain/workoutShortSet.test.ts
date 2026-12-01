@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSession, replanAfterSet, replanForOrder, targetRepsAt, useReplan, type SetTarget, type WorkoutSession } from "./workout";
+import { createSession, replanAfterSet, replanForOrder, stepUpAfterEasySet, targetRepsAt, useReplan, type SetEntry, type SetTarget, type StrengthBlockData, type WorkoutSession } from "./workout";
 
 type S = { reps: number; weight: number; completed?: boolean; setType?: string; target?: SetTarget };
 function session(sets: S[]): WorkoutSession {
@@ -115,6 +115,11 @@ describe("moving an exercise re-plans its untouched sets", () => {
     expect(replanForOrder(s, "b", [{ reps: 10, weight: 20 }])).toEqual(s);
   });
 
+  it("never swaps a weight for a plan with none (a lift with no history)", () => {
+    const s = session([plan(8, 20), plan(8, 20)]);
+    expect(replanForOrder(s, "b", [{ reps: 8, weight: 0 }, { reps: 8, weight: 0 }])).toEqual(s);
+  });
+
   it("leaves logged and typed-into sets", () => {
     const s = session([{ reps: 10, weight: 20, completed: true, target: { reps: 10, weight: 20 } }, { reps: 0, weight: 22.5, target: { reps: 9, weight: 20 } }, plan(8, 20)]);
     const out = sets(replanForOrder(s, "b", [{ reps: 8, weight: 15 }]));
@@ -136,5 +141,26 @@ describe("targetRepsAt: a planned set's weight changed by hand before doing it",
     expect(targetRepsAt({ reps: 8, weight: 60 }, 60)).toBe(8);
     expect(targetRepsAt({ reps: 8, weight: 0 }, 20)).toBe(8);
     expect(targetRepsAt({ reps: 8, weight: 60 }, 0)).toBe(8);
+  });
+});
+
+describe("first time on a lift: 3+ left moves the next sets up (decision 2)", () => {
+  const planned = (id: string, k: number, completed = false, reps = 0, weight = 20): SetEntry =>
+    ({ id, orderIndex: k, setType: "normal", reps, weight, completed, target: { reps: 10, weight: 20 } }) as SetEntry;
+  const session = (sets: SetEntry[]) =>
+    ({ id: "s", blocks: [{ id: "b", type: "strength", orderIndex: 0, data: { exerciseName: "Squat", sets } }] }) as unknown as WorkoutSession;
+  const up = (kg: number) => kg + 5;
+
+  it("the sets not done yet go up a step from the easy one, and remember the plan", () => {
+    const out = stepUpAfterEasySet(session([planned("a", 0, true, 10), planned("b", 1), planned("c", 2)]), "b", "a", up);
+    const sets = (out.blocks[0]!.data as StrengthBlockData).sets;
+    expect(sets.map((x) => x.weight)).toEqual([20, 25, 25]);
+    expect(sets[1]!.target).toMatchObject({ weight: 25, reps: 10, planned: { weight: 20, reps: 10 }, replanned: { why: "easy" } });
+  });
+
+  it("a set changed by hand, or one already done, stays", () => {
+    const touched = { ...planned("b", 1), weight: 30 };
+    const out = stepUpAfterEasySet(session([planned("a", 0, true, 10), touched, planned("c", 2, true, 8)]), "b", "a", up);
+    expect((out.blocks[0]!.data as StrengthBlockData).sets.map((x) => x.weight)).toEqual([20, 30, 20]);
   });
 });

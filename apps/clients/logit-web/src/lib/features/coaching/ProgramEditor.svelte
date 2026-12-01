@@ -108,7 +108,8 @@
     } else patch = { tempo: text.trim() || undefined };
     if (!patch) {
       el.setCustomValidity(field === "reps" ? "Use 8, 8-10 or AMRAP" : field === "load" ? "Use kilos (60) or a percent (72%)" : field === "rest" ? "Use 2:30 or 90" : "RPE is 1 to 10");
-      el.reportValidity();
+      // Only while it has focus: on leaving the box it pulled focus back (agent round C10).
+      if (document.activeElement === el) el.reportValidity();
       return;
     }
     el.setCustomValidity("");

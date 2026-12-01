@@ -90,3 +90,12 @@ describe("projectGoalDate", () => {
     ).toBeNull();
   });
 });
+
+describe("weigh-ins weeks apart", () => {
+  it("212, 209, 207 lb over a month: the trend follows the scale", () => {
+    const lb = 0.45359237;
+    const e = (dateIso: string, l: number) => ({ id: dateIso, dateIso, weightKg: l * lb, createdAtMs: 0, updatedAtMs: 0 });
+    const t = smoothWeightSeries([e("2026-12-07", 212), e("2026-12-15", 209), e("2027-01-09", 207)] as never);
+    expect(t.currentKg! / lb).toBeLessThan(209);
+  });
+});

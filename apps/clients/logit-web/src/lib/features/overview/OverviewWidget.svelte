@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight, formatBodyweight, formatRate } from "@logit/core/domain/units";
   import type { OverviewData } from "./overviewData";
   import TrainOnPhone from "./TrainOnPhone.svelte";
   import type { BuiltinWidgetId } from "./layout.svelte";
@@ -54,8 +56,8 @@
 {:else if id === "body-weight"}
   {#if data.weight?.currentKg != null}
     <div class="flex flex-col gap-1">
-      <span class="text-2xl font-bold tracking-tight">{data.weight.currentKg.toFixed(1)} kg</span>
-      <span class="text-xs text-muted-foreground">{data.weight.weeklyRateKg >= 0 ? "+" : "−"}{Math.abs(data.weight.weeklyRateKg).toFixed(1)} kg a week</span>
+      <span class="text-2xl font-bold tracking-tight">{formatBodyweight(data.weight.currentKg, weightUnit())}</span>
+      <span class="text-xs text-muted-foreground">{formatRate(data.weight.weeklyRateKg, weightUnit(), { signed: true })} a week</span>
     </div>
   {:else}
     <p class="text-sm text-muted-foreground">Log your weight in the app to see the trend.</p>
@@ -115,7 +117,7 @@
     <ul class="flex flex-col">
       {#each data.records as r, i (i)}
         <li class="flex items-center justify-between gap-3 border-t border-border py-2 text-[13px] first:border-t-0">
-          <span class="min-w-0 truncate">{r.exerciseName} <span class="text-muted-foreground">{r.weight} kg × {r.reps}</span></span>
+          <span class="min-w-0 truncate">{r.exerciseName} <span class="text-muted-foreground">{formatWeight(r.weight, weightUnit())} × {r.reps}</span></span>
           <span class="shrink-0 text-xs text-muted-foreground">{shortDay(r.atMs)}</span>
         </li>
       {/each}

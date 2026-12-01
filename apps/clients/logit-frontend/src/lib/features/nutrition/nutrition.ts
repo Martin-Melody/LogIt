@@ -1,3 +1,4 @@
+import { formatBodyweight } from "@logit/core/domain/units";
 import { dayTotals, type DiaryDay, type MacroTotals, type WeightEntry } from "@logit/core/domain/nutrition";
 
 // Target derivation + insights moved into @logit/core usecases (getNutritionTargets /
@@ -19,13 +20,14 @@ export function displayToKg(value: number, unit: WeightUnit): number {
 }
 export function fmtWeight(kg: number | null, unit: WeightUnit): string {
   if (kg == null) return "—";
-  return `${kgToDisplay(kg, unit).toFixed(1)} ${unit}`;
+  return formatBodyweight(kg, unit);
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────
 
+/** "1,682": the same grouping as every other calorie number on the phone. */
 export function fmtKcal(n: number): string {
-  return `${Math.round(n)}`;
+  return Math.round(n).toLocaleString("en-GB");
 }
 export function fmtGrams(n: number): string {
   return `${Math.round(n)} g`;

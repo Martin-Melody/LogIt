@@ -11,6 +11,8 @@ import {
 } from "$lib/data/repoProvider";
 import { loadBodyweightLookup } from "$lib/features/bodyweight/bodyweight";
 import { get } from "svelte/store";
+import { profile } from "$lib/stores/profile.store";
+import { equipment } from "$lib/stores/equipment.store";
 import { activeGoals, goalsStore } from "$lib/features/goals/goalsStore";
 
 /** The mobile app's repo/registry bundle for the @logit/core progression
@@ -31,5 +33,7 @@ export function getProgressionDeps(): ProgressionDeps {
     loadGoals: async () => activeGoals(get(goalsStore)),
     loadFood: () => import("$lib/features/nutrition/recentEating").then((m) => m.loadRecentEating()),
     loadMobilityDrills: () => import("$lib/data/library/library").then((m) => m.mobilityCatalog()),
+    weightUnit: () => get(profile).weightUnit,
+    emptyBarKg: () => get(equipment).barbell.barKg,
   };
 }

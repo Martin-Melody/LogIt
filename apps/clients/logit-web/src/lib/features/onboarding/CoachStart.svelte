@@ -133,7 +133,7 @@
           {/if}
         </span>
         {#if trial}
-          <Button size="sm" variant="outline" href={user?.tier === "Free" ? "/upgrade" : `${MARKETING_URL}/pricing`}>See Studio</Button>
+          <Button size="sm" variant="outline" href="/studio">See Studio</Button>
         {:else if !link}
           <Button size="sm" variant={steps[1] ? "outline" : "default"} disabled={making} onclick={() => void makeLink()}>{making ? "Making it…" : "Make my link"}</Button>
         {:else}
@@ -155,7 +155,7 @@
         {@render tick(steps[3]!)}
         <span class="min-w-0 flex-[1_1_260px]"><b class="block text-sm font-semibold">A check-in form</b>
           <span class="text-[13px] text-muted-foreground">Questions your clients answer on a schedule, so you see how their week went.</span></span>
-        <Button size="sm" variant={steps[3] ? "outline" : "default"} href="/coaching/checkins">{steps[3] ? "Check-ins" : "Make a form"}</Button>
+        <Button size="sm" variant={steps[3] ? "outline" : "default"} href={steps[3] ? "/coaching/checkins" : "/coaching/checkins?f=forms"}>{steps[3] ? "Check-ins" : "Make a form"}</Button>
       </li>
 
       <li class="flex flex-wrap items-start gap-3 border-t border-border px-5 py-3.5">

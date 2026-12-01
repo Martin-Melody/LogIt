@@ -41,6 +41,10 @@
     },
   ];
 
+  const STUDIO_WHERE = [
+    { title: "On your phone", items: ["Who needs you today", "Messages and check-ins", "A client's week, records and program", "Swapping a lift in their program"] },
+    { title: "On a computer", items: ["Building programs and check-in forms", "Meal plans and targets", "Payments through Stripe, your month in numbers", "Sample clients to practise on, free"] },
+  ];
   const canBuy = hasPlayBilling();
   const selfHosted = $derived(authStore.isAuthenticated && apiClient.isSelfHosted());
 
@@ -187,6 +191,20 @@
           </button>
         {/each}
       </div>
+
+      {#if plan === "Studio"}
+        <!-- Where each part of Studio lives (mock-up E1): Orla paid and was told twice to use a computer
+             (agent round 24). Said before buying, not after. -->
+        <section class="flex flex-col gap-3" aria-label="Where Studio works">
+          <p class="text-[13px] leading-relaxed text-muted-foreground">No client limit, and LogIt takes no cut of what clients pay you.</p>
+          {#each STUDIO_WHERE as group (group.title)}
+            <div class="flex flex-col">
+              <span class="pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</span>
+              {#each group.items as item (item)}<span class="border-t border-border py-2 text-sm">{item}</span>{/each}
+            </div>
+          {/each}
+        </section>
+      {/if}
 
       <div class="mt-1 flex flex-col gap-2.5 border-t border-border pt-3.5">
         {#if !canBuy}

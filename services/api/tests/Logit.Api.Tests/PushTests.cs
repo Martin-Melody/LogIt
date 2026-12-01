@@ -190,6 +190,36 @@ public class PushTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Check_ins_are_gathered_like_likes_and_coaching_steps_say_what_happened()
+    {
+        var (_, coach) = await WithPhone("sam", "sam-phone");
+        var (_, ava, _) = await _api.SignUpAsync("ava");
+        var (_, ben, _) = await _api.SignUpAsync("ben");
+
+        await Notify(coach, ava, NotificationType.CoachCheckin);
+        Assert.Equal(1, await Dispatch());
+        Assert.Equal(("ava", "sent you a check-in"), (_push.Sent[0].Message.Title, _push.Sent[0].Message.Body));
+        _clock.Now = Noon.AddHours(1);
+        await Notify(coach, ben, NotificationType.CoachCheckin);
+        await Notify(coach, ava, NotificationType.CoachCheckin);
+        Assert.Equal(0, await Dispatch()); // waits for the 4-hour bundle
+        _clock.Now = Noon.AddHours(4);
+        Assert.Equal(1, await Dispatch());
+        Assert.Equal(("2 check-ins", "coaching"), (_push.Sent[1].Message.Body, _push.Sent[1].Message.Channel));
+
+        // A pause, an ending, a package change: said in words, not "sent you a message".
+        var rel = Guid.NewGuid();
+        await _api.WithDbAsync(async db =>
+        {
+            db.CoachClientRelationships.Add(new CoachClientRelationship { Id = rel, CoachId = ava, ClientId = coach, Status = CoachClientStatus.Active });
+            db.CoachMessages.Add(new CoachMessage { MessageId = "p1", RelationshipId = rel, SenderUserId = ava, Body = "x", Kind = "paused", SyncedAt = _clock.Now });
+            await db.SaveChangesAsync();
+        });
+        Assert.Equal(1, await Dispatch());
+        Assert.Equal("paused coaching", _push.Sent[2].Message.Body);
+    }
+
+    [Fact]
     public async Task Coach_messages_go_out_straight_away_on_their_own_channel()
     {
         var (clientHttp, client) = await WithPhone("ava", "ava-phone");

@@ -2,6 +2,8 @@
      version made with "Change for Aoife only"), Send a form, and their check-ins with a column per
      number question, so a coach who asks about sleep sees a sleep column. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatBodyweight } from "@logit/core/domain/units";
   import { page } from "$app/state";
   import { awayExcuse } from "@logit/core/api/coachApi";
   import { coachAway } from "$lib/features/coaching/away.svelte";
@@ -16,8 +18,7 @@
   import { coachApi, type CheckinInboxItem, type Sharing } from "@logit/core/api/coachApi";
   import {
     archiveCheckinSchedule, backToShared, copyForClient, missedCheckin, readyMadeForm,
-    type CheckinSchedule, type CheckinSubmission,
-  } from "@logit/core/domain/Checkin";
+    type CheckinSchedule, type CheckinSubmission, dueDay } from "@logit/core/domain/Checkin";
   import { getWebCheckinRepo } from "$lib/deps";
   import NotShared from "./NotShared.svelte";
   import SendFormDialog from "../forms/SendFormDialog.svelte";
@@ -60,7 +61,7 @@
   function cadenceText(s: CheckinSchedule): string {
     if (s.kind === "startup") return "Once, after taking a spot";
     if (s.cadence === "manual") return "Once";
-    const day = new Date(s.anchorMs).toLocaleDateString(undefined, { weekday: "long" });
+    const day = dueDay(s).toLocaleDateString(undefined, { weekday: "long" });
     return s.cadence === "weekly" ? `${day}s` : s.cadence === "biweekly" ? `Every 2 weeks, ${day}s` : "Monthly";
   }
 
@@ -101,7 +102,7 @@
     const a = s?.answers.find((x) => x.questionId === qid);
     if (a?.number === undefined) return "–";
     const q = mine.flatMap((f) => f.questions).find((x) => x.id === qid);
-    return q?.type === "weight" ? `${a.number} kg` : q?.type === "measurement" ? `${a.number} cm` : String(a.number);
+    return q?.type === "weight" ? formatBodyweight(a.number, weightUnit()) : q?.type === "measurement" ? `${a.number} cm` : String(a.number);
   }
 </script>
 

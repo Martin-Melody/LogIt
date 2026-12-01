@@ -80,7 +80,8 @@
 
     const xTicks = (x.ticks(4) as Date[]).map((d) => ({
       x: x(d),
-      label: d.toLocaleDateString(undefined, x1 - x0 > 300 * DAY ? { month: "short", year: "2-digit" } : { month: "short" }),
+      // Under ~2 months the ticks fall in one or two months: with the day, not "Dec Dec Dec Dec" (agent round 23, M4).
+      label: d.toLocaleDateString(undefined, x1 - x0 > 300 * DAY ? { month: "short", year: "2-digit" } : x1 - x0 > 60 * DAY ? { month: "short" } : { day: "numeric", month: "short" }),
     }));
     const yTicks = y.ticks(4).map((v: number) => ({ y: y(v), label: fmtNum(v) }));
 

@@ -1,290 +1,156 @@
+<!-- A client's program on the coach's phone, read-only (canvas row 2, "Their program"): any week,
+     its stretch, each day with the plan beside what they did. Every change is made on the web
+     (it replaces the old phone editor, which only knew strength blocks). -->
 <script lang="ts">
-  import { blockLine, canRunBlock, PROGRAM_BLOCKS_THIS_APP_RUNS, UPDATE_LINE } from "@logit/core/domain/CoachProgram";
-  import * as Select from "$lib/components/ui/select/index.js";
-  import { DateField } from "$lib/components/ui/date-field/index.js";
+  import { profile } from "$lib/stores/profile.store";
+  const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
   import { page } from "$app/state";
-  import { Plus, Trash, Copy, Dumbbell, Activity, ChevronDown, ChevronRight } from "lucide-svelte";
-
+  import { ExternalLink } from "lucide-svelte";
   import { back } from "$lib/navigation";
   import { Button } from "$lib/components/ui/button";
-  import { Badge } from "$lib/components/ui/badge";
-  import ExerciseSearchInput from "$lib/components/ExerciseSearchInput.svelte";
-  import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
+  import { segment, segmentTrack } from "$lib/components/ui/choice";
+  import { createRemoteCoachProgramRepo } from "@logit/core/data/remote/remoteCoachProgramRepo";
+  import { createRemoteWorkoutRepo } from "@logit/core/data/remote/remoteWorkoutRepo";
+  import { blockLine, dayForWeek, getProgramProgress, getProgramStartMs, inWeek, ruleLabel, supersetLabels, weekRangeText, type CoachProgram } from "@logit/core/domain/CoachProgram";
+  import { stretchesOf, stretchTitle, stretchWhatText } from "@logit/core/domain/stretches";
+  import { weekTargets } from "@logit/core/domain/programTargets";
+  import { workoutLedger } from "@logit/core/domain/clientWeek";
+  import { cardioPlanned } from "@logit/core/domain/programDaySession";
+  import type { WorkoutSession } from "@logit/core/domain/workout";
 
-  import type { CoachProgram } from "@logit/core/domain/CoachProgram";
-  import * as P from "@logit/core/domain/CoachProgram";
-  import type { SetType } from "@logit/core/domain/workout";
-  import { SET_TYPE_META } from "@logit/core/domain/workout";
-  import { getAuthoredProgramRepo } from "$lib/data/repoProvider";
-  import { saveAuthoredProgram } from "$lib/usecases/coach/saveAuthoredProgram";
-  import { deleteAuthoredProgram } from "$lib/usecases/coach/deleteAuthoredProgram";
+  const clientId = $derived(page.params.id ?? "");
+  const programId = $derived(page.params.programId ?? "");
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const WEEK_MS = 7 * 86_400_000;
 
-  const props = $props<{ params: { id: string; programId: string } }>();
-  const programId = $derived(props.params.programId);
-  const clientId = $derived(props.params.id);
-  const username = $derived(page.url.searchParams.get("u") ?? "");
-
-  const ui = $state({ loading: true, saving: false, error: null as string | null });
+  let loading = $state(true);
+  let error = $state<string | null>(null);
   let program = $state<CoachProgram | null>(null);
-  let openWeekId = $state<string | null>(null);
-  let addTarget = $state<{ weekId: string; dayId: string } | null>(null);
+  let sessions = $state<WorkoutSession[]>([]);
+  let shown = $state(1);
 
-  async function load() {
-    ui.loading = true;
-    ui.error = null;
+  const progress = $derived(program ? getProgramProgress(program) : null);
+  const current = $derived(progress?.status === "running" ? progress.weekNumber : null);
+  const start = $derived(program ? getProgramStartMs(program) : null);
+  const stretches = $derived(program ? stretchesOf(program) : []);
+  const stretch = $derived(stretches.find((s) => s.from <= shown && shown <= s.to && !s.plain) ?? null);
+  const week = $derived(program?.weeks.find((w) => w.weekNumber === shown) ?? null);
+  const target = $derived(program ? weekTargets(program, shown, sessions, Date.now(), $profile.weightUnit) : null);
+  // Exercises that join later, for "Romanian Deadlift starts in week 3."
+  const later = $derived.by(() => {
+    if (!week) return [];
+    const out: string[] = [];
+    for (const d of week.days) for (const b of d.blocks) if (b.weeks && b.weeks.from > shown) out.push(`${blockLine(b)} starts in week ${b.weeks.from}.`);
+    return [...new Set(out)];
+  });
+
+  // The plan column is narrow: a finding week says it in a word.
+  const short = (t: string) => (t === "Find your weights" ? "Find" : t === "Find your max" ? "Max test" : t);
+
+  /** Their workout from this day in the shown week, when there is one. */
+  function doneFor(dayId: string): WorkoutSession | null {
+    if (start == null) return null;
+    const from = start + (shown - 1) * WEEK_MS;
+    return sessions.filter((s) => s.endedAtMs != null && s.startedAtMs >= from && s.startedAtMs < from + WEEK_MS && s.source?.kind === "program" && s.source.parentId === programId && s.source.dayId === dayId)
+      .sort((a, b) => b.startedAtMs - a.startedAtMs)[0] ?? null;
+  }
+
+  onMount(async () => {
     try {
-      const row = await getAuthoredProgramRepo().getMyProgram(programId);
-      program = row?.program ?? null;
-      openWeekId = program?.weeks[0]?.id ?? null;
+      const p = await createRemoteCoachProgramRepo().getMyProgram(programId);
+      program = p?.program ?? null;
+      const pr = program ? getProgramProgress(program) : null;
+      shown = pr?.status === "running" ? pr.weekNumber : 1;
+      sessions = await createRemoteWorkoutRepo(clientId).listAllSessions().catch(() => []);
     } catch (e) {
-      ui.error = e instanceof Error ? e.message : "Failed to load program";
+      error = e instanceof Error ? e.message : "Couldn't load the program";
     } finally {
-      ui.loading = false;
+      loading = false;
     }
-  }
-
-  /** Every mutation goes through here: apply a domain helper to the current program,
-   * persist locally + push to the server. No-ops if the program hasn't loaded. */
-  async function run(fn: (p: CoachProgram) => CoachProgram) {
-    if (!program) return;
-    ui.saving = true;
-    ui.error = null;
-    try {
-      program = await saveAuthoredProgram(fn(program));
-    } catch (e) {
-      ui.error = e instanceof Error ? e.message : "Failed to save";
-    } finally {
-      ui.saving = false;
-    }
-  }
-
-  async function rename(name: string) {
-    if (!program || name.trim() === program.name) return;
-    await run((p) => P.renameCoachProgram(p, name));
-  }
-
-  async function removeProgram() {
-    await deleteAuthoredProgram(programId);
-    back(`/clients/${clientId}?u=${username}`);
-  }
-
-  const setTypes = SET_TYPE_META;
-
-  function num(v: string): number | undefined {
-    const n = parseFloat(v);
-    return Number.isFinite(n) ? n : undefined;
-  }
-
-  onMount(() => void load());
+  });
 </script>
 
-<div class="flex flex-col pb-24">
+<div class="flex flex-col pb-28">
   <PageHeader>
-    <BackButton onclick={() => back(`/clients/${clientId}?u=${username}`)} />
-    {#if program}
-      <input
-        class="flex-1 min-w-0 bg-transparent text-base font-semibold focus:outline-none border-b border-transparent focus:border-primary"
-        value={program.name}
-        disabled={ui.saving}
-        onblur={(e) => void rename(e.currentTarget.value)}
-        onkeydown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-      />
-      <ConfirmDialog
-        title="Delete this program?"
-        description="Removes it for you and the client. Cannot be undone."
-        confirmLabel="Delete"
-        cancelLabel="Cancel"
-        saving={ui.saving}
-        onConfirm={removeProgram}
-      >
-        {#snippet child({ props })}
-          <Button {...props} variant="ghost" size="icon" class="text-destructive" disabled={ui.saving}>
-            <Trash class="h-3.5 w-3.5" />
-          </Button>
-        {/snippet}
-      </ConfirmDialog>
-    {/if}
-  </PageHeader>
-
-  {#if ui.error}<p class="px-3 py-2 text-sm text-destructive">{ui.error}</p>{/if}
-
-  {#if ui.loading}
-    <p class="px-3 py-4 text-sm text-muted-foreground">Loading…</p>
-  {:else if !program}
-    <p class="px-3 py-4 text-sm text-muted-foreground">Program not found.</p>
-  {:else}
-    <p class="px-3 py-1.5 text-xs text-muted-foreground border-b border-border">
-      Assigned to @{username} · {ui.saving ? "saving…" : "saved"}
-    </p>
-    <div class="flex flex-wrap items-center gap-2 px-3 py-2 text-sm border-b border-border">
-      <label for="program-start-mode" class="text-muted-foreground">Starts</label>
-      <Select.Root
-        type="single"
-        value={program.startMode === "fixed-date" ? "fixed-date" : "manual"}
-        disabled={ui.saving}
-        onValueChange={(mode) => {
-          void run((p) =>
-            mode === "fixed-date"
-              ? P.setProgramStart(p, { mode: "fixed-date", startDateMs: p.startDateMs ?? P.startOfLocalDayMs() })
-              : P.setProgramStart(p, { mode: "manual" }),
-          );
-        }}
-      >
-        <Select.Trigger id="program-start-mode" size="sm">{program.startMode === "fixed-date" ? "On a date" : "When the client taps Start"}</Select.Trigger>
-        <Select.Content>
-          <Select.Item value="manual" label="When the client taps Start" />
-          <Select.Item value="fixed-date" label="On a date" />
-        </Select.Content>
-      </Select.Root>
-      {#if program.startMode === "fixed-date"}
-        <DateField
-          aria-label="Start date"
-          class="w-auto"
-          disabled={ui.saving}
-          bind:value={() => (program?.startDateMs != null ? P.toDateInputValue(program.startDateMs) : undefined), (v) => {
-            const ms = v ? P.fromDateInputValue(v) : null;
-            if (ms != null) void run((p) => P.setProgramStart(p, { mode: "fixed-date", startDateMs: ms }));
-          }}
-        />
+    <BackButton onclick={() => back(`/clients/${clientId}`)} />
+    <div class="min-w-0 flex-1">
+      <p class="truncate text-base font-semibold">{program?.name ?? "Program"}</p>
+      {#if program}
+        <p class="truncate text-xs text-muted-foreground">{start ? `Started ${new Date(start).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}` : "Not started"} · {ruleLabel(program.rule)}</p>
       {/if}
     </div>
+  </PageHeader>
 
-    {#each [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber) as week (week.id)}
-      <div class="border-b border-border">
-        <div class="flex items-center">
-          <button type="button" class="flex-1 flex items-center gap-2 px-3 py-2.5 text-left"
-            onclick={() => (openWeekId = openWeekId === week.id ? null : week.id)}>
-            {#if openWeekId === week.id}<ChevronDown class="h-4 w-4" />{:else}<ChevronRight class="h-4 w-4" />{/if}
-            <span class="text-sm font-medium">Week {week.weekNumber}</span>
-            <Badge variant="secondary" class="text-xs px-1.5 py-0">{week.days.length}d</Badge>
+  {#if error}<p class="px-4 py-3 text-sm text-destructive">{error}</p>{/if}
+  {#if loading}
+    <p class="px-4 py-6 text-sm text-muted-foreground">Loading…</p>
+  {:else if !program}
+    <p class="px-4 py-6 text-sm text-muted-foreground">This program isn't there any more.</p>
+  {:else}
+    <div class="overflow-x-auto px-4 pt-3">
+      <div class="{segmentTrack} w-max min-w-full" role="tablist" aria-label="Week">
+        {#each program.weeks as w (w.id)}
+          <button type="button" role="tab" aria-selected={shown === w.weekNumber} class="{segment(shown === w.weekNumber)} relative min-w-11 px-2" onclick={() => (shown = w.weekNumber)}>
+            W{w.weekNumber}{#if current === w.weekNumber}<span class="absolute bottom-1 left-1/2 size-1 -translate-x-1/2 rounded-full bg-success" aria-label="this week"></span>{/if}
           </button>
-          <button type="button" class="p-2 text-muted-foreground hover:text-foreground" title="Duplicate week"
-            disabled={ui.saving} onclick={() => void run((p) => P.duplicateWeek(p, week.id))}>
-            <Copy class="h-3.5 w-3.5" />
-          </button>
-          <button type="button" class="p-2 mr-1 text-muted-foreground hover:text-destructive" title="Remove week"
-            disabled={ui.saving || program.weeks.length <= 1} onclick={() => void run((p) => P.removeWeek(p, week.id))}>
-            <Trash class="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {#if openWeekId === week.id}
-          <div class="bg-muted/20 border-t border-border">
-            {#each [...week.days].sort((a, b) => a.orderIndex - b.orderIndex) as day, di (day.id)}
-              <div class="px-3 py-2 border-b border-border last:border-0">
-                <div class="flex items-center gap-2">
-                  <input
-                    class="flex-1 min-w-0 bg-transparent text-sm font-medium focus:outline-none border-b border-transparent focus:border-primary"
-                    value={day.name ?? `Day ${di + 1}`}
-                    disabled={ui.saving}
-                    onblur={(e) => {
-                      const name = e.currentTarget.value.trim();
-                      if (name === (day.name ?? `Day ${di + 1}`)) return;
-                      void run((p) => ({
-                        ...p,
-                        weeks: p.weeks.map((x) =>
-                          x.id !== week.id ? x : { ...x, days: x.days.map((y) => (y.id === day.id ? { ...y, name } : y)) },
-                        ),
-                      }));
-                    }}
-                  />
-                  <button type="button" class="p-1 text-muted-foreground hover:text-destructive"
-                    disabled={ui.saving} onclick={() => void run((p) => P.removeDay(p, week.id, day.id))}>
-                    <Trash class="h-3.5 w-3.5" />
-                  </button>
-                </div>
-
-                <div class="mt-1.5 flex flex-col gap-1.5">
-                  {#each [...day.blocks].sort((a, b) => a.orderIndex - b.orderIndex) as block (block.id)}
-                    <div class="rounded-md border border-border bg-background p-2">
-                      <div class="flex items-center gap-1.5">
-                        {#if block.type === "strength"}
-                          <Dumbbell class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        {:else}
-                          <Activity class="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        {/if}
-                        <span class="text-sm font-medium flex-1 truncate {canRunBlock(block, PROGRAM_BLOCKS_THIS_APP_RUNS) ? '' : 'text-muted-foreground'}">
-                          {canRunBlock(block, PROGRAM_BLOCKS_THIS_APP_RUNS) ? blockLine(block) : UPDATE_LINE}
-                        </span>
-                        <button type="button" class="p-1 text-muted-foreground hover:text-destructive"
-                          disabled={ui.saving} onclick={() => void run((p) => P.removeBlock(p, week.id, day.id, block.id))}>
-                          <Trash class="h-3 w-3" />
-                        </button>
-                      </div>
-
-                      {#if block.type === "strength"}
-                        <ul class="mt-1.5 flex flex-col gap-1">
-                          {#each block.sets as set, si (set.id)}
-                            <li class="flex items-center gap-1.5 text-xs">
-                              <span class="w-5 text-muted-foreground">{si + 1}</span>
-                              <input type="number" inputmode="numeric" placeholder="reps" value={set.reps ?? ""}
-                                class="h-10 w-14 rounded-md border bg-background px-1"
-                                onblur={(e) => void run((p) => P.updateSet(p, week.id, day.id, block.id, set.id, { reps: num(e.currentTarget.value) }))} />
-                              <input type="number" inputmode="decimal" placeholder="kg" value={set.weight ?? ""}
-                                class="h-10 w-16 rounded-md border bg-background px-1"
-                                onblur={(e) => void run((p) => P.updateSet(p, week.id, day.id, block.id, set.id, { weight: num(e.currentTarget.value) }))} />
-                              <input type="number" inputmode="decimal" placeholder="RPE" value={set.rpe ?? ""}
-                                class="h-10 w-12 rounded-md border bg-background px-1"
-                                onblur={(e) => void run((p) => P.updateSet(p, week.id, day.id, block.id, set.id, { rpe: num(e.currentTarget.value) }))} />
-                              <Select.Root type="single" value={set.setType} onValueChange={(v) => void run((p) => P.updateSet(p, week.id, day.id, block.id, set.id, { setType: v as SetType }))}>
-                                <Select.Trigger aria-label="Set type" class="px-2">{setTypes.find((t) => t.type === set.setType)?.label ?? set.setType}</Select.Trigger>
-                                <Select.Content>
-                                  {#each setTypes as t}<Select.Item value={t.type} label={t.label} />{/each}
-                                </Select.Content>
-                              </Select.Root>
-                              <button type="button" class="ml-auto p-0.5 text-muted-foreground hover:text-destructive"
-                                onclick={() => void run((p) => P.removeSet(p, week.id, day.id, block.id, set.id))}>
-                                <Trash class="h-3 w-3" />
-                              </button>
-                            </li>
-                          {/each}
-                        </ul>
-                        <button type="button" class="mt-1 text-xs text-muted-foreground hover:text-foreground"
-                          disabled={ui.saving}
-                          onclick={() => void run((p) => P.addSet(p, week.id, day.id, block.id, { reps: block.sets.at(-1)?.reps, weight: block.sets.at(-1)?.weight }))}>
-                          + set
-                        </button>
-                      {/if}
-                    </div>
-                  {/each}
-                </div>
-
-                {#if addTarget?.weekId === week.id && addTarget?.dayId === day.id}
-                  <div class="mt-1.5">
-                    <ExerciseSearchInput
-                      autofocus
-                      placeholder="Add exercise…"
-                      onConfirm={(sel) => {
-                        void run((p) => P.addStrengthBlock(p, week.id, day.id, { exerciseName: sel.name, exerciseId: sel.exerciseId }));
-                        addTarget = null;
-                      }}
-                    />
-                    <button type="button" class="mt-1 text-xs text-muted-foreground" onclick={() => (addTarget = null)}>cancel</button>
-                  </div>
-                {:else}
-                  <button type="button" class="mt-1.5 text-xs text-primary hover:underline"
-                    disabled={ui.saving} onclick={() => (addTarget = { weekId: week.id, dayId: day.id })}>
-                    + exercise
-                  </button>
-                {/if}
-              </div>
-            {/each}
-
-            <button type="button" class="w-full px-3 py-2 text-left text-xs text-primary hover:underline"
-              disabled={ui.saving} onclick={() => void run((p) => P.addDay(p, week.id))}>
-              + day
-            </button>
-          </div>
-        {/if}
+        {/each}
       </div>
-    {/each}
+    </div>
 
-    <button type="button" class="flex items-center gap-1.5 px-3 py-3 text-sm text-primary hover:underline"
-      disabled={ui.saving} onclick={() => void run((p) => P.addWeek(p))}>
-      <Plus class="h-3.5 w-3.5" /> Add week
-    </button>
+    <p class="flex flex-wrap items-center gap-2 px-4 pt-3 text-[13px]">
+      {#if stretch}<span class="rounded-md bg-info/15 px-1.5 py-0.5 text-[11px] font-semibold text-info">{stretchTitle(stretch)}</span>{/if}
+      <span class="text-muted-foreground">Week {shown}{current === shown ? " · this week" : ""}{stretch ? ` · ${stretchWhatText(stretch, program.rule)}` : ""}</span>
+    </p>
+
+    {#if week}
+      {#each [...week.days].sort((a, b) => a.orderIndex - b.orderIndex).map((d) => dayForWeek(d, shown)).filter((d) => d.blocks.length) as day (day.id)}
+        {@const done = doneFor(day.id)}
+        {@const rows = done ? workoutLedger(done) : []}
+        {@const labels = supersetLabels(day)}
+        <section class="border-b border-border pb-2">
+          <div class="flex items-baseline justify-between px-4 pb-1 pt-4">
+            <b class="text-[15px] font-semibold">{day.name?.trim() || `Day ${day.orderIndex + 1}`}{day.weekday != null ? ` · ${DAYS[day.weekday]}` : ""}</b>
+            <span class="text-xs {done ? 'text-success' : 'text-muted-foreground'}">{done ? `Done ${DAYS[new Date(done.startedAtMs).getDay()]}` : "Planned"}</span>
+          </div>
+          <div class="grid grid-cols-[minmax(0,1fr)_6rem_5.5rem] gap-x-2 px-4">
+            <span class="py-1 text-xs text-muted-foreground">Exercise</span><span class="py-1 text-right text-xs text-muted-foreground">Plan</span><span class="py-1 text-right text-xs text-muted-foreground">Done</span>
+            {#each [...day.blocks].sort((a, b) => a.orderIndex - b.orderIndex).filter((b) => inWeek(b, shown)) as b (b.id)}
+              {@const name = b.type === "strength" ? b.exerciseName : b.type === "mobility" ? b.drillName : b.type === "cardio" ? b.activityName : null}
+              {@const did = name ? rows.find((r) => r.name.trim().toLowerCase() === name.trim().toLowerCase()) : undefined}
+              <span class="min-w-0 border-t border-border py-2 text-sm">
+                <span class="block truncate">{#if labels.get(b.id)}<span class="mr-1 text-xs font-semibold text-muted-foreground">{labels.get(b.id)}</span>{/if}{blockLine(b)}</span>
+                {#if b.type === "plugin"}<span class="block truncate text-xs text-muted-foreground">{b.name}</span>{/if}
+              </span>
+              <span class="border-t border-border py-2 text-right text-sm font-semibold tabular-nums text-info">{b.type === "strength" ? short(target?.(b) ?? "–") : b.type === "mobility" ? (b.minutes ? `${b.minutes} min` : `${b.sets ?? 1} × ${b.targetSec ?? "?"} s`) : b.type === "circuit" ? `${b.rounds} rounds` : b.type === "cardio" ? cardioPlanned(b) || "–" : "–"}</span>
+              <span class="border-t border-border py-2 text-right text-sm font-semibold tabular-nums">{did ? did.done : done ? "–" : ""}{#if did?.doneSub}<span class="block text-xs font-normal text-muted-foreground">{did.doneSub}</span>{/if}</span>
+            {/each}
+          </div>
+        </section>
+      {/each}
+    {/if}
+    {#each later as l (l)}<p class="px-4 pt-3 text-xs text-muted-foreground">{l}</p>{/each}
+
+    {#if stretches.length > 1 || stretches.some((s) => !s.plain)}
+      <section class="pb-2">
+        <p class="px-4 pb-1.5 pt-5 text-[11px] uppercase tracking-wider text-muted-foreground">{program.weeks.length === 1 ? "The week" : `The ${program.weeks.length} weeks`}</p>
+        {#each stretches as s (s.key)}
+          <button type="button" class="flex min-h-12 w-full items-center gap-3 border-t border-border px-4 py-2 text-left first-of-type:border-t-0" onclick={() => (shown = s.from)}>
+            <span class="min-w-0 flex-1">
+              <span class="block text-sm font-medium">{weekRangeText({ from: s.from, to: s.to })} · {s.plain ? "The program's progression" : stretchTitle(s)}</span>
+              <span class="block truncate text-xs text-muted-foreground">{stretchWhatText(s, program.rule)}</span>
+            </span>
+            {#if current != null && s.from <= current && current <= s.to}<span class="text-xs text-success">Now</span>{/if}
+          </button>
+        {/each}
+      </section>
+    {/if}
+
+    <div class="flex flex-col gap-2 px-4 pt-5">
+      <Button class="h-12 gap-2" href="{WEB_URL}/clients/{clientId}/programs/{programId}" target="_blank" rel="noopener">Edit on the web <ExternalLink class="size-4" aria-hidden="true" /></Button>
+      <p class="text-center text-xs text-muted-foreground">Opens this program in the builder. Changes reach their phone at its next sync.</p>
+    </div>
   {/if}
 </div>

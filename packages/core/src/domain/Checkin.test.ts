@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkinPeriodLabel, checkinRows, createCheckinSchedule, missedCheckin, periodDueMs, type CheckinSubmission } from "./Checkin";
+import { checkinPeriodLabel, checkinRows, createCheckinSchedule, missedCheckin, periodDueMs, type CheckinSubmission, anchorForFirstDue, dueDay } from "./Checkin";
 
 const DAY = 24 * 60 * 60 * 1000;
 const ANCHOR = Date.UTC(2026, 10, 2); // Monday 2 Nov
@@ -120,5 +120,27 @@ describe("asksNow", () => {
     expect(asksNow(row(joined + 1 * day), joined + 1 * day)).toBe(false);
     expect(asksNow(row(joined + 5.5 * day), joined + 5.5 * day)).toBe(true);
     expect(asksNow({ ...row(joined), state: "late" }, joined)).toBe(true);
+  });
+});
+
+describe("a check-in's bodyweight (20.19)", () => {
+  it("counts as a weigh-in once it's sent, not as a draft", async () => {
+    const { checkinBodyweightKg } = await import("./Checkin");
+    const draft = { id: "s", scheduleId: "c", periodIndex: 0, periodStartMs: 0, createdAtMs: 0, updatedAtMs: 0,
+      answers: [{ questionId: "q1", number: 81.4 }, { questionId: "q2", number: 7 }],
+      asked: [{ id: "q2", prompt: "Sleep", type: "scale" as const }, { id: "q1", prompt: "Bodyweight", type: "weight" as const }] };
+    expect(checkinBodyweightKg(draft)).toBeNull();
+    expect(checkinBodyweightKg({ ...draft, submittedAtMs: 1 })).toBe(81.4);
+    expect(checkinBodyweightKg({ ...draft, submittedAtMs: 1, answers: [] })).toBeNull();
+  });
+});
+
+describe("a check-in due on a day is due by the end of that day", () => {
+  it("first one on Sunday 6 Dec: not late on the Sunday evening, late on the Monday", () => {
+    const sunday = new Date(2026, 11, 6).getTime();
+    const s = { ...createCheckinSchedule(), cadence: "weekly" as const, anchorMs: anchorForFirstDue(sunday, "weekly") };
+    expect(dueDay(s).getDay()).toBe(0);
+    expect(missedCheckin(s, [], new Date(2026, 11, 6, 19).getTime())).toBeNull();
+    expect(missedCheckin(s, [], new Date(2026, 11, 7, 9).getTime())).not.toBeNull();
   });
 });

@@ -1,21 +1,22 @@
 // How goals are put into words, shared by the phone app and the web dashboard.
-import { toDisplayWeight, trimWeight, type WeightUnit } from "./units";
+import { toDisplayWeight, trimWeight, type WeightUnit, weightUnitLabel } from "./units";
 import type { GoalView } from "./goalView";
 
 /** How a goal's numbers are shown: in the lifter's weight unit for kg, as-is otherwise. */
 export function goalFormat(view: GoalView, weightUnit: WeightUnit) {
   const isWeight = view.unit === "kg" || view.unit === "bodyweight";
   const toDisplay = (v: number) => (isWeight ? toDisplayWeight(v, weightUnit) : v);
-  const unitLabel = isWeight ? weightUnit : view.unit === "reps" ? "reps" : "";
+  // "lb", not the stored "lbs" (agent round 23, M4: screens said both).
+  const unitLabel = isWeight ? weightUnitLabel(weightUnit) : view.unit === "reps" ? "reps" : "";
   const fmt = (v: number) => {
     if (isWeight) {
       // Tonnage reads better in tonnes.
       if (view.goal?.target.type === "count" && Math.abs(toDisplay(v)) >= 10_000) {
-        return `${(toDisplay(v) / 1000).toFixed(1)}k ${weightUnit}`;
+        return `${(toDisplay(v) / 1000).toFixed(1)}k ${weightUnitLabel(weightUnit)}`;
       }
-      if (view.unit === "bodyweight") return `${toDisplay(v).toFixed(1)} ${weightUnit}`;
+      if (view.unit === "bodyweight") return `${toDisplay(v).toFixed(1)} ${weightUnitLabel(weightUnit)}`;
       // Estimates and projections to the half: 113.25 kg reads as more precise than it is.
-      return `${trimWeight(Math.round(toDisplay(v) * 2) / 2)} ${weightUnit}`;
+      return `${trimWeight(Math.round(toDisplay(v) * 2) / 2)} ${weightUnitLabel(weightUnit)}`;
     }
     // Workouts, sets and reps come in whole numbers, even on a projection.
     const n = view.goal?.target.type === "count" || view.unit === "reps" ? Math.round(v) : Math.round(v * 10) / 10;
@@ -25,7 +26,7 @@ export function goalFormat(view: GoalView, weightUnit: WeightUnit) {
     const shown = toDisplay(Math.abs(perWeek));
     const n = shown >= 100 ? Math.round(shown) : Math.round(shown * 10) / 10;
     const sign = perWeek > 0 ? "+" : perWeek < 0 ? "−" : "";
-    const u = isWeight ? ` ${weightUnit}` : view.unit === "reps" ? " reps" : "";
+    const u = isWeight ? ` ${weightUnitLabel(weightUnit)}` : view.unit === "reps" ? " reps" : "";
     return `${sign}${n}${u}/week`;
   };
   return { toDisplay, unitLabel, fmt, fmtRate };

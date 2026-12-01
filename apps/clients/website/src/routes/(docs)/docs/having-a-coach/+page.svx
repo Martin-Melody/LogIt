@@ -19,18 +19,23 @@ interested in. Only the coach sees your answers, and nothing else is shared.
 Your request is a conversation with the coach: in **Messages › Requests › Sent** on the phone, or
 **My coach** on the web. They might ask you something first, then:
 
-- **Offer you a spot.** The offer shows as a card with the package, the price and how long they're
-  holding the spot. Take it before then, or ask them to offer it again if it runs out.
+- **Offer you a spot.** It shows first on Home in the app ("Pat offered you a spot"), in your
+  notifications, and as a card in the conversation with the package and how long they're holding the
+  spot. Take it before then (you get a reminder the day before), or ask them to offer it again if it
+  runs out.
 - **Put you on their waiting list** when they're full. They offer you a spot when one opens; you
   can leave the list any time.
 - **Say it's not a fit.** Nothing was shared or paid. Delete the request and your answers go.
 
 ## Take the spot
 
-**Take the spot** opens a page on the web with the package, when you start and when you're first
-charged, what the coach will see (change it any time), and the coach's agreement if they wrote one:
-read it and tick that you agree. Paying needs you to be 18 or over; under 18, ask the coach to sort
-payment outside LogIt. You pay the coach on Stripe's page, then you're straight back, coached. If you
+With no payment through LogIt, **Take the spot** is right there in the app: what the coach will see
+(change it any time), and the coach's agreement if they wrote one: read it and tick that you agree.
+
+A paid spot is taken on the web: **See the offer on getlogit.app** opens it already signed in, with
+the package, when you start and when you're first charged, the same choices and the agreement.
+Paying needs you to be 18 or over; under 18, ask the coach to sort payment outside LogIt. You pay the
+coach on Stripe's page, then you're straight back, coached. If you
 already have a coach, taking a spot ends that coaching: a plan through LogIt stops renewing, and you
 keep that coach until the end of what you paid for.
 
@@ -70,8 +75,10 @@ Goals stay yours. If your coach suggests a change to your goal, it shows in your
 ## Stopping
 
 **Stop coaching** on My coach. With a monthly plan it stops renewing, and coaching carries on until
-the end of what you paid for; otherwise it ends straight away. Your program, meal plan and history
-stay yours. If your card fails, **Update card** opens Stripe's page and the payment is tried again as
+the end of what you paid for; otherwise it ends straight away. Your own workouts, food and weigh-ins
+stay yours, and the program you were following stays as your own plan (switch that off if you'd rather
+not keep it); check-ins, habits and meal plans from your coach leave the app. Your coach is told. The
+same happens if your coach ends coaching: their program stays as your plan. If your card fails, **Update card** opens Stripe's page and the payment is tried again as
 soon as you're back. If your coach hasn't replied for a week, you can stop with the unused days
 refunded. Blocking your coach also ends coaching, with the unused days refunded.
 

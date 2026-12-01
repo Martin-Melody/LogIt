@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
   // Home: one suggestion at a time for someone who started with a plan from onboarding
   // (design canvas O7, the dashed card): food after workout 2 (worded for their goal), a name
   // and friends after workout 3, the weekly summary after week one. A dismissed one doesn't
@@ -77,7 +78,8 @@
         </button>
       </div>
       <span class="text-sm text-muted-foreground">{step.text}</span>
-      <button type="button" class="self-start min-h-11 text-sm font-semibold" onclick={() => goto(step!.href)}>{step.action}</button>
+      <!-- A real button, not bold text (actions are buttons: 21.91). -->
+      <Button variant="outline" class="self-start" onclick={() => goto(step!.href)}>{step.action}</Button>
     </Card.Content>
   </Card.Root>
 {/if}

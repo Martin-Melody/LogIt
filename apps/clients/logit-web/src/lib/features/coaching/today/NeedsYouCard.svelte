@@ -1,6 +1,7 @@
 <!-- Today's Needs you (canvas T2, W1): what needs you, grouped by what you'll do. Always first
      on Today. -->
 <script lang="ts">
+  import { browser } from "$app/environment";
   import ActionMenu from "$lib/features/commands/ActionMenu.svelte";
   import { needsActions } from "$lib/features/commands/commands.svelte";
   import { toast } from "$lib/components/ui/sonner";
@@ -10,17 +11,36 @@
   import HandoffDialog from "./HandoffDialog.svelte";
   import MaxesDialog from "./MaxesDialog.svelte";
   import { coachProblemText, type PaymentClient } from "@logit/core/domain/coachPayments";
-  import { needsYou, type CoachingOverview, type NeedsYou } from "../coachingData";
-  import { ago, daysBetween, weekdayDate, when } from "../format";
+  import { needsYou, needsYouDetail, needsYouTitle, NUDGE, QUIET_NUDGE, type CoachingOverview, type NeedsYou } from "../coachingData";
+  import { notificationsApi } from "@logit/core/api/socialApi";
+  /** Every item but a client who left (that one has no client to open: its own row). */
+  type Shown = Exclude<NeedsYou, { kind: "left" }>;
 
   let { overview, payments, stripeNeeds }: { overview: CoachingOverview; payments: PaymentClient[]; stripeNeeds: string | null | false } = $props();
 
   const items = $derived(needsYou(overview));
   // Canvas W1: grouped by the kind of work, so a batch of check-ins is one button.
   const review = $derived(items.filter((i) => i.kind === "checkin").sort((a, b) => a.at - b.at));
-  const reply = $derived(items.filter((i) => i.kind === "message" || i.kind === "waiting" || i.kind === "missed"));
+  // Missed check-ins and gone-quiet clients the coach has dealt with (Mark as done): back when the next one is due.
+  const DONE_KEY = "logit:coach:needs-done";
+  const doneKey = (i: NeedsYou) => (i.kind === "missed" || i.kind === "quiet" ? `${i.kind}:${i.client.id}:${i.at}` : null);
+  let done = $state(new Set<string>(browser ? (JSON.parse(localStorage.getItem(DONE_KEY) ?? "[]") as string[]) : []));
+  function markDone(i: NeedsYou) {
+    const k = doneKey(i);
+    if (!k) return;
+    done = new Set([...done, k]);
+    localStorage.setItem(DONE_KEY, JSON.stringify([...done].slice(-200)));
+  }
+  const reply = $derived(items.filter((i): i is Shown => (i.kind === "message" || i.kind === "waiting" || i.kind === "missed" || i.kind === "quiet") && !done.has(doneKey(i) ?? "")));
   let checked = $state(new Set<string>());
-  const decide = $derived(items.filter((i) => i.kind === "request" || i.kind === "ending" || i.kind === "lasting-swap" || ((i.kind === "weights-found" || i.kind === "maxes-found") && !checked.has(`${i.client.id}:${i.phase.id}`))));
+  // J16: Got it on a client who left.
+  let gone = $state(new Set<string>());
+  async function gotIt(id: string) {
+    gone = new Set([...gone, id]);
+    await notificationsApi.markRead([id]).catch(() => {});
+  }
+  const left = $derived(items.filter((i): i is Extract<NeedsYou, { kind: "left" }> => i.kind === "left" && !gone.has(i.left.notificationId)));
+  const decide = $derived(items.filter((i): i is Shown => i.kind === "request" || i.kind === "ending" || i.kind === "finished" || i.kind === "lasting-swap" || ((i.kind === "weights-found" || i.kind === "maxes-found") && !checked.has(`${i.client.id}:${i.phase.id}`))));
   let maxes = $state<Extract<NeedsYou, { kind: "maxes-found" }> | null>(null);
   let maxesOpen = $state(false);
   // Canvas SP4: checking the weights a phase found opens here.
@@ -28,54 +48,20 @@
   let handoffOpen = $state(false);
 
   /** Where a Needs you item's main button goes (its menu's Open). */
-  function openHrefOf(i: NeedsYou): string {
+  function openHrefOf(i: Shown): string {
     switch (i.kind) {
       case "checkin": return `/coaching/checkins?id=${encodeURIComponent(i.item.id)}&client=${i.client.id}`;
       case "lasting-swap": case "weights-found": case "maxes-found": return `/clients/${i.client.id}?tab=training`;
       case "message": case "waiting": return `/messages?c=${i.client.relationshipId}`;
       case "missed": return `/messages?c=${i.client.relationshipId}&draft=${encodeURIComponent(NUDGE)}`;
-      case "ending": return `/clients/${i.client.id}/next-block`;
+      case "quiet": return `/messages?c=${i.client.relationshipId}&draft=${encodeURIComponent(QUIET_NUDGE)}`;
+      case "ending": case "finished": return `/clients/${i.client.id}/next-block`;
       case "request": return `/clients?tab=requests&r=${i.request.relationshipId}`;
     }
   }
 
-  const NUDGE = "Hi! Just a reminder your check-in is waiting. Fill it in when you get a minute.";
-
-  function title(i: NeedsYou): string {
-    switch (i.kind) {
-      case "checkin": return `${i.client.name} sent a check-in`;
-      case "message": return `${i.client.name} messaged you`;
-      case "lasting-swap": return `${i.client.name} changed an exercise for the rest of the program`;
-      case "weights-found": return `${i.client.name} found their weights`;
-      case "maxes-found": return `${i.client.name} found their maxes`;
-      case "waiting": return `${i.client.name} has waited ${i.days} days for a reply`;
-      case "missed": {
-        const late = daysBetween(i.dueMs, Date.now());
-        return `${i.client.name}'s check-in is ${late <= 0 ? "due" : `${late} day${late === 1 ? "" : "s"} late`}`;
-      }
-      case "ending": return `${i.client.name}'s program ends ${when(i.program.endsAtMs!) === "today" ? "today" : `on ${weekdayDate(i.program.endsAtMs!)}`}`;
-      case "request": {
-        const n = i.request.client.displayName || i.request.client.username;
-        return i.request.stage === "offered" ? `${n}'s offer ran out` : `${n} asked you to coach them`;
-      }
-    }
-  }
-
-  function detail(i: NeedsYou): string {
-    switch (i.kind) {
-      case "checkin": return `Check-in · ${ago(i.item.submittedAtMs)}`;
-      case "message": return `${i.client.unread} unread`;
-      case "lasting-swap": return "Keep it, or put it back";
-      case "weights-found": return (i.program.week ?? 0) > i.phase.weeks.to
-        ? `Applied without your check · week ${i.phase.weeks.to + 1} plans from what they found`
-        : `${i.phase.name} is done · week ${i.phase.weeks.to + 1} plans from these numbers`;
-      case "maxes-found": return `${i.phase.name} is done · see how far they've come`;
-      case "waiting": return i.days >= 7 ? "They can now stop coaching with a refund" : "After 7 days they can stop coaching with a refund";
-      case "missed": return `${i.client.sessions7d} session${i.client.sessions7d === 1 ? "" : "s"} in the last 7 days`;
-      case "ending": return `${i.program.program.name}, week ${i.program.week} of ${i.program.totalWeeks}`;
-      case "request": return `${i.request.linkName ? `Via "${i.request.linkName}"` : "From your profile"} · ${ago(Date.parse(i.request.requestedAt))}`;
-    }
-  }
+  const title = (i: NeedsYou) => needsYouTitle(i);
+  const detail = (i: NeedsYou) => needsYouDetail(i);
 </script>
 
 <section data-guide="today-needs-you" class="flex min-w-0 flex-col rounded-[10px] border border-border bg-card px-[18px] py-4">
@@ -140,11 +126,28 @@
       </div>
     {/each}
   {/if}
+  {#if left.length}
+    <!-- Nothing to decide when a client leaves: told, then Got it (21.96). -->
+    <h3 class="pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Good to know · {left.length}</h3>
+    {#each left as i (i.left.notificationId)}{@render leftRow(i)}{/each}
+  {/if}
 </section>
 
-{#snippet row(i: NeedsYou)}
+{#snippet leftRow(i: Extract<NeedsYou, { kind: "left" }>)}
+  {@const who = i.left.client.displayName || i.left.client.username}
+  <div class="flex items-center gap-3 border-t border-border py-3">
+    <Avatar name={who} url={null} />
+    <span class="flex min-w-0 flex-1 flex-col">
+      <span class="text-[13px] font-medium">{title(i)}</span>
+      <span class="truncate text-xs text-muted-foreground">{detail(i)}</span>
+    </span>
+    <Button size="sm" class="h-8 shrink-0 text-xs" onclick={() => void gotIt(i.left.notificationId)}>Got it</Button>
+  </div>
+{/snippet}
+
+{#snippet row(i: Shown)}
   {@const who = i.kind === "request" ? (i.request.client.displayName || i.request.client.username) : i.client.name}
-  <ActionMenu actions={needsActions({ name: who, clientId: i.kind === "request" ? undefined : i.client.id, relationshipId: i.kind === "request" ? undefined : i.client.relationshipId, openHref: openHrefOf(i) })} label="More for {who}">
+  <ActionMenu actions={needsActions({ name: who, clientId: i.kind === "request" ? undefined : i.client.id, relationshipId: i.kind === "request" ? undefined : i.client.relationshipId, openHref: openHrefOf(i), done: i.kind === "missed" || i.kind === "quiet" ? () => markDone(i) : undefined })} label="More for {who}">
   {#snippet children({ props, more })}
   <div {...props} class="group flex items-center gap-3 border-t border-border py-3">
     <Avatar name={who} url={i.kind === "request" ? i.request.client.avatarUrl : i.client.avatarUrl} />
@@ -162,10 +165,12 @@
       <a href="/clients/{i.client.id}?tab=training" class="h-8 shrink-0 rounded-[9px] bg-primary px-3 text-xs font-semibold leading-8 text-primary-foreground">Look</a>
     {:else if i.kind === "message" || i.kind === "waiting"}
       <a href="/messages?c={i.client.relationshipId}" class="h-8 shrink-0 rounded-[9px] {i.kind === 'waiting' ? 'bg-primary font-semibold text-primary-foreground' : 'border border-border font-medium hover:bg-muted'} px-3 text-xs leading-8">Reply</a>
-    {:else if i.kind === "missed"}
-      <a href="/messages?c={i.client.relationshipId}&draft={encodeURIComponent(NUDGE)}" class="h-8 shrink-0 rounded-[9px] border border-border px-3 text-xs font-medium leading-8 hover:bg-muted">Nudge</a>
+    {:else if i.kind === "missed" || i.kind === "quiet"}
+      <a href="/messages?c={i.client.relationshipId}&draft={encodeURIComponent(i.kind === 'quiet' ? QUIET_NUDGE : NUDGE)}" class="h-8 shrink-0 rounded-[9px] border border-border px-3 text-xs font-medium leading-8 hover:bg-muted">Nudge</a>
     {:else if i.kind === "ending"}
       <a href="/clients/{i.client.id}/next-block" class="h-8 shrink-0 rounded-[9px] border border-border px-3 text-xs font-medium leading-8 hover:bg-muted">Plan next block</a>
+    {:else if i.kind === "finished"}
+      <a href="/clients/{i.client.id}/next-block" class="h-8 shrink-0 rounded-[9px] bg-primary px-3 text-xs font-semibold leading-8 text-primary-foreground">Plan what's next</a>
     {:else}
       <a href="/clients?tab=requests&r={i.request.relationshipId}" class="h-8 shrink-0 rounded-[9px] bg-primary px-3 text-xs font-semibold leading-8 text-primary-foreground">{i.request.stage === "offered" ? "Offer again" : "Answer"}</a>
     {/if}

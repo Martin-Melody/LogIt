@@ -2,9 +2,8 @@
   import { Check, X } from "lucide-svelte";
   import type { GripAction } from "$lib/features/session/blocks/types";
   import type { WeightUnit } from "@logit/core/domain/units";
-  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, formatLoad } from "@logit/core/domain/units";
-  import { setTypeMeta, targetRepsAt, type SetTarget } from "@logit/core/domain/workout";
-  import { formatTargetReps } from "$lib/features/session/planFormat";
+  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, formatLoad, weightUnitLabel } from "@logit/core/domain/units";
+  import { setTypeMeta, type SetTarget } from "@logit/core/domain/workout";
   import { effortLabel } from "./effort";
   import { popIn } from "$lib/transitions";
 
@@ -23,6 +22,7 @@
     weightUnit = "kg",
     bodyweight = false,
     rpe = null,
+    targetRpe,
     prev = null,
     target = null,
     completed = false,
@@ -35,6 +35,7 @@
     onRemove,
     optionsOpen = false,
     focusReps = false,
+    focusWeight = false,
     label = null,
     lastPrefix = "",
   } = $props<{
@@ -46,6 +47,8 @@
     /** Weights are relative to bodyweight: 0 = BW, −25 = assisted, +10 = added. */
     bodyweight?: boolean;
     rpe?: number | null;
+    /** The coach's target effort for this set (R22): "@8" until they log their own. */
+    targetRpe?: number;
     prev?: { reps: number; weight: number } | null;
     target?: SetTarget | null;
     completed?: boolean;
@@ -62,6 +65,8 @@
     optionsOpen?: boolean;
     /** Put the cursor in reps (a set ticked with nothing entered, or one just added). */
     focusReps?: boolean;
+    /** Ticked with no weight and none planned: the weight box asks for it (decision 2). */
+    focusWeight?: boolean;
     /** A letter tile instead of the set number: a superset's round, "A" and "B" (merged design). */
     label?: string | null;
     /** Before last time, e.g. the exercise's name in a round. */
@@ -107,10 +112,15 @@
 
   const repsValue = $derived(reps > 0 || completed ? String(reps) : "");
   const repsPlaceholder = $derived(
-    planned && target ? (weightIsPlan || bodyweight ? formatTargetReps(target) : String(targetRepsAt(target, weight))) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 ? String(prev.reps) : "")),
+    // The plan's reps whatever the weight: a changed weight's reps were logged unasked (Martin, 2026-12-01, call 1).
+    planned && target ? String(target.reps) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 ? String(prev.reps) : "")),
   );
 
   let repsEl = $state<HTMLInputElement | null>(null);
+  let weightEl = $state<HTMLInputElement | null>(null);
+  $effect(() => {
+    if (focusWeight && weightEl) weightEl.focus();
+  });
 
   $effect(() => {
     if (focusReps && repsEl) {
@@ -182,6 +192,8 @@
     {/if}
     {#if rpe != null}
       <span class="whitespace-nowrap text-[9px] leading-none tabular-nums {optionsOpen ? '' : 'text-muted-foreground'}" title="RPE {rpe}" in:popIn>{effortLabel(rpe)}</span>
+    {:else if targetRpe}
+      <span class="whitespace-nowrap text-[10px] font-semibold leading-none tabular-nums text-info" title="Planned RPE {targetRpe}">@{targetRpe}</span>
     {/if}
   </button>
 
@@ -202,7 +214,7 @@
       class="{box} {was?.weight ? wasBox : ''} {weightValue === '' ? (weightIsPlan ? 'font-medium text-info' : 'font-normal text-muted-foreground') : ''}"
       onclick={onPickWeight}
       {disabled}
-      aria-label="{setName} weight: {weightValue || weightPlaceholder || 'not set'} {weightUnit}. Change"
+      aria-label="{setName} weight: {weightValue || weightPlaceholder || 'not set'} {weightUnitLabel(weightUnit)}. Change"
       data-testid="set-weight"
     >
       {weightValue || weightPlaceholder || "–"}
@@ -230,7 +242,7 @@
       type={bodyweight ? "number" : "text"}
       inputmode={bodyweight ? undefined : "decimal"}
       step={weightUnit === "lbs" ? "1" : "0.5"}
-      aria-label="{setName} weight ({bodyweight ? `${weightUnit} on top of bodyweight` : weightUnit})"
+      aria-label="{setName} weight ({bodyweight ? `${weightUnitLabel(weightUnit)} on top of bodyweight` : weightUnitLabel(weightUnit)})"
       placeholder={weightPlaceholder}
       value={weightValue}
       {disabled}
@@ -238,6 +250,7 @@
       onkeydown={onWeightKeydown}
       onchange={(e) => void onWeightChange(fromDisplayWeight(num((e.currentTarget as HTMLInputElement).value), weightUnit))}
       data-testid="set-weight"
+      bind:this={weightEl}
     />
     {#if was?.weight}
       <span class="pointer-events-none absolute inset-x-0 bottom-0.5 text-center text-[9px] leading-none text-muted-foreground line-through tabular-nums" transition:popIn aria-hidden="true">{was.weight}</span>
@@ -249,7 +262,7 @@
   <div class="relative">
   <input
     bind:this={repsEl}
-    class="{box} {was?.reps ? wasBox : ''} {planned ? planPh : plainPh}"
+    class="{box} {was?.reps ? wasBox : ''} {planned ? planPh : plainPh} {repsPlaceholder.length > 3 ? 'placeholder:text-[13px] placeholder:tracking-tight' : ''}"
     type="number"
     min="0"
     inputmode="numeric"

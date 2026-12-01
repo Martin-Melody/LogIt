@@ -103,6 +103,8 @@ export type PlannedTargets = {
   sets?: number;
   reps?: number;
   weight?: number;
+  /** Start on the lifter's own empty bar (a beginner's barbell lift); `weight` is the 20 kg fallback. */
+  emptyBar?: boolean;
 };
 
 export function createSplit(name: string = "New Split"): WorkoutSplit {

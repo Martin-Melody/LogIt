@@ -76,7 +76,11 @@
   }
 
   /** Where to go: `?next=` when it's a path on this site (an invite link sends people here
-   * first); otherwise Overview after signing in, and "What brings you here?" after signing up. */
+   * first); otherwise Overview after signing in (Coaching for a Studio coach: 21.32), and "What brings
+   * you here?" after signing up. */
+  /** A Studio coach starts on Coaching, not their own (often empty) training. */
+  const signedInHome = () => (apiClient.getUser()?.tier === "Studio" ? "/coaching" : "/");
+
   function nextPath(fallback: string): string {
     const next = page.url.searchParams.get("next") ?? "";
     return next.startsWith("/") && !next.startsWith("//") ? next : fallback;
@@ -97,7 +101,7 @@
     try {
       if (mode === "login") {
         await apiClient.login(usernameOrEmail.trim(), password);
-        await goto(nextPath("/"));
+        await goto(nextPath(signedInHome()));
       } else {
         await apiClient.register(
           username.trim(), email.trim(), password, displayName.trim(),
@@ -153,7 +157,7 @@
       <h2 class="text-2xl font-bold">{mode === "login" ? "Sign in" : "Create an account"}</h2>
 
       {#if mode === "login"}
-        <PairingQr onSignedIn={() => void goto(nextPath("/"))} />
+        <PairingQr onSignedIn={() => void goto(nextPath(signedInHome()))} />
         <div class="flex items-center gap-2.5 text-[13px] text-muted-foreground">
           <Separator class="flex-1" />or<Separator class="flex-1" />
         </div>

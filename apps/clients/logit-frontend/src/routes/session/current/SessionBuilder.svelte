@@ -4,6 +4,7 @@
   import { get } from "svelte/store";
   import { toast } from "$lib/components/ui/sonner/index";
   import { onMount, untrack } from "svelte";
+  import { clearShownReminders } from "$lib/features/onboarding/workoutReminders";
 
   import { getWorkoutRepo, getExerciseRepo } from "$lib/data/repoProvider";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -46,7 +47,7 @@
   import type { SessionPR } from "@logit/core/usecases/progression/getSessionPRs";
   import { localInbox, prNotifications, progressionNotification } from "$lib/features/inbox/localInbox";
   import { notifyGoalsReached } from "$lib/features/goals/goalProgress";
-  import { afterWorkoutRoute, completesFirstWeek } from "$lib/features/onboarding/afterWorkout";
+  import { afterWorkoutRoute, completesFirstWeek, startSavingWorkout } from "$lib/features/onboarding/afterWorkout";
   import CreatePostSheet from "$lib/components/CreatePostSheet.svelte";
   import BodyweightPromptDialog from "$lib/features/bodyweight/BodyweightPromptDialog.svelte";
   import { shouldAskForBodyweight, dismissBodyweightPrompt } from "$lib/features/bodyweight/bodyweight";
@@ -68,12 +69,15 @@
   import { recordCard, workoutCard } from "@logit/core/domain/messageCard";
   import { justAdded } from "$lib/features/session/blocks/justAdded";
 
+  // A workout is running: today's "Full Body B today" reminder has done its job.
+  onMount(() => void clearShownReminders());
   onMount(() => {
     // The tour waits for the first set row: on a slower phone it isn't drawn at 600 ms, and the
     // "Tick a set" step was left out. An empty workout starts it without that step.
     const opened = Date.now();
+    const openedAt = performance.now();
     const startTour = () => {
-      if (document.querySelector("[data-guide='session-set-complete']") || Date.now() - opened > 4000) autoTour("app.session");
+      if (document.querySelector("[data-guide='session-set-complete']") || Date.now() - opened > 4000) autoTour("app.session", openedAt);
       else setTimeout(startTour, 200);
     };
     setTimeout(startTour, 600);
@@ -440,7 +444,6 @@
     ui.error = null;
 
     const sessionSnapshot = recapSession ?? getSessionOrNull();
-    recapSession = null;
     currentSession.beginTransition();
 
     try {
@@ -448,8 +451,18 @@
       const workoutsBefore = sessionSnapshot ? (await getWorkoutRepo().listAllSessions()).length : 0;
       const weekDone = sessionSnapshot ? await completesFirstWeek(sessionSnapshot).catch(() => false) : false;
       const next = sessionSnapshot ? afterWorkoutRoute(sessionSnapshot.id, workoutsBefore, weekDone) : "/";
+      // Save, then leave. Leaving first lost the workout when the app was closed (or the page
+      // reloaded) in between: it came back as "Workout in progress" (round 21.35). finish() keeps
+      // this screen in its transition state, so it doesn't redirect while saving.
+      const saved = startSavingWorkout();
+      try {
+        await currentSession.finish();
+      } finally {
+        saved();
+      }
       await goto(next);
-      await currentSession.finish();
+      // The summary stays up while saving (no flash of an empty workout), then goes.
+      recapSession = null;
       onWorkoutFinished();
       void sendBoardWeek();
       // After a record: "Add to your story?" (design canvas S3). Otherwise "Invite a friend"
@@ -472,7 +485,10 @@
 
       if (sessionSnapshot) {
         const now = Date.now();
-        localInbox.add(prNotifications(recapPrs, now));
+        // The finish screen has just shown the records and the next weights: kept in the inbox to look back on,
+        // but read, so the bell counts news, not this workout again (bug hunt 21.20: 8+ after a beginner's week).
+        const seen = <T extends { read: boolean }>(xs: T[]): T[] => xs.map((x) => ({ ...x, read: true }));
+        localInbox.add(seen(prNotifications(recapPrs, now)));
 
         const deps = getProgressionDeps();
         // One per exercise, even when it's in the session twice.
@@ -496,7 +512,7 @@
           ),
         ]);
         localInbox.add(
-          strength.flatMap((ex, i) => progressionNotification(ex, outputs[i]?.change, now, i) ?? []),
+          seen(strength.flatMap((ex, i) => progressionNotification(ex, outputs[i]?.change, now, i) ?? [])),
         );
         void notifyGoalsReached(sessionSnapshot.startedAtMs, now);
       }
@@ -906,7 +922,8 @@
     <CircuitOverlay bottomOffset={addButtonBottom} />
   {/if}
 
-  {#if !ui.finishing && !$keyboard.visible}
+  <!-- Not over the finish summary: the last set's rest isn't running into anything (21.23). -->
+  {#if !ui.finishing && !$keyboard.visible && !recapSession}
     <div class="fixed inset-x-0 bottom-0 z-20" bind:offsetHeight={dockHeight}>
       <WorkoutDock session={$currentSession} disabled={ui.saving || ui.finishing} onAdd={openAddBlock} {onMutate} />
     </div>

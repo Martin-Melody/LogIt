@@ -266,6 +266,7 @@ public static class CoachEndingEndpoints
             Post(db, rel, me, Events.Stopped,
                 $"{client} stopped coaching: no reply for {days} days." + (money.RefundedCents > 0 ? $" {Money(money.RefundedCents, money.Currency)} was refunded to their card." : ""),
                 new { quietDays = days, refundCents = money.RefundedCents, currency = money.Currency }, null, now);
+            TellCoach(db, rel, now);
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { status = "ended", refundedCents = money.RefundedCents, currency = money.Currency });
         }
@@ -277,15 +278,22 @@ public static class CoachEndingEndpoints
             Post(db, rel, me, Events.Stopping,
                 $"{client} stopped coaching. The plan stops renewing, and coaching ends on {until:ddd d MMM}.",
                 new { endsOnMs = Ms(until) }, null, now);
+            TellCoach(db, rel, now);
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { status = "ending", endsAt = until });
         }
 
         await coaching.EndAsync(rel, EndReason.ClientStopped, RefundRule.None, now, ct);
         Post(db, rel, me, Events.Stopped, $"{client} stopped coaching.", null, null, now);
+        TellCoach(db, rel, now);
         await db.SaveChangesAsync(ct);
         return Results.Ok(new { status = "ended" });
     }
+
+    /// The coach hears a client left in their Needs you (J16): the conversation goes with the coaching, so without
+    /// this nothing said so. The step's push already went, so this one isn't pushed again.
+    private static void TellCoach(AppDbContext db, CoachClientRelationship rel, DateTime now) =>
+        db.Notifications.Add(new Notification { UserId = rel.CoachId, ActorId = rel.ClientId, Type = NotificationType.CoachClientLeft, CreatedAt = now, PushedAt = now });
 
     /// Back from Stripe's card page (canvas Z3): try the unpaid payment now. Coaching restarts
     /// when Stripe says it's paid (invoice.paid).

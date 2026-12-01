@@ -1,3 +1,4 @@
+import { formatBodyweight } from "@logit/core/domain/units";
 import { dayTotals, type DiaryDay, type MacroTotals } from "@logit/core/domain/nutrition";
 
 export type { NutritionState, ResolvedTargets } from "@logit/core/usecases/nutrition/getNutritionTargets";
@@ -15,7 +16,7 @@ export function displayToKg(value: number, unit: WeightUnit): number {
 }
 export function fmtWeight(kg: number | null, unit: WeightUnit): string {
   if (kg == null) return "—";
-  return `${kgToDisplay(kg, unit).toFixed(1)} ${unit}`;
+  return formatBodyweight(kg, unit);
 }
 
 // ── Formatting ───────────────────────────────────────────────────────────────

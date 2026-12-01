@@ -1,6 +1,7 @@
 <!-- Canvas GL1 (client): the coach suggests a change to my goal. Use it, or keep mine; either way
      the coach is told. "Keep mine" is a normal answer, not a warning. -->
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
   import { Button } from "$lib/components/ui/button";
   import { toast } from "$lib/components/ui/sonner";
   import { getNutritionRepo } from "$lib/data/repoProvider";
@@ -39,7 +40,7 @@
         await getNutritionRepo().saveGoal(next);
         pushNutritionGoal(next);
       }
-      await sendMessage(relationshipId, use ? `I'll use your goal: ${goalLine(suggestion, currentKg)}.` : "I'll keep my goal for now.", undefined, undefined, { kind: "goal-answer", json: JSON.stringify({ id: suggestion.id, used: use }) });
+      await sendMessage(relationshipId, use ? `I'll use your goal: ${goalLine(suggestion, currentKg, new Date(), $profile.weightUnit)}.` : "I'll keep my goal for now.", undefined, undefined, { kind: "goal-answer", json: JSON.stringify({ id: suggestion.id, used: use }) });
       toast.success(use ? "Your goal is updated" : `${first} has been told`);
       onanswer();
     } catch (e) {
@@ -52,8 +53,8 @@
 
 <section class="mx-4 my-1 flex flex-col gap-2 rounded-[14px] border border-border bg-card p-4 text-[14px]" aria-label="Goal suggestion from {coachName}">
   <p class="font-semibold">{first} suggests {what}</p>
-  {#if goal}<p><span class="text-muted-foreground">Now:</span> {goalLine({ goalType: goal.goalType, rateKgPerWeek: goal.targetRateKgPerWeek, targetWeightKg: goal.targetWeightKg }, currentKg)}</p>{/if}
-  <p><span class="text-muted-foreground">{first}'s suggestion:</span> {goalLine(suggestion, currentKg)}</p>
+  {#if goal}<p><span class="text-muted-foreground">Now:</span> {goalLine({ goalType: goal.goalType, rateKgPerWeek: goal.targetRateKgPerWeek, targetWeightKg: goal.targetWeightKg }, currentKg, new Date(), $profile.weightUnit)}</p>{/if}
+  <p><span class="text-muted-foreground">{first}'s suggestion:</span> {goalLine(suggestion, currentKg, new Date(), $profile.weightUnit)}</p>
   {#if suggestion.note}<p class="text-muted-foreground">"{suggestion.note}"</p>{/if}
   {#if answered === null}
     <div class="flex gap-2">

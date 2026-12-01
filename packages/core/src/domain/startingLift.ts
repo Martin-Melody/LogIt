@@ -1,3 +1,4 @@
+import { formatWeight, type WeightUnit } from "./units";
 import type { ExerciseHistoryEntry } from "./progression";
 import { estimated1RM } from "./oneRepMax";
 
@@ -33,6 +34,6 @@ export function startingLiftEntry(lift: StartingLift, opts: { workingReps?: numb
 }
 
 /** "Planned from the best lift you entered: 150 kg × 5." */
-export function startingLiftLine(lift: StartingLift): string {
-  return `Planned from the best lift you entered: ${+lift.weightKg.toFixed(2)} kg × ${lift.reps}. Once you've logged this exercise, your own sets take over.`;
+export function startingLiftLine(lift: StartingLift, u: WeightUnit = "kg"): string {
+  return `Planned from the best lift you entered: ${formatWeight(lift.weightKg, u)} × ${lift.reps}. Once you've logged this exercise, your own sets take over.`;
 }

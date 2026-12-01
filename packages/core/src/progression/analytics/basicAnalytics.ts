@@ -4,6 +4,10 @@ import { getSetVolumeKg } from "../../domain/workout";
 import { effectiveLoadKg, getLoadMode, type LoadMode } from "../../domain/bodyweight";
 import type { ExerciseHistoryEntry } from "../../domain/progression";
 import type { SetEntry } from "../../domain/workout";
+import { formatEstimate, formatWeight, formatWeightChange, toDisplayWeight, type WeightUnit } from "../../domain/units";
+
+/** Total volume: tonnes in kg, thousands of lb in lb. */
+const volumeText = (kg: number, u: WeightUnit) => (u === "lbs" ? `${(toDisplayWeight(kg, u) / 1000).toFixed(1)}k lb` : `${(kg / 1000).toFixed(1)}t`);
 
 type Point = { date: number; value: number; sessionPosition?: number };
 
@@ -44,11 +48,11 @@ function bodyweightE1rm(entries: { entry: ExerciseHistoryEntry; workingSets: Set
   return points.length ? { points, best } : null;
 }
 
-function withVolume(out: AnalyticsOutput, volume: { points: Point[]; total: number } | null): AnalyticsOutput {
+function withVolume(out: AnalyticsOutput, volume: { points: Point[]; total: number } | null, u: WeightUnit = "kg"): AnalyticsOutput {
   if (!volume) return out;
   return {
     ...out,
-    metrics: [...out.metrics, { id: "total_volume", value: volume.total, formatted: `${(volume.total / 1000).toFixed(1)}t` }],
+    metrics: [...out.metrics, { id: "total_volume", value: volume.total, formatted: volumeText(volume.total, u) }],
     series: [...out.series, { metricId: "total_volume", label: "Volume", points: volume.points }],
   };
 }
@@ -86,26 +90,27 @@ function computeNormal(input: AnalyticsInput): AnalyticsOutput {
   const recentMax = maxWeightPoints.at(-1)?.value ?? 0;
   const prevMax = maxWeightPoints.at(-2)?.value ?? recentMax;
   const trend = recentMax - prevMax;
-  const trendLabel = trend > 0 ? `+${trend}kg` : trend < 0 ? `${trend}kg` : "steady";
+  const u = input.weightUnit ?? "kg";
+  const trendLabel = trend !== 0 ? formatWeightChange(trend, u) : "steady";
 
   return {
     metrics: [
-      { id: "max_weight", value: allTimeMax, formatted: `${allTimeMax}kg` },
-      { id: "estimated_1rm", value: Math.round(allTimeBest1RM * 10) / 10, formatted: `${Math.round(allTimeBest1RM * 10) / 10}kg` },
+      { id: "max_weight", value: allTimeMax, formatted: formatWeight(allTimeMax, u) },
+      { id: "estimated_1rm", value: Math.round(allTimeBest1RM * 10) / 10, formatted: formatEstimate(allTimeBest1RM, u) },
       { id: "total_sessions", value: sessionCount, formatted: String(sessionCount) },
-      { id: "total_volume", value: allTimeVolume, formatted: `${(allTimeVolume / 1000).toFixed(1)}t` },
+      { id: "total_volume", value: allTimeVolume, formatted: volumeText(allTimeVolume, u) },
     ],
     series: [
       { metricId: "max_weight", label: "Max weight", points: maxWeightPoints },
       { metricId: "total_volume", label: "Volume", points: volumePoints },
       { metricId: "estimated_1rm", label: "Est. 1RM", points: estimated1RMPoints },
     ],
-    label: sessionCount > 0 ? `${allTimeMax}kg best · ${trendLabel} last session` : undefined,
+    label: sessionCount > 0 ? `${formatWeight(allTimeMax, u)} best · ${trendLabel} last session` : undefined,
     insights:
       trend > 0
-        ? [`Up ${trend}kg from last session`]
+        ? [`Up ${formatWeight(trend, u)} from last session`]
         : trend < 0
-          ? [`Down ${Math.abs(trend)}kg from last session`]
+          ? [`Down ${formatWeight(-trend, u)} from last session`]
           : undefined,
   };
 }
@@ -145,12 +150,13 @@ function computeAssisted(input: AnalyticsInput): AnalyticsOutput {
   const recentAssist = assistPoints.at(-1)!.value;
   const prevAssist = assistPoints.at(-2)?.value ?? recentAssist;
   const trend = recentAssist - prevAssist; // negative = progress (less assistance)
-  const trendLabel =
-    trend < 0 ? `−${Math.abs(trend)}kg assist` : trend > 0 ? `+${trend}kg assist` : "steady";
+  const u = input.weightUnit ?? "kg";
+  const trendLabel = trend !== 0 ? `${formatWeightChange(trend, u)} assist` : "steady";
+  const best = lowestAssist === Infinity ? 0 : lowestAssist;
 
   return withVolume({
     metrics: [
-      { id: "min_assist", value: lowestAssist === Infinity ? 0 : lowestAssist, formatted: `${lowestAssist === Infinity ? 0 : lowestAssist}kg` },
+      { id: "min_assist", value: best, formatted: formatWeight(best, u) },
       { id: "total_sessions", value: sessionCount, formatted: String(sessionCount) },
       { id: "total_reps", value: allTimeReps, formatted: String(allTimeReps) },
     ],
@@ -158,14 +164,14 @@ function computeAssisted(input: AnalyticsInput): AnalyticsOutput {
       { metricId: "min_assist", label: "Assistance", points: assistPoints },
       { metricId: "total_reps", label: "Reps", points: repsPoints },
     ],
-    label: sessionCount > 0 ? `${lowestAssist === Infinity ? 0 : lowestAssist}kg assist best · ${trendLabel} last session` : undefined,
+    label: sessionCount > 0 ? `${formatWeight(best, u)} assist best · ${trendLabel} last session` : undefined,
     insights:
       trend < 0
-        ? [`Reduced assistance by ${Math.abs(trend)}kg last session`]
+        ? [`Reduced assistance by ${formatWeight(-trend, u)} last session`]
         : trend > 0
-          ? [`Assistance increased by ${trend}kg last session`]
+          ? [`Assistance increased by ${formatWeight(trend, u)} last session`]
           : undefined,
-  }, bodyweightVolume(done, "assisted"));
+  }, bodyweightVolume(done, "assisted"), u);
 }
 
 // For bodyweight exercises, weight may be 0 (pure BW) or extra load on top.
@@ -221,7 +227,7 @@ function computeBodyweight(input: AnalyticsInput): AnalyticsOutput {
 
   if (hasExtraLoad) {
     const bestLoad = Math.max(...extraLoadPoints.map((p) => p.value));
-    metrics.push({ id: "max_extra_load", value: bestLoad, formatted: `+${bestLoad}kg` });
+    metrics.push({ id: "max_extra_load", value: bestLoad, formatted: `+${formatWeight(bestLoad, input.weightUnit ?? "kg")}` });
   }
 
   const series: { metricId: string; label: string; points: Point[] }[] = [
@@ -238,7 +244,7 @@ function computeBodyweight(input: AnalyticsInput): AnalyticsOutput {
   // reads (bodyweight ± load) as an estimated 1RM instead; pure bodyweight work stays on reps.
   const loaded = done.some(({ workingSets }) => workingSets.some((s) => s.weight !== 0)) ? bodyweightE1rm(done) : null;
   if (loaded) {
-    metrics.push({ id: "estimated_1rm", value: loaded.best, formatted: `${loaded.best}kg` });
+    metrics.push({ id: "estimated_1rm", value: loaded.best, formatted: formatWeight(loaded.best, input.weightUnit ?? "kg") });
     series.push({ metricId: "estimated_1rm", label: "Est. 1RM", points: loaded.points });
   }
 
@@ -252,7 +258,7 @@ function computeBodyweight(input: AnalyticsInput): AnalyticsOutput {
         : repTrend < 0
           ? [`Down ${reps(Math.abs(repTrend))} from last session`]
           : undefined,
-  }, bodyweightVolume(done, "bodyweight"));
+  }, bodyweightVolume(done, "bodyweight"), input.weightUnit);
 }
 
 function compute(input: AnalyticsInput): AnalyticsOutput {

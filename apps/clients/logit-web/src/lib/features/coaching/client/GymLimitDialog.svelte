@@ -2,6 +2,8 @@
      More reps then a harder version (picked now, or slower reps, or ask me then); load past the
      stack with their pin; or swap it from that week in their copy only. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight } from "@logit/core/domain/units";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import OptionSelect from "$lib/components/option-select.svelte";
@@ -45,7 +47,7 @@
     }
   }
   const OPTIONS = $derived([
-    { id: "reps" as const, title: "More reps, then something harder", text: `Stay at ${limit.topKg} kg up to 15 reps; then ${first}'s plan switches to what you pick. They see it as your plan.` },
+    { id: "reps" as const, title: "More reps, then something harder", text: `Stay at ${formatWeight(limit.topKg, weightUnit())} up to 15 reps; then ${first}'s plan switches to what you pick. They see it as your plan.` },
     { id: "pin" as const, title: `Load past the stack with ${first}'s pin`, text: bringsPin ? `${first} brings a stack pin. They're asked once if they can use it here.` : `${first} hasn't said they bring a stack pin.` },
     { id: "swap" as const, title: `Swap it from week ${limit.week}`, text: "Another exercise from then on, in their copy only." },
   ]);
@@ -54,8 +56,8 @@
 <Dialog.Root bind:open>
   <Dialog.Content class="flex max-h-[88svh] flex-col gap-3.5 overflow-y-auto sm:max-w-lg">
     <Dialog.Header>
-      <Dialog.Title>{limit.what === "dumbbells" ? `Heaviest dumbbells at ${limit.placeName}: ${limit.topKg} kg` : `${limit.what} at ${limit.placeName} goes to ${limit.topKg} kg`}</Dialog.Title>
-      <Dialog.Description>{first}'s plan for {limit.exerciseName} reaches {limit.plannedKg} kg in week {limit.week}. From their gym's details in LogIt.</Dialog.Description>
+      <Dialog.Title>{limit.what === "dumbbells" ? `Heaviest dumbbells at ${limit.placeName}: ${formatWeight(limit.topKg, weightUnit())}` : `${limit.what} at ${limit.placeName} goes to ${formatWeight(limit.topKg, weightUnit())}`}</Dialog.Title>
+      <Dialog.Description>{first}'s plan for {limit.exerciseName} reaches {formatWeight(limit.plannedKg, weightUnit())} in week {limit.week}. From their gym's details in LogIt.</Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-col gap-2" role="radiogroup" aria-label="What should happen">
       {#each OPTIONS as o (o.id)}

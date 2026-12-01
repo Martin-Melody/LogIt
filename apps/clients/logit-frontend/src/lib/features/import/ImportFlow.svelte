@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { equipment } from "$lib/stores/equipment.store";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   // Import workouts (design canvas I1 bring your history, E1b does this look right?, I2 match
   // your exercises). The file is read on the phone; nothing is saved until "Import".
@@ -27,6 +28,7 @@
     onrestored,
     exitLabel = "Back",
     shared = null,
+    adoptUnit = false,
   }: {
     /** Back from the first screen. */
     onexit: () => void;
@@ -37,6 +39,8 @@
     exitLabel?: string;
     /** Changes for each file shared to LogIt (Share › LogIt): that file is opened. */
     shared?: string | null;
+    /** A new lifter (onboarding): the unit they say the file is in becomes theirs (21.48). */
+    adoptUnit?: boolean;
   } = $props();
 
   const TEMPLATE = `date,time,workout,exercise,set_type,weight,unit,reps,rpe,seconds,distance_km,notes,workout_notes
@@ -64,6 +68,9 @@
 
   const summary = $derived(parsed ? summariseImport(parsed) : null);
   const unknown = $derived(matches.filter((m) => m.kind === "unknown"));
+  // Says what the choices on the match step will do, so matching one there changes this count (agent round 24, Róisín).
+  const keptOwn = $derived(unknown.filter((m) => choices[m.name] === "own"));
+  const guessed = $derived(unknown.length - keptOwn.length);
   const matchedCount = $derived(matches.length - unknown.length);
 
   onMount(() => (imports = listImports()));
@@ -136,6 +143,12 @@
     error = null;
     try {
       const record = await runImport($state.snapshot(parsed) as ParsedImport, { fileName, unit, matches: $state.snapshot(matches) as ExerciseMatch[], choices: $state.snapshot(choices) as Record<string, ExerciseChoice> });
+      // Someone who lifts in lb has an lb file: from here on everything they see is in lb (and back).
+      const theirs = unit === "lb" ? "lbs" : "kg";
+      if (adoptUnit && $profile.weightUnit !== theirs) {
+        profile.save({ weightUnit: theirs });
+        equipment.matchUnit(theirs);
+      }
       imports = listImports();
       result = record;
       if (ondone && record.added > 0) ondone(record);
@@ -267,7 +280,7 @@
         {#if unknown.length}
           <li class={summary.setsWithoutWeight ? "border-b border-border" : ""}>
             <button type="button" class="flex min-h-11 w-full items-center justify-between gap-3 px-3.5 text-left" onclick={() => (step = "match")}>
-              <span>{unknown.length} not recognised, e.g. "{unknown[0]!.name}"</span><span class="shrink-0 text-muted-foreground">Match ›</span>
+              <span>{#if keptOwn.length}{keptOwn.length} kept as your own, e.g. "{keptOwn[0]!.name}"{#if guessed}, {guessed} matched to the closest{/if}{:else}{guessed} matched to the closest of ours{/if}</span><span class="shrink-0 text-muted-foreground">{keptOwn.length ? "Match" : "Check"} ›</span>
             </button>
           </li>
         {/if}

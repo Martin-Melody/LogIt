@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatBodyweight, weightUnitLabel } from "@logit/core/domain/units";
   import { syncOwnProfile } from "$lib/features/profileWidgets/publicProfileSync";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
@@ -6,6 +7,7 @@
   import { Trash2 } from "lucide-svelte";
   import { back } from "$lib/navigation";
   import { Button } from "$lib/components/ui/button";
+  import { toast } from "svelte-sonner";
   import DateField from "$lib/components/ui/date-field";
   import {
     createWeightEntry,
@@ -51,6 +53,7 @@
     await syncGoalWeightSnapshot();
     await load();
     void syncOwnProfile(); // the weight cards others see
+    toast(`Logged ${formatBodyweight(entry.weightKg, unit)}`);
   }
 
   async function remove(id: string) {
@@ -83,16 +86,18 @@
     <h1 class="page-title">Weight</h1>
   </PageHeader>
 
-  <div class="px-3 py-3 border-b border-border flex items-end gap-2">
-    <label class="flex-1 flex flex-col gap-1">
-      <span class="text-[11px] text-muted-foreground">Weight ({unit})</span>
-      <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={ui.value} />
+  <!-- Log on its own row: beside the date it was off the side of a phone screen (agent round 23, T2). -->
+  <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-b border-border px-3 py-3">
+    <label class="flex min-w-0 flex-col gap-1">
+      <span class="text-[11px] text-muted-foreground">Weight ({weightUnitLabel(unit)})</span>
+      <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" enterkeyhint="done" bind:value={ui.value}
+        onkeydown={(e) => { if (e.key === "Enter") void save(); }} />
     </label>
     <div class="flex flex-col gap-1">
       <span class="text-[11px] text-muted-foreground">Date</span>
       <DateField bind:value={ui.dateIso} maxIso={localDateIso()} aria-label="Entry date" class="w-[9.5rem]" />
     </div>
-    <Button onclick={() => void save()}>Log</Button>
+    <Button class="col-span-2" onclick={() => void save()}>Log</Button>
   </div>
 
   <div class="px-3 py-3 border-b border-border">
@@ -116,9 +121,10 @@
     <ul class="divide-y divide-border">
       {#each entries.filter((e) => !e.deletedAtMs).slice().reverse() as e (e.id)}
         <li class="flex min-h-11 items-center gap-2 pl-3 pr-1 text-sm">
-          <span class="text-muted-foreground text-xs w-24">{e.dateIso}</span>
-          <span class="flex-1 tabular-nums">{kgToDisplay(e.weightKg, unit).toFixed(1)} {unit}</span>
-          <button type="button" class="h-11 w-11 flex items-center justify-center text-muted-foreground hover:text-destructive" onclick={() => void remove(e.id)} aria-label="Delete {e.dateIso}">
+          <!-- The day as people write it, not 2026-12-15 (agent round 23, M4). -->
+          <span class="text-muted-foreground text-xs w-24">{new Date(`${e.dateIso}T12:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>
+          <span class="flex-1 tabular-nums">{formatBodyweight(e.weightKg, unit)}</span>
+          <button type="button" class="h-11 w-11 flex items-center justify-center text-muted-foreground hover:text-destructive" onclick={() => void remove(e.id)} aria-label="Delete the weigh-in on {new Date(`${e.dateIso}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "long" })}">
             <Trash2 class="h-4 w-4" />
           </button>
         </li>

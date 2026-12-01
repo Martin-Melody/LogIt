@@ -3,6 +3,7 @@
      change saves as you go, Ctrl Z undoes, and a change saved on another device meanwhile is
      merged in (asking only when both changed the same thing). -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import { onDestroy, onMount } from "svelte";
   import { beforeNavigate } from "$app/navigation";
   import * as Dialog from "$lib/components/ui/dialog";
@@ -141,6 +142,16 @@
     status = "pending";
     clearTimeout(timer);
     timer = setTimeout(() => void flush(), 700);
+  }
+
+  /** Save what's still waiting, before something copies the saved program (Assign: 21.66). */
+  export async function saveNow(): Promise<CoachProgram> {
+    for (let i = 0; i < 40 && status !== "saved"; i++) {
+      if (status === "saving") await new Promise((r) => setTimeout(r, 150));
+      else await flush();
+    }
+    // What was saved, for Assign to copy: the page's list may not have caught up yet (J11 flake).
+    return base;
   }
 
   /** Save now, merging in anything saved elsewhere since (canvas Z6). */
@@ -379,6 +390,14 @@
     patchBlock(id, (x) => (x.type !== "strength" ? x : r ? P.setNumbersInWeeks(x, r, fn) : fn(x)));
   }
 
+  /** Says a value can't be used. The browser's bubble only while the box still has focus: on leaving it (a click on
+   * the next box) reportValidity pulled focus back, and what was typed next went in here (agent round C10). */
+  function tellInvalid(el: HTMLInputElement, message: string) {
+    el.setCustomValidity(message);
+    if (document.activeElement === el) el.reportValidity();
+    else toast.error(message);
+  }
+
   /** The same targets on every working set of an exercise. */
   function setAll(b: ProgramStrength, field: "reps" | "load" | "rest" | "tempo" | "hold" | "distance", text: string, el: HTMLInputElement) {
     let patch: Partial<ProgramSet> | null = null;
@@ -390,8 +409,7 @@
     else if (field === "rest") { const r = P.parseRestText(text); patch = r === null ? null : { restSec: r }; }
     else patch = { tempo: text.trim() || undefined };
     if (!patch) {
-      el.setCustomValidity(field === "reps" ? "Use 8, 8-10 or AMRAP" : field === "load" ? "Use kilos (60) or a percent (72%)" : field === "distance" ? "Use metres, like 40" : "Use 2:30 or 90");
-      el.reportValidity();
+      tellInvalid(el, field === "reps" ? "Use 8, 8-10 or AMRAP" : field === "load" ? "Use kilos (60) or a percent (72%)" : field === "distance" ? "Use metres, like 40" : "Use 2:30 or 90");
       return;
     }
     el.setCustomValidity("");
@@ -407,7 +425,7 @@
     else if (field === "load") patch = P.parseLoadText(text);
     else if (field === "type") patch = { setType: text as SetType };
     else { const n = text.trim() === "" ? undefined : Number(text.replace(",", ".")); patch = n === undefined || (Number.isFinite(n) && n >= 1 && n <= 10) ? { rpe: n } : null; }
-    if (!patch) { el?.setCustomValidity("Check this number"); el?.reportValidity(); return; }
+    if (!patch) { if (el) tellInvalid(el, "Check this number"); return; }
     el?.setCustomValidity("");
     const p = patch;
     patchNumbers(b.id, (x) => ({ ...x, sets: x.sets.map((y) => (y.id === s.id ? { ...y, ...p } : y)) }));
@@ -523,6 +541,9 @@
   let stretchEditing = $state<Stretch | null>(null);
   let stretchStart = $state<{ from: number; to: number }>({ from: 1, to: 1 });
   const stretches = $derived(stretchesOf(prog));
+  // Stretches can set the progression for their weeks (21.68): the header says whose weeks its rule is for.
+  const ownWeeks = $derived(stretches.some((x) => x.plain));
+  const byStretch = $derived(stretches.some((x) => !x.plain));
   function openStretch(s: Stretch | null) {
     stretchEditing = s && !s.plain ? s : null;
     // A plain stretch opens as a new one over its weeks.
@@ -613,7 +634,7 @@
       const bits = [P.strengthSummary(b)];
       if (first?.restSec) bits.push(`rest ${P.restText(first.restSec)}`);
       if (first && P.loadText(first)) bits.push(`${P.loadText(first)}${first.percent1RM != null ? " of best" : " kg"}`);
-      if (b.rule) bits.push(P.ruleLabel(b.rule));
+      if (b.rule) bits.push(P.ruleLabel(b.rule, weightUnit()));
       if (b.alternatives?.length) bits.push(`swaps: ${b.alternatives.map((a) => a.exerciseName).join(", ")}`);
       return bits.filter(Boolean).join(" · ");
     }
@@ -826,8 +847,8 @@
   <!-- Rule, length, lighter weeks, start -->
   <section class="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[10px] bg-muted/60 px-4 py-3 text-[13px]">
     <span class="flex items-center gap-2">
-      <span class="text-muted-foreground">Progression for every exercise</span>
-      <b class="font-semibold">{P.ruleLabel(prog.rule)}</b>
+      <span class="text-muted-foreground">{byStretch ? (ownWeeks ? "Progression for the other weeks" : "Progression") : "Progression for every exercise"}</span>
+      <b class="font-semibold">{byStretch && !ownWeeks ? "By stretch, below" : P.ruleLabel(prog.rule, weightUnit())}</b>
       <Button variant="outline" size="sm" onclick={() => { pickingFor = null; picking = true; }}>Change</Button>
     </span>
     <span class="flex items-center gap-2">
@@ -1065,7 +1086,7 @@
                   {/each}
                 </ToggleGroup.Root>
               </div>
-              <p class="text-xs text-muted-foreground">{P.ruleLabel(rule)} picks the weights each workout from these{decides ? ", and how many sets" : ""}. See every week shows them.</p>
+              <p class="text-xs text-muted-foreground">{P.ruleLabel(rule, weightUnit())} picks the weights each workout from these{decides ? ", and how many sets" : ""}. See every week shows them.</p>
             {:else}
               <!-- Canvas PB11: Fixed plans every set. -->
               {@const top = b.sets.filter((s) => s.setType !== "warmup").sort((x, y) => x.orderIndex - y.orderIndex)[0]?.weight}
@@ -1093,7 +1114,7 @@
               </div>
             {/if}
             <div class="flex items-center justify-between gap-2">
-              <span class="flex flex-col"><Label>Progression</Label><span class="text-[13px]">{b.rule ? P.ruleLabel(b.rule) : editing && P.phaseAt(prog, editing.from)?.rule ? `The stretch's · ${P.ruleLabel(rule)}` : `The program's · ${P.ruleLabel(prog.rule)}`}</span></span>
+              <span class="flex flex-col"><Label>Progression</Label><span class="text-[13px]">{b.rule ? P.ruleLabel(b.rule, weightUnit()) : editing && P.phaseAt(prog, editing.from)?.rule ? `The stretch's · ${P.ruleLabel(rule, weightUnit())}` : `The program's · ${P.ruleLabel(prog.rule, weightUnit())}`}</span></span>
               <Button variant="outline" size="sm" onclick={() => { pickingFor = b; picking = true; }}>Change</Button>
             </div>
             <!-- Canvas PX3: its numbers and progression by stretch; click one to edit it. -->
@@ -1111,7 +1132,7 @@
                         <td class="py-1.5 pr-2"><b class="font-semibold">{P.weekRangeText(s).replace(/^Weeks? /, "")}</b>{#if stretchTitle(s) !== P.weekRangeText(s)} <span class="text-muted-foreground">{stretchTitle(s)}</span>{/if}</td>
                         <td class="tabular-nums">{P.strengthSummary(x)}</td>
                         <td class="tabular-nums">{w1?.restSec ? P.restText(w1.restSec) : "–"}</td>
-                        <td>{P.ruleLabel(P.ruleFor(prog, x, s.from))}</td>
+                        <td>{P.ruleLabel(P.ruleFor(prog, x, s.from), weightUnit())}</td>
                       </tr>
                     {/each}
                   </tbody>
@@ -1330,6 +1351,7 @@
 
 {#if rangeBlock && day}
   <WeekRangeDialog bind:open={rangeOpen} mode={rangeMode} name={blockMain(rangeBlock)} weeks={rangeBlock.weeks} total={prog.weeks.length} search={searchExercises}
+    fromWeek={(() => { const pr = P.getProgramProgress(prog); return pr.status === "running" ? pr.weekNumber : undefined; })()}
     onrange={(range) => { const d = day!.id, id = rangeBlock!.id; edit((p, w) => P.setBlockWeeks(p, w, d, id, range)); }}
     onreplace={(from, name) => { const d = day!.id, id = rangeBlock!.id, nid = createId("pblock"); edit((p, w) => P.replaceFromWeek(p, w, d, id, from, { exerciseName: name, exerciseId: index?.get(name)?.id }, nid)); blockId = nid; }} />
 {/if}

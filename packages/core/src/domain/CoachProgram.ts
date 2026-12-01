@@ -1,3 +1,4 @@
+import { formatWeight, type WeightUnit } from "./units";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { weekTypeOf, weekTypeLabel } from "./weekTypes";
 import { copyData } from "./copyData";
@@ -1422,10 +1423,10 @@ export function copyToMyPrograms(source: CoachProgram, origin: NonNullable<Coach
 }
 
 /** "LogIt Adaptive", "Linear, +2.5 kg", "4-week wave", "Fixed", or the rule's own name. */
-export function ruleLabel(rule: ProgramRule | undefined): string {
+export function ruleLabel(rule: ProgramRule | undefined, u: WeightUnit = "kg"): string {
   switch (rule?.kind) {
     case "adaptive": return "LogIt Adaptive";
-    case "linear": return rule.stepKg ? `Linear, +${rule.stepKg} kg` : "Linear";
+    case "linear": return rule.stepKg ? `Linear, +${formatWeight(rule.stepKg, u)}` : "Linear";
     case "wave": return "4-week wave";
     case "own": case "plugin": return rule.name;
     default: return "Fixed";
@@ -1497,6 +1498,31 @@ export function renameExercise(program: CoachProgram, from: string, to: { exerci
           if (b.type !== "strength" || b.exerciseName.trim().toLowerCase() !== key) return b;
           const { exerciseId: _old, ...rest } = b;
           return { ...rest, exerciseName: to.exerciseName, ...(to.exerciseId ? { exerciseId: to.exerciseId } : {}) };
+        }),
+      })),
+    })),
+  });
+}
+
+/** A starting weight the coach typed when assigning (mock-up D2, approved 2026-12-01): week 1's working sets
+ * of that exercise lift it, as if typed in the builder; the program's rule carries on from there. Niamh
+ * wrote Tom's in a message (agent round 22). */
+export function setStartWeight(program: CoachProgram, exerciseName: string, kg: number): CoachProgram {
+  const key = exerciseName.trim().toLowerCase();
+  const isIt = (b: ProgramBlock): b is ProgramStrength => b.type === "strength" && b.exerciseName.trim().toLowerCase() === key;
+  // Every week's copy of the sets carries the base weight: replace it where it was week 1's (or none),
+  // and leave weights the coach planned differently for later weeks.
+  const firstWeek = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber)[0];
+  const original = firstWeek?.days.flatMap((d) => d.blocks).find(isIt)?.sets.find((x) => x.setType !== "warmup")?.weight;
+  return touchCoachProgram({
+    ...program,
+    weeks: program.weeks.map((w) => ({
+      ...w,
+      days: w.days.map((d) => ({
+        ...d,
+        blocks: d.blocks.map((b) => !isIt(b) ? b : {
+          ...b,
+          sets: b.sets.map((x) => (x.setType === "warmup" || (x.weight !== undefined && x.weight !== original) ? x : { ...x, weight: kg, percent1RM: undefined })),
         }),
       })),
     })),

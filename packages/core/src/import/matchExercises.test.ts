@@ -29,4 +29,11 @@ describe("matchExercises", () => {
     expect(belt).toMatchObject({ kind: "unknown", suggestion: { exerciseId: "belt" } });
     expect(odd).toEqual({ name: "Zercher Carry", kind: "unknown" });
   });
+
+  it("reads Strong's Bent Over Row as a barbell row, but not every bent-over exercise", () => {
+    const lib = [...LIB, { id: "row", name: "Barbell Row" }, { id: "lat", name: "Lateral Raise" }];
+    const [row, rear] = matchExercises(["Bent Over Row (Barbell)", "Bent Over Lateral Raise (Dumbbell)"], lib);
+    expect(row).toMatchObject({ kind: "matched", exerciseId: "row" });
+    expect(rear!.kind).toBe("unknown");
+  });
 });

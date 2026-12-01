@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import { toast } from "$lib/components/ui/sonner";
   import {
     cadenceText,
@@ -79,7 +80,7 @@
             {#each day.blocks as b (b.orderIndex)}
               <span class="flex justify-between gap-3 text-[13px]">
                 <span class="min-w-0 truncate">{b.type === "strength" ? b.exerciseName : b.type === "mobility" ? b.drillName : b.activityName}</span>
-                <span class="shrink-0 text-muted-foreground">{sharedBlockTarget(b)}</span>
+                <span class="shrink-0 text-muted-foreground">{sharedBlockTarget(b, weightUnit())}</span>
               </span>
             {:else}
               <span class="text-xs text-muted-foreground">Nothing planned</span>

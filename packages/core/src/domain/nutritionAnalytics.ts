@@ -13,6 +13,8 @@ import type { DiaryDay, MacroTotals, NutritionGoal, WeightEntry } from "./nutrit
 export type { AnalyticsDataPoint, AnalyticsMetric, AnalyticsMetricDefinition, AnalyticsSeries };
 
 export type NutritionAnalyticsInput = {
+  /** The reader's unit, for the words; values stay kg. Default kg. */
+  weightUnit?: "kg" | "lbs";
   /** Diary days in the requested range, oldest first. */
   days: DiaryDay[];
   /** The whole bodyweight log, oldest first. */

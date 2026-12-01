@@ -1,5 +1,5 @@
 import type { WeightUnit } from "@logit/core/domain/units";
-import { formatWeight, toDisplayWeight } from "@logit/core/domain/units";
+import { formatWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
 import type { LiftChange, PlanRow } from "@logit/core/domain/sessionHistory";
 
 const DAY = 86_400_000;
@@ -98,6 +98,7 @@ export function setsSummary(sets: { reps: number; weight: number }[], unit: Weig
 }
 
 /** "9,840 kg": a session's or week's volume, to the nearest whole unit. */
-export function volumeLabel(kg: number, unit: WeightUnit): string {
-  return `${Math.round(toDisplayWeight(kg, unit)).toLocaleString()} ${unit}`;
+export function volumeLabel(kg: number, unit: WeightUnit, opts: { withUnit?: boolean } = {}): string {
+  const n = Math.round(toDisplayWeight(kg, unit)).toLocaleString();
+  return opts.withUnit === false ? n : `${n} ${weightUnitLabel(unit)}`;
 }

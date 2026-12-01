@@ -116,7 +116,7 @@
     <Dialog.Header>
       <Dialog.Title>{current ? `Change ${p}'s offer` : `Offer ${p} a spot`}</Dialog.Title>
       <Dialog.Description>
-        {current ? `This replaces the offer that's out; ${p} sees "changed the offer".` : pays ? `${p} sees it in your conversation with a pay button. Coaching starts when ${p} pays.` : `${p} sees it in your conversation. Coaching starts when ${p} takes it.`}
+        {current ? `This replaces the offer that's out; ${p} sees "changed the offer".` : pays ? `${p} sees it first on Home in the app and pays on the website. Coaching starts when ${p} pays.` : `${p} sees it first on Home in the app, and takes it there. Coaching starts then.`}
       </Dialog.Description>
     </Dialog.Header>
 

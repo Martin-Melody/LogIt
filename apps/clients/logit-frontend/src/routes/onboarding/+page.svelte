@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { repRangesFromHistory } from "@logit/core/import/repRangesFromHistory";
+  import { getProgressionDeps } from "$lib/usecases/progressionDeps";
+  import { saveExerciseProgressionSettings } from "@logit/core/usecases/progression/exerciseProgressionSettings";
+  import { pushExerciseSetting } from "$lib/sync/syncService";
+  import { equipment } from "$lib/stores/equipment.store";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   // First launch (design canvas row 2: welcome, O1 goal, E0 experience, O2 days, O3 plan).
   // One tap per question, no Continue buttons, no account or name: four taps from "Get
@@ -15,11 +20,20 @@
 
   import { onboarding } from "$lib/stores/onboarding.store";
   import { resetTours } from "$lib/tour/index";
+  import { page as appPage } from "$app/state";
+  // From "Set up my coaching" with "I train too": say so, and let them go straight to their clients.
+  const coachingReady = $derived(appPage.url.searchParams.get("coaching") === "ready");
+  async function skipToClients() {
+    resetTours();
+    onboarding.complete();
+    await goto("/clients");
+  }
   import { splits } from "$lib/stores/splits.store";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { goalsStore } from "$lib/features/goals/goalsStore";
   import { saveSplit } from "$lib/usecases/Splits/saveSplit";
   import { saveStarterPlan } from "$lib/features/onboarding/saveStarterPlan";
+  import { setMovesMissed } from "$lib/features/onboarding/weekSessions";
   import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
   import { createSplit } from "@logit/core/domain/WorkoutSplit";
   import { sourceFromSplitDay } from "@logit/core/domain/sessionHistory";
@@ -41,7 +55,7 @@
   import { loadBodyweightLookup, saveBodyweight } from "$lib/features/bodyweight/bodyweight";
   import { getNutritionRepo } from "$lib/data/repoProvider";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
-  import { fromDisplayWeight, toDisplayWeight, trimWeight } from "@logit/core/domain/units";
+  import { fromDisplayWeight, toDisplayWeight, trimWeight, weightUnitLabel, formatEstimate, formatWeight } from "@logit/core/domain/units";
   import {
     buildStarterPlan, otherPlanKinds, planKindFor,
     EQUIPMENT_LABELS, GOAL_LABELS, LENGTH_LABELS,
@@ -164,6 +178,7 @@
   ]);
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
   const WEEK_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+  const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
   const echo = $derived(answers.goal ? GOAL_LABELS[answers.goal].echo : "");
   const plan = $derived(
@@ -188,6 +203,7 @@
 
   // ── Your best lifts ──
   const unit = $derived($profile.weightUnit);
+  const unitLabel = $derived(weightUnitLabel(unit));
   let addingLift = $state(false);
   function setLift(i: number, patch: Partial<LiftRow>) {
     save({ lifts: answers.lifts.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
@@ -200,7 +216,7 @@
   }
   function liftMax(l: LiftRow): string | null {
     const n = liftNumbers(l);
-    return n ? `≈ ${trimWeight(Math.round(estimated1RM(n.weight, Math.min(n.reps, 12))))} ${unit} max` : null;
+    return n ? `${formatEstimate(fromDisplayWeight(estimated1RM(n.weight, Math.min(n.reps, 12)), unit), unit)} max` : null;
   }
   async function addLift(sel: { name: string; exerciseId?: string }) {
     addingLift = false;
@@ -267,6 +283,17 @@
   }
   async function afterImport() {
     save({ imported: true, fresh: false, historySplitId: null });
+    // Their own reps, not LogIt's defaults: 3×10 pulldowns stay around 10 (bug hunt 21.39).
+    try {
+      const deps = getProgressionDeps();
+      const all = await deps.workoutRepo.listAllSessions();
+      for (const r of repRangesFromHistory(all)) {
+        const row = await saveExerciseProgressionSettings({ id: r.id, name: r.name }, { repRange: r.repRange }, deps);
+        if (row) pushExerciseSetting(row);
+      }
+    } catch {
+      // Planning falls back to the defaults; the import itself is done.
+    }
     await loadHistory();
     go(9);
   }
@@ -309,6 +336,9 @@
     // The split found in their history is already saved and active.
     if (answers.historySplitId && historySplit) {
       if (answers.goal) setTrainingGoal(answers.goal);
+      // Like a starter plan, the week moves on from what's done, so Legs done on Tuesday isn't also Wednesday's
+      // (agent round A2: Home said "Legs next" straight after Legs). Not a first week: the split's date is its start.
+      setMovesMissed(historySplit.id);
       resetTours();
       onboarding.complete();
       return historySplit;
@@ -374,6 +404,15 @@
   function setsLabel(ex: { sets: number; repRange: [number, number] }) {
     return `${ex.sets} × ${ex.repRange[0]}–${ex.repRange[1]}`;
   }
+
+  /** The best lift typed for this exercise, as the plan's starting point (21.24): "from your 100 kg × 5".
+   *  Not a guessed first weight, which could disagree with the workout's own plan. */
+  function startsFrom(name: string): string | null {
+    if (!experienced || answers.fresh) return null;
+    const row = answers.lifts.find((l) => l.name.trim().toLowerCase() === name.trim().toLowerCase());
+    const w = Number((row?.weight ?? "").replace(",", ".")), r = Number(row?.reps ?? "");
+    return w > 0 && r > 0 ? `from your ${formatWeight(fromDisplayWeight(w, unit), unit)} × ${r}` : null;
+  }
 </script>
 
 {#snippet header(extra?: import("svelte").Snippet)}
@@ -383,10 +422,10 @@
     </button>
     {@render extra?.()}
   </div>
-  <div class="grid gap-1 mt-2 mb-7" style="grid-template-columns: repeat({progress[1]}, minmax(0, 1fr))" role="img" aria-label="Step {progress[0]} of {progress[1]}">
-    {#each Array.from({ length: progress[1] }, (_, i) => i + 1) as s (s)}
-      <span class="h-1 rounded-full transition-colors {s <= progress[0] ? 'bg-primary' : 'bg-muted'}"></span>
-    {/each}
+  <!-- One bar, not a segment per step: the step count is only known as the answers come in, and segments
+       went 4, 7, 6 in one setup (agent rounds 24 and 26). -->
+  <div class="mt-2 mb-7 h-1 rounded-full bg-muted" role="img" aria-label="Step {progress[0]} of {progress[1]}">
+    <div class="h-1 rounded-full bg-primary transition-[width] duration-300" style="width: {Math.round((progress[0] / progress[1]) * 100)}%"></div>
   </div>
 {/snippet}
 
@@ -424,6 +463,12 @@
   {:else if step === 1}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
+      {#if coachingReady}
+        <div class="mb-4 flex items-center justify-between gap-3 rounded-xl bg-muted px-4 py-3 text-sm">
+          <span><b class="font-semibold">Coaching is set up.</b> Now your own training.</span>
+          <button type="button" class="min-h-11 shrink-0 rounded-[10px] border border-border bg-background px-3 font-medium" onclick={skipToClients}>Skip</button>
+        </div>
+      {/if}
       <h2 class="text-2xl font-bold leading-tight mb-1.5">What do you want from training?</h2>
       <p class="text-sm text-muted-foreground mb-6">Your plan and weights are built around it.</p>
       <div class="flex flex-col gap-2">
@@ -436,10 +481,10 @@
           </button>
         {/each}
       </div>
-      <div class="mt-4 grid grid-cols-2 gap-2">
+      {#if !coachingReady}<div class="mt-4 grid grid-cols-2 gap-2">
         <button type="button" class="min-h-11 rounded-[10px] bg-muted text-sm font-medium" onclick={() => goto("/onboarding/coaching")}>I coach people</button>
         <button type="button" class="min-h-11 rounded-[10px] bg-muted text-sm font-medium" onclick={() => goto("/onboarding/coach")}>I have a coach</button>
-      </div>
+      </div>{/if}
     </div>
 
   {:else if step === 2}
@@ -493,7 +538,8 @@
           <span class="text-base font-semibold">Just enter my best lifts</span>
           <span class="text-sm text-muted-foreground">A recent heavy set or a max, for the lifts you care about</span>
         </button>
-        <button type="button" class="min-h-12 rounded-xl px-4 text-left text-sm text-muted-foreground" onclick={startFresh}>
+        <!-- A real button like its neighbours, not grey text (seen 2026-12-01). -->
+        <button type="button" class="flex min-h-12 items-center rounded-xl border border-border px-4 text-left text-sm font-medium" onclick={startFresh}>
           Start fresh
         </button>
       </div>
@@ -506,7 +552,7 @@
           {#each [["kg", "kg"], ["lbs", "lb"]] as [u, label] (u)}
             <button type="button" aria-pressed={unit === u}
               class="h-8 min-w-11 rounded-md text-[13px] transition-colors {unit === u ? 'bg-background font-semibold shadow-sm' : 'font-medium text-muted-foreground'}"
-              onclick={() => profile.save({ weightUnit: u as "kg" | "lbs" })}>{label}</button>
+              onclick={() => { profile.save({ weightUnit: u as "kg" | "lbs" }); equipment.matchUnit(u as "kg" | "lbs"); }}>{label}</button>
           {/each}
         </div>
       {/snippet}
@@ -522,7 +568,7 @@
               <span class="text-xs {max ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'}">{max ?? "Leave empty to skip"}</span>
             </div>
             <input id="lift-{i}" type="text" inputmode="decimal" placeholder={unit === "lbs" ? "lb" : "kg"} value={lift.weight}
-              aria-label="{lift.name} weight, {unit}"
+              aria-label="{lift.name} weight, {unitLabel}"
               class="h-11 min-w-0 rounded-lg border border-input bg-background px-2 text-right text-[15px] font-semibold tabular-nums"
               oninput={(e) => setLift(i, { weight: (e.currentTarget as HTMLInputElement).value })} />
             <span class="text-center text-sm text-muted-foreground" aria-hidden="true">×</span>
@@ -554,7 +600,7 @@
   {:else if step === 8}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       <!-- A CSV shared to LogIt before onboarding was done is opened here ("onboarding"). -->
-      <ImportFlow onexit={() => { go(fromWelcome ? 0 : 5); fromWelcome = false; }} ondone={() => void afterImport()} onrestored={() => { resetTours(); onboarding.complete(); }} shared="onboarding" />
+      <ImportFlow adoptUnit onexit={() => { go(fromWelcome ? 0 : 5); fromWelcome = false; }} ondone={() => void afterImport()} onrestored={() => { resetTours(); onboarding.complete(); }} shared="onboarding" />
     </div>
 
   {:else if step === 9}
@@ -574,14 +620,14 @@
         {#if history.lifts.length}
           <div class="flex flex-col rounded-xl border border-border">
             <div class="flex items-baseline justify-between px-3.5 pt-3 pb-1">
-              <span class="text-sm font-semibold">Estimated max{history.lifts[0]!.months.length > 1 ? `, since ${new Date(history.lifts[0]!.months[0]!.monthMs).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : ""}</span>
-              <span class="text-xs text-muted-foreground">{unit}</span>
+              <span class="text-sm font-semibold">Estimated max{history.lifts[0]!.months.length > 1 ? `, best each month since ${new Date(history.lifts[0]!.months[0]!.monthMs).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : ""}</span>
+              <span class="text-xs text-muted-foreground">{unitLabel}</span>
             </div>
             {#each history.lifts as lift (lift.name)}
               {@const gain = Math.round(toDisplay(lift.lastKg - lift.firstKg))}
               <div class="grid grid-cols-[92px_minmax(0,1fr)_88px] items-center gap-2 px-3.5 py-2">
                 <span class="truncate text-sm">{lift.name}</span>
-                <svg viewBox="0 0 120 28" class="h-7 w-full" role="img" aria-label="{lift.name} estimated max, {Math.round(toDisplay(lift.firstKg))} to {Math.round(toDisplay(lift.lastKg))} {unit}">
+                <svg viewBox="0 0 120 28" class="h-7 w-full" role="img" aria-label="{lift.name} estimated max, best each month, {Math.round(toDisplay(lift.firstKg))} to {Math.round(toDisplay(lift.lastKg))} {unitLabel}">
                   <polyline points={sparkPoints(lift.months.map((m) => m.kg))} fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
                 <span class="text-right text-sm tabular-nums"><strong>{Math.round(toDisplay(lift.lastKg))}</strong>{#if gain > 0} <span class="text-xs text-green-700 dark:text-green-400">+{gain}</span>{/if}</span>
@@ -589,9 +635,9 @@
             {/each}
             {#if history.bigThree}
               <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3.5 py-3 text-sm">
-                <span>Total <strong class="tabular-nums">{Math.round(toDisplay(history.bigThree.totalKg))} {unit}</strong></span>
+                <span>Total <strong class="tabular-nums">{Math.round(toDisplay(history.bigThree.totalKg))} {unitLabel}</strong></span>
                 {#if dots != null && bodyweightKg}
-                  <span>DOTS <strong class="tabular-nums">{dots}</strong> <span class="text-muted-foreground">at {Math.round(toDisplay(bodyweightKg) * 10) / 10} {unit}</span></span>
+                  <span>DOTS <strong class="tabular-nums">{dots}</strong> <span class="text-muted-foreground">at {Math.round(toDisplay(bodyweightKg) * 10) / 10} {unitLabel}</span></span>
                 {:else if !askingDots}
                   <button type="button" class="min-h-9 rounded-lg border border-border px-3 text-[13px] font-medium" onclick={() => { bodyweightInput = bodyweightKg ? String(Math.round(toDisplay(bodyweightKg) * 10) / 10) : ""; askingDots = true; }}>Add DOTS</button>
                 {/if}
@@ -604,7 +650,7 @@
                     <span class="flex items-center gap-1.5">
                       <input type="text" inputmode="decimal" bind:value={bodyweightInput} placeholder={unit === "lbs" ? "lb" : "kg"}
                         class="h-10 w-20 rounded-lg border border-input bg-background px-2 text-right text-[15px] font-semibold tabular-nums" />
-                      <span class="text-xs text-muted-foreground">{unit}</span>
+                      <span class="text-xs text-muted-foreground">{unitLabel}</span>
                     </span>
                   </label>
                   <div class={segmentTrack} role="group" aria-label="DOTS formula">
@@ -689,22 +735,22 @@
       <div class="flex flex-col gap-3 rounded-xl border border-border p-4">
         <div class="flex items-baseline justify-between gap-3">
           <span class="text-base font-semibold">{plan.name}</span>
-          <button type="button" class="min-h-11 -my-3 text-[13px] text-muted-foreground underline" onclick={() => (showOtherPlans = !showOtherPlans)}>
+          <button type="button" class="-my-2 h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-[13px] font-medium" aria-expanded={showOtherPlans} onclick={() => (showOtherPlans = !showOtherPlans)}>
             {showOtherPlans ? "Hide" : "Other plans"}
           </button>
         </div>
-        <div class="grid grid-cols-7 gap-1 text-center" aria-label="Training days">
+        <!-- Read as "Monday: Full Body A, Tuesday: rest…", not the letters (21.16). -->
+        <ul class="grid grid-cols-7 gap-1 text-center" aria-label="Training days">
           {#each WEEK as wd, i (wd)}
             {@const day = plan.days.find((d) => d.weekday === wd)}
-            <span class="flex flex-col gap-1 text-[11px] text-muted-foreground">
-              {WEEK_LETTERS[wd]}
-              <span class="h-7 rounded-md flex items-center justify-center text-[11px] font-semibold {day ? (i % 2 ? 'bg-primary/80 text-primary-foreground' : 'bg-primary text-primary-foreground') : 'bg-muted'}"
-                aria-label={day ? day.name : "Rest"}>
+            <li class="flex flex-col gap-1 text-[11px] text-muted-foreground" aria-label="{WEEKDAY_NAMES[wd]}: {day ? day.name : 'rest'}">
+              <span aria-hidden="true">{WEEK_LETTERS[wd]}</span>
+              <span aria-hidden="true" class="h-7 rounded-md flex items-center justify-center text-[11px] font-semibold {day ? (i % 2 ? 'bg-primary/80 text-primary-foreground' : 'bg-primary text-primary-foreground') : 'bg-muted'}">
                 {#if day && !building}{day.short}{/if}
               </span>
-            </span>
+            </li>
           {/each}
-        </div>
+        </ul>
         {#if showOtherPlans}
           <ul class="flex flex-col border-t border-border pt-2">
             {#each otherPlanKinds(plan.kind) as other (other.kind)}
@@ -726,14 +772,15 @@
       </div>
 
       <div class="mt-4 flex flex-col gap-2 rounded-xl bg-muted p-4">
-        <p class="text-sm font-semibold">First up: {firstDay.name} · about {firstDay.minutes} min</p>
+        <!-- The length is the chip above; a second "about 40 min" for the same thing read as a contradiction (21.16). -->
+        <p class="text-sm font-semibold">First up: {firstDay.name}</p>
         <ul class="flex flex-col gap-1.5 text-sm">
           {#each firstDay.exercises as ex, i (ex.name)}
             {#if building}
               <li class="h-5 rounded bg-background/70 animate-pulse" style="animation-delay: {i * 120}ms"></li>
             {:else}
               <li class="flex justify-between gap-3" in:fade={{ duration: 120, delay: i * 60 }}>
-                <span>{ex.name}</span><span class="text-muted-foreground tabular-nums">{setsLabel(ex)}</span>
+                <span>{ex.name}</span><span class="text-right text-muted-foreground tabular-nums">{setsLabel(ex)}{#if startsFrom(ex.name)}<span class="block text-xs">{startsFrom(ex.name)}</span>{/if}</span>
               </li>
             {/if}
           {/each}

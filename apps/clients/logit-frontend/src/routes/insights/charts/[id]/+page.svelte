@@ -9,7 +9,7 @@
   import * as Card from "$lib/components/ui/card";
   import { back } from "$lib/navigation";
   import { profile } from "$lib/stores/profile.store";
-  import { coachFor } from "$lib/features/coaching/coachCache";
+  import { coachFor } from "$lib/features/coaching/coachCache.svelte";
   import { drawCharts, insightCharts, type DrawnChart } from "$lib/features/insights/charts.svelte";
   import ChartView from "$lib/features/insights/ChartView.svelte";
 

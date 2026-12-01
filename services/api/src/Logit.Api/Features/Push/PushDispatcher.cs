@@ -143,7 +143,12 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
                     : StepText(wanted[^1].Kind, wanted[^1].CardJson) is { } step ? step : $"sent you {wanted.Count} messages",
                 "messages",
                 wanted.Select(m => m.RelationshipId).Distinct().Count() == 1
-                    ? new Dictionary<string, string> { ["type"] = "Message", ["relationshipId"] = wanted[0].RelationshipId.ToString() }
+                    ? new Dictionary<string, string>
+                    {
+                        ["type"] = "Message", ["relationshipId"] = wanted[0].RelationshipId.ToString(),
+                        // Still a request (an offer, a waiting list): the app opens the request, where the offer's buttons are.
+                        ["request"] = wanted[0].Relationship.Status == CoachClientStatus.Pending ? "1" : "0",
+                    }
                     : new Dictionary<string, string> { ["type"] = "Message" });
             sent += await SendAsync(db, sender, group.Key, message, ct);
             foreach (var m in wanted) m.PushedAt = now;
@@ -164,6 +169,18 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         "reopened" => "reopened your request",
         "withdrawn" => "withdrew their request",
         "joined" => "took the spot",
+        "leaving" => "moved to another coach",
+        "paused" => "paused coaching",
+        "resumed" => "is back: coaching carries on",
+        "ended" => "ended coaching",
+        "stopping" => "stopped coaching: it ends when the plan runs out",
+        "stopped" => "stopped coaching",
+        "package-change" => "suggested a different package",
+        "package-change-accepted" => "took the new package",
+        "package-change-declined" => "kept their package",
+        "pay-for-change" => "sent you a payment to make",
+        "plan-changed" => "changed how you pay",
+        "refunded" => "refunded you",
         _ => null,
     };
 
@@ -345,7 +362,8 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
 
     private static string NameOf(User u) => string.IsNullOrWhiteSpace(u.DisplayName) ? u.Username : u.DisplayName;
 
-    public enum Kind { Likes, Comments, Follows, Coaching, Cheers, Groups }
+    /// Check-ins are coaching too, but gathered like likes: a coach with 30 clients gets one push on a Sunday, not 30.
+    public enum Kind { Likes, Comments, Follows, Coaching, Cheers, Groups, Checkins }
 
     public static Kind Of(NotificationType type) => type switch
     {
@@ -353,6 +371,7 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         NotificationType.Comment or NotificationType.Reply or NotificationType.Mention or NotificationType.Quote or NotificationType.GroupPostReply => Kind.Comments,
         NotificationType.Follow or NotificationType.FollowRequest or NotificationType.FollowAccepted => Kind.Follows,
         NotificationType.Cheer => Kind.Cheers,
+        NotificationType.CoachCheckin => Kind.Checkins,
         NotificationType.GroupNote or NotificationType.GroupRequest or NotificationType.GroupApproved or NotificationType.GroupEvent
             or NotificationType.GroupEventChanged or NotificationType.GroupEventCancelled or NotificationType.GroupEventReminder
             or NotificationType.GroupReport or NotificationType.GroupDeclined => Kind.Groups,
@@ -370,6 +389,7 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
             Kind.Cheers => s.Cheers,
             // The group's own notification choice was applied when the notification was made.
             Kind.Groups => s.Messages,
+            Kind.Checkins => s.Coaching,
             _ => s.Coaching,
         };
     }
@@ -404,6 +424,13 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         NotificationType.CoachProgram => "sent you a program",
         NotificationType.CoachMealPlan => "sent you a meal plan",
         NotificationType.CoachPaymentFailed => "couldn't take your coaching payment",
+        NotificationType.CoachRequest => "asked you to coach them",
+        NotificationType.CoachJoined => "accepted your coaching invite",
+        NotificationType.CoachCheckin => "sent you a check-in",
+        NotificationType.CoachHabit => "gave you a habit",
+        NotificationType.CoachOffer => "offered you a spot",
+        NotificationType.CoachOfferEnding => "is holding your spot until tomorrow",
+        NotificationType.CoachClientLeft => "stopped coaching",
         NotificationType.Cheer => "is cheering you on",
         NotificationType.StoryCheer => "cheered your story",
         NotificationType.GroupNote => n.Group is null ? "pinned a note" : $"pinned a note in {n.Group.Name}",
@@ -439,6 +466,7 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         NotificationType.GroupReport => ("report", "reports"),
         NotificationType.GroupDeclined => ("request not approved", "requests not approved"),
         NotificationType.GroupPostReply => ("reply", "replies"),
+        NotificationType.CoachCheckin => ("check-in", "check-ins"),
         _ => ("coaching update", "coaching updates"),
     };
 
@@ -471,7 +499,8 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
 
         var whats = newest.Select(What).Distinct().ToList();
         string body;
-        if (whats.Count == 1 && newest.Select(n => n.PostId).Distinct().Count() == 1) body = whats[0];
+        // Several check-ins are counted ("3 check-ins"): one line saying "sent you a check-in" would hide the rest.
+        if (whats.Count == 1 && newest.Select(n => n.PostId).Distinct().Count() == 1 && !(newest.Count > 1 && Of(newest[0].Type) == Kind.Checkins)) body = whats[0];
         else
         {
             var parts = newest.OrderBy(n => Of(n.Type)).GroupBy(n => Noun(n.Type))
@@ -484,8 +513,10 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         {
             data["notificationId"] = newest[0].Id.ToString();
             if (newest[0].PostId is { } postId) data["postId"] = postId.ToString();
+            // The offer reminder opens the request with that coach.
+            if (newest[0].Type == NotificationType.CoachOfferEnding) data["actorId"] = newest[0].ActorId.ToString();
         }
-        var channel = batch.All(n => Of(n.Type) == Kind.Coaching) ? "coaching" : "social";
+        var channel = batch.All(n => Of(n.Type) is Kind.Coaching or Kind.Checkins) ? "coaching" : "social";
         return new PushMessage(title, body, channel, data);
     }
 }

@@ -2,11 +2,12 @@
      is always first on Today. Your month steps back through months. V4: in Practice view the
      income card is a marked Example; everything else is what the samples really did. -->
 <script lang="ts">
+  import { coachTrial } from "$lib/workspace";
   import { onSampleActivity } from "$lib/features/guide/sampleActivity";
   import { practice } from "$lib/features/guide/sandbox.svelte";
   import CoachStart from "$lib/features/onboarding/CoachStart.svelte";
   import { onMount, untrack } from "svelte";
-  import { goto } from "$app/navigation";
+  import { goto, afterNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import * as Alert from "$lib/components/ui/alert";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
@@ -62,6 +63,8 @@
   // Canvas Z4: Stripe needs something (restricted, or details due), in Stripe's words.
   let stripeNeeds = $state<string | null | false>(false);
   onMount(async () => {
+    // Trying coaching (sample clients, below Studio): payments come with Studio, and the server says so (403).
+    if (coachTrial()) { payments = []; return; }
     try {
       const o = await coachPaymentsApi.overview();
       payments = needsCoach(o.clients);
@@ -71,6 +74,14 @@
   });
   // The server's month never counts samples, so it isn't reloaded when they act (every few seconds).
   onMount(() => onSampleActivity(() => void load()));
+  // Needs you is the coach's inbox: a new request or check-in shows on the next visit here and when the tab comes
+  // back, not only after a reload.
+  afterNavigate(({ type }) => { if (type !== "enter") void load(); });
+  onMount(() => {
+    const again = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  });
 
   const view = $derived<PageId>(page.url.searchParams.get("view") === "month" ? "month" : "today");
   const thisMonth = monthKey(new Date());

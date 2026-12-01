@@ -1,3 +1,4 @@
+import { formatRate, type WeightUnit } from "./units";
 import type { ProgressStatus } from "./progression";
 import type { WeekResult, WeeklyStreak } from "./weeklyStreak";
 import type { GoalView } from "./goalView";
@@ -258,7 +259,11 @@ export function balanceAnswer(rows: MuscleBalanceRow[], opts: { anyTagged: boole
 // ── Am I showing up? ────────────────────────────────────────────────────────
 
 export function showingUpAnswer(weeks: WeekResult[], streak: WeeklyStreak): InsightAnswer {
-  const judged = weeks.filter((w) => w.outcome === "met" || w.outcome === "missed");
+  // From the first week they trained: the weeks in the range before it said "0.2 training days a week" to
+  // someone a few weeks in (agent round 23, Aoife).
+  const first = weeks.findIndex((w) => w.done > 0);
+  const since = first > 0 ? weeks.slice(first) : weeks;
+  const judged = since.filter((w) => w.outcome === "met" || w.outcome === "missed");
   const trained = weeks.reduce((s, w) => s + w.done, 0);
   if (trained === 0) {
     return answer("showing-up", {
@@ -268,7 +273,7 @@ export function showingUpAnswer(weeks: WeekResult[], streak: WeeklyStreak): Insi
       mini: { kind: "weeks", weeks: weeks.map((w) => w.outcome) },
     });
   }
-  const basis = judged.length ? judged : weeks;
+  const basis = judged.length ? judged : since;
   const perWeek = round1(basis.reduce((s, w) => s + w.done, 0) / basis.length);
   const met = judged.filter((w) => w.outcome === "met").length;
   const streakText = streak.currentWeeks > 1 ? ` ${streak.currentWeeks} in a row now.` : "";
@@ -339,7 +344,7 @@ export function eatingSummary(input: {
 
 const GOAL_WORD: Record<GoalType, string> = { lose: "losing weight", gain: "gaining", maintain: "holding steady" };
 
-export function eatingAnswer(s: EatingSummary): InsightAnswer {
+export function eatingAnswer(s: EatingSummary, u: WeightUnit = "kg"): InsightAnswer {
   if (s.loggedDays === 0 && s.weeklyRateKg == null) {
     return answer("eating", {
       state: "empty",
@@ -350,11 +355,11 @@ export function eatingAnswer(s: EatingSummary): InsightAnswer {
   let text: string;
   if (s.weeklyRateKg == null) text = `${fmtNumber(s.avgKcal ?? 0)} kcal a day on average`;
   else if (Math.abs(s.weeklyRateKg) < 0.05) text = "Weight holding steady";
-  else text = `${s.weeklyRateKg > 0 ? "Gaining" : "Losing"} ${Math.abs(s.weeklyRateKg).toFixed(2)} kg a week`;
+  else text = `${s.weeklyRateKg > 0 ? "Gaining" : "Losing"} ${formatRate(s.weeklyRateKg, u)} a week`;
 
   const bits: string[] = [];
   if (s.goalType) {
-    const rate = s.targetRateKg && s.goalType !== "maintain" ? ` (${s.targetRateKg} kg a week)` : "";
+    const rate = s.targetRateKg && s.goalType !== "maintain" ? ` (${formatRate(s.targetRateKg, u)} a week)` : "";
     bits.push(`Goal is ${GOAL_WORD[s.goalType]}${rate}.`);
   }
   if (s.loggedDays > 0) {

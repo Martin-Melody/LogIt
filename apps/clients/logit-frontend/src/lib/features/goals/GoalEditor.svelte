@@ -6,7 +6,7 @@
   import { DateField } from "$lib/components/ui/date-field";
   import ExerciseSearchInput from "$lib/components/ExerciseSearchInput.svelte";
   import { profile } from "$lib/stores/profile.store";
-  import { fromDisplayWeight, toDisplayWeight, trimWeight, type WeightUnit } from "@logit/core/domain/units";
+  import { fromDisplayWeight, toDisplayWeight, trimWeight, type WeightUnit, formatEstimate, weightUnitLabel } from "@logit/core/domain/units";
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { liftGoalSeries, recentPoints, repsGoalSeries, robustTrend, type Goal, type GoalTarget } from "@logit/core/domain/goals";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
@@ -68,12 +68,19 @@
 
   // Where you're at now for the picked exercise, so the target can be realistic.
   let hint = $state<string | null>(null);
+  // Where they are now for the goal's reps (kg), to say when a target is already about there (call 4: an
+  // 80 × 5 goal for June was "reached" the evening it was set).
+  let nowKg = $state<number | null>(null);
+  const step = $derived(unit === "lbs" ? 5 : 2.5);
+  const nowShown = $derived(nowKg == null ? null : Math.round(toDisplayWeight(nowKg, unit) / step) * step);
+  const alreadyThere = $derived(kind === "lift" && !seed && nowShown != null && Number(weight) > 0 && Number(weight) <= nowShown);
   $effect(() => {
     const ex = exercise;
     const k = kind;
     const r = Number(reps);
     const u = unit;
     hint = null;
+    nowKg = null;
     if (!ex || (k !== "lift" && k !== "reps")) return;
     const goalReps = k === "lift" && r >= 1 ? Math.round(r) : 1;
     void getExerciseHistory(
@@ -96,8 +103,8 @@
       const trend = recent.length >= 4 ? robustTrend(recent) : null;
       const now = trend?.valueAt(nowMs) ?? series.points.at(-1)?.value;
       if (now == null) return;
-      const shown = trimWeight(Math.round(toDisplayWeight(now, u) * 2) / 2);
-      hint = `You're at about ${shown} ${u} for ${goalReps === 1 ? "1 rep" : `${goalReps} reps`} now.`;
+      hint = `You're at ${formatEstimate(now, u)} for ${goalReps === 1 ? "1 rep" : `${goalReps} reps`} now.`;
+      nowKg = now;
     }).catch(() => {});
   });
 
@@ -155,7 +162,7 @@
         {/each}
       </div>
       <p class="text-xs text-muted-foreground">
-        {#if kind === "lift"}A weight for a number of reps, e.g. bench 100 {unit} × 1 or squat 140 {unit} × 5.
+        {#if kind === "lift"}A weight for a number of reps, e.g. bench 100 {weightUnitLabel(unit)} × 1 or squat 140 {weightUnitLabel(unit)} × 5.
         {:else if kind === "reps"}Reps in one set, e.g. 20 pull-ups.
         {:else if kind === "count"}A running total, e.g. 200 workouts this year.
         {:else}Your target weight.{/if}
@@ -207,12 +214,18 @@
         <ExerciseSearchInput placeholder="e.g. Bench Press" onConfirm={(sel) => (exercise = sel)} />
       {/if}
       {#if hint}<p class="text-xs text-muted-foreground">{hint}</p>{/if}
+      {#if alreadyThere && nowShown != null}
+        <div class="mt-1 flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs">
+          <span>That's about where you are now.</span>
+          <button type="button" class="h-9 shrink-0 rounded-md border border-border bg-background px-3 font-medium" onclick={() => (weight = trimWeight(nowShown + step))}>Aim for {trimWeight(nowShown + step)} {weightUnitLabel(unit)}</button>
+        </div>
+      {/if}
     </div>
 
     <div class="flex items-end gap-3">
       {#if kind === "lift"}
         <label class="flex flex-col gap-1">
-          <span class="text-[11px] text-muted-foreground">Weight ({unit})</span>
+          <span class="text-[11px] text-muted-foreground">Weight ({weightUnitLabel(unit)})</span>
           <input class="{input} w-24" inputmode="decimal" placeholder="100" bind:value={weight} />
         </label>
         <span class="pb-2.5 text-sm text-muted-foreground">×</span>

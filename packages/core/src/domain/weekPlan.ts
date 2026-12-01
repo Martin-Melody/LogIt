@@ -40,6 +40,20 @@ type DoneSession = { startedAtMs: number; source?: { dayId?: string } | null };
 /** Monday-first position of a weekday (Monday 0 … Sunday 6). */
 const pos = (weekday: number) => (weekday + 6) % 7;
 
+/**
+ * The week's workouts, the split going on from the last one done the week before (within a week of it),
+ * each put on the plan's weekdays in order. The plan as it is unless that would repeat the workout just done.
+ */
+function carryOn(workouts: SplitDay[], sessions: DoneSession[], mondayIso: string): SplitDay[] {
+  const before = sessions
+    .filter((s) => { const d = localIso(s.startedAtMs); return d < mondayIso && d >= addDays(mondayIso, -7) && workouts.some((w) => w.id === s.source?.dayId); })
+    .sort((a, b) => b.startedAtMs - a.startedAtMs)[0];
+  // Only when the week would open with the workout just done; otherwise next week starts clean (O8).
+  if (!before || workouts.length < 2 || before.source?.dayId !== workouts[0]!.id) return workouts;
+  const weekdays = workouts.map((w) => w.weekday!);
+  return [...workouts.slice(1), workouts[0]!].map((d, k) => ({ ...d, weekday: weekdays[k]! }));
+}
+
 /** The split days done on a local date, from the workouts' sources. */
 export function dayIdsDoneOn(sessions: DoneSession[], iso: string): string[] {
   return sessions.filter((s) => localIso(s.startedAtMs) === iso).map((s) => s.source?.dayId).filter((id): id is string => !!id);
@@ -51,7 +65,7 @@ function localIso(ms: number): string {
 }
 
 function dayLabel(split: WorkoutSplit, day: SplitDay): string {
-  return day.name?.trim() || `Day ${split.days.filter((d) => !d.rest).indexOf(day) + 1}`;
+  return day.name?.trim() || `Day ${split.days.filter((d) => !d.rest).findIndex((d) => d.id === day.id) + 1}`;
 }
 
 /**
@@ -79,9 +93,13 @@ export function planWeek(
 
   // A device that didn't make the plan has no start saved: the split's own date is the start.
   const start = planStartIso ?? (split.createdAtMs ? localIso(split.createdAtMs) : undefined);
-  // Lay the workouts not done yet onto today and the days after it, in plan order, each on
+  // The split carries on from the last workout done before this week (decision 1, Martin 2026-11-30: a
+  // workout before the first week counts): weekdays say when, the split's order says what, so Push on
+  // Sunday makes Monday the day after Push, not Push again.
+  const order = carryOn(workouts, sessions, monday);
+  // Lay the workouts not done yet onto today and the days after it, in that order, each on
   // its own day or the first free day after the one before it.
-  const remaining = workouts.filter((d) => !doneIds.has(d.id));
+  const remaining = order.filter((d) => !doneIds.has(d.id));
   const placed = new Map<number, { day: SplitDay; fromWeekday?: number }>();
   const moves: WeekPlan["moves"] = [];
   const leftOver: WeekPlan["leftOver"] = [];

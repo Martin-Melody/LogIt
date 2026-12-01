@@ -117,7 +117,7 @@
     <h1 class="page-title">Splits</h1>
     <div class="flex items-center gap-2">
       <Button size="sm" variant="outline" onclick={() => goto("/programs/browse")}>
-        Browse programs
+        Programs
       </Button>
       <Button size="sm" disabled={ui.creating} data-guide="splits-new" onclick={() => void newSplit()}>
         <Plus class="h-3.5 w-3.5 mr-1" />

@@ -4,6 +4,7 @@
      with Offer a spot, Waiting list and Not a fit as sheets. Each step (an offer, the waiting
      list…) is a card in the messages. Online only: nothing here is kept for offline. -->
 <script lang="ts">
+  import { activeSplit } from "$lib/stores/activeSplit.store";
   import { onDestroy, onMount, tick } from "svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -13,6 +14,7 @@
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
   import AskSheet from "$lib/components/coaching/AskSheet.svelte";
+  import OfferButton from "$lib/components/coaching/OfferButton.svelte";
   import RequestAnswerSheet from "$lib/components/coaching/RequestAnswerSheet.svelte";
   import * as Message from "$lib/components/ui/message/index.js";
   import * as Bubble from "$lib/components/ui/bubble/index.js";
@@ -29,7 +31,6 @@
     type OfferCard, type RequestEvent,
   } from "@logit/core/domain/coachRequest";
 
-  const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
   const props = $props<{ params: { relationshipId: string } }>();
   const id = $derived(props.params.relationshipId);
 
@@ -72,6 +73,11 @@
       if (!request) {
         const [open, shut] = await Promise.all([coachApi.listRequests().catch(() => []), coachApi.listClosedRequests().catch(() => [])]);
         asked = open.find((r) => r.relationshipId === id) ?? shut.find((r) => r.relationshipId === id) ?? null;
+      }
+      // Said yes to since (e.g. opened from an old notification on a new phone): it's their coaching chat now (agent round 24, Tom).
+      if (!request && !asked && (await coachApi.listCoaches().catch(() => [])).some((r) => r.relationshipId === id)) {
+        await goto(`/messages/${id}`, { replaceState: true });
+        return;
       }
       gone = !request && !asked;
       messages = list.sort((a, b) => a.createdAtMs - b.createdAtMs || a.messageId.localeCompare(b.messageId));
@@ -189,7 +195,7 @@
       <Skeleton class="h-40 w-full rounded-xl" />
     {:else if gone}
       <p class="px-2 py-10 text-center text-sm text-muted-foreground">This request isn't open any more. If {c} is your coach now, it's in My coach.</p>
-      <Button variant="outline" class="self-center" onclick={() => goto("/clients")}>Open My coach</Button>
+      <Button variant="outline" class="self-center" onclick={() => goto("/my-coach")}>Open My coach</Button>
     {:else if asked}
       <!-- The coach's card (Z8, C1): their answers and the answers that fit now. -->
       <section class="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-3.5">
@@ -231,7 +237,14 @@
           <h2 class="text-[15px] font-semibold">{stage === "withdrawn" ? "You withdrew this request" : `${c} can't coach you right now`}</h2>
           <p class="text-sm leading-relaxed text-muted-foreground">Nothing was shared and nothing was paid. Your answers stay with {c} until you delete this request.</p>
         {:else}
-          <p class="text-sm text-muted-foreground">You asked {c} to coach you</p>
+          <!-- What happens now, in one place (mock-up C3): Sam couldn't find what Niamh would see or what
+               happens to his plan (agent round 24). -->
+          <h2 class="text-[15px] font-semibold">You asked {c} to coach you</h2>
+          <dl class="grid grid-cols-[5.75rem_minmax(0,1fr)] gap-x-2 gap-y-2.5 border-t border-border pt-3 text-[13px] leading-snug">
+            <dt class="text-muted-foreground">{c} sees</dt><dd>Your name and your {answers.length === 1 ? "answer" : `${answers.length} answers`}. Nothing else until you take a spot.</dd>
+            <dt class="text-muted-foreground">If you join</dt><dd>You pick what to share: workouts, food, weight, habits, check-ins. Change it any time.</dd>
+            <dt class="text-muted-foreground">Your plan</dt><dd>{$activeSplit ? `${$activeSplit.name} stays your plan` : "You train as you do now"} until {c} sends a program. Your workouts and numbers stay yours.</dd>
+          </dl>
         {/if}
         {#if answers.length}
           <dl class="flex flex-col gap-1.5 text-sm">
@@ -263,17 +276,14 @@
             </span>
             <span class="flex items-start justify-between gap-3">
               <span class="text-base font-semibold {st === 'replaced' ? 'line-through' : ''}">{offer.packageName}</span>
-              <span class="text-right text-base font-bold tabular-nums">{offer.pays ? formatMoney(offer.amountCents, offer.currency) : ""}<span class="block text-xs font-normal text-muted-foreground">{offer.pays ? (offer.interval === "month" ? "a month" : "once") : "No payment through LogIt"}</span></span>
+              <!-- The client's app shows no price (store rules); the coach sees what they offered. -->
+              <span class="text-right text-base font-bold tabular-nums">{offer.pays && isCoach ? formatMoney(offer.amountCents, offer.currency) : ""}<span class="block text-xs font-normal text-muted-foreground">{offer.pays ? (isCoach ? (offer.interval === "month" ? "a month" : "once") : "Paid on the website") : "No payment through LogIt"}</span></span>
             </span>
             {#if st === "open" && isCoach}
               <span class="text-[13px] text-muted-foreground">Held for {c} until {day(offer.holdUntilMs)}.{offer.startsOnMs ? ` Starts ${day(offer.startsOnMs)}.` : ""}</span>
             {:else if st === "open"}
               <span class="text-[13px] text-muted-foreground">{c} is holding this spot until {day(offer.holdUntilMs)}.{offer.startsOnMs ? ` Starts ${day(offer.startsOnMs)}.` : ""}</span>
-              <a href="{WEB_URL}/take/{offer.offerId}" target="_blank" rel="noopener"
-                class="flex h-12 items-center justify-center rounded-[10px] bg-primary text-[15px] font-semibold text-primary-foreground">
-                {offer.pays ? `Take the spot and pay ${formatMoney(offer.amountCents, offer.currency)}` : "Take the spot"}
-              </a>
-              {#if offer.pays}<span class="text-xs text-muted-foreground">Paying happens on the web; then everything comes to this app.</span>{/if}
+              <OfferButton offerId={offer.offerId} pays={offer.pays} />
             {:else if st === "expired" && isCoach}
               <span class="text-[13px] text-muted-foreground">This offer ran out on {day(offer.holdUntilMs)}. Offer it again if {c} still wants it.</span>
             {:else if st === "expired"}

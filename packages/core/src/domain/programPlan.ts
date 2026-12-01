@@ -15,8 +15,10 @@
 // A number the coach typed over the rule (pinned) stays put. A week they've done shows what
 // they did.
 
+import { formatWeight, type WeightUnit } from "./units";
 import { loadFromPercent } from "./oneRepMax";
 import { getExercises, type WorkoutSession } from "./workout";
+import { loggedExercises } from "./loggedSets";
 import type { ProgressionOutput } from "./progression";
 import { inWeek, phaseAt, ruleFor, type CoachProgram, type ProgramRule, type ProgramSet, type ProgramStrength, type ProgramWeek, phaseBlock, numbersAt } from "./CoachProgram";
 import { weekTypeOf, weekTypeLabel, weekSets, weekWeight, weekReps } from "./weekTypes";
@@ -33,6 +35,8 @@ export type PlanCell = {
 };
 
 export type PlanContext = {
+  /** The reader's unit, for a rule's words. Default kg. */
+  weightUnit?: WeightUnit;
   /** Their strength estimate for an exercise (kg), when known. */
   e1rm?: (exerciseName: string) => number | null;
   /** What they did in a week, when they've done it. */
@@ -129,7 +133,7 @@ function planByRule(rule: ProgramRule, block: ProgramStrength, first: ProgramSet
     case "linear": {
       const step = rule.stepKg ?? STEP;
       const start = typed ?? (est && r ? loadFor(est, r[1]) : undefined);
-      if (start == null) return { source: "words", sets: count, words: `${text ?? "Reps"}, +${step} kg ${r && r[0] !== r[1] ? `when they get ${r[1]}` : "each week"}` };
+      if (start == null) return { source: "words", sets: count, words: `${text ?? "Reps"}, +${formatWeight(step, ctx.weightUnit ?? "kg")} ${r && r[0] !== r[1] ? `when they get ${r[1]}` : "each week"}` };
       if (r && r[0] !== r[1]) {
         const span = r[1] - r[0] + 1;
         return { source: "rule", weight: round(start + step * Math.floor(k / span)), reps: String(r[0] + (k % span)), sets: count };
@@ -221,19 +225,19 @@ export function unpinWeek(program: CoachProgram, weekNumber: number, blockId: st
 }
 
 
-/** Their best estimate per exercise (lower-case name) over the last 12 weeks of sessions. */
-export function estimatesFrom(sessions: { startedAtMs: number; blocks: { type: string; data: unknown }[] }[], nowMs = Date.now()): Map<string, number> {
+/** Their best estimate per exercise (lower-case name) over the last 12 weeks of sessions. A
+ * plugin block's sets count as the lift they're for (the Weight finder), so a finding week
+ * plans the weeks after it. */
+export function estimatesFrom(sessions: WorkoutSession[], nowMs = Date.now()): Map<string, number> {
   const since = nowMs - 84 * 86_400_000;
   const m = new Map<string, number>();
   for (const s of sessions) {
     if (s.startedAtMs < since) continue;
-    for (const b of s.blocks) {
-      if (b.type !== "strength") continue;
-      const d = b.data as { exerciseName: string; sets: { weight?: number; reps?: number; setType?: string; completed?: boolean }[] };
-      for (const set of d.sets ?? []) {
-        if (set.setType === "warmup" || set.completed === false || !(set.weight! > 0) || !(set.reps! > 0)) continue;
-        const e = set.reps === 1 ? set.weight! : set.weight! * (1 + set.reps! / 30);
-        const key = d.exerciseName.trim().toLowerCase();
+    for (const ex of loggedExercises(s)) {
+      for (const set of ex.sets) {
+        if (set.setType === "warmup" || set.completed === false || !(set.weight > 0) || !(set.reps > 0)) continue;
+        const e = set.reps === 1 ? set.weight : set.weight * (1 + set.reps / 30);
+        const key = ex.exerciseName.trim().toLowerCase();
         if (e > (m.get(key) ?? 0)) m.set(key, e);
       }
     }

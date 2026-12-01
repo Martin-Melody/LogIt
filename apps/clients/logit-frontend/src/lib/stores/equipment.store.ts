@@ -1,9 +1,10 @@
 import { browser } from "$app/environment";
 import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
 import { onActiveOwnerChange } from "$lib/data/activeOwner";
-import { writable } from "svelte/store";
+import { get, writable } from "svelte/store";
 import type { BarbellConfig } from "@logit/core/domain/plates";
-import { DEFAULT_BARBELL } from "@logit/core/domain/plates";
+import { DEFAULT_BARBELL, barbellForUnit } from "@logit/core/domain/plates";
+import { profile, regionUnits } from "./profile.store";
 
 /**
  * Gym equipment config — barbell weight + available plates. Kept in localStorage,
@@ -26,7 +27,8 @@ function load(): EquipmentConfig {
   if (!browser) return defaultEquipment;
   try {
     const raw = getAccountItem(STORAGE_KEY);
-    if (!raw) return defaultEquipment;
+    // A new phone's bar matches its region's units (45 lb in the US).
+    if (!raw) return { barbell: barbellForUnit(defaultEquipment.barbell, regionUnits().weightUnit) };
     const parsed = JSON.parse(raw) as { barbell?: Partial<BarbellConfig> };
     const bar: Partial<BarbellConfig> = parsed.barbell ?? {};
     return {
@@ -60,6 +62,12 @@ function createEquipmentStore() {
         return next;
       });
     },
+    /** The weight unit changed: an untouched default bar follows it (45 lb in lb). */
+    matchUnit(unit: "kg" | "lbs") {
+      const cur = get(store).barbell;
+      const next = barbellForUnit(cur, unit);
+      if (next !== cur) this.save({ barbell: next });
+    },
     reset() {
       this.save({ barbell: { ...DEFAULT_BARBELL, platesKg: [...DEFAULT_BARBELL.platesKg] } });
     },
@@ -69,3 +77,6 @@ function createEquipmentStore() {
 export const equipment = createEquipmentStore();
 // Each account on the phone has its own copy (lib/data/accountStorage.ts): reload on a switch.
 onActiveOwnerChange(() => equipment.reloadForAccount());
+// An untouched default bar follows the weight unit however it was set (onboarding, settings, sync): on a US phone
+// in kg it was a 45 lb bar, "Start with the empty bar: 20.5 kg" (agent round A6).
+if (browser) profile.subscribe((p) => equipment.matchUnit(p.weightUnit));

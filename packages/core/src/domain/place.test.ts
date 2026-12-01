@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   effectiveMachine, activePlaces, atTheTop, defaultPlaceFor, dumbbellWeightsKg, machinesFor, newPlace,
-  barbellFor, mergeExerciseMachines, placeFromExerciseMachines, specialtyBarFor, usesMachine, runsFromStack, stackFromRuns, stackWeights, type Place,
+  barbellFor, chosenMachine, mergeExerciseMachines, placeFromExerciseMachines, specialtyBarFor, usesMachine, runsFromStack, stackFromRuns, stackWeights, type Place,
 } from "./place";
+import { machineToday, useMachineToday, type SetEntry, type StrengthBlockData, type WorkoutSession } from "./workout";
 
 describe("weight stacks in runs (X7)", () => {
   it("5 kg jumps for the first plates, then 10 kg (Martin's example)", () => {
@@ -167,5 +168,52 @@ describe("machines are what decide the number", () => {
     expect(barbellFor(withEz, "Bench Press")?.barKg).toBe(20);
     expect(barbellFor({ ...gym, kit: [...gym.kit, "trap-bar"] }, "Trap Bar Deadlift")?.barKg).toBe(25);
     expect(barbellFor({ ...gym, barbell: undefined }, "Bench Press")).toBeUndefined();
+  });
+});
+
+describe("the usual machine taken (21.36, Martin 2026-11-30: today only)", () => {
+  const gym: Place = { ...newPlace("My gym", "gym", "gym", 1), choices: { pulldown: "usual" }, machines: [
+    { id: "usual", name: "Lat pulldown", incrementKg: 5, loading: "stack", status: "in", exerciseIds: ["pulldown"] },
+    { id: "spare", name: "Lat pulldown 2", incrementKg: 4.5, loading: "stack", status: "in", exerciseIds: ["pulldown"] },
+  ] };
+
+  it("today's pick wins in this workout; without one it's the usual machine", () => {
+    expect(chosenMachine(gym, "pulldown", "spare")?.id).toBe("spare");
+    expect(chosenMachine(gym, "pulldown")?.id).toBe("usual");
+  });
+
+  it("a pick from another place (the workout moved) falls back to the usual one here", () => {
+    expect(chosenMachine(gym, "pulldown", "hotel-cable")?.id).toBe("usual");
+  });
+
+  it("the sets not done yet move onto today's machine, and that's the one it reads back", () => {
+    const set = (id: string, completed: boolean): SetEntry => ({ id, setType: "normal", reps: 6, weight: 60, orderIndex: Number(id), completed, machineId: "usual" });
+    const session = {
+      id: "s", startedAtMs: 0, blocks: [{ id: "b", type: "strength", orderIndex: 0, data: { exerciseName: "Lat Pulldown", exerciseId: "pulldown", sets: [set("0", true), set("1", false), set("2", false)] } }],
+    } as unknown as WorkoutSession;
+    const moved = useMachineToday(session, "b", "spare");
+    const data = moved.blocks[0]!.data as StrengthBlockData;
+    expect(data.sets.map((s) => s.machineId)).toEqual(["usual", "spare", "spare"]);
+    expect(machineToday(data)).toBe("spare");
+    expect(gym.choices).toEqual({ pulldown: "usual" });
+  });
+});
+
+describe("what a place can do (call 9)", () => {
+  it("a garage with a bar, rack and bench: barbell yes; dumbbell, cable, machine, pull-ups no", async () => {
+    const { placeCanDo, newPlace } = await import("./place");
+    const garage = { ...newPlace("Garage", "home", "home-rack"), dumbbells: undefined, kit: ["squat-rack", "flat-bench"] as never };
+    const can = (name: string, equipment: string) => placeCanDo(garage, { name, equipment: equipment as never });
+    expect([can("Overhead Press", "barbell"), can("Lateral Raise", "dumbbell"), can("Face Pull", "cable"), can("Leg Press", "machine"), can("Pull-Up", "bodyweight"), can("Push-Up", "bodyweight")])
+      .toEqual([true, false, false, false, false, true]);
+  });
+});
+
+describe("missingKit (mock-up A6)", () => {
+  it("names what a place lacks, or null", async () => {
+    const { missingKit, newPlace } = await import("./place");
+    const hotel = { ...newPlace("Hotel gym", "home", "kg"), dumbbells: null, barbell: null } as never;
+    expect(missingKit(hotel, { name: "Lateral Raise", equipment: "dumbbell" })).toBe("dumbbells");
+    expect(missingKit(hotel, { name: "Push-up", equipment: "bodyweight" as never })).toBeNull();
   });
 });

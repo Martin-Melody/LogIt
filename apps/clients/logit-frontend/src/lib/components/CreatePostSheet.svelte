@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { get } from "svelte/store";
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight } from "@logit/core/domain/units";
   import { fade } from "svelte/transition";
   import { sheetUp } from "$lib/transitions";
   import { backDismiss, sheetDrag } from "$lib/components/sheet/sheet";
@@ -9,6 +13,7 @@
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
   import { socialApi, type ApiPost, type PostType } from "@logit/core/api/socialApi";
   import { ApiError } from "@logit/core/api/client";
+  import { authStore } from "$lib/api/authStore.svelte";
   import { recentSessions } from "$lib/stores/recentSessions.store";
   import { splits } from "$lib/stores/splits.store";
   import { exercisesStore } from "$lib/stores/exercises.store";
@@ -179,7 +184,8 @@
 
   function selectPr(pr: PersonalRecord) {
     prExercise = pr.exerciseName;
-    prWeight = String(pr.weight);
+    // In the poster's unit; stored in kg below.
+    prWeight = String(Math.round(toDisplayWeight(pr.weight, get(profile).weightUnit) * 10) / 10);
     prReps = String(pr.reps);
   }
 
@@ -202,7 +208,7 @@
         if (!prExercise.trim()) return undefined;
         return JSON.stringify({
           exerciseName: prExercise.trim(),
-          weight: Number(prWeight) || undefined,
+          weight: Number(prWeight) ? fromDisplayWeight(Number(prWeight), get(profile).weightUnit) : undefined,
           unit: "kg",
           reps: Number(prReps) || undefined,
         });
@@ -331,7 +337,8 @@
   const WEB_NOTE = "logit:public-post-notes";
   let publicNote = $state(false);
   $effect(() => {
-    if (Number(localStorage.getItem(WEB_NOTE) ?? 0) >= 3) return;
+    // Only when it's opened by someone signed in: the sheet is mounted inside every workout.
+    if (!open || !authStore.isAuthenticated || Number(localStorage.getItem(WEB_NOTE) ?? 0) >= 3) return;
     socialApi.getSettings().then((s) => (publicNote = !s.isPrivate)).catch(() => {});
   });
 
@@ -507,7 +514,7 @@
                     onclick={() => selectPr(pr)}
                   >
                     <span class="font-medium">{pr.exerciseName}</span>
-                    <span class="ml-2">{pr.weight} kg × {pr.reps}</span>
+                    <span class="ml-2">{formatWeight(pr.weight, $profile.weightUnit)} × {pr.reps}</span>
                   </button>
                 </li>
               {/each}
@@ -524,7 +531,7 @@
               <input type="number" min="0" inputmode="decimal" placeholder="Weight"
                 class="h-10 flex-1 min-w-0 px-3 text-sm bg-transparent focus:outline-none"
                 bind:value={prWeight} />
-              <span class="pr-3 text-xs text-muted-foreground">kg</span>
+              <span class="pr-3 text-xs text-muted-foreground">{weightUnitLabel($profile.weightUnit)}</span>
             </div>
             <div class="flex items-center rounded-md border bg-background overflow-hidden">
               <input type="number" min="0" inputmode="numeric" placeholder="Reps"

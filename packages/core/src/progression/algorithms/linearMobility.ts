@@ -1,3 +1,4 @@
+import { formatWeight } from "../../domain/units";
 import type { AlgorithmPreferencesField } from "../../domain/progression";
 import type {
   MobilityProgressionAlgorithm,
@@ -246,8 +247,9 @@ function suggest(input: MobilityProgressionInput): MobilityProgressionOutput {
         nextStreak[sideKey] = { hits: prevStreak.hits + 1, misses: 0 };
       }
       target = nextLoad > 0 ? { reps: nextReps, loadKg: nextLoad } : { reps: nextReps };
-      const was = workingLoad > 0 ? `${workingReps}×${workingLoad}kg` : `${workingReps} reps`;
-      const now = nextLoad > 0 ? `${nextReps}×${nextLoad}kg` : `${nextReps} reps`;
+      const u = input.weightUnit ?? "kg";
+      const was = workingLoad > 0 ? `${workingReps}×${formatWeight(workingLoad, u, { space: false })}` : `${workingReps} reps`;
+      const now = nextLoad > 0 ? `${nextReps}×${formatWeight(nextLoad, u, { space: false })}` : `${nextReps} reps`;
       labelParts.push(`${was}→${now}${SIDE_LABEL[sideKey] ?? ""}`);
     }
 

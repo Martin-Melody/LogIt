@@ -2,6 +2,8 @@
      on the phone (Settings › Progression › Build), saved as you go. "What it would do" previews
      it on a client's lift; "In words" is what clients see under "Why this weight?". -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight, formatEstimate } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -117,7 +119,7 @@
     const from = r.weightFrom === "estimate" ? `Weight from their strength estimate, ${r.repsInReserve === 0 ? "close to failure" : `${r.repsInReserve} ${r.repsInReserve === 1 ? "rep" : "reps"} left`}` : r.weightFrom === "last" ? "Weight from last session: fill the range, then add a step" : "A 4-week wave on a training max";
     const stall = r.whenStalled === "deload" ? "10% off after two stalls" : "the weight held when they stall";
     const food = r.food === "diary" ? " Holds the weight in a calorie deficit." : "";
-    return `${from}, ${rr}, ${layout}, ${sets}. ${r.increment} kg steps, ${stall}.${food}`;
+    return `${from}, ${rr}, ${layout}, ${sets}. ${formatWeight(r.increment, weightUnit())} steps, ${stall}.${food}`;
   });
 
   const seg = (on: boolean) => `h-9 rounded-[8px] px-3 text-[13px] transition-colors ${on ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground"}`;
@@ -209,7 +211,7 @@
         {#if clients.length}
           <div class="flex flex-wrap gap-2">
             <OptionSelect size="sm" bind:value={who} aria-label="Preview with" class="w-40" options={clients.map((c) => ({ value: c.client.id, label: c.client.displayName || c.client.username }))} />
-            <OptionSelect size="sm" bind:value={lift} aria-label="Lift" class="w-48" options={[...estimates.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => ({ value: k, label: `${k.replace(/\b\w/g, (c) => c.toUpperCase())} · ${Math.round(v)} kg` }))} />
+            <OptionSelect size="sm" bind:value={lift} aria-label="Lift" class="w-48" options={[...estimates.entries()].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([k, v]) => ({ value: k, label: `${k.replace(/\b\w/g, (c) => c.toUpperCase())} · ${formatEstimate(v, weightUnit(), { about: false })}` }))} />
           </div>
         {/if}
         {#if preview}

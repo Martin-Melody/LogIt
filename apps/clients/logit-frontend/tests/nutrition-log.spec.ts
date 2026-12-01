@@ -143,7 +143,8 @@ test.describe("nutrition log — time eaten", () => {
       return `${d.getHours()}:${d.getMinutes()}`;
     }, dateIso);
     expect(at).toBe("19:2");
-    await expect(page.getByText(/· 19:02/)).toBeVisible();
+    // Under its name ("Quick add"), a quick add shows only its time: not "Quick add · 19:02" again.
+    await expect(page.getByText("19:02", { exact: true })).toBeVisible();
   });
 
   test("an earlier day starts with no time", async ({ page }) => {

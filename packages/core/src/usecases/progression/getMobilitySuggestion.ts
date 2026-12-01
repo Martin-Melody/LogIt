@@ -124,7 +124,7 @@ export function buildMobilityHistory(
 
 export async function getMobilitySuggestion(
   drill: MobilityDrillRef,
-  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "mobilityAlgorithmRegistry" | "loadMobilityDrills">,
+  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "mobilityAlgorithmRegistry" | "loadMobilityDrills" | "weightUnit">,
   plannedTargets?: { sets?: number; durationSec?: number; reps?: number; loadKg?: number },
 ): Promise<MobilityProgressionOutput | null> {
   const { progressionRepo, workoutRepo, mobilityAlgorithmRegistry: registry } = deps;
@@ -158,6 +158,7 @@ export async function getMobilitySuggestion(
     now,
     ...(area ? { areaWeek: { area, doneSec: areaWeekSec(recentSessions, area, now, catalog), targetSec: AREA_WEEKLY_TARGET_SEC } } : {}),
     ...(progression ? { progression } : {}),
+    weightUnit: deps.weightUnit?.() ?? "kg",
   });
 }
 

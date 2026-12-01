@@ -1,13 +1,14 @@
 <script lang="ts">
+  import { remindCheckins } from "$lib/features/coaching/checkinReminders";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { ClipboardCheck } from "lucide-svelte";
   import { back } from "$lib/navigation";
-  import { checkinPeriodLabel, checkinRows, type CheckinRow } from "@logit/core/domain/Checkin";
+  import { checkinPeriodLabel, checkinRows, type CheckinRow, checkinLine } from "@logit/core/domain/Checkin";
   import { getCheckinRepo } from "$lib/data/repoProvider";
-  import { cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache";
+  import { cachedReviews, refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
 
   // This week's check-ins (and a missed one), then every earlier one: sent, reviewed by the
   // coach, or not sent. Sent ones open read-only with the coach's reply.
@@ -21,6 +22,7 @@
       const repo = getCheckinRepo();
       const [schedules, submissions] = await Promise.all([repo.listAssignedSchedules(), repo.listSubmissions()]);
       rows = checkinRows(schedules, submissions, cachedReviews());
+      void remindCheckins(rows.current);
     } catch (e) {
       ui.error = e instanceof Error ? e.message : "Failed to load check-ins";
     } finally {
@@ -35,23 +37,8 @@
   });
 
   const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  const weekday = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
-  function line(r: CheckinRow): string {
-    const n = r.schedule.questions.length;
-    const qs = `${n} question${n === 1 ? "" : "s"}`;
-    switch (r.state) {
-      case "due": return r.dueMs ? `Due ${weekday(r.dueMs)} · ${qs}` : qs;
-      case "draft": return r.dueMs ? `Draft · due ${weekday(r.dueMs)}` : "Draft";
-      case "late": return `Late, was due ${weekday(r.dueMs)}${r.submission ? " · draft" : ""}`;
-      case "not-sent": return "Not sent";
-      default: {
-        const sent = r.submission?.submittedAtMs ?? 0;
-        const days = r.dueMs && sent > r.dueMs ? Math.ceil((sent - r.dueMs) / 86_400_000) : 0;
-        return `Sent ${weekday(sent)}${days ? ` · ${days} day${days === 1 ? "" : "s"} late` : ""}`;
-      }
-    }
-  }
+  const line = (r: CheckinRow) => checkinLine(r);
 
   const BADGE: Record<CheckinRow["state"], { label: string; cls: string } | null> = {
     due: { label: "Due", cls: "text-warning bg-warning/15" },

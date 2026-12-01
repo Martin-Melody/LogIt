@@ -1,3 +1,4 @@
+import { formatWeight, formatEstimate } from "../../domain/units";
 import type {
   AlgorithmPreferencesField,
   ExerciseHistoryEntry,
@@ -126,10 +127,6 @@ function roundTo(weight: number, step: number): number {
   return Math.max(0, Math.round(weight / step + 1e-9) * step);
 }
 
-function fmtKg(kg: number): string {
-  return `${Math.round(kg * 100) / 100} kg`;
-}
-
 function whenLabel(ms: number, now: number): string {
   const days = Math.floor((now - ms) / DAY_MS);
   const d = new Date(ms);
@@ -211,6 +208,8 @@ export function sessionsShortOfPlan(history: ExerciseHistoryEntry[]): number {
 }
 
 function suggest(input: ProgressionInput): ProgressionOutput | Promise<ProgressionOutput> {
+  const unit = input.weightUnit ?? "kg";
+  const fmtKg = (kg: number) => formatWeight(kg, unit);
   const prefs = readPreferences(input.userPreferences);
   const state = (input.state ?? {}) as AdaptiveState;
   const now = nowMs();
@@ -307,13 +306,15 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   // The next weight on the step grid (4 kg → 5, not 6.5).
   const nextUp = (Math.floor(topWeight / step + 1e-9) + 1) * step;
   const repsForNext = Math.ceil(30 * ((nextUp * (1 + (lo + rir) / 30)) / topWeight - 1) - 1e-9) - rir;
-  const cap = repsAt(nextUp) >= lo ? hi : Math.max(hi, Math.min(repsForNext, 20));
+  // At most 3 over the range: 20-rep plans on light dumbbells read as a mistake (agent round 23; Martin
+  // 2026-12-01). Once they get there, the next weight up at the range's fewest (below).
+  const overCap = hi + 3;
+  const cap = repsAt(nextUp) >= lo ? hi : Math.max(hi, Math.min(repsForNext, overCap));
   let aimReps = Math.max(lo, Math.min(cap, repsAt(topWeight)));
-  // The estimate stops growing once sets reach MAX_REPS_FOR_ESTIMATE (reps left counted), so a
-  // lift that got there at this weight goes up a step at the range's fewest reps, or it would
-  // stay here for good.
+  // A lift that reached the cap (or MAX_REPS_FOR_ESTIMATE, where the estimate stops growing) at
+  // this weight goes up a step at the range's fewest reps, or it would stay here for good.
   const from = estimate.from;
-  if (repsAt(nextUp) < lo && from.weight === topWeight && from.reps + (from.left ?? 0) >= MAX_REPS_FOR_ESTIMATE) {
+  if (repsAt(nextUp) < lo && from.weight === topWeight && (from.reps >= overCap || from.reps + (from.left ?? 0) >= MAX_REPS_FOR_ESTIMATE)) {
     topWeight = nextUp;
     aimReps = lo;
   }
@@ -351,33 +352,42 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     }
   }
 
+  // Until this lifter's own drop is known, every set at the same weight aims for the first
+  // set's reps; a short set re-plans the rest live, which is how the drop gets learned. A planned 10/9/8 read as "it expects me to get
+  // worse" (agent round 23; Martin 2026-12-01). The weight stays what the usual drop allows.
+  if (!drop.learned && sets.length > 1 && sets.every((x) => Math.abs(x.weight - sets[0]!.weight) < 0.01)) {
+    for (let i = 1; i < sets.length; i++) sets[i] = { ...sets[i]!, reps: sets[0]!.reps };
+  }
+
   // How today compares with last time's heaviest working set.
   const lastTop = lastWorking.length > 0 ? Math.max(...lastWorking.map((s) => s.weight)) : null;
   const diff = lastTop === null ? 0 : startWeight - lastTop;
+  // A few workouts in, "strength estimate" means nothing yet: say where it came from (bug hunt 21.15).
+  const early = input.history.length < 3;
   const change: ProgressionChange =
     lastTop === null || Math.abs(diff) < 0.01
-      ? { kind: "reps", text: "Same weight", detail: `From your strength estimate of ${fmtKg(Math.round(estimate.kg))}.` }
+      ? { kind: "reps", text: "Same weight", detail: early ? "Planned from your last workout." : `From your strength estimate of ${formatEstimate(estimate.kg, unit, { about: false })}.` }
       : diff > 0
-        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: `Your strength estimate is up to ${fmtKg(Math.round(estimate.kg))}.` }
+        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: early ? "Your last workout went well, so it goes up." : `Your strength estimate is up to ${formatEstimate(estimate.kg, unit, { about: false })}.` }
         : {
             kind: "deload",
             text: `−${fmtKg(-diff)}`,
             detail: discount > 0
               ? "Lighter because the same muscles are already worked today."
-              : `Your strength estimate is ${fmtKg(Math.round(estimate.kg))}; recent sessions were lighter.`,
+              : `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}; recent sessions were lighter.`,
           };
 
   const rangeText = lo === hi ? `${lo} reps` : `${lo}–${hi} reps`;
   const effortText = rir === 0 ? "close to failure" : `with ${rir} ${rir === 1 ? "rep" : "reps"} left in the tank`;
   const lightSets = lastWorking.filter((s) => s.weight < topWeight * 0.9);
   const summary = [
-    `Your strength estimate is ${fmtKg(Math.round(estimate.kg))}, from ${fmtKg(estimate.from.weight).replace(" kg", "")} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${whenLabel(estimate.from.performedAtMs, now)}.`,
+    `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}, from ${formatWeight(estimate.from.weight, unit, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${whenLabel(estimate.from.performedAtMs, now)}.`,
     ...(estimate.layoff ? ["It's been over three weeks since you trained this, so the estimate is taken 5% lower."] : []),
     ...(fromStartingLift ? ["It's your first session from the best lift you entered, so it's planned about 10% lighter. From the next one, your own sets plan it."] : []),
     `For ${rangeText} ${effortText}, that's about ${fmtKg(topWeight)}.`,
     drop.learned
       ? `Your reps usually drop by about ${drop.drop} a set, so the sets aim for ${sets.map((s) => s.reps).join(", ")}.`
-      : `Reps usually drop about 1 a set as you tire, so the sets aim for ${sets.map((s) => s.reps).join(", ")}. This becomes your own number after a few more sessions.`,
+      : `Every set aims for ${sets.map((s) => s.reps).join(", ")} until LogIt has seen how much your reps drop from set to set; beat it and the next set goes up.`,
     ...(dropped ? [`A set that would fall under ${lo} reps comes down a little in weight instead.`] : []),
     ...(discount > 0
       ? [`${Math.round(discount * 100)}% lighter today because earlier exercises already worked the same muscles, going by how your reps drop when you do this later in a workout.`]
@@ -431,7 +441,8 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     ...(notes ? { notes } : {}),
     change,
     reasoning,
-    progressGoal: { reps: aimReps },
+    // Beating the aim raises the estimate: one more than planned is what moves it.
+    progressGoal: { reps: aimReps + 1, plan: true },
   };
 }
 

@@ -1,3 +1,4 @@
+import { weightUnit } from "$lib/weightUnit.svelte";
 import { coachApi } from "@logit/core/api/coachApi";
 import { answerText } from "@logit/core/domain/coachCards";
 import type { CheckinSubmission } from "@logit/core/domain/Checkin";
@@ -14,7 +15,7 @@ export async function startupAnswers(clientId: string): Promise<{ prompt: string
   if (!sub?.asked) return [];
   return sub.asked
     .filter((q) => q.type !== "heading" && q.type !== "photo")
-    .map((q) => ({ prompt: q.prompt, answer: answerText(q, sub.answers.find((a) => a.questionId === q.id)) }))
+    .map((q) => ({ prompt: q.prompt, answer: answerText(q, sub.answers.find((a) => a.questionId === q.id), weightUnit()) }))
     .filter((x) => x.answer && x.answer !== "–");
 }
 

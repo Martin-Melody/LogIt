@@ -206,7 +206,9 @@
       to the day" isn't offered; the coach owns the program. Later ideas: the coach
       decides whether clients may save changes, or gives suitable replacements per
       exercise.
-- [ ] Switching machines mid-workout (your usual one is taken). Today the machine is picked
+- [x] Switching machines mid-workout (your usual one is taken). Built since: the machine chip on
+      the exercise card moves the sets not done yet (J5 tests it). Left: which machine next time
+      (bug-hunt 21.36). Old note: the machine was picked
       per set in `EditSetDialog`: it snaps that one set's weight to the new machine's weights,
       but the other sets keep their planned targets, and progression treats every machine of
       an exercise as one history (machines are only used to round weights, in

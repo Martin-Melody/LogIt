@@ -63,3 +63,20 @@ describe("brand names", () => {
     expect(brandName(" ")).toBeUndefined();
   });
 });
+
+describe("open food facts lookup by id", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks only for barcodes", async () => {
+    const fetch = vi.fn(async (_url: string) => respond({ status: 1, product: hit }));
+    vi.stubGlobal("fetch", fetch);
+    const repo = createOpenFoodFactsRepo();
+
+    expect(await repo.getFood("does-not-exist")).toBeNull();
+    expect(await repo.getFood("off:not-a-code")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+
+    expect(await repo.getFood("off:5000000000001")).toMatchObject({ name: "Skyr Natural" });
+    expect(String(fetch.mock.calls[0][0])).toContain("/product/5000000000001.json");
+  });
+});

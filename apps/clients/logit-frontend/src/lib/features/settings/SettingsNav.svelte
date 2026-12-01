@@ -14,7 +14,7 @@
   import { connectionStatus } from "@logit/core/api/connectionStatus.svelte";
   import { profile } from "$lib/stores/profile.store";
   import { equipment } from "$lib/stores/equipment.store";
-  import { lastSyncedAt } from "$lib/sync/syncService";
+  import { lastSyncedAt, syncRunning } from "$lib/sync/syncService";
   import { getActiveOwnerId } from "$lib/data/activeOwner";
   import { pluginSettings } from "$lib/plugins";
   import { placesStore } from "$lib/features/places/places.svelte";
@@ -114,7 +114,7 @@
     user
       ? {
           name: $profile.name || user.username,
-          line: `${apiClient.isSelfHosted() ? "Own server" : user.tier} · ${$lastSyncedAt ? `Backed up ${formatAgo($lastSyncedAt)}` : "Not backed up yet"}`,
+          line: `${apiClient.isSelfHosted() ? "Own server" : user.tier} · ${$lastSyncedAt ? `Backed up ${formatAgo($lastSyncedAt)}` : $syncRunning ? "Backing up…" : "Not backed up yet"}`,
           dot: true,
         }
       : getActiveOwnerId()

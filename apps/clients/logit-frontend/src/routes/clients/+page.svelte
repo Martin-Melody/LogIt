@@ -25,8 +25,14 @@
   import { Button } from "$lib/components/ui/button";
   import LockCard from "$lib/components/billing/LockCard.svelte";
   import { authStore } from "$lib/api/authStore.svelte";
-  import { loadCoachToday, type CoachToday, type CheckinRow } from "$lib/features/coaching/coachToday";
+  import { clientLine, loadCoachToday, type CoachToday, type CheckinRow } from "$lib/features/coaching/coachToday";
   import CheckinQuickSheet from "$lib/features/coaching/CheckinQuickSheet.svelte";
+  import OfferButton from "$lib/components/coaching/OfferButton.svelte";
+  import { keepProgramAsPlan } from "$lib/features/coaching/keepProgram";
+  import { refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
+  import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
+  import Switch from "$lib/components/ui/switch/Switch.svelte";
+  import { toast } from "$lib/components/ui/sonner/index";
   import { requestLine, sentLine } from "@logit/core/domain/coachRequest";
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
   import { clientPaymentNote } from "@logit/core/domain/coachPayments";
@@ -48,6 +54,20 @@
   let acceptSharing = $state<Sharing>({ ...SHARE_ALL });
   let openCoach = $state<string | null>(null);
   let confirmStop = $state<string | null>(null);
+  let keepTheirs = $state(true);
+  // J15: the Try coaching page on the web, signed in as this account (the offers hand-off).
+  const WEB_HOST = new URL(WEB_URL).host;
+  let tryingCoaching = $state(false);
+  async function tryCoaching() {
+    tryingCoaching = true;
+    try {
+      window.open(await apiClient.handoffLink(`${WEB_URL}/try-coaching`), "_blank", "noopener");
+    } catch {
+      toast.error("Couldn't open the website. Check your connection.");
+    } finally {
+      tryingCoaching = false;
+    }
+  }
   let sent = $state<SentInvite[]>([]);
   let inviteUsername = $state("");
   let inviteError = $state<string | null>(null);
@@ -82,6 +102,7 @@
 
   let sharingLink = $state(false);
   let shareError = $state<string | null>(null);
+  let shareUrl = $state<string | null>(null);
 
   /** Shares the coach's invite link (their first active one, or a new one) through Android's share sheet. */
   async function shareInviteLink() {
@@ -91,12 +112,19 @@
       const links = await coachApi.listLinks().catch(() => []);
       const link = links.find((l) => l.state === "active" && !l.packageId) ?? (await coachApi.createLink({ name: "My invite link" }));
       const url = `${import.meta.env.VITE_WEB_URL || "https://app.getlogit.app"}/c/${link.code}`;
+      shareUrl = url;
       try {
         const { Share } = await import("@capacitor/share");
         await Share.share({ title: "Train with me on LogIt", text: "Here's my coaching link on LogIt:", url });
       } catch {
-        await navigator.clipboard?.writeText(url);
-        shareError = "Link copied. Paste it to your client.";
+        // No share sheet: copy it, and if that's refused too, the link is on screen to copy by hand (agent round 24:
+        // Orla got "Failed to execute 'writeText' on 'Clipboard'" and never saw the link).
+        try {
+          await navigator.clipboard.writeText(url);
+          shareError = "Link copied. Paste it to your client.";
+        } catch {
+          shareError = "Copy didn't work here. Press and hold the link to copy it.";
+        }
       }
     } catch (e) {
       shareError = e instanceof Error ? e.message : "Couldn't make your link";
@@ -164,17 +192,26 @@
   {#if ui.loading}
     <p class="px-3 py-4 text-sm text-muted-foreground">Loading…</p>
   {:else}
-    {#if isStudio && today && (today.reply.length || today.checkins.length || today.decide.length)}
+    {#if isStudio && today && (today.reply.length || today.checkins.length || today.decide.length || today.known.length)}
       <section class="border-b border-border pb-2" aria-label="Needs you" data-guide="phone-needs-you">
         <p class="px-3 pt-3 text-[13px] text-muted-foreground">{new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</p>
         {#if today.reply.length}
           <p class="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Reply</p>
           <ul class="divide-y divide-border">
-            {#each today.reply as x (x.relationshipId)}
-              <li><a href="/messages/{x.relationshipId}" class="flex min-h-14 items-center gap-3 px-3 py-2.5 text-inherit no-underline active:bg-muted/40">
-                <span class="min-w-0 flex-1"><span class="block text-[15px] font-medium">{x.name}</span><span class="block truncate text-[13px] text-muted-foreground">{x.line}</span></span>
-                <span class="text-muted-foreground">›</span>
-              </a></li>
+            {#each today.reply as x (x.key)}
+              <li>
+                {#if x.button}
+                  <div class="flex min-h-14 items-center gap-3 px-3 py-2.5">
+                    <span class="min-w-0 flex-1"><span class="block text-[15px] font-medium">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
+                    <Button size="sm" variant="outline" class="h-9" href={x.href}>{x.button}</Button>
+                  </div>
+                {:else}
+                  <a href={x.href} class="flex min-h-14 items-center gap-3 px-3 py-2.5 text-inherit no-underline active:bg-muted/40">
+                    <span class="min-w-0 flex-1"><span class="block text-[15px] font-medium">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
+                    <span class="text-muted-foreground">›</span>
+                  </a>
+                {/if}
+              </li>
             {/each}
           </ul>
         {/if}
@@ -189,18 +226,21 @@
             {/each}
           </ul>
         {/if}
-        {#if today.decide.length}
-          <p class="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Decide</p>
-          <ul class="divide-y divide-border">
-            {#each today.decide as x (x.key)}
-              <li class="flex min-h-14 items-center gap-3 px-3 py-2.5">
-                <span class="min-w-0 flex-1 text-[15px]">{x.line}</span>
-                {#if x.web}<Button size="sm" variant="outline" class="h-9" href={x.href} target="_blank" rel="noopener">Plan it on the web</Button>
-                {:else}<Button size="sm" class="h-9" href={x.href}>Open</Button>{/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
+        {#each [{ label: "Decide", list: "decide" as const }, { label: "Good to know", list: "known" as const }] as g (g.list)}
+          {#if today[g.list].length}
+            <p class="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.label}</p>
+            <ul class="divide-y divide-border">
+              {#each today[g.list] as x (x.key)}
+                <li class="flex min-h-14 items-center gap-3 px-3 py-2.5">
+                  <span class="min-w-0 flex-1"><span class="block text-[15px]">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
+                  {#if x.onTap}<Button size="sm" class="h-9" onclick={() => { const tap = x.onTap!; today = today ? { ...today, [g.list]: today[g.list].filter((d) => d.key !== x.key) } : today; void tap(); }}>{x.button}</Button>
+                  {:else if x.web}<Button size="sm" variant="outline" class="h-9" href={x.href} target="_blank" rel="noopener">{x.button}</Button>
+                  {:else}<Button size="sm" class="h-9" href={x.href}>{x.button}</Button>{/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        {/each}
         <div class="flex flex-col gap-2 px-3 pt-3">
           <p class="text-[13px] text-muted-foreground">Programs, meal plans, forms and payments are on the web.</p>
           <Button variant="outline" class="h-11" href={WEB_URL} target="_blank" rel="noopener">Sign in on a computer</Button>
@@ -216,10 +256,9 @@
               <div class="flex items-center justify-between px-3 py-2.5">
                 <span>{inv.coach.displayName || inv.coach.username}</span>
                 {#if inv.offer && inv.offer.state === "open"}
-                  <!-- K13: an invite with an offer is taken on the web, like any offer. -->
+                  <!-- An invite with an offer: taken here when free, on the website when paid (21.61). -->
                   <div class="flex gap-2">
-                    <a href="{WEB_URL}/take/{inv.offer.card.offerId}" target="_blank" rel="noopener"
-                      class="inline-flex h-9 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground">See the offer</a>
+                    <OfferButton offerId={inv.offer.card.offerId} pays={inv.offer.card.pays} label="See the offer" size="sm" />
                     <Button size="sm" variant="outline" disabled={ui.busyId === inv.relationshipId}
                       onclick={() => act(inv.relationshipId, () => coachApi.declineInvite(inv.relationshipId))}>Decline</Button>
                   </div>
@@ -331,14 +370,32 @@
                 <div class="px-3 py-3">
                   {#if confirmStop === c.relationshipId}
                     {@const plan = manage[c.relationshipId]?.plan}
+                    {@const theirs = $assignedPrograms.find((p) => !p.archived && p.coachId === c.coach.id) ?? null}
                     <p class="pb-2 text-xs text-muted-foreground">
                       {plan && plan.interval === "month" && plan.state === "paid" && plan.paidUntil && Date.parse(plan.paidUntil) > Date.now()
                         ? `Your plan stops renewing. Coaching carries on until ${new Date(plan.paidUntil).toLocaleDateString(undefined, { day: "numeric", month: "short" })}, the end of what you paid for.`
-                        : `${name} stops seeing your data, and their program, check-ins and habits leave your app. Your own logs stay.`}
+                        : `${name} stops seeing your data. Your own workouts, food and weigh-ins stay; check-ins, habits and meal plans from ${name.split(" ")[0]} leave your app.`}
                     </p>
+                    {#if theirs}
+                      <!-- J16: the program they were following stays, as their own plan (on unless they switch it off). -->
+                      <div class="mb-2 flex min-h-12 items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+                        <span class="flex flex-col">
+                          <span class="text-sm font-medium">Keep {theirs.name}</span>
+                          <span class="text-xs text-muted-foreground">As your own plan, with {name.split(" ")[0]}'s numbers</span>
+                        </span>
+                        <Switch checked={keepTheirs} label="Keep {theirs.name} as your own plan" onchange={(v: boolean) => (keepTheirs = v)} />
+                      </div>
+                    {/if}
                     <div class="flex gap-2">
                       <Button size="sm" variant="destructive" disabled={ui.busyId === c.relationshipId}
-                        onclick={() => act(c.relationshipId, async () => { await coachApi.stopCoaching(c.relationshipId); })}>Stop coaching</Button>
+                        onclick={() => act(c.relationshipId, async () => {
+                          const theirs = $assignedPrograms.find((p) => !p.archived && p.coachId === c.coach.id);
+                          // Kept before stopping: the coach's program leaves with the coaching.
+                          if (theirs && keepTheirs) toast(`${await keepProgramAsPlan(theirs)} is your plan now`);
+                          await coachApi.stopCoaching(c.relationshipId);
+                          // Everything that names the coach (Home, the program) lets go of them now.
+                          await refreshCoaches().catch(() => false);
+                        })}>Stop coaching</Button>
                       <Button size="sm" variant="outline" onclick={() => (confirmStop = null)}>Keep</Button>
                     </div>
                   {:else}
@@ -385,6 +442,9 @@
             title="Coach your own clients"
             text="With Studio you can invite clients, see their training, nutrition and habits once they accept, and give them programs, macro targets and check-ins."
           />
+          <!-- J15: try it first, with sample clients, on the web (programs and forms are built on a big screen). -->
+          <Button class="mt-3 h-12 w-full text-[15px]" disabled={tryingCoaching} onclick={() => void tryCoaching()}>Try it with sample clients</Button>
+          <p class="mt-1.5 text-xs text-muted-foreground">Opens {WEB_HOST}, already signed in: coaching is tried on a big screen, where programs and forms are built.</p>
         </div>
       {:else}
         {#if clientRequests.length > 0}
@@ -409,15 +469,18 @@
             <button type="button" class="h-11 rounded-lg bg-primary-foreground text-sm font-semibold text-primary disabled:opacity-60"
               disabled={sharingLink} onclick={() => void shareInviteLink()}>{sharingLink ? "Making your link…" : "Share link"}</button>
             {#if shareError}<span class="text-xs">{shareError}</span>{/if}
+            {#if shareUrl}<span class="select-all break-all rounded-md bg-muted px-2 py-1 font-mono text-xs">{shareUrl}</span>{/if}
           </div>
         {:else}
           <ul class="divide-y divide-border" data-guide="phone-clients-list">
             {#each clients as c (c.relationshipId)}
+              {@const r = today?.roster.find((x) => x.relationshipId === c.relationshipId)}
+              {@const line = r ? clientLine(r, today?.programs.find((p) => p.clientId === c.client.id)?.program ?? null) : ""}
               <li class="flex items-center">
                 <button type="button" class="flex-1 min-w-0 px-3 py-3 text-left hover:bg-muted/40"
-                  onclick={() => void goto(`/clients/${c.client.id}?u=${c.client.username}`)}>
+                  onclick={() => void goto(`/clients/${c.client.id}`)}>
                   <span class="text-sm font-medium">{c.client.displayName || c.client.username}</span>
-                  <p class="text-xs text-muted-foreground mt-0.5">@{c.client.username}</p>
+                  <p class="text-xs text-muted-foreground mt-0.5 truncate">{line || `@${c.client.username}`}</p>
                 </button>
                 <span class="text-muted-foreground text-sm pr-3">›</span>
               </li>

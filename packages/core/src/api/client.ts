@@ -175,7 +175,16 @@ class ApiClient {
     } catch {}
   }
 
-  async init(): Promise<void> {
+  /** While init() reads the saved session, requests wait for it: a page that loads its data on mount ran
+   * before the app's init and went out with no token, a 401 (bug hunt 21.33). */
+  private initPromise: Promise<void> | null = null;
+
+  init(): Promise<void> {
+    this.initPromise = this.loadSession();
+    return this.initPromise;
+  }
+
+  private async loadSession(): Promise<void> {
     this.tokens = await tokenStorage.get();
     if (this.tokens) {
       try {
@@ -332,6 +341,7 @@ class ApiClient {
   }
 
   async fetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+    if (this.initPromise) await this.initPromise.catch(() => {});
     const method = (init.method ?? "GET").toUpperCase();
     const route = routeOf(path);
     const requestId = newRequestId();
@@ -494,6 +504,28 @@ class ApiClient {
       this.saveUser(res.auth.user, res.auth.isSelfHosted);
     }
     return res.state;
+  }
+
+  /**
+   * The phone, signed in, opens a website page signed in as itself (a paid offer is taken there): a link
+   * ending "#handoff=<id>.<secret>" that the website collects once, within 2 minutes (handoffFromUrl).
+   */
+  async handoffLink(url: string): Promise<string> {
+    const { id, secret } = await this.fetch<{ id: string; secret: string }>("/auth/pair/handoff", { method: "POST" });
+    return `${url}#handoff=${id}.${secret}`;
+  }
+
+  /** The website, on load: signs in from a "#handoff=" link and takes it out of the address bar. */
+  async handoffFromUrl(): Promise<boolean> {
+    if (typeof location === "undefined") return false;
+    const m = /^#handoff=([0-9a-f-]{36})\.([A-Za-z0-9_-]+)$/.exec(location.hash);
+    if (!m) return false;
+    history.replaceState(history.state, "", location.pathname + location.search);
+    try {
+      return (await this.pollPairing(m[1]!, m[2]!)) === "approved";
+    } catch {
+      return false;
+    }
   }
 
   /** The phone, signed in, reads a scanned code: which browser is asking. 410 = run out. */

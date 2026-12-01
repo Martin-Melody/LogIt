@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weightUnitLabel, formatRate, formatBodyweight } from "@logit/core/domain/units";
   import { DateField } from "$lib/components/ui/date-field/index.js";
   import { onMount } from "svelte";
   import * as Card from "$lib/components/ui/card";
@@ -82,7 +83,7 @@
     <Card.Root>
       <Card.Content class="pt-4 flex items-end gap-2">
         <label class="flex flex-col gap-1">
-          <span class="text-xs text-muted-foreground">Weight ({unit})</span>
+          <span class="text-xs text-muted-foreground">Weight ({weightUnitLabel(unit)})</span>
           <input class="h-8 w-28 rounded border border-border bg-background px-2 text-sm" inputmode="decimal" bind:value={value} />
         </label>
         <label class="flex flex-col gap-1">
@@ -100,7 +101,7 @@
           {fmtWeight(trend.currentKg, unit)}
           {#if Math.abs(trend.weeklyRateKg) >= 0.05}
             <span class="text-muted-foreground">
-              · {trend.weeklyRateKg > 0 ? "+" : ""}{(unit === "lbs" ? trend.weeklyRateKg * 2.2046 : trend.weeklyRateKg).toFixed(2)} {unit}/wk
+              · {formatRate(trend.weeklyRateKg, unit, { signed: true })}/wk
             </span>
           {/if}
         </span>
@@ -120,7 +121,7 @@
             {#each [...live].reverse() as e (e.id)}
               <li class="flex items-center gap-2 py-1.5">
                 <span class="text-muted-foreground text-xs w-24 tabular-nums">{e.dateIso}</span>
-                <span class="flex-1 tabular-nums">{kgToDisplay(e.weightKg, unit).toFixed(1)} {unit}</span>
+                <span class="flex-1 tabular-nums">{formatBodyweight(e.weightKg, unit)}</span>
                 <button type="button" class="text-xs text-destructive" onclick={() => remove(e.id)}>Delete</button>
               </li>
             {/each}

@@ -25,7 +25,7 @@ public static class PublicProfileEndpoints
     }
 
     private static Task<User?> PublicUserAsync(AppDbContext db, string username) =>
-        db.Users.FirstOrDefaultAsync(u => u.Username == username.ToLowerInvariant() && !u.IsPrivate && !u.IsSample);
+        db.Users.FirstOrDefaultAsync(u => u.Username == username.ToLowerInvariant() && !u.IsPrivate && u.ShowOnWeb && !u.IsSample);
 
     private static IQueryable<Post> PostsOf(AppDbContext db, Guid userId) => db.Posts
         .Include(p => p.Author).Include(p => p.Likes).Include(p => p.Comments)
@@ -75,7 +75,7 @@ public static class PublicProfileEndpoints
     /// For the website's sitemap: public accounts that have posted, latest post first.
     private static async Task<IResult> Index(AppDbContext db)
     {
-        var rows = await db.Posts.Where(p => p.DeletedAt == null && !p.Author.IsPrivate && !p.Author.IsSample)
+        var rows = await db.Posts.Where(p => p.DeletedAt == null && !p.Author.IsPrivate && p.Author.ShowOnWeb && !p.Author.IsSample)
             .GroupBy(p => p.Author.Username).Select(g => new { Username = g.Key, Last = g.Max(p => p.CreatedAt) })
             .OrderByDescending(r => r.Last).Take(5000).ToListAsync();
         return Results.Ok(rows.Select(r => new { path = $"/@{r.Username}", lastModMs = new DateTimeOffset(DateTime.SpecifyKind(r.Last, DateTimeKind.Utc)).ToUnixTimeMilliseconds() }));

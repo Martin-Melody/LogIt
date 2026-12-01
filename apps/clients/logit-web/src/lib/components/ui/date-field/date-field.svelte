@@ -37,11 +37,14 @@
 	const maxDv = $derived(toDateValue(maxIso));
 	const minDv = $derived(toDateValue(minIso));
 	// Anchor an empty field near a plausible date so the user isn't spinning from 2001.
+	// The browser's own date order (15/04/1996 in Ireland): bits-ui's own default is en-US.
+	const locale = typeof navigator !== "undefined" ? (navigator.languages?.[0] ?? navigator.language ?? "en-IE") : "en-IE";
 	const placeholder = $derived<DateValue>(dv ?? maxDv ?? new CalendarDate(1995, 1, 1));
 </script>
 
 <DateFieldPrimitive.Root
 	value={dv}
+	{locale}
 	{placeholder}
 	maxValue={maxDv}
 	minValue={minDv}

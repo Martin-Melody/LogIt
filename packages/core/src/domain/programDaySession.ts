@@ -9,8 +9,8 @@
 // part" (unrunnableBlocks); the rest of the day works.
 
 import { warmupSets } from "./warmup";
-import { canRunBlock, inWeek, restText, type ProgramBlock, type ProgramDay, type ProgramPhase, phaseBlock } from "./CoachProgram";
-import { circuitRounds, type PlanCell } from "./programPlan";
+import { canRunBlock, dayForWeek, inWeek, phaseAt, restText, type CoachProgram, type ProgramBlock, type ProgramDay, type ProgramPhase, phaseBlock } from "./CoachProgram";
+import { circuitRounds, planForWeek, type PlanCell } from "./programPlan";
 import { addPluginBlock, repeatLastEntry, setBlockFieldValue, updatePluginBlock, type BlockDeclaration } from "./blockPlugin";
 import {
   type WorkoutSession,
@@ -121,6 +121,8 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
       // The rule's numbers for this week, when it planned some (lighter weeks have fewer sets).
       const cell = opts.plan?.(block.id) ?? null;
       const planned = cell && (cell.source === "rule" || cell.source === "pinned") ? cell : null;
+      // A week's set count holds even when the rule had no weight to plan from (a deload in week 1).
+      const plannedSets = planned?.sets || (cell?.source === "words" ? cell.sets : 0) || 0;
       // Warm-ups the coach planned in or left out (builder round 2); otherwise as typed.
       let ordered = sortByOrderIndex(block.sets);
       if (block.warmups === "off") ordered = ordered.filter((s) => s.setType !== "warmup");
@@ -129,29 +131,40 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
         const top = (planned && planned.weight) || working[0]?.weight || 0;
         if (top > 0) ordered = [...warmupSets(top).map((w, i) => ({ id: `${block.id}_w${i}`, orderIndex: -10 + i, setType: "warmup" as const, reps: w.reps, weight: w.weight })), ...ordered];
       }
-      const keep = planned?.sets ? new Set(working.slice(0, planned.sets).map((s) => s.id)) : null;
+      const keep = plannedSets ? new Set(working.slice(0, plannedSets).map((s) => s.id)) : null;
       const plannedReps = planned?.reps ? Number.parseInt(planned.reps, 10) : NaN;
+      // A test week's "5+": the last working set is as many as they can.
+      const amrapLast = !!planned?.reps?.endsWith("+");
       // A week that adds sets (a week type with + sets) repeats the last working set.
-      const extra = planned?.sets && working.length ? Math.max(0, planned.sets - working.length) : 0;
+      const extra = plannedSets && working.length ? Math.max(0, plannedSets - working.length) : 0;
       const sets = [...ordered, ...Array.from({ length: extra }, () => working.at(-1)!)];
+      const lastWork = (plannedSets || working.length) - 1;
       if (entryId) {
+        let w = -1;
         for (const set of sets) {
           if (keep && set.setType !== "warmup" && !keep.has(set.id)) continue;
+          if (set.setType !== "warmup") w++;
           const usePlan = planned && set.setType !== "warmup";
           session = addSet(session, entryId, {
             reps: usePlan && Number.isFinite(plannedReps) ? plannedReps : targetReps(set),
             // A bodyweight exercise ("Reps") carries no weight; "+ added weight" is the belt's.
             weight: block.measure === "reps" ? 0 : usePlan && planned!.weight != null ? planned!.weight : (set.weight ?? 0),
-            setType: set.setType,
+            setType: amrapLast && set.setType !== "warmup" && w === lastWork ? "amrap" : set.setType,
             ...(set.restSec ? { restDurationMs: set.restSec * 1000 } : {}),
+            ...(set.rpe && set.setType !== "warmup" ? { targetRpe: set.rpe } : {}),
           });
         }
+        session = withCoachWords(session, { note: block.note, tempo: working.find((s) => s.tempo?.trim())?.tempo });
       }
     } else if (block.type === "cardio") {
-      session = withPlanned(addCardioBlock(session, block.activityName), cardioPlanned(block));
+      session = withCoachWords(withPlanned(addCardioBlock(session, block.activityName), cardioPlanned(block)), { note: block.note });
     } else if (block.type === "mobility") {
-      const added = addDrill(session, block, Math.max(1, block.sets ?? 1), block.targetSec);
-      session = added.session;
+      // "Shoulder CARs · 5 min" (R24): one timed set of the whole time, with the hold timer.
+      const forTime = !!block.minutes && !block.targetSec;
+      const added = forTime
+        ? addDrill(session, { ...block, metric: "hold", perSide: false }, 1, block.minutes! * 60)
+        : addDrill(session, block, Math.max(1, block.sets ?? 1), block.targetSec);
+      session = withCoachWords(added.session, { note: block.note, minutes: block.minutes });
       if (block.progressionId) session = { ...session, blocks: session.blocks.map((b) => (b.id === added.blockId ? { ...b, data: { ...(b.data as MobilityBlockData), algorithmId: block.progressionId } } : b)) };
     } else if (block.type === "plugin") {
       const decl = opts.pluginBlock!(block.pluginId)!;
@@ -255,4 +268,37 @@ function pluginNote(b: Extract<ProgramBlock, { type: "plugin" }>): string {
   if (b.settingsText) return `From your program: ${b.name} · ${b.settingsText}`;
   const vals = Object.entries(b.values ?? {}).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k} ${Array.isArray(v) ? v.join("/") : String(v)}`);
   return `From your program: ${b.name}${vals.length ? ` · ${vals.join(", ")}` : ""}`;
+}
+
+/** Whether a day needs its numbers planned (a rule, week types, phases, or loads as % of a max)
+ * rather than started exactly as typed. */
+export function needsPlan(program: CoachProgram, day: ProgramDay): boolean {
+  return (program.rule?.kind ?? "fixed") !== "fixed" || program.weeks.some((w) => w.lighter || w.type) || !!program.phases?.length
+    || day.blocks.some((b) => b.type === "strength" && ((b.rule && b.rule.kind !== "fixed") || b.sets.some((s) => s.percent1RM != null)));
+}
+
+/** The workout a running program's day starts in week n, the way the phone builds it: that
+ * week's blocks and numbers, the rule's plan (plugin rules' cells over it), and the phase. */
+export function programWeekSession(
+  program: CoachProgram,
+  day0: ProgramDay,
+  weekNumber: number,
+  opts: Omit<ProgramDayOptions, "plan" | "weekNumber" | "phase"> & { e1rm?: (name: string) => number | null; cells?: Map<string, PlanCell | null> } = {},
+): WorkoutSession {
+  const day = dayForWeek(day0, weekNumber);
+  const base = needsPlan(program, day) ? planForWeek(program, weekNumber, { e1rm: opts.e1rm }) : null;
+  const plan = base ? (id: string) => (opts.cells?.has(id) ? opts.cells.get(id)! : base(id)) : undefined;
+  return programDaySession(day, { ...opts, plan, weekNumber, phase: phaseAt(program, weekNumber) });
+}
+
+/** The coach's words on the block just added (R21, R23, R24); nothing when there are none. */
+function withCoachWords(session: WorkoutSession, w: { note?: string; tempo?: string; minutes?: number }): WorkoutSession {
+  const coach = {
+    ...(w.note?.trim() ? { note: w.note.trim() } : {}),
+    ...(w.tempo?.trim() ? { tempo: w.tempo.trim() } : {}),
+    ...(w.minutes ? { minutes: w.minutes } : {}),
+  };
+  if (!Object.keys(coach).length) return session;
+  const last = session.blocks.at(-1);
+  return last ? { ...session, blocks: session.blocks.map((b) => (b === last ? { ...b, data: { ...(b.data as object), coach } } : b)) } : session;
 }

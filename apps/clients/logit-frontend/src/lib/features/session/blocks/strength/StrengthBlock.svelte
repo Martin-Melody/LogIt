@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { planText } from "@logit/core/domain/planText";
   import WorkingWeight from "$lib/features/howto/WorkingWeight.svelte";
   import { showsHowTos } from "$lib/features/howto/howtos";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -39,8 +40,10 @@
     useReplan,
     shortBy,
     isUntouchedPlannedSet,
-    targetRepsAt,
     getExercises,
+    stepUpAfterEasySet,
+    machineToday,
+    useMachineToday,
   } from "@logit/core/domain/workout";
   import { suggestionToPlan } from "@logit/core/domain/progression";
   import { warmupSets } from "@logit/core/domain/warmup";
@@ -60,7 +63,7 @@
   import type { BlockBaseProps, GripAction } from "$lib/features/session/blocks/types";
   import { getExerciseRepo } from "$lib/data/repoProvider";
   import type { Exercise, ExerciseType, Machine } from "@logit/core/domain/exercise";
-  import { barbellFor, chosenMachine, dumbbellWeightsKg, effectiveMachine, machinesFor, usesMachine, type ExtraLoad, type Place, type PlaceMachine } from "@logit/core/domain/place";
+  import { barbellFor, chosenMachine, missingKit, dumbbellWeightsKg, effectiveMachine, machinesFor, usesMachine, type ExtraLoad, type Place, type PlaceMachine } from "@logit/core/domain/place";
   import { placesStore } from "$lib/features/places/places.svelte";
   import { goto } from "$app/navigation";
   import { formatLoad, formatWeight } from "@logit/core/domain/units";
@@ -97,8 +100,9 @@
   import { saveSplit } from "$lib/usecases/Splits/saveSplit";
   import CoachSwapSheet from "$lib/features/session/ui/CoachSwapSheet.svelte";
   import { swapTargetFor, type SwapTarget } from "@logit/core/domain/swaps";
-  import { coachFor, type CachedCoach } from "$lib/features/coaching/coachCache";
+  import { coachFor, type CachedCoach } from "$lib/features/coaching/coachCache.svelte";
   import ExerciseDetailSheet from "$lib/features/exercise/components/ExerciseDetailSheet.svelte";
+  import CoachWords from "$lib/features/session/ui/CoachWords.svelte";
   import { justAdded } from "../justAdded";
 
   const {
@@ -143,6 +147,8 @@
       if (st && st !== seenStage) { seenStage = st; foldPending = true; }
       if (!st || !foldPending || (st === "done" && asking)) return;
       foldPending = false;
+      // Straight away: folding a moment later moved the page under the next tap (agent round 24, Róisín, after
+      // a 3 s wait was tried for round 23). A tap on the exercise opens it again to fix a rep.
       collapsed = foldFor(st, get(profile).blocksCollapsedByDefault);
     });
   });
@@ -170,7 +176,9 @@
   // plates on any bench; Martin 2026-11-18).
   const onMachine = $derived(!!exercise && usesMachine(exercise.equipment));
   const placeMachines = $derived(place && exercise && onMachine ? machinesFor(place, exercise.id) : []);
-  const chosen = $derived(place && exercise && onMachine ? chosenMachine(place, exercise.id) : null);
+  // A machine picked in this workout is on the sets, for today only; next time starts on the usual one.
+  const todayMachine = $derived(machineToday(data));
+  const chosen = $derived(place && exercise && onMachine ? chosenMachine(place, exercise.id, todayMachine) : null);
   let machinePickerOpen = $state(false);
   // The machine editor over the workout (M2): a new machine (machineId null) or fixing one.
   let machineEditor = $state<{ open: boolean; machineId: string | null }>({ open: false, machineId: null });
@@ -186,6 +194,11 @@
   let forceReplan = false;
   // The last time on each machine, "59 × 10", for "Which machine?".
   let lastOnMachine = $state<Map<string, string>>(new Map());
+  /** A set done on a machine in this workout: "60 × 6 today" (it isn't "not used yet", 21.41). */
+  function usedToday(machineId: string): string | null {
+    const x = [...data.sets].sort((a, b) => b.orderIndex - a.orderIndex).find((s) => s.completed && s.machineId === machineId && s.setType !== "warmup" && s.reps > 0);
+    return x ? `${formatLoad(x.weight, get(profile).weightUnit, false, { withUnit: false })} × ${x.reps} today` : null;
+  }
   const machineKinds = ["machine", "cable", "smith"];
   // Last time this exercise was performed — shown as a "prev" hint per set row.
   let prevSets = $state<SetEntry[] | null>(null);
@@ -214,7 +227,35 @@
   // the plan and its reason show, and the first set checks it.
   const fromEstimate = $derived(suggestion?.change?.kind === "first" && /^From your /.test(suggestion.change.text ?? ""));
   const firstEver = $derived(prevLoaded && prevSets === null && !fromBestLift && !fromEstimate);
-  const showFirstSetHint = $derived(firstEver && !data.sets.some((s) => s.completed));
+  // The coach set this lift's weights: their numbers win, no first-time help (decision 3, Martin 2026-11-30).
+  // A coach's workout says so on the session itself, before their program has loaded; their numbers can be the
+  // plan or already in the boxes.
+  const fromCoach = $derived(!!$currentSession?.source?.coachId);
+  // The coach's numbers as a plan, whenever it arrives (typing never changes a plan).
+  const coachPlanWeights = $derived(fromCoach && data.sets.some((s) => s.setType !== "warmup" && (s.target?.weight ?? 0) > 0));
+  // The coach's numbers already in the boxes: looked at once, when the exercise first shows. Looked at again
+  // later, a weight the client typed counted as the coach's, hid the first-time card as the tick was tapped,
+  // and the tap missed (agent round 23, T1).
+  const boxWeightsNow = $derived(fromCoach && data.sets.some((s) => s.setType !== "warmup" && s.weight > 0));
+  let boxWeightsAtStart = $state<boolean | null>(null);
+  $effect(() => {
+    const now = boxWeightsNow;
+    if (untrack(() => boxWeightsAtStart) === null) boxWeightsAtStart = now;
+  });
+  const coachWeights = $derived(coachPlanWeights || (boxWeightsAtStart ?? boxWeightsNow));
+  // In a coach's program the card asks for the coach's reps, not the app's default range (8 when they said 5).
+  const coachReps = $derived(
+    $currentSession?.source?.coachId ? (data.sets.find((s) => s.setType !== "warmup" && (s.target?.reps ?? 0) > 0)?.target?.reps ?? null) : null,
+  );
+  // A planned range ("8–12") for the header: the boxes show the number a tick logs.
+  const repRange = $derived.by(() => {
+    const t = data.sets.find((x) => x.setType !== "warmup" && x.target?.repsMax !== undefined && x.target.repsMax !== x.target.reps)?.target;
+    return t ? `${t.reps}–${t.repsMax}` : null;
+  });
+  // The one first-time flow (decision 2, the Weight finder): start light, and after each set "3+ left"
+  // moves the next ones up a step; 2 or fewer, that's the working weight.
+  const firstTimeFlow = $derived(firstEver && !coachWeights);
+  const showFirstSetHint = $derived(firstTimeFlow && !data.sets.some((s) => s.completed));
   // A beginner's first barbell lift is planned on the empty bar (decision D3): say so plainly
   // instead of "pick a weight you could lift 8 times", which means nothing on day one.
   const emptyBarKg = $derived($equipment.barbell.barKg);
@@ -224,9 +265,25 @@
   );
   // The hint says how heavy to go and the first set plans the rest, so the algorithm's own
   // "First time" line would only repeat it, before and after that set.
-  const cardSuggestion = $derived(
-    firstEver && suggestion?.change?.kind === "first" ? { ...suggestion, change: undefined, label: undefined } : suggestion,
-  );
+  // The chip says what the sets on screen do against last time (bug hunt 21.40): the workout was planned
+  // when it started, and the live suggestion can round or rebase differently.
+  const cardSuggestion = $derived.by(() => {
+    const base = firstEver && suggestion?.change?.kind === "first" ? { ...suggestion, change: undefined, label: undefined } : suggestion;
+    const ch = base?.change;
+    if (!base || !ch || !["increase", "reps", "deload"].includes(ch.kind)) return base;
+    const planned = data.sets.filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType)).map((x) => x.target?.weight ?? x.weight).filter((w) => w > 0);
+    const lastTop = prevLeadSets.length ? Math.max(...prevLeadSets.map((x) => x.weight)) : null;
+    if (!planned.length || lastTop == null || !(lastTop > 0) || bodyweight || exerciseData?.exerciseType === "assisted") return base;
+    // Its own words stand when it planned the weight on screen.
+    const suggestedTop = Math.max(0, ...base.sets.map((x) => x.weight));
+    if (Math.abs(suggestedTop - Math.max(...planned)) < 0.01) return base;
+    const diff = Math.max(...planned) - lastTop;
+    const unit = $profile.weightUnit;
+    const change = Math.abs(diff) < 0.01
+      ? { ...ch, kind: "reps" as const, text: "Same weight" }
+      : diff > 0 ? { ...ch, kind: "increase" as const, text: `+${formatWeight(diff, unit)}` } : { ...ch, kind: "deload" as const, text: `−${formatWeight(-diff, unit)}` };
+    return { ...base, change };
+  });
 
   /** The first working set of a never-done exercise plans the empty sets after it. */
   function withFirstSetPlan(s: WorkoutSession, setId: string): WorkoutSession {
@@ -266,6 +323,9 @@
 
   async function replanForNewPlace() {
     const working = data.sets.filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType));
+    // A coach's numbers aren't the app's to re-plan: Goblet Squat 3 × 10 became 22.5 × 5 when the exercise
+    // before it was removed (agent round 23, T5).
+    if (fromCoach) return;
     if (bodyweight || working.length === 0 || !working.every(isUntouchedPlannedSet)) return;
     await loadSuggestion(data.exerciseName, data.exerciseId);
     if (!suggestion || suggestion.sets.length === 0) return;
@@ -297,15 +357,32 @@
       const first = working.indexOf(affected[0]!);
       const shortIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x) ?? 0) >= 1.99);
       const by = shortIdx >= 0 ? Math.round(shortBy(working[shortIdx]!)!) : null;
-      const verb = `${nums.length === 1 ? "is" : "are"} ${dir ?? "re-planned"}`;
-      text = by ? `Set ${shortIdx + 1} was ${by} reps short, so ${sets} ${verb}.` : `${sets[0]!.toUpperCase()}${sets.slice(1)} ${verb}.`;
+      // A short re-plan only ever comes down; "lighter/heavier" compared with the first plan could say "heavier" (A3).
+      // Lighter when a weight comes down; when only the reps do, say that ("same weight, fewer reps" read as
+      // "lighter" to Ciara).
+      const weightDown = pairs.some((p) => p.now.weight < p.was.weight);
+      const verb = weightDown ? (nums.length === 1 ? "is lighter" : "are lighter") : nums.length === 1 ? "aims for fewer reps" : "aim for fewer reps";
+      const shortSet = shortIdx >= 0 ? working[shortIdx]! : null;
+      const lighterThanAsked = shortSet?.target && shortSet.weight < shortSet.target.weight;
+      text = !shortSet || !by
+        ? `${sets[0]!.toUpperCase()}${sets.slice(1)} ${verb}.`
+        : lighterThanAsked
+          ? `Set ${shortIdx + 1} was lighter than planned, so ${sets} ${verb}.`
+          : `Set ${shortIdx + 1} was ${by} reps short, so ${sets} ${verb}.`;
     } else if (why === "over") {
       // Up from the plan it had just before, which may still be under the first plan.
       const first = working.indexOf(affected[0]!);
       const overIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x) ?? 0) <= -1.99);
       const by = overIdx >= 0 ? Math.round(-shortBy(working[overIdx]!)!) : null;
       const verb = nums.length === 1 ? "goes up" : "go up";
-      text = by ? `Set ${overIdx + 1} beat its aim by ${by} reps, so ${sets} ${verb}.` : `${sets[0]!.toUpperCase()}${sets.slice(1)} ${verb}.`;
+      // Done heavier than planned for the same reps: say that, not "beat its aim by 4 reps" (agent round 23, Ciara).
+      const overSet = overIdx >= 0 ? working[overIdx]! : null;
+      const heavier = overSet?.target && overSet.weight > overSet.target.weight;
+      text = !by ? `${sets[0]!.toUpperCase()}${sets.slice(1)} ${verb}.`
+        : heavier ? `Set ${overIdx + 1} was heavier than planned, so ${sets} ${verb}.`
+        : `Set ${overIdx + 1} beat its aim by ${by} reps, so ${sets} ${verb}.`;
+    } else if (why === "easy") {
+      text = `You had 3 or more left, so ${sets} ${nums.length === 1 ? "goes" : "go"} up.`;
     } else {
       text = `Re-planned ${dir ? `${dir} ` : ""}for its new place in the workout.`;
     }
@@ -342,6 +419,12 @@
   );
 
   let swapOpen = $state(false);
+  // Today's place can't do this lift (mock-up A6): say so, and the line opens the swap sheet.
+  const kitWarning = $derived.by(() => {
+    if (!place || !exercise) return null;
+    const kit = missingKit(place, { name: data.exerciseName, equipment: exercise.equipment });
+    return kit ? { text: `${place.name} has no ${kit}. Swap it?`, onSwap: openSwap } : null;
+  });
   // Set when this exercise is from a coach's program: their rule and alternatives apply.
   let coachSwap = $state<{ target: SwapTarget; coach: CachedCoach } | null>(null);
 
@@ -384,6 +467,8 @@
     if (editorPlace === undefined && get(currentSession)?.placeId !== r.place.id) {
       await onMutate((s: WorkoutSession) => ({ ...s, placeId: r.place.id, placeAsked: true }));
     }
+    // Another machine added in a workout (the usual one taken) is today's; the usual one stays usual.
+    if (!machineEditor.machineId && editorPlace === undefined) await onMutate((s: WorkoutSession) => useMachineToday(s, blockId, r.machine.id));
   }
 
   /** "Change the plan too": the split day this workout came from gets the new exercise. */
@@ -474,6 +559,7 @@
     const name = data.exerciseName;
     const at = place;
     void at?.updatedAtMs;
+    void todayMachine;
     untrack(() => void loadExerciseData(exId, name, at));
   });
 
@@ -520,7 +606,7 @@
       // this exercise there, else the first that's in. No place, no machines: weights are typed.
       const machineWork = !!ex && usesMachine(ex.equipment);
       const here = ex && at && machineWork ? machinesFor(at, ex.id) : [];
-      const chosen = ex && at && machineWork ? chosenMachine(at, ex.id) : null;
+      const chosen = ex && at && machineWork ? chosenMachine(at, ex.id, machineToday(data)) : null;
       exerciseData = ex
         ? { id: ex.id, machines: here.map(effectiveMachine), defaultMachineId: chosen?.id, exerciseType: ex.exerciseType }
         : null;
@@ -677,6 +763,14 @@
   }
 
   /** The swipe's edit button opens the set's details under its row; again closes them (S-C). */
+  /** A toast's "Change": straight to that set's reps box. Opening the set's options did nothing you could
+   * see once the exercise had folded (agent round 23, M5). */
+  function focusReps(setId: string) {
+    collapsed = false;
+    focusSetId = null;
+    queueMicrotask(() => (focusSetId = setId));
+  }
+
   function openEditSet(setId: string, _setNumber: number | null = null) {
     optionsSetId = optionsSetId === setId ? null : setId;
     if (effortSetId === setId) effortSetId = null;
@@ -699,11 +793,15 @@
     await onMutate((s: WorkoutSession) => updateSet(s, blockId, setId, patch));
   }
 
-  /** "How many more could you have done?" after a tick (S-D), until answered, the next set, or the rest ends. */
+  /** "How many more could you have done?" after a tick (S-D), until answered, the next set, or the rest ends.
+   * Once per exercise, after its last set (decision 7); every set the first time on a lift, where the answer
+   * moves the next set (decision 2). A set short of its aim already re-plans without asking. */
   function askEffort(set: SetEntry) {
     if (effortTimer) clearTimeout(effortTimer);
     effortSetId = null;
     if (!get(profile).askEffortAfterSet || set.setType === "warmup" || set.rpe != null) return;
+    const lastSet = !data.sets.some((s) => s.id !== set.id && !s.completed && s.setType !== "warmup" && !isContinuationSet(s.setType));
+    if (!firstTimeFlow && !lastSet) return;
     effortSetId = set.id;
     effortOpenIn.set(blockId);
     effortTimer = setTimeout(() => { if (effortSetId === set.id) effortSetId = null; }, restFor(set) ?? 90_000);
@@ -721,8 +819,33 @@
     if (shown >= 3 || get(profile).askEffortAfterSet) return;
     setAccountItem(AS_PLANNED_KEY, String(shown + 1));
     const load = bodyweight ? formatLoad(kg, get(profile).weightUnit, true) : formatWeight(kg, get(profile).weightUnit);
-    toast(`Logged ${load} × ${reps}. Did more?`, { id: "logged-as-planned", action: { label: "Change", onClick: () => openEditSet(setId) } });
+    toast(`Logged ${load} × ${reps}. Did more?`, { id: "logged-as-planned", action: { label: "Change", onClick: () => focusReps(setId) } });
   }
+
+  /** One step up from a weight. On a bar with no place set up, a beginner's jump on their own bar. */
+  function stepUp(kg: number): number {
+    const source = weightSource ?? (exercise?.equipment === "barbell" ? { kind: "bar" as const, barbell: get(equipment).barbell } : null);
+    return loadsFor(source, get(profile).weightUnit).up(kg);
+  }
+
+  async function answerEffort(set: SetEntry, rpe: number) {
+    await onMutate((s: WorkoutSession) => {
+      const rated = updateSet(s, blockId, set.id, { rpe });
+      if (!firstTimeFlow || bodyweight) return rated;
+      // A coach's sets with no weight have no plan to step: the card promised "the next set goes up" and the
+      // boxes stayed empty (agent round 23, T4). The empty sets after it take the next weight, or this one.
+      if (fromCoach && set.weight > 0) {
+        const next = rpe <= 7 ? stepUp(set.weight) : set.weight;
+        let out = rated;
+        for (const x of data.sets) if (x.orderIndex > set.orderIndex && !x.completed && x.weight === 0 && x.setType !== "warmup") out = updateSet(out, blockId, x.id, { weight: next });
+        return out;
+      }
+      return rpe <= 7 ? stepUpAfterEasySet(rated, blockId, set.id, stepUp) : rated;
+    });
+  }
+
+  let focusWeightSetId = $state<string | null>(null);
+  let askedWeightFor: string | null = null;
 
   async function handleComplete(setId: string) {
     const set = data.sets.find((s) => s.id === setId);
@@ -736,7 +859,8 @@
     let fill: { reps: number; weight?: number } | null = null;
     if (!wasCompleted && set.reps === 0) {
       if (set.target) {
-        fill = { reps: bodyweight ? set.target.reps : targetRepsAt(set.target, set.weight), ...(set.weight === 0 ? { weight: set.target.weight } : {}) };
+        // The plan's reps: ticking a set says "I did what it asked", whatever weight was typed (call 1).
+        fill = { reps: set.target.reps, ...(set.weight === 0 ? { weight: set.target.weight } : {}) };
       } else if (!setTypeMeta(set.setType).repsPlaceholder) {
         focusSetId = null;
         queueMicrotask(() => (focusSetId = set.id));
@@ -746,10 +870,23 @@
     // No weight and none planned: carry the set before it rather than logging 0 kg.
     const before = !wasCompleted && !fill?.weight ? carriedWeight(data.sets, set) : undefined;
     if (before !== undefined) fill = { reps: fill?.reps ?? set.reps, weight: before };
+    // Still no weight (a first dumbbell set): ask for it rather than log 0 kg (decision 2).
+    // Asked once: ticked again with the box still empty, it was done with no weight (bodyweight split squats
+    // with no dumbbells; agent round 23, M2: 0 was refused and the set couldn't be logged).
+    if (!wasCompleted && !bodyweight && set.weight === 0 && !fill?.weight && askedWeightFor !== set.id) {
+      askedWeightFor = set.id;
+      focusWeightSetId = null;
+      queueMicrotask(() => (focusWeightSetId = set.id));
+      toast("What weight did you use? No weight? Tick it again.", { id: "weight-needed" });
+      return;
+    }
     // In a superset / circuit the group's rest wins; else the set's own override,
     // else the per-type default. A group rest of 0 goes straight on.
     const effectiveRest = groupRest() ?? set.restDurationMs ?? get(profile).restDefaults[set.setType];
-    const startsRest = groupRestMs !== 0 && effectiveRest !== undefined;
+    // Nothing left in the whole workout: no rest to run into (agent round 23: a 1:30 rest after the last set).
+    const lastOfAll = !wasCompleted && ($currentSession?.blocks ?? []).every((b) =>
+      b.type === "strength" ? (b.data as StrengthBlockData).sets.every((x) => x.completed || x.id === setId) : b.type === "note");
+    const startsRest = groupRestMs !== 0 && effectiveRest !== undefined && !lastOfAll;
     // Before the save: ticking the last set makes the exercise "done", and it stays open for this.
     if (!wasCompleted) askEffort(set);
 
@@ -775,6 +912,7 @@
       // An empty reps box logged the plan's reps (bug hunt 3.12): say so the first few times,
       // so someone who did 12 learns they can change it.
       if (fill && set.target && fill.reps === set.target.reps) loggedAsPlanned(setId, fill.weight ?? set.weight, fill.reps);
+
     } else if (effortSetId === setId) {
       effortSetId = null;
     }
@@ -1003,6 +1141,11 @@
     return null;
   });
   const sessionCoach = $derived($currentSession?.source?.kind === "program" && $currentSession.source.coachId ? coachFor($currentSession.source.coachId) : undefined);
+  // One target effort for every set goes in the coach's strip; different ones sit under each set (R22).
+  const coachRpe = $derived.by(() => {
+    const r = workingSets.map((x) => x.targetRpe ?? null);
+    return r.length && r[0] != null && r.every((x) => x === r[0]) ? r[0] : null;
+  });
   // Coached and at the top with no way past it: weight held, reps up, and the coach told once.
   $effect(() => {
     if (!atTheTop || !sessionCoach || coachAtTop || extraLoadAnswer === undefined || extraLoadAnswer.length || !topLabel) return;
@@ -1044,9 +1187,11 @@
     if (workingSets.length && done.length === workingSets.length) return setsLine(done, unit, bodyweight);
     const todo = workingSets.filter((x) => !x.completed).map((x) => ({
       weight: x.weight || x.target?.weight || 0,
-      reps: x.reps || (x.target ? (bodyweight ? x.target.reps : targetRepsAt(x.target, x.weight)) : 0),
+      // A planned range stays a range here, as on Home ("3 sets × 3–6 reps", not "× 3"; seen 2026-12-01).
+      reps: x.reps || (x.target ? (x.target.repsMax !== undefined && x.target.repsMax !== x.target.reps ? ([x.target.reps, x.target.repsMax] as [number, number]) : x.target.reps) : 0),
     }));
-    return todo.length ? setsLine(todo, unit, bodyweight) : "";
+    // The plan still to do, worded like every plan (concept audit #5); done sets read as logged.
+    return todo.length ? planText(todo, unit, bodyweight) : "";
   });
   // Every working set hit the goal's reps: next time goes up to the goal's weight.
   const nextTime = $derived.by(() => {
@@ -1215,6 +1360,7 @@
 </script>
 
 <ExerciseCard
+  {kitWarning}
   exerciseName={data.exerciseName}
   setCount={workingSetCount}
   {doneCount}
@@ -1280,6 +1426,7 @@
     {/if}
   {/snippet}
   {#snippet notice()}
+    <CoachWords words={data.coach} coachName={sessionCoach?.name} rpe={coachRpe} />
     {#if unknownTop}
       <!-- Canvas EQ2: a prompt, not a new screen; the machine editor they already have. -->
       <div transition:reveal class="mx-3 my-2 flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
@@ -1332,6 +1479,7 @@
         onSwipeRight={() => { if (optionsSetId === roundSet.id) optionsSetId = null; }}
         onEdit={() => openEditSet(roundSet.id, roundNum || null)}
       >
+        <!-- Set rows stay usable while a change saves (changes queue): disabled, a tick right after typing a weight was lost on Android (agent round A4). -->
         <SetRow
           setNumber={roundNum}
           label={roundLabel ?? null}
@@ -1346,9 +1494,9 @@
           target={roundSet.target ?? null}
           optionsOpen={optionsSetId === roundSet.id}
           focusReps={focusSetId === roundSet.id}
+          focusWeight={focusWeightSetId === roundSet.id}
           onPickWeight={weightSource ? () => openWeightPicker(roundSet, roundNum) : undefined}
           completed={roundSet.completed ?? false}
-          disabled={saving}
           gripAction={noopGripAction}
           onRepsChange={(r) => handleRepsChange(roundSet.id, r)}
           onWeightChange={(w) => handleWeightChange(roundSet.id, w)}
@@ -1368,19 +1516,16 @@
         {#if bodyweight}
           <p class="text-sm font-semibold">First time? Do as many good reps as you can.</p>
           <p class="text-xs text-muted-foreground">LogIt plans every set after this one from it.</p>
-        {:else if emptyBarStart}
-          <p class="text-sm font-semibold">Start with the empty bar: {formatWeight(emptyBarKg, $profile.weightUnit)}</p>
-          <p class="text-xs text-muted-foreground">Do {firstTimeMin > 1 && firstTimeMin < firstTimeReps ? `${firstTimeMin}–${firstTimeReps}` : firstTimeReps} slow reps. If they felt easy, put {$profile.weightUnit === "lbs" ? "5 lb" : "2.5 kg"} on each side for the next set. LogIt plans next time from what you do today.</p>
-          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={openHowTo}>How to</button>
         {:else}
-          <!-- Canvas HT2: worded like "how many more could you have done?" everywhere else. -->
-          <p class="text-sm font-semibold">First time? Find your working weight.</p>
-          <p class="text-xs text-muted-foreground">Start light; stop going up when you'd have 2 more left at {firstTimeReps} reps. LogIt plans every set after it.</p>
-          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (weightHelpOpen = true)}>How</button>
+          <!-- One first-time flow for every lift (decision 2): the app moves the next set, the lifter only answers. -->
+          <p class="text-sm font-semibold">{emptyBarStart ? `Start with the empty bar: ${formatWeight(emptyBarKg, $profile.weightUnit)}` : "First time: start light"}</p>
+          <p class="text-xs text-muted-foreground">Do {coachReps ?? (firstTimeMin > 1 && firstTimeMin < firstTimeReps ? `${firstTimeMin}–${firstTimeReps}` : firstTimeReps)} slow reps. After each set, say how many more you could have done: 3 or more and the next set goes up; 2 or fewer, that's your weight.</p>
+          <!-- Named for what it opens: on an empty-bar start the header hides its How to, so this is it; otherwise it's the weight help (21.90). -->
+          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (emptyBarStart ? openHowTo() : (weightHelpOpen = true))}>{emptyBarStart ? "How to" : "Finding your weight"}</button>
         {/if}
       </div>
     {/if}
-    <SetsTableHeader weightUnit={$profile.weightUnit} />
+    <SetsTableHeader weightUnit={$profile.weightUnit} {repRange} />
     {@const sortedSets = [...data.sets].sort(sortByOrderIndex)}
     {@const liveSets = liveSetOrder(sortedSets)}
     {@const liveGroups = buildSetGroups(liveSets)}
@@ -1404,13 +1549,15 @@
               weightUnit={$profile.weightUnit}
               {bodyweight}
               rpe={lead.rpe ?? null}
+              targetRpe={coachRpe == null ? lead.targetRpe : undefined}
               prev={prevLeadSets[group.leadNum - 1] ?? null}
               target={lead.target ?? null}
               optionsOpen={optionsSetId === lead.id}
               focusReps={focusSetId === lead.id}
+              focusWeight={focusWeightSetId === lead.id}
               onPickWeight={weightSource ? () => openWeightPicker(lead, group.leadNum) : undefined}
               completed={lead.completed ?? false}
-              disabled={saving || setDragId !== null}
+              disabled={setDragId !== null}
               gripAction={(node) => setGripAction(node, lead.id)}
               onRepsChange={(r) => handleRepsChange(lead.id, r)}
               onWeightChange={(w) => handleWeightChange(lead.id, w)}
@@ -1441,9 +1588,10 @@
                   target={drop.target ?? null}
                   optionsOpen={optionsSetId === drop.id}
                   focusReps={focusSetId === drop.id}
+                  focusWeight={focusWeightSetId === drop.id}
                   onPickWeight={weightSource ? () => openWeightPicker(drop, 0) : undefined}
                   completed={drop.completed ?? false}
-                  disabled={saving || setDragId !== null}
+                  disabled={setDragId !== null}
                   gripAction={noopGripAction}
                   onRepsChange={(r) => handleRepsChange(drop.id, r)}
                   onWeightChange={(w) => handleWeightChange(drop.id, w)}
@@ -1537,6 +1685,7 @@
     onOpenChange={(v) => (swapOpen = v)}
     exerciseName={data.exerciseName}
     exerciseId={data.exerciseId}
+    {place}
     {doneCount}
     totalCount={workingSetCount}
     canChangePlan={$currentSession?.source?.kind === "split"}
@@ -1547,7 +1696,7 @@
 {#snippet setExtras(set: SetEntry, num: number | null)}
   {#if effortSetId === set.id && optionsSetId !== set.id}
     <div transition:reveal>
-      <EffortPrompt setNumber={num} onAnswer={(rpe) => { effortSetId = null; void patchSet(set.id, { rpe }); }} />
+      <EffortPrompt setNumber={num} onAnswer={(rpe) => { effortSetId = null; void answerEffort(set, rpe); }} />
     </div>
   {/if}
 {/snippet}
@@ -1595,12 +1744,12 @@
     exerciseName={data.exerciseName}
     machines={placeMachines}
     currentId={chosen?.id ?? null}
-    lastTimeOn={(id) => lastOnMachine.get(id) ?? null}
+    lastTimeOn={(id) => usedToday(id) ?? lastOnMachine.get(id) ?? null}
     onOpenChange={(v) => (machinePickerOpen = v)}
-    onPick={() => (forceReplan = true)}
+    onPick={(m) => { forceReplan = true; void onMutate((s: WorkoutSession) => useMachineToday(s, blockId, m.id)); }}
     onEdit={(m) => { machinePickerOpen = false; editorFrom = "picker"; machineEditor = { open: true, machineId: m.id }; }}
     onAdd={() => { machinePickerOpen = false; editorFrom = "picker"; machineEditor = { open: true, machineId: null }; }}
-    onChangePlace={placesStore.active.length > 1 ? () => (whereOpen = true) : undefined}
+    onChangePlace={placesStore.active.length > 0 ? () => (whereOpen = true) : undefined}
   />
 {/if}
 

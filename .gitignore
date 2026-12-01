@@ -46,6 +46,7 @@ keystore.properties
 # Playwright
 test-results/
 playwright-report/
+playwright-report-cuj/
 apps/clients/*/screenshots/
 
 # Logs

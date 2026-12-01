@@ -19,7 +19,7 @@
   import Avatar from "./Avatar.svelte";
   import SampleBadge from "$lib/features/guide/SampleBadge.svelte";
   import { daysBetween, when } from "./format";
-  import type { ClientSummary } from "./coachingData";
+  import { programLine, type ClientSummary } from "./coachingData";
 
   let { clientId, span = false, href, class: className = "", children }: { clientId: string; span?: boolean; href?: string; class?: string; children: Snippet } = $props();
 
@@ -29,13 +29,7 @@
     if (open && c === undefined) void overview().then((o) => (c = o?.clients.find((x) => x.id === clientId) ?? null));
   });
 
-  function program(x: ClientSummary): string {
-    const p = x.program;
-    if (!p) return "Own plan";
-    if (p.state === "running") return `${p.program.name}, week ${p.week} of ${p.totalWeeks}`;
-    if (p.state === "scheduled") return `${p.program.name}, starts ${when(p.startsAtMs!)}`;
-    return `${p.program.name}, not started`;
-  }
+  const program = (x: ClientSummary) => programLine(x.program) ?? "Own plan";
   function checkin(x: ClientSummary): string {
     if (!x.sharing.checkins) return "Not shared";
     if (x.toReview.length) return `${x.toReview.length} to review`;

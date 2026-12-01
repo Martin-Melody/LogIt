@@ -16,7 +16,7 @@
   import { sessionMatches } from "@logit/core/domain/sessionHistory";
   import { splitDayName } from "@logit/core/domain/splitSchedule";
   import { localDateIso } from "@logit/core/domain/nutrition";
-  import { dropUnloggedPlannedSets, finishSession, getExercises, type WorkoutSession } from "@logit/core/domain/workout";
+  import { createSession, dropUnloggedPlannedSets, finishSession, getExercises, type WorkoutSession } from "@logit/core/domain/workout";
   import { getWorkoutRepo } from "$lib/data/repoProvider";
   import { pushSession } from "$lib/sync/syncService";
   import { loadDraftSession } from "$lib/usecases/loadDraftSession";
@@ -217,6 +217,23 @@
       ? new Date(`${selectedDay}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })
       : null,
   );
+  let loggingPast = $state(false);
+  /** A finished workout of the last hour, opened to fill in: its day and times change in the editor. */
+  async function logPast() {
+    loggingPast = true;
+    try {
+      const end = Date.now();
+      const s: WorkoutSession = { ...createSession(end - 60 * 60_000), endedAtMs: end };
+      await getWorkoutRepo().saveSession(s);
+      pushSession(s);
+      await sessionHistory.refresh();
+      await goto(`/sessions/${s.id}?edit=1`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't start it");
+    } finally {
+      loggingPast = false;
+    }
+  }
 </script>
 
 <PageHeader>
@@ -247,6 +264,10 @@
 </PageHeader>
 
 <div class="flex flex-col gap-3 p-3 pb-28">
+  {#if !searching && !loading && !error}
+    <!-- A workout done without the app, logged afterwards (call 7: Aoife started a live one to log tonight's). -->
+    <Button variant="outline" size="sm" class="self-start" disabled={loggingPast} onclick={() => void logPast()}>Log a past workout</Button>
+  {/if}
   {#if error}
     <div class="flex flex-col gap-2 rounded-xl border p-3">
       <p class="text-sm text-destructive">{error}</p>

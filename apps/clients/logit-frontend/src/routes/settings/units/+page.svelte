@@ -6,7 +6,7 @@
   import { Button } from "$lib/components/ui/button";
   import { profile } from "$lib/stores/profile.store";
   import { equipment } from "$lib/stores/equipment.store";
-  import { DEFAULT_BARBELL } from "@logit/core/domain/plates";
+  import { DEFAULT_BARBELL, DEFAULT_BARBELL_LB } from "@logit/core/domain/plates";
   import { toDisplayWeight, fromDisplayWeight } from "@logit/core/domain/units";
 
   const trimNum = (n: number) => Number(n.toFixed(2)).toString();
@@ -29,17 +29,10 @@
     equipment.save({ barbell: { ...$equipment.barbell, platesKg: list } });
   }
   function applyBarPreset(kind: "kg" | "lb") {
-    equipment.save({
-      barbell:
-        kind === "kg"
-          ? { barKg: 20, platesKg: [...DEFAULT_BARBELL.platesKg] }
-          : {
-              barKg: fromDisplayWeight(45, "lbs"),
-              platesKg: [45, 35, 25, 10, 5, 2.5].map((p) => fromDisplayWeight(p, "lbs")),
-            },
-    });
+    const preset = kind === "kg" ? DEFAULT_BARBELL : DEFAULT_BARBELL_LB;
+    equipment.save({ barbell: { ...preset, platesKg: [...preset.platesKg] } });
   }
-  const unit = $derived($profile.weightUnit === "lbs" ? "lb" : "kg");
+  const unitLabel = $derived($profile.weightUnit === "lbs" ? "lb" : "kg");
 </script>
 
 <SettingsPage title="Units & equipment">
@@ -49,7 +42,7 @@
       <div class={segmentTrack}>
         {#each [["kg", "kg"], ["lbs", "lb"]] as ["kg" | "lbs", string][] as [value, label] (value)}
           <button type="button" class={segment($profile.weightUnit === value)} aria-pressed={$profile.weightUnit === value}
-            onclick={() => profile.save({ weightUnit: value })}>{label}</button>
+            onclick={() => { profile.save({ weightUnit: value }); equipment.matchUnit(value); }}>{label}</button>
         {/each}
       </div>
     </div>
@@ -71,10 +64,10 @@
         class="h-10 w-24 rounded-md border bg-background px-2 text-right text-sm tabular-nums focus:outline-none focus:ring-1 focus:ring-ring"
         value={barWeightDisplay}
         onchange={(e) => saveBarWeight((e.currentTarget as HTMLInputElement).value)} />
-      <span class="text-sm text-muted-foreground">{unit}</span>
+      <span class="text-sm text-muted-foreground">{unitLabel}</span>
     </div>
     <div id="bar-plates" class="flex scroll-mt-4 flex-col gap-2.5 px-3 py-3">
-      <label class="text-[15px] font-medium" for="bar-plates-input">Plates ({unit}, comma-separated)</label>
+      <label class="text-[15px] font-medium" for="bar-plates-input">Plates ({unitLabel}, comma-separated)</label>
       <input id="bar-plates-input" type="text" inputmode="decimal"
         class="h-10 w-full rounded-md border bg-background px-2 text-sm tabular-nums focus:outline-none focus:ring-1 focus:ring-ring"
         value={platesDisplay}

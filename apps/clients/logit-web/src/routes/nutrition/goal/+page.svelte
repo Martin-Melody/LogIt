@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weightUnitLabel } from "@logit/core/domain/units";
   import { DateField } from "$lib/components/ui/date-field/index.js";
   import OptionSelect from "$lib/components/option-select.svelte";
   import { onMount } from "svelte";
@@ -262,11 +263,11 @@
         {#if goal.goalType !== "maintain"}
           <div class="grid grid-cols-2 gap-3">
             <label class="flex flex-col gap-1">
-              <span class="text-xs text-muted-foreground">Rate ({unit}/week)</span>
+              <span class="text-xs text-muted-foreground">Rate ({weightUnitLabel(unit)}/week)</span>
               <input class="h-8 rounded border border-border bg-background px-2 text-sm" inputmode="decimal" bind:value={rateDisplay} />
             </label>
             <label class="flex flex-col gap-1">
-              <span class="text-xs text-muted-foreground">Target weight ({unit}, optional)</span>
+              <span class="text-xs text-muted-foreground">Target weight ({weightUnitLabel(unit)}, optional)</span>
               <input class="h-8 rounded border border-border bg-background px-2 text-sm" inputmode="decimal" bind:value={targetWeightDisplay} />
             </label>
           </div>

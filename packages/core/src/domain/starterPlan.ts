@@ -28,6 +28,8 @@ export type StarterExercise = {
   repRange: [number, number];
   /** Someone just starting begins barbell lifts with the empty bar (decision D3, bug hunt 3.9). */
   startKg?: number;
+  /** That start is their own bar, whatever it weighs (45 lb in lb, 21.46): `startKg` is only the fallback. */
+  emptyBar?: boolean;
 };
 
 /** A standard bar. Deadlifts aren't started on it: the bar needs plates to sit at shin height. */
@@ -186,7 +188,7 @@ export function buildStarterPlan(answers: StarterAnswers, kind: PlanKind = planK
         id: core?.id,
         sets: ISOLATION_SLOTS.has(slot) ? 2 : 3,
         repRange: main ? ranges.main : ranges.other,
-        ...(emptyBar ? { startKg: EMPTY_BAR_KG } : {}),
+        ...(emptyBar ? { startKg: EMPTY_BAR_KG, emptyBar: true } : {}),
       });
     }
     return { name: day.name, short: day.short, weekday: day.weekday, exercises, minutes: estimateMinutes(exercises) };
@@ -202,7 +204,7 @@ export function starterPlanToSplit(plan: StarterPlan): WorkoutSplit {
     const dayId = split.days[split.days.length - 1]!.id;
     split = { ...split, days: split.days.map((d) => (d.id === dayId ? { ...d, weekday: day.weekday } : d)) };
     for (const ex of day.exercises) {
-      split = addPlannedStrength(split, dayId, { exerciseName: ex.name, exerciseId: ex.id, targets: { sets: ex.sets, ...(ex.startKg ? { weight: ex.startKg } : {}) } });
+      split = addPlannedStrength(split, dayId, { exerciseName: ex.name, exerciseId: ex.id, targets: { sets: ex.sets, ...(ex.startKg ? { weight: ex.startKg } : {}), ...(ex.emptyBar ? { emptyBar: true } : {}) } });
     }
   }
   return split;

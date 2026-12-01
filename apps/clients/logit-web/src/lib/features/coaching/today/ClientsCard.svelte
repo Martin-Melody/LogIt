@@ -6,14 +6,17 @@
 
   let { month, practice = false, samples = 0 }: { month: string; practice?: boolean; samples?: number } = $props();
   const data = $derived(monthData.months[month] ?? null);
-  $effect(() => void monthData.month(month).catch(() => {}));
+  let failed = $state(false);
+  $effect(() => { failed = false; void monthData.month(month).catch(() => (failed = true)); });
   const spots = (n: number) => `${n} spot${n === 1 ? "" : "s"}`;
   const monthsSince = (ms: number) => Math.max(1, Math.round((Date.now() - ms) / (30.44 * 86_400_000)));
 </script>
 
 <section aria-label="Clients" class="flex flex-col rounded-[10px] border border-border bg-card px-[18px] py-4 text-[13px]">
   <h2 class="pb-1 text-sm font-semibold">Clients</h2>
-  {#if !data}
+  {#if !data && failed}
+    <p class="py-2 text-[13px] text-muted-foreground">Couldn't load this month. Try again later.</p>
+  {:else if !data}
     <Skeleton class="h-28" />
   {:else if practice}
     <div class="flex items-baseline gap-2 border-t border-border py-2.5"><span class="text-[22px] font-bold tabular-nums">{samples}</span><span class="text-muted-foreground">sample client{samples === 1 ? "" : "s"}{data.clients.spots ? ` · not counted against your ${spots(data.clients.spots)}` : ""}</span></div>

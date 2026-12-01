@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
+  import { formatWeight } from "@logit/core/domain/units";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { prText } from "$lib/components/social/prText";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
@@ -82,7 +84,7 @@
     })();
   });
   const setsText = (out: ProgressionOutput) =>
-    out.sets.map((s) => `${Math.round(s.weight * 100) / 100} kg × ${Array.isArray(s.reps) ? `${s.reps[0]}–${s.reps[1]}` : s.reps}${s.setType === "amrap" ? "+" : ""}`).join(" · ");
+    out.sets.map((s) => `${formatWeight(s.weight, $profile.weightUnit)} × ${Array.isArray(s.reps) ? `${s.reps[0]}–${s.reps[1]}` : s.reps}${s.setType === "amrap" ? "+" : ""}`).join(" · ");
 
   const copyable = $derived(
     !!source
@@ -216,7 +218,7 @@
                         <span class="text-muted-foreground tabular-nums shrink-0 text-xs">
                           {#if block.targets?.sets}{block.targets.sets} ×{/if}
                           {#if block.targets?.reps} {block.targets.reps}{/if}
-                          {#if block.targets?.weight} @ {block.targets.weight}kg{/if}
+                          {#if block.targets?.weight} @ {formatWeight(block.targets.weight, $profile.weightUnit, { space: false })}{/if}
                           {#if !block.targets?.sets && !block.targets?.reps && !block.targets?.weight}—{/if}
                         </span>
                       {:else}

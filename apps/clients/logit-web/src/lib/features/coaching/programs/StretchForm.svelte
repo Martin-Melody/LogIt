@@ -1,6 +1,7 @@
 <!-- The fields of a stretch of weeks (canvas PW1, PW3): weeks from–to, a name, and what they do.
      In the stretch dialog and inline when a new program sets up its weeks. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
@@ -98,7 +99,7 @@
   const KINDS = $derived<{ id: Choice; title: string; text: string }[]>([
     { id: "find", title: "Find your weights", text: "LogIt's Weight finder on each lift. The next stretch plans from what they find; you check the numbers on Today first." },
     { id: "max", title: "Find your max", text: "Heavy singles on the lifts you tick, with “how much more was there?” after each. Their new maxes go next to where they started, on your Today." },
-    { id: "progression", title: "A progression", text: rule ? ruleLabel(rule) : `The program's: ${ruleLabel(program.rule)}` },
+    { id: "progression", title: "A progression", text: rule ? ruleLabel(rule, weightUnit()) : `The program's: ${ruleLabel(program.rule, weightUnit())}` },
     ...packs.map((p) => ({ id: `pack:${p.pluginId}` as Choice, title: p.phase.name, text: `${p.description} From ${p.name}.` })),
     ...(stretch?.what.kind === "pack" && !packs.some((p) => p.pluginId === (stretch.what as { pack: { id: string } }).pack.id) ? [{ id: `pack:${stretch.what.pack.id}` as Choice, title: stretch.what.pack.name, text: "From a pack" }] : []),
     { id: "week", title: "A kind of week", text: "Deload, intro, heavy, test or your own: on top of the progression it's in." },

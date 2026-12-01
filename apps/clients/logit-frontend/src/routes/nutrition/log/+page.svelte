@@ -213,7 +213,8 @@
     <div class="min-w-0 flex-1">
       <div class="font-semibold">{addedCount} added{batches.every((b) => b.meal === meal) ? ` to ${MEAL_LABELS[meal]}` : ""}</div>
       <div class="truncate text-xs text-muted-foreground tabular-nums">
-        {fmtNum(addedKcal)} kcal · P {Math.round(addedProtein)}{#if kcalLeft !== null} · {kcalLeft >= 0 ? `${fmtNum(kcalLeft)} kcal left` : `${fmtNum(-kcalLeft)} over`}{/if}
+        <!-- One expression: Svelte trims the space at the start of an {#if} block ("P 30· 1,282"). -->
+        {fmtNum(addedKcal)} kcal · P {Math.round(addedProtein)}{kcalLeft === null ? "" : ` · ${kcalLeft >= 0 ? `${fmtNum(kcalLeft)} kcal left` : `${fmtNum(-kcalLeft)} over`}`}
       </div>
     </div>
     <button type="button" class="h-11 px-3 text-[13px] text-muted-foreground" onclick={() => void undo()}>Undo</button>

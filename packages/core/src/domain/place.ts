@@ -13,7 +13,7 @@
 
 import type { Equipment, Exercise, Machine, MachineWeights } from "./exercise";
 import type { BarbellConfig } from "./plates";
-import { DEFAULT_BARBELL } from "./plates";
+import { DEFAULT_BARBELL, DEFAULT_BARBELL_LB } from "./plates";
 import { createId } from "./ids";
 
 export type PlaceKind = "gym" | "home" | "other";
@@ -184,8 +184,10 @@ export function dumbbellWeightsKg(d: Dumbbells | undefined): number[] {
 
 export type PlaceTemplate = "bodyweight" | "dumbbells" | "home-rack" | "gym";
 
-export function newPlace(name: string, kind: PlaceKind, template: PlaceTemplate, now = Date.now()): Place {
+export function newPlace(name: string, kind: PlaceKind, template: PlaceTemplate, now = Date.now(), unit: "kg" | "lbs" = "kg"): Place {
   const base: Place = { id: createId("place"), name, kind, kit: [], machines: [], createdAtMs: now, updatedAtMs: now };
+  // An lb lifter's bar and plates are lb ones (agent round 23, M3: a 20 kg bar and kg plates).
+  const lbBar = unit === "lbs" ? { ...DEFAULT_BARBELL_LB, platesKg: [...DEFAULT_BARBELL_LB.platesKg] } : null;
   switch (template) {
     case "bodyweight":
       return { ...base, kit: ["pull-up-bar"] };
@@ -194,14 +196,14 @@ export function newPlace(name: string, kind: PlaceKind, template: PlaceTemplate,
     case "home-rack":
       return {
         ...base,
-        barbell: { barKg: 20, platesKg: [20, 15, 10, 5, 2.5, 1.25] },
+        barbell: lbBar ?? { barKg: 20, platesKg: [20, 15, 10, 5, 2.5, 1.25] },
         dumbbells: { kind: "adjustable", minKg: 2.5, stepKg: 2.5, maxKg: 24 },
         kit: ["squat-rack", "flat-bench", "pull-up-bar"],
       };
     case "gym":
       return {
         ...base,
-        barbell: { ...DEFAULT_BARBELL, platesKg: [...DEFAULT_BARBELL.platesKg] },
+        barbell: lbBar ?? { ...DEFAULT_BARBELL, platesKg: [...DEFAULT_BARBELL.platesKg] },
         dumbbells: { kind: "pairs", kg: Array.from({ length: 24 }, (_, i) => (i + 1) * 2.5) },
         kit: ["squat-rack", "flat-bench", "incline-bench", "pull-up-bar", "dip-bars", "cable-pulley"],
       };
@@ -283,10 +285,11 @@ export function defaultPlaceFor(places: Place[], weekday: number, lastUsedId: st
 }
 
 /** The machine an exercise is done on here: the one picked last time, else the first that's in. */
-export function chosenMachine(place: Place | null | undefined, exerciseId: string): PlaceMachine | null {
+export function chosenMachine(place: Place | null | undefined, exerciseId: string, today?: string): PlaceMachine | null {
   const options = machinesFor(place, exerciseId);
   if (options.length === 0) return null;
-  const picked = place?.choices?.[exerciseId];
+  // Picked in this workout (the usual one was taken), else the usual one here.
+  const picked = (today && options.some((m) => m.id === today) ? today : undefined) ?? place?.choices?.[exerciseId];
   return options.find((m) => m.id === picked && m.status === "in") ?? options.find((m) => m.status === "in") ?? options[0]!;
 }
 
@@ -315,4 +318,40 @@ export function atTheTop(extraLoad: ExtraLoad[] | undefined): "add-load" | "ask"
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+/**
+ * Whether an exercise can be done at a place, from its equipment and the place's kit (call 9: a garage with no
+ * dumbbells or pull-up bar was offered dumbbell, cable and machine swaps). Unknown equipment counts as yes.
+ */
+export function placeCanDo(place: Place, ex: { name: string; equipment?: Equipment | null }): boolean {
+  const kit = new Set<string>(place.kit);
+  const name = ex.name.toLowerCase();
+  if (/pull-?ups?\b|chin-?ups?\b/.test(name) && !/assist|band|machine|lat/.test(name)) return kit.has("pull-up-bar") || kit.has("rings");
+  if (/\bdips?\b/.test(name) && !/machine|assist/.test(name)) return kit.has("dip-bars") || kit.has("rings");
+  switch (ex.equipment) {
+    case "barbell": return !!place.barbell;
+    case "dumbbell": return !!place.dumbbells;
+    case "cable": return kit.has("cable-pulley") || place.machines.some((m) => /cable/i.test(m.name));
+    case "machine": case "smith": return place.kind === "gym" || place.machines.length > 0;
+    case "band": return kit.has("bands");
+    default: return true;
+  }
+}
+
+/** What this place lacks for an exercise, in words ("dumbbells"), or null when it can be done there. For the
+ * "Not here" line in a workout (mock-up A6, approved 2026-12-01). */
+export function missingKit(place: Place, ex: { name: string; equipment?: Equipment | null }): string | null {
+  if (placeCanDo(place, ex)) return null;
+  const name = ex.name.toLowerCase();
+  if (/pull-?ups?\b|chin-?ups?\b/.test(name)) return "pull-up bar";
+  if (/\bdips?\b/.test(name)) return "dip bars";
+  switch (ex.equipment) {
+    case "barbell": return "barbell";
+    case "dumbbell": return "dumbbells";
+    case "cable": return "cable machine";
+    case "machine": case "smith": return "machines";
+    case "band": return "bands";
+    default: return "kit for this";
+  }
 }

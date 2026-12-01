@@ -15,6 +15,7 @@ import { getExerciseHistory } from "./getExerciseHistory";
 import type { ProgressionDeps } from "./deps";
 import { startingLiftEntry, startingLiftLine, type StartingLift } from "../../domain/startingLift";
 import { estimated1RM } from "../../domain/oneRepMax";
+import { formatEstimate, formatRate, formatWeight, fromDisplayWeight, type WeightUnit } from "../../domain/units";
 import { knownLifts, minRelatedE1rm, relatedEstimate, solidLifts, type RelatedEstimate } from "../../domain/relatedLifts";
 
 // How many of *this exercise's own* most recent sessions the algorithm sees —
@@ -23,10 +24,24 @@ import { knownLifts, minRelatedE1rm, relatedEstimate, solidLifts, type RelatedEs
 // different exercises regularly, diluting a single exercise's own history below
 // what calibration/trial thresholds need long before 20 of ITS sessions existed).
 const HISTORY_WINDOW = 20;
+/** 5 lb, the smallest jump on most lb bars and dumbbell racks. */
+const LB_STEP_KG = fromDisplayWeight(5, "lbs");
+/** Days without a lift before its next session starts lighter (call 3). */
+export const BREAK_DAYS = 14;
+
+/** For the first few sessions back from a break, only those count: planned from the best sets before it,
+ * the session after a lighter comeback jumped straight back up (Ciara's squat: 20 kg back, then 25). */
+export function sinceBreak(history: ExerciseHistoryEntry[], within = 3): ExerciseHistoryEntry[] {
+  const newestFirst = [...history].sort((a, b) => b.performedAtMs - a.performedAtMs);
+  for (let i = 0; i < Math.min(within, newestFirst.length - 1); i++) {
+    if (newestFirst[i]!.performedAtMs - newestFirst[i + 1]!.performedAtMs >= BREAK_DAYS * 86_400_000) return newestFirst.slice(0, i + 1);
+  }
+  return history;
+}
 
 export async function getSuggestion(
   exercise: { id?: string; name: string },
-  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood">,
+  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood" | "weightUnit" | "emptyBarKg">,
   plannedTargets?: PlannedTargets,
   currentSession?: WorkoutSession,
   liveInput?: { rpe?: number; readiness?: number },
@@ -37,6 +52,8 @@ export async function getSuggestion(
   options?: { machine?: Machine; week?: ProgressionInput["week"] },
 ): Promise<ProgressionOutput | null> {
   const { progressionRepo, workoutRepo, exerciseRepo, algorithmRegistry: registry } = deps;
+  // "Start on the empty bar" is the lifter's own bar, not a fixed 20 kg (21.46).
+  if (plannedTargets?.emptyBar && deps.emptyBarKg) plannedTargets = { ...plannedTargets, weight: deps.emptyBarKg() };
 
   // This exercise's own algorithm if it has one, else the general one. An override
   // whose plugin has since been removed falls back to the general one too.
@@ -112,7 +129,7 @@ export async function getSuggestion(
     exerciseType: exerciseData?.exerciseType,
   };
 
-  const incrementOverride = resolveExerciseIncrement(exerciseData ?? {}, history);
+  const machineIncrement = resolveExerciseIncrement(exerciseData ?? {}, history);
 
   let sessionContext: { precedingExercises: PrecedingExercise[] } | undefined;
 
@@ -160,6 +177,9 @@ export async function getSuggestion(
 
   const storedPrefs = await progressionRepo.getAlgorithmPreferences(config.algorithmId);
   const userPreferences = storedPrefs ?? algorithm.defaultPreferences ?? {};
+  // In lb, plan in 5 lb steps: 2.5 kg steps shown in lb are weights no bar can make (171, 165.5).
+  const ownStep = (storedPrefs as { increment?: unknown } | null)?.increment != null;
+  const incrementOverride = machineIncrement ?? (deps.weightUnit?.() === "lbs" && !ownStep ? LB_STEP_KG : undefined);
 
   // Bespoke to the rep-range-experimentation feature (§10, ladder §10.3.1) — a
   // warm-start value for the next untried rung, informed by what's already
@@ -210,11 +230,12 @@ export async function getSuggestion(
 
   let output = await algorithm.suggest({
     exercise: exerciseWithMuscles,
-    history,
+    history: sinceBreak(history),
     state,
     userPreferences,
     plannedTargets: plannedTargets ?? (currentSession ? undefined : lastTimeSets(history)),
     incrementOverride,
+    ...(deps.weightUnit ? { weightUnit: deps.weightUnit() } : {}),
     sessionContext,
     suggestedTrialRepRange,
     siblingRuledOutRepRanges: siblingRuledOutRepRanges.length > 0 ? siblingRuledOutRepRanges : undefined,
@@ -226,7 +247,7 @@ export async function getSuggestion(
       ? { kg: Math.round(estimate.kg * 10) / 10, fromWeightKg: estimate.from.weight, fromReps: estimate.from.reps, performedAtMs: estimate.from.performedAtMs }
       : undefined,
     estimate: related
-      ? { kg: related.e1rmKg, source: "related", confidence: related.confidence, basis: `${related.basis.name} ${related.basis.weight} × ${related.basis.reps}` }
+      ? { kg: related.e1rmKg, source: "related", confidence: related.confidence, basis: `${related.basis.name} ${formatWeight(related.basis.weight, deps.weightUnit?.() ?? "kg")} × ${related.basis.reps}` }
       : typedLift
         ? { kg: estimate ? Math.round(estimate.kg * 10) / 10 : null, source: "typed", confidence: "rough" }
         : estimate
@@ -239,7 +260,8 @@ export async function getSuggestion(
 
   if (related) {
     // A guess from another lift: say which, and that the first set checks it.
-    const from = `${related.basis.name.toLowerCase()} ${related.basis.weight} × ${related.basis.reps}`;
+    // In their unit, rounded: the kg as stored read "overhead press 52.163122549971035 × 5" for 115 lb (agent round 23, M2).
+    const from = `${related.basis.name.toLowerCase()} ${formatWeight(related.basis.weight, deps.weightUnit?.() ?? "kg")} × ${related.basis.reps}`;
     output = { ...output, change: { kind: "first", text: `From your ${from}`, detail: "A guess from another lift: your first set checks it." } };
     if (output.reasoning) output = { ...output, reasoning: { ...output.reasoning, inputs: { ...output.reasoning.inputs, relatedTo: from }, summary: [
       `Not logged yet, so this starts from your ${from}, on the light side${related.confidence === "guess" ? " (a different movement or a machine, so lighter still)" : ""}.`,
@@ -247,11 +269,11 @@ export async function getSuggestion(
     ] } };
   } else if (startingLift) {
     // Not "−17.5 kg" or "+1 rep" against a set nobody logged.
-    output = { ...output, change: { kind: "first", text: "From your best lift", detail: startingLiftLine(startingLift) } };
+    output = { ...output, change: { kind: "first", text: "From your best lift", detail: startingLiftLine(startingLift, deps.weightUnit?.() ?? "kg") } };
   }
   if (startingLift && !related && output.reasoning) {
     output = { ...output, reasoning: { ...output.reasoning, inputs: { ...output.reasoning.inputs, startingLift: `${startingLift.weightKg} × ${startingLift.reps}` }, summary: [
-      startingLiftLine(startingLift),
+      startingLiftLine(startingLift, deps.weightUnit?.() ?? "kg"),
       // "from 150 × 5 today" would read as a logged set: it was typed in.
       ...(output.reasoning.summary ?? []).map((l) => l.replace(/( × \d+) (today|on [^.,]+)/, "$1")),
     ] } };
@@ -259,7 +281,7 @@ export async function getSuggestion(
 
   // Every algorithm's "Why?" says how a goal on this exercise is going.
   if (goal && output.reasoning) {
-    output = { ...output, reasoning: { ...output.reasoning, summary: [...(output.reasoning.summary ?? []), goalLine(goal)] } };
+    output = { ...output, reasoning: { ...output.reasoning, summary: [...(output.reasoning.summary ?? []), goalLine(goal, deps.weightUnit?.() ?? "kg")] } };
   }
 
   // An algorithm decides *whether* to ask for help generating signal; whether the
@@ -277,6 +299,28 @@ export async function getSuggestion(
     allStates ??= await progressionRepo.listExerciseStates();
     const anotherActive = allStates.some((s) => s.key !== key && s.activeExperiment);
     if (anotherActive) output = { ...output, nudge: undefined };
+  }
+
+  // Back after a break (Martin, 2026-12-01, call 3): the same or heavier weights after three weeks off was how
+  // testers came back. Two weeks or more since this lift: about 10% lighter, one weight on every set, and said so.
+  const lastDone = startingLift ? undefined : history.find((h) => h.sets.some((x) => x.reps > 0))?.performedAtMs;
+  const gapDays = lastDone ? Math.floor((nowMs() - lastDone) / 86_400_000) : 0;
+  const heaviest = Math.max(0, ...output.sets.map((x) => x.weight));
+  if (!related && gapDays >= BREAK_DAYS && heaviest > 0 && !output.bodyweightLoad) {
+    const step = machineIncrement ?? (deps.weightUnit?.() === "lbs" ? LB_STEP_KG : 2.5);
+    const weight = Math.max(step, Math.floor((heaviest * 0.9) / step + 1e-9) * step);
+    const weeks = Math.round(gapDays / 7);
+    output = {
+      ...output,
+      sets: output.sets.map((x) => (x.weight > 0 ? { ...x, weight } : x)),
+      change: {
+        kind: "deload",
+        text: "Welcome back: a lighter start",
+        detail: `${weeks >= 2 ? `${weeks} weeks` : `${gapDays} days`} since you last did this: about 10% lighter today, the same weight on every set. Next time picks up from how it goes.`,
+      },
+      // The Why sheet says it first: it explained the estimate and never the break (Ciara).
+      ...(output.reasoning ? { reasoning: { ...output.reasoning, summary: [`Back after ${weeks >= 2 ? `${weeks} weeks` : `${gapDays} days`} off this lift: about 10% lighter today, the same weight on every set.`, ...(output.reasoning.summary ?? [])] } } : {}),
+    };
   }
 
   // If the exercise is done on a machine with a known set of achievable weights,
@@ -308,7 +352,7 @@ export async function getSuggestion(
 
 export async function refreshProgressionState(
   exercise: { id?: string; name: string },
-  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood">,
+  deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo" | "loadBodyweight" | "loadGoals" | "loadFood" | "weightUnit">,
 ): Promise<ProgressionOutput | null> {
   const output = await getSuggestion(exercise, deps);
   if (!output) return null;
@@ -382,23 +426,19 @@ async function goalFor(
   return { weightKg: target.weightKg, reps: target.reps, deadlineIso: goal.deadlineIso ?? null, ...pace, behindPace };
 }
 
-function fmtKg(kg: number): string {
-  return `${Math.round(kg * 10) / 10} kg`;
-}
-
-function goalLine(goal: ProgressionGoalInput): string {
-  const name = `${fmtKg(goal.weightKg).replace(" kg", "")} × ${goal.reps}`;
+function goalLine(goal: ProgressionGoalInput, u: WeightUnit): string {
+  const name = `${formatWeight(goal.weightKg, u, { withUnit: false })} × ${goal.reps}`;
   const by = goal.deadlineIso
     ? ` by ${new Date(`${goal.deadlineIso}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
     : "";
   if (goal.pace === "achieved") return `Goal ${name}${by}: done.`;
   if (goal.pace === "unknown" || goal.neededPerWeekKg == null || goal.ratePerWeekKg == null) {
     return goal.currentKg != null
-      ? `Goal ${name}${by}: you're at about ${fmtKg(goal.currentKg)} for ${goal.reps}.`
+      ? `Goal ${name}${by}: you're at ${formatEstimate(goal.currentKg, u)} for ${goal.reps}.`
       : `Goal ${name}${by}.`;
   }
-  const rate = `${goal.ratePerWeekKg >= 0 ? "+" : "−"}${fmtKg(Math.abs(goal.ratePerWeekKg))} a week`;
-  const need = `+${fmtKg(goal.neededPerWeekKg)}`;
+  const rate = `${formatRate(goal.ratePerWeekKg, u, { signed: true })} a week`;
+  const need = `+${formatRate(goal.neededPerWeekKg, u)}`;
   return goal.pace === "on_pace"
     ? `Goal ${name}${by}: on pace. Needs about ${need} a week; you're at ${rate}.`
     : `Goal ${name}${by}: behind. Needs about ${need} a week; you're at ${rate}.`;

@@ -1,3 +1,4 @@
+import { formatWeight, type WeightUnit } from "../../domain/units";
 import type {
   ExerciseHistoryEntry,
   ProgressionAlgorithm,
@@ -46,8 +47,8 @@ function roundTo(w: number, step: number): number {
   return Math.max(0, Math.round(w / step + 1e-9) * step);
 }
 
-function kg(n: number): string {
-  return `${Math.round(n * 100) / 100} kg`;
+function kg(n: number, unit: WeightUnit | undefined): string {
+  return formatWeight(n, unit ?? "kg");
 }
 
 function topWeight(entry: ExerciseHistoryEntry | undefined): number | null {
@@ -109,8 +110,8 @@ async function planFromEstimate(recipe: ProgressionRecipe, input: ProgressionInp
       : out.sets.map((s, i) => ({ ...s, reps: topReps, weight: Math.max(0, top.weight - step * i) }));
   const line =
     recipe.setLayout === "topBackoff"
-      ? `One top set at ${kg(top.weight)}, then back-off sets 10% lighter for more reps.`
-      : `The same ${topReps} reps every set, ${kg(step)} lighter each time.`;
+      ? `One top set at ${kg(top.weight, input.weightUnit)}, then back-off sets 10% lighter for more reps.`
+      : `The same ${topReps} reps every set, ${kg(step, input.weightUnit)} lighter each time.`;
   return withLines({ ...out, sets }, [line], (l) => /reps usually drop|would fall under/i.test(l));
 }
 
@@ -159,7 +160,7 @@ function planWave(recipe: ProgressionRecipe, input: ProgressionInput, count: num
     if (missed && recipe.whenStalled === "deload") {
       tm = roundTo(tm * 0.9, step);
       week = 0;
-      lines.push(`Last time's final set came up short, so the training max goes 10% down to ${kg(tm)} and the wave starts again.`);
+      lines.push(`Last time's final set came up short, so the training max goes 10% down to ${kg(tm, input.weightUnit)} and the wave starts again.`);
     } else {
       week = (week + 1) % WAVE.length;
       if (week === 0) {
@@ -168,7 +169,7 @@ function planWave(recipe: ProgressionRecipe, input: ProgressionInput, count: num
           lines.push("New cycle, but you're eating under maintenance, so the training max stays put.");
         } else {
           tm += cycleStep;
-          lines.push(`New cycle: training max up ${kg(cycleStep)} to ${kg(tm)}.`);
+          lines.push(`New cycle: training max up ${kg(cycleStep, input.weightUnit)} to ${kg(tm, input.weightUnit)}.`);
         }
       }
     }
@@ -189,7 +190,7 @@ function planWave(recipe: ProgressionRecipe, input: ProgressionInput, count: num
     sets,
     nextState: { ...state, tm, week, cycle, lastAppliedSessionId: newest?.sessionId } satisfies RecipeState,
     displayMode: "block",
-    change: { kind: "reps", text: `Week ${week + 1}: ${plan.label}`, detail: `Training max ${kg(tm)}.` },
+    change: { kind: "reps", text: `Week ${week + 1}: ${plan.label}`, detail: `Training max ${kg(tm, input.weightUnit)}.` },
     progressGoal: plan.plus ? { reps: plan.reps[plan.reps.length - 1]! } : undefined,
     reasoning: {
       inputs: { week: week + 1, cycle: cycle + 1 },
@@ -197,7 +198,7 @@ function planWave(recipe: ProgressionRecipe, input: ProgressionInput, count: num
       confidence: state.tm != null ? "high" : "medium",
       verdict: `week ${week + 1} of the wave`,
       summary: [
-        state.tm == null && est ? `Training max ${kg(tm)}: 90% of your ${kg(Math.round(est.kg))} strength estimate.` : `Training max ${kg(tm)}.`,
+        state.tm == null && est ? `Training max ${kg(tm, input.weightUnit)}: 90% of your ${kg(Math.round(est.kg), input.weightUnit)} strength estimate.` : `Training max ${kg(tm, input.weightUnit)}.`,
         `Week ${week + 1} of 4 (${plan.label}): ${pcts} of the training max.`,
         ...(plan.plus ? ["The last set is as many as you can; reaching its reps keeps the wave going."] : ["A light week to recover before the next cycle."]),
         ...lines,
@@ -233,7 +234,7 @@ export function recipeAlgorithm(recipe: ProgressionRecipe): ProgressionAlgorithm
           const f = input.food!;
           out = withLines(
             { ...out, sets: out.sets.map((s) => ({ ...s, weight: Math.min(s.weight, lastTop) })), change: { kind: "reps", text: "Holding", detail: "You're eating under maintenance, so the weight holds." } },
-            [`You've averaged ${Math.round(f.avgKcal).toLocaleString("en-GB")} kcal a day over ${f.daysLogged} logged days, about ${Math.round(f.maintenanceKcal - f.avgKcal)} under maintenance, so the weight holds at ${kg(lastTop)} instead of going up.`],
+            [`You've averaged ${Math.round(f.avgKcal).toLocaleString("en-GB")} kcal a day over ${f.daysLogged} logged days, about ${Math.round(f.maintenanceKcal - f.avgKcal)} under maintenance, so the weight holds at ${kg(lastTop, input.weightUnit)} instead of going up.`],
           );
         }
       }

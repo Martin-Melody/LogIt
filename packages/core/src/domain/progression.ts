@@ -51,6 +51,8 @@ export type ProgressionInput = {
   userPreferences: unknown; // user-configured per-algorithm prefs, schema defined by the algorithm
   plannedTargets?: PlannedTargets;
   incrementOverride?: number;
+  /** The lifter's unit, for the words an algorithm writes ("+5 lbs"). Weights stay in kg. */
+  weightUnit?: "kg" | "lbs";
   sessionContext?: {
     precedingExercises: PrecedingExercise[];
     timeBudgetMs?: number;
@@ -172,7 +174,9 @@ export type ProgressionOutput = {
   // Optional: what it takes to move up. "Get `reps` on every working set and the
   // next session prescribes `weight`." The session screen draws this as a meter.
   // No `weight` when each set moves up on its own (sets done at different weights).
-  progressGoal?: { reps: number; weight?: number };
+  // `plan`: beating the reps raises the whole plan (an estimate goes up; reps or weight follow), not one set's
+  // weight (LogIt Adaptive). Said as "Get 6 and your plan goes up" (Martin, 2026-12-01, call 2).
+  progressGoal?: { reps: number; weight?: number; plan?: boolean };
   // True when weights are relative to bodyweight: 0 = bodyweight, −25 = 25 kg of
   // assistance, +10 = 10 kg added. Shown as BW, BW−25, BW+10.
   bodyweightLoad?: boolean;

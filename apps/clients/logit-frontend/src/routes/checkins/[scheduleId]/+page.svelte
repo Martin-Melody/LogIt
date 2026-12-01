@@ -9,6 +9,8 @@
   import type { CheckinSchedule, CheckinSubmission, CheckinQuestion } from "@logit/core/domain/Checkin";
   import { currentPeriodIndex, createSubmission, setAnswer, markSubmitted, missedCheckin, missingAnswers } from "@logit/core/domain/Checkin";
   import { page } from "$app/state";
+  import { profile } from "$lib/stores/profile.store";
+  import { fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { getCheckinRepo } from "$lib/data/repoProvider";
   import { saveCheckinSubmission } from "$lib/usecases/checkins/submitCheckin";
 
@@ -146,12 +148,20 @@
                 class="w-full rounded-md border bg-background px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
                 value={answerFor(q.id)?.text ?? ""}
                 onblur={(e) => update(q, { text: e.currentTarget.value })}></textarea>
-            {:else if q.type === "number" || q.type === "weight" || q.type === "measurement"}
+            {:else if q.type === "weight"}
+              <!-- Stored in kg, typed and shown in the client's unit. -->
+              {@const kg = answerFor(q.id)?.number}
+              <input id={q.id} type="number" inputmode="decimal" disabled={alreadySubmitted}
+                class="h-10 w-32 rounded-md border bg-background px-2 text-sm"
+                value={kg == null ? "" : Math.round(toDisplayWeight(kg, $profile.weightUnit) * 10) / 10}
+                onblur={(e) => update(q, { number: e.currentTarget.value === "" ? undefined : fromDisplayWeight(Number(e.currentTarget.value), $profile.weightUnit) })} />
+              <span class="ml-1 text-xs text-muted-foreground">{weightUnitLabel($profile.weightUnit)}</span>
+            {:else if q.type === "number" || q.type === "measurement"}
               <input id={q.id} type="number" inputmode="decimal" disabled={alreadySubmitted}
                 class="h-10 w-32 rounded-md border bg-background px-2 text-sm"
                 value={answerFor(q.id)?.number ?? ""}
                 onblur={(e) => update(q, { number: e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value) })} />
-              {#if q.type === "weight"}<span class="ml-1 text-xs text-muted-foreground">kg</span>{:else if q.type === "measurement"}<span class="ml-1 text-xs text-muted-foreground">cm</span>{/if}
+              {#if q.type === "measurement"}<span class="ml-1 text-xs text-muted-foreground">cm</span>{/if}
             {:else if q.type === "choice" && q.multi}
               <div class="flex flex-wrap gap-2" role="group" aria-label={q.prompt}>
                 {#each q.options ?? [] as o (o)}

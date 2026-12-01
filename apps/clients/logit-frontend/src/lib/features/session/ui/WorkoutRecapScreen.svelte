@@ -11,7 +11,7 @@
   import { getLoadMode } from "@logit/core/domain/bodyweight";
   import { loadBodyweightLookup, profileBodyweightKg } from "$lib/features/bodyweight/bodyweight";
   import { formatDuration } from "@logit/core/domain/time";
-  import { toDisplayWeight, formatWeight, formatLoad } from "@logit/core/domain/units";
+  import { toDisplayWeight, formatWeight, formatLoad, weightUnitLabel, formatEstimate } from "@logit/core/domain/units";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
   import { getSessionPRs, type SessionPR } from "@logit/core/usecases/progression/getSessionPRs";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
@@ -55,7 +55,8 @@
   onMount(() => {
     const repo = getWorkoutRepo();
     void repo.listRecentSessions({ limit: 1 }).then((r) => (firstWorkout = !r.some((x) => x.endedAtMs && x.id !== session.id))).catch(() => {});
-    void loadNextTime(repo);
+    // A coach's program says what's next (on Home); the app's own plan here disagreed with it (agent round 23, T1/T4).
+    if (!session.source?.coachId) void loadNextTime(repo);
   });
 
   async function loadNextTime(repo: WorkoutRepo) {
@@ -71,13 +72,13 @@
       const s = await getSuggestion({ id: ex.exerciseId, name: ex.exerciseName }, deps, { sets: working }).catch(() => null);
       const first = s?.sets[0];
       if (!s || !first) continue;
-      // Against today's heaviest working set: "+2" when it goes up, "same" when it doesn't.
+      // Against today's heaviest working set: "+2" when it goes up, "same weight" when it doesn't (the reps can still change, 21.18).
       const today = Math.max(0, ...ex.sets.filter((x) => x.setType !== "warmup" && x.completed !== false).map((x) => x.weight));
       const diff = first.weight - today;
       const change = today > 0 && first.weight > 0
-        ? Math.abs(diff) < 0.01 ? "same" : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
+        ? Math.abs(diff) < 0.01 ? "same weight" : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
         : null;
-      out.push({ name: ex.exerciseName, text: first.weight === 0 && !s.bodyweightLoad ? `${s.sets.length} sets` : formatPrescription([first], weightUnit, !!s.bodyweightLoad), change, up: diff > 0.01 });
+      out.push({ name: ex.exerciseName, text: formatPrescription(s.sets, weightUnit, !!s.bodyweightLoad), change, up: diff > 0.01 });
     }
     nextTime = out;
   }
@@ -143,7 +144,7 @@
       ...(showDuration ? [{ label: "Time", value: durationMs, fmt: () => formatDuration(durationMs), noCount: true }] : []),
       ...(totalSets > 0 ? [{ label: "Sets", value: totalSets, fmt: (n: number) => String(Math.round(n)) }] : []),
       ...(totalVolume > 0 && !firstWorkout
-        ? [{ label: `Volume (${weightUnit})`, value: totalVolume, fmt: (n: number) => Math.round(n).toLocaleString() }]
+        ? [{ label: `Volume (${weightUnitLabel(weightUnit)})`, value: totalVolume, fmt: (n: number) => Math.round(n).toLocaleString() }]
         : []),
     ];
     // Three tiles at most (design canvas S-finish): best lifts when there's room.
@@ -203,7 +204,7 @@
   // equals the weight already on screen, so a second "≈ Xkg 1RM" would be redundant.
   function e1rmLabel(weight: number, reps: number): string | null {
     if (reps <= 1) return null;
-    return `≈${formatWeight(estimated1RM(weight, reps), weightUnit)} 1RM`;
+    return `${formatEstimate(estimated1RM(weight, reps), weightUnit)} max`;
   }
 
   // Real PRs get a card each. Debuts are only news one at a time: on a first
@@ -378,7 +379,7 @@
           <div class="flex items-baseline justify-between gap-2">
             <span class="text-sm font-medium truncate">{ex.exerciseName}</span>
             <span class="text-xs text-muted-foreground tabular-nums shrink-0">
-              {workingSets(ex)} set{workingSets(ex) === 1 ? "" : "s"}{exerciseVolume(ex) > 0 && !firstWorkout ? ` · ${exerciseVolume(ex).toLocaleString()} ${weightUnit}` : ""}
+              {workingSets(ex)} set{workingSets(ex) === 1 ? "" : "s"}{exerciseVolume(ex) > 0 && !firstWorkout ? ` · ${exerciseVolume(ex).toLocaleString()} ${weightUnitLabel(weightUnit)}` : ""}
             </span>
           </div>
           {#if ex.sets.length > 0}

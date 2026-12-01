@@ -50,7 +50,7 @@ export type ExerciseAnalyticsResult = {
 
 export async function getExerciseAnalytics(
   exercise: { id?: string; name: string },
-  deps: Pick<ProgressionDeps, "workoutRepo" | "exerciseRepo" | "progressionRepo" | "analyticsRegistry" | "loadBodyweight">,
+  deps: Pick<ProgressionDeps, "workoutRepo" | "exerciseRepo" | "progressionRepo" | "analyticsRegistry" | "loadBodyweight" | "weightUnit">,
 ): Promise<ExerciseAnalyticsResult | null> {
   const [{ history: rawHistory, exerciseData }, analyticsId, mobilitySessions, bodyweightAt] = await Promise.all([
     getExerciseHistory(exercise, deps),
@@ -79,6 +79,7 @@ export async function getExerciseAnalytics(
     exercise: exerciseWithType,
     history,
     ...(mobilitySessions.length ? { mobilitySessions } : {}),
+    weightUnit: deps.weightUnit?.() ?? "kg",
   });
   return { output, metricDefinitions: plugin.metricDefinitions, history };
 }

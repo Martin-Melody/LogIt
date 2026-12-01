@@ -48,6 +48,10 @@ sent, and Add sample clients brings them back. On a sample's page, Answer as Nia
 she says, to try a conversation. Samples never take one of your spots, and never pay: Payments is
 always your real page.
 
+Without Studio you can try this any day: **Try coaching** in the sidebar's Coach group, or on
+Account › Plan, adds the sample clients (on the phone, Coaching › Try it with sample clients opens it
+on the web, signed in).
+
 Trying Studio without it, sample clients are your only clients, so Practice view stays on and the
 band has Get Studio. Everything you build is kept: when you get Studio your links go live and your
 profile's Coaching section goes public, and you choose when to switch to real clients.

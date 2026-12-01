@@ -122,7 +122,7 @@ describe("library copies", () => {
     expect(copy.weeks[0].days[0].blocks[0].id).toBe(t.weeks[0].days[0].blocks[0].id);
     expect(copy.libraryBase?.updatedAtMs).toBe(t.updatedAtMs);
     // A copy is its own data: changing it doesn't touch the library's.
-    copy.weeks[0].days[0].blocks[0] = { ...copy.weeks[0].days[0].blocks[0], note: "x" } as typeof copy.weeks[0].days[0].blocks[0];
+    copy.weeks[0].days[0].blocks[0] = { ...copy.weeks[0].days[0].blocks[0], note: "x" } as (typeof copy.weeks)[0]["days"][0]["blocks"][0];
     expect(t.weeks[0].days[0].blocks[0].note).toBeUndefined();
     expect(copy.weeks[0].days[0].blocks[0]).toMatchObject({ type: "strength", exerciseName: "Bench press" });
   });

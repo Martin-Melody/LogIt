@@ -32,7 +32,7 @@
   import { EQUIPMENT, usesBodyweightLoad, type Equipment, type Exercise, type ExercisePatch, type ExerciseType, type MuscleGroup } from "@logit/core/domain/exercise";
   import { EQUIPMENT_LABEL, cleanCues, copyLibraryItem, type CoachRef } from "@logit/core/domain/library";
   import { barbellFor, chosenMachine, dumbbellWeightsKg, machinesFor, usesMachine, type Place, type PlaceMachine } from "@logit/core/domain/place";
-  import { formatLoad } from "@logit/core/domain/units";
+  import { formatLoad, formatWeight, formatEstimate } from "@logit/core/domain/units";
   import type { ExerciseHistoryEntry } from "@logit/core/domain/progression";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
   import { getExerciseStats, type ExerciseStats } from "@logit/core/usecases/progression/getExerciseStats";
@@ -240,11 +240,11 @@
 
   /** For free weights: what the weight comes from at that place (no machine to pick). */
   function freeWeightLine(p: Place, e: Exercise): string | null {
-    const range = (xs: number[]) => (xs.length ? `${xs[0]}–${xs.at(-1)} kg` : "");
+    const range = (xs: number[]) => (xs.length ? `${formatWeight(xs[0]!, $profile.weightUnit, { withUnit: false })}–${formatWeight(xs.at(-1)!, $profile.weightUnit)}` : "");
     switch (e.equipment) {
       case "barbell": {
         const bar = barbellFor(p, e.name);
-        return bar ? `${bar.barKg} kg bar and plates` : "No barbell here";
+        return bar ? `${formatWeight(bar.barKg, $profile.weightUnit)} bar and plates` : "No barbell here";
       }
       case "dumbbell": {
         const d = dumbbellWeightsKg(p.dumbbells);
@@ -309,8 +309,10 @@
       <ExerciseProgressionPanel exercise={{ id: ex.id, name: ex.name }} showMetrics={false} />
       {#if stats && stats.totalSessions > 0}
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          {#if stats.bestSet}<dt class="text-muted-foreground">Best set</dt><dd class="font-semibold tabular-nums">{formatLoad(stats.bestSet.weight, unit, bodyweight)} × {stats.bestSet.reps}</dd>{/if}
-          {#if stats.bestEstimated1RM && !bodyweight}<dt class="text-muted-foreground">Estimated max</dt><dd class="font-semibold tabular-nums">{formatLoad(stats.bestEstimated1RM, unit, false)} for one rep</dd>{/if}
+          {#if stats.strongestSet}<dt class="text-muted-foreground">Best set</dt><dd class="font-semibold tabular-nums">{formatLoad(stats.strongestSet.weight, unit, bodyweight)} × {stats.strongestSet.reps}{#if !bodyweight}<span class="ml-1 text-xs font-normal text-muted-foreground">· your strongest</span>{/if}</dd>{/if}
+          {#if stats.bestSet && !bodyweight && (stats.bestSet.weight !== stats.strongestSet?.weight || stats.bestSet.reps !== stats.strongestSet?.reps)}<dt class="text-muted-foreground">Heaviest</dt><dd class="font-semibold tabular-nums">{formatLoad(stats.bestSet.weight, unit, bodyweight)} × {stats.bestSet.reps}</dd>{/if}
+          <!-- One estimate, the one every plan comes from (concept audit #2). -->
+          {#if stats.currentEstimateKg && !bodyweight}<dt class="text-muted-foreground">Strength estimate</dt><dd class="font-semibold tabular-nums">{formatEstimate(stats.currentEstimateKg, unit)} for one rep</dd>{/if}
           <dt class="text-muted-foreground">Done</dt><dd class="font-semibold">{stats.totalSessions} {stats.totalSessions === 1 ? "workout" : "workouts"}</dd>
         </dl>
       {/if}
@@ -318,9 +320,13 @@
         <section class="flex flex-col" aria-label="History">
           <h3 class="pb-1 text-[15px] font-semibold">History</h3>
           {#each recent as r (r.id)}
-            <a href="/sessions/{r.id}" class="flex flex-col gap-0.5 border-t border-border/60 py-2.5">
-              <span class="flex justify-between gap-2 text-[13px] text-muted-foreground"><span>{date(r.when)}</span><span class="truncate">{r.where}</span></span>
-              <span class="text-[15px] font-medium tabular-nums">{r.text}</span>
+            <!-- The chevron says it opens (agent testers tapped rows that looked like these and did nothing). -->
+            <a href="/sessions/{r.id}" class="flex items-center gap-2 border-t border-border/60 py-2.5">
+              <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span class="flex justify-between gap-2 text-[13px] text-muted-foreground"><span>{date(r.when)}</span><span class="truncate">{r.where}</span></span>
+                <span class="text-[15px] font-medium tabular-nums">{r.text}</span>
+              </span>
+              <ChevronRight class="h-4 w-4 shrink-0 text-muted-foreground" />
             </a>
           {/each}
         </section>

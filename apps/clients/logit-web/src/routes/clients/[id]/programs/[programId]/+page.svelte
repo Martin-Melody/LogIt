@@ -66,7 +66,7 @@
     <p class="text-[13px] text-muted-foreground">This program doesn't exist any more.</p>
   {:else}
     <section class="flex flex-col gap-3.5 rounded-[10px] border border-border bg-card px-[22px] py-5">
-      <p class="text-xs text-muted-foreground">@{username}'s copy</p>
+      <p class="text-xs text-muted-foreground">{clientName(clientId, username ? `@${username}` : "Their")}'s copy</p>
       {#key program.id}
         {@const shaped = forBuilder(upgradeProgram(program))}
         {#if shaped}

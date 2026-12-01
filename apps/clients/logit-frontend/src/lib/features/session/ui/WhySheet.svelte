@@ -2,7 +2,7 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import type { ProgressionOutput } from "@logit/core/domain/progression";
   import type { ReasoningConfidence } from "@logit/core/domain/reasoning";
-  import { formatLoad, type WeightUnit } from "@logit/core/domain/units";
+  import { formatLoad, type WeightUnit, formatEstimate } from "@logit/core/domain/units";
   import { tagClass } from "$lib/components/ui/choice";
 
   // "Why this weight?" (design canvas S-why): the three numbers it comes from, then the
@@ -51,12 +51,12 @@
   const goal = $derived(suggestion.progressGoal ?? null);
   const tiles = $derived(
     [
-      estimate ? { value: formatLoad(estimate, weightUnit, false), label: "Strength estimate" } : null,
+      estimate ? { value: formatEstimate(estimate, weightUnit, { about: false }), label: "Strength estimate" } : null,
       lastTop ? { value: lastTop, label: "Last time" } : null,
       goal
         ? goal.weight !== undefined
           ? { value: formatLoad(goal.weight, weightUnit, bodyweight), label: `Next, at ${goal.reps} on every set` }
-          : { value: `${goal.reps} reps`, label: "A set goes up at" }
+          : goal.plan ? { value: "Beat them", label: "These reps: your plan goes up" } : { value: `${goal.reps} reps`, label: "A set goes up at" }
         : suggestion.change
           ? { value: suggestion.change.text, label: "Today" }
           : null,

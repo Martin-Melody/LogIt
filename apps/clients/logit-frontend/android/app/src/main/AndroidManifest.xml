@@ -98,6 +98,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="logit" android:host="u" />
             </intent-filter>
+            <!-- A coach's link, from the web page's QR or "Open in LogIt" (mock-up C2). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="logit" android:host="c" />
+            </intent-filter>
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AlreadyHaveApp from "$lib/features/coaching/ask/AlreadyHaveApp.svelte";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { Skeleton } from "$lib/components/ui/skeleton";
@@ -181,6 +182,7 @@
       <h2 class="text-lg font-bold tracking-tight">{info?.spots?.full ? `Join ${first}'s waiting list` : `Ask ${first} to coach you`}</h2>
       <p class="text-[13px] text-muted-foreground">{first} reads these before replying. Only {first} sees your answers.</p>
     </div>
+    {#if !signedIn}<AlreadyHaveApp {code} {first} />{/if}
     <AskForm coachName={coachName} questions={info?.questions ?? []} bind:answers bind:interested {signedIn}
       waitingList={!!info?.spots?.full} onsignedin={signedInNow} onsend={ask} />
   {/if}

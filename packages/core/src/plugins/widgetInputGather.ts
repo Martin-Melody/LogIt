@@ -1,3 +1,4 @@
+import { planText } from "../domain/planText";
 import { loggedExercises } from "../domain/loggedSets";
 import type { WidgetDataNeed, WidgetInput, WidgetWorkout, WidgetWorkoutBlock } from "./widgetView";
 import { isPluginBlockType, PLUGIN_BLOCK_PREFIX, type PluginBlockData } from "../domain/blockPlugin";
@@ -28,6 +29,8 @@ export type WidgetInputSources = {
   habitRepo?: Pick<HabitRepo, "listHabits" | "listEntries"> | null;
   nutritionDeps?: Pick<NutritionDeps, "nutritionRepo" | "nutritionAlgorithmRegistry" | "assignedNutritionPlanRepo"> | null;
   progressionDeps?: ProgressionDeps | null;
+  /** A coach's running program: its next numbers win over LogIt's own (20.20). */
+  coachTargets?: () => Promise<{ from: string; rows: { exerciseName: string; target: string }[] } | null>;
   fallbackWeightKg?: number | null;
   weightUnit: "kg" | "lbs";
   timeZone?: string;
@@ -50,11 +53,10 @@ function pluginBlocksOf(s: WorkoutSession): { blocks?: WidgetWorkoutBlock[] } {
   return blocks.length ? { blocks } : {};
 }
 
-export function formatTarget(o: ProgressionOutput): string {
-  const first = o.sets[0];
-  if (!first) return o.label ?? "—";
-  const reps = Array.isArray(first.reps) ? `${first.reps[0]}–${first.reps[1]}` : String(first.reps);
-  return `${o.sets.length}×${reps} @ ${first.weight}kg`;
+/** "80 kg × 5 / 5 / 5": the next workout as every screen says it (planText), in the lifter's unit. */
+export function formatTarget(o: ProgressionOutput, unit: "kg" | "lbs" = "kg"): string {
+  if (!o.sets.length) return o.label ?? "—";
+  return planText(o.sets.map((s) => ({ weight: s.weight, reps: s.reps })), unit, !!o.bodyweightLoad);
 }
 
 export async function gatherWidgetInputFrom(
@@ -207,6 +209,12 @@ export async function gatherWidgetInputFrom(
     const deps = src.progressionDeps;
     tasks.push(
       slice("progressionTargets", async () => {
+        const coached = await src.coachTargets?.().catch(() => null);
+        if (coached?.rows.length) {
+          input.progressionTargets = coached.rows;
+          input.progressionFrom = coached.from;
+          return;
+        }
         // Which exercises to show: the most recently *trained* ones, from real session
         // history — so a freshly picked algorithm shows suggestions straight away, using
         // getSuggestion()'s history-based fallback.
@@ -225,7 +233,7 @@ export async function gatherWidgetInputFrom(
         const rows = await Promise.all(
           candidates.map(async (c) => {
             const out = await getSuggestion({ id: c.id, name: c.name }, deps).catch(() => null);
-            return out ? { exerciseName: c.name, target: formatTarget(out) } : null;
+            return out ? { exerciseName: c.name, target: formatTarget(out, src.weightUnit), ...(c.id ? { exerciseId: c.id } : {}) } : null;
           }),
         );
         input.progressionTargets = rows.filter((r): r is NonNullable<typeof r> => r !== null);

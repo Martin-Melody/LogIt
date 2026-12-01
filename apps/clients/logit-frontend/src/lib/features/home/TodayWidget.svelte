@@ -11,6 +11,7 @@
   import { Check } from "lucide-svelte";
   import * as Card from "$lib/components/ui/card";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
+  import WeekDaySheet from "./WeekDaySheet.svelte";
   import { activeSplit } from "$lib/stores/activeSplit.store";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { recentSessions } from "$lib/stores/recentSessions.store";
@@ -22,7 +23,7 @@
   import { startEmptyWorkout, startPlannedWorkout } from "$lib/features/session/startWorkout";
   import { formatPrescription } from "$lib/features/session/planFormat";
   import { refreshWeekSessions } from "$lib/features/onboarding/weekSessions";
-  import { inFirstWeek, planStartIso } from "$lib/features/onboarding/firstWeek";
+  import { inFirstWeek, planStartIso, firstWeekEndIso } from "$lib/features/onboarding/firstWeek";
   import { goalsStore } from "$lib/features/goals/goalsStore";
   import { loadWeeklyStreak } from "$lib/features/goals/streak";
   import { localDateIso } from "@logit/core/domain/nutrition";
@@ -34,23 +35,36 @@
   import type { SplitDay } from "@logit/core/domain/WorkoutSplit";
   import type { StrengthBlockData } from "@logit/core/domain/workout";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
-  import { getCheckinRepo, getCoachProgramRepo } from "$lib/data/repoProvider";
+  import { syncRunning } from "$lib/sync/syncService";
+  import ProgramEndedCard from "$lib/features/coaching/ProgramEndedCard.svelte";
+  import { getAccountItem } from "$lib/data/accountStorage";
+  import { endedProgram, type ProgramEnd } from "@logit/core/domain/programEnd";
+  import { getWorkoutRepo, getCheckinRepo, getCoachProgramRepo } from "$lib/data/repoProvider";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
-  import { cachedCoaches, cachedReviews, coachFor } from "$lib/features/coaching/coachCache";
+  import { cachedCoaches, cachedReviews, coachFor } from "$lib/features/coaching/coachCache.svelte";
   import { getProgramProgress, type CoachProgram, type ProgramProgress } from "@logit/core/domain/CoachProgram";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
   import { asksNow, checkinRows, type CheckinRow } from "@logit/core/domain/Checkin";
+  import { remindCheckins } from "$lib/features/coaching/checkinReminders";
   import type { ProgramToday } from "@logit/core/domain/programToday";
+  import { weekTargets } from "@logit/core/domain/programTargets";
   import { coachedToday, startCoachedDay } from "$lib/features/coaching/coachedToday";
   import type { ProgramDay, ProgramStrength } from "@logit/core/domain/CoachProgram";
 
   const LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
   const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-  const SHOWN = 3;
+  // Three lines, or all of them after "and N more" (it looked tappable and did nothing: agent round 22).
+  let SHOWN = $state(3);
 
   type Line = { name: string; target: string | null };
   const todayIso = localDateIso();
   const firstWeek = inFirstWeek(todayIso);
+  // A plan started Friday to Sunday: those days are a head start, and week one is the first full Monday to
+  // Sunday (decision 1), so Home never says "week one" for two different weeks.
+  const headStart = (() => {
+    const start = planStartIso();
+    return !!start && firstWeek && weekStartIso(todayIso) < weekStartIso(firstWeekEndIso(start));
+  })();
 
   let week = $state<WeekPlan | null>(null);
   let streakWeeks = $state(0);
@@ -60,7 +74,11 @@
   let picking = $state(false);
   // A coach's running program leads the card (decision D2); "My own plan today" is a one-off.
   let coached = $state<ProgramToday | null>(null);
+  // The numbers the workout will start with (programTargets), not the ones typed in week 1.
+  let programTarget = $state<((b: ProgramStrength) => string | null) | null>(null);
   let waiting = $state<{ program: CoachProgram; progress: ProgramProgress } | null>(null);
+  // A coach's program that just ended (decision 8): its card leads Home until something is chosen.
+  let ended = $state<ProgramEnd | null>(null);
   let startingProgram = $state(false);
   async function startWaiting() {
     if (!waiting || startingProgram) return;
@@ -85,6 +103,24 @@
       })
       .catch(() => (week = null));
     void loadWeeklyStreak().then((s) => (streakWeeks = s.currentWeeks)).catch(() => {});
+  });
+
+  // On open, and again when the coach's programs change (the first sync after signing in brings them).
+  // After every sync: check-in forms (and anything else a coach sent) come in with it, not only on a reload
+  // (J12: a client signing in saw no check-in until they reloaded).
+  let wasSyncing = false;
+  $effect(() => {
+    const now = $syncRunning;
+    if (wasSyncing && !now) void loadCoached();
+    wasSyncing = now;
+  });
+
+  // By content: loadCoached refreshes the store itself, which hands back a new (equal) list.
+  let seenPrograms: string | null = null;
+  $effect(() => {
+    const key = $assignedPrograms.map((p) => `${p.id}:${p.updatedAtMs}:${p.clientStartedAtMs ?? ""}:${p.archived ? 1 : 0}`).join("|");
+    if (key === seenPrograms) return;
+    seenPrograms = key;
     void loadCoached();
   });
 
@@ -92,7 +128,17 @@
     try {
       const now = Date.now();
       coached = await coachedToday(now);
+      if (coached) {
+        const c = coached;
+        const sessions = await getWorkoutRepo().listAllSessions().catch(() => []);
+        programTarget = weekTargets(c.program, c.next && c.next.atMs > now ? c.weekNumber + 1 : c.weekNumber, sessions, now, get(profile).weightUnit);
+      } else programTarget = null;
       const programs = get(assignedPrograms);
+      const all = await getWorkoutRepo().listAllSessions().catch(() => []);
+      const end = endedProgram(programs, all, now);
+      ended = end && !getAccountItem(`logit:program-end-seen:${end.program.id}`) ? end : null;
+      // Its last week all done: it's over, not "week 1 of 1" until Sunday.
+      if (ended && coached?.program.id === ended.program.id) { coached = null; programTarget = null; }
       // A program from a coach that hasn't started: Home offers Start (or says when it starts).
       waiting = coached ? null : (programs.map((p) => ({ program: p, progress: getProgramProgress(p, now) })).find((x) => x.progress.status === "not-started" || x.progress.status === "scheduled") ?? null);
       const [schedules, submissions] = await Promise.all([
@@ -101,9 +147,9 @@
       ]);
       // A coach's check-in only while signed in: without a server it can't be sent, and an
       // account kept on the phone after signing out has no coach any more.
-      checkin = authStore.isAuthenticated
-        ? checkinRows(schedules, submissions, cachedReviews()).current.find((r) => asksNow(r)) ?? null
-        : null;
+      const rows = authStore.isAuthenticated ? checkinRows(schedules, submissions, cachedReviews()).current : [];
+      checkin = rows.find((r) => asksNow(r)) ?? null;
+      void remindCheckins(rows);
     } catch {
       coached = null;
     }
@@ -116,19 +162,9 @@
   const coachRef = $derived(coached ? (coachFor(coached.program.coachId)?.name ?? "your coach") : "");
   const coach = $derived(coached ? coachFor(coached.program.coachId) : undefined);
   const programDayName = (day: ProgramDay) => day.name?.trim() || `Day ${day.orderIndex + 1}`;
-  /** "72.5 kg × 8", or "3 × 8" with no weight, from what the coach wrote. */
-  function programTarget(b: ProgramStrength): string | null {
-    const first = b.sets[0];
-    if (!first) return null;
-    const reps = first.reps ?? (first.repsMin != null ? `${first.repsMin}–${first.repsMax ?? ""}` : null);
-    // Weight first, like every set row (bug hunt 9.6): "72.5 kg × 8".
-    if (first.weight) return `${first.weight} kg × ${reps ?? "?"}`;
-    const load = first.percent1RM ? ` · ${first.percent1RM}%` : "";
-    return reps != null ? `${b.sets.length} × ${reps}${load}` : `${b.sets.length} sets${load}`;
-  }
   function programLines(day: ProgramDay): Line[] {
     return [...day.blocks].sort((a, b) => a.orderIndex - b.orderIndex).slice(0, SHOWN)
-      .map((b) => ({ name: canRunBlock(b, PROGRAM_BLOCKS_THIS_APP_RUNS) ? blockLine(b) : UPDATE_LINE, target: b.type === "strength" ? programTarget(b) : null }));
+      .map((b) => ({ name: canRunBlock(b, PROGRAM_BLOCKS_THIS_APP_RUNS) ? blockLine(b) : UPDATE_LINE, target: b.type === "strength" ? (programTarget?.(b) ?? null) : null }));
   }
 
   async function startProgramDay(day: ProgramDay) {
@@ -154,6 +190,7 @@
   $effect(() => {
     const day = shownDay;
     const unit = $profile.weightUnit;
+    void SHOWN;
     lines = [];
     more = 0;
     if (!day) return;
@@ -169,10 +206,8 @@
         .map((b) => {
           if (b.type !== "strength") return { name: blockName(b), target: null };
           const s = plan.suggestions[b.id];
-          const first = s?.sets[0];
-          const target = !s || !first ? null
-            : first.weight === 0 && !s.bodyweightLoad ? `${s.sets.length} sets`
-            : formatPrescription([first], unit, !!s.bodyweightLoad);
+          // Every set, worded as Today's plan and the workout word it (concept audit #5).
+          const target = !s?.sets.length ? null : formatPrescription(s.sets, unit, !!s.bodyweightLoad);
           return { name: (b.data as StrengthBlockData).exerciseName, target };
         });
     }).catch(() => {});
@@ -196,18 +231,38 @@
     return diff === 1 ? "tomorrow" : diff < 7 ? WEEKDAYS[dayOfWeek(iso)]! : new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   }
 
+  // A day tapped on the week strip (mock-up A2).
+  let openSlot = $state<WeekPlan["slots"][number] | null>(null);
+  const openDay = $derived(openSlot?.dayId && split ? (split.days.find((d) => d.id === openSlot!.dayId) ?? null) : null);
+  const openSessionId = $derived(
+    openSlot?.state === "done" ? ($recentSessions.find((x) => x.endedAtMs && localDateIso(new Date(x.startedAtMs)) === openSlot!.dateIso)?.id ?? null) : null,
+  );
+
   async function start(day: SplitDay) {
     if (!split) return;
     picking = false;
     selectDayOverride(split.id, day.id);
     await startPlannedWorkout();
   }
+  // Days since the last finished workout, when it's been long enough for a lighter start (BREAK_DAYS), and
+  // nothing's been done since.
+  const awayDays = $derived.by(() => {
+    const last = $recentSessions.filter((x) => x.endedAtMs).map((x) => x.startedAtMs).sort((a, b) => b - a)[0];
+    if (!last) return null;
+    const days = Math.floor((Date.now() - last) / 86_400_000);
+    return days >= BREAK_DAYS ? days : null;
+  });
+  import { BREAK_DAYS } from "@logit/core/usecases/progression/getSuggestion";
   import BeforeFirstSession from "$lib/features/howto/BeforeFirstSession.svelte";
   import { inFirstWeek as programInFirstWeek, showsHowTos } from "$lib/features/howto/howtos";
 </script>
 
 <Card.Root class="w-full">
   <Card.Content class="flex flex-col gap-4 pt-1">
+    {#if awayDays != null && !coached}
+      <!-- Back after a break (call 3): said here as well as on each exercise, before they start. -->
+      <p class="rounded-lg bg-muted px-3 py-2 text-[13px]">Welcome back. It's been {awayDays >= 14 ? `${Math.round(awayDays / 7)} weeks` : `${awayDays} days`}, so today starts about 10% lighter.</p>
+    {/if}
     <!-- The client's own split's week, only while their own plan leads. -->
     {#if week && week.planned > 0 && !coached}
       <div class="flex flex-col gap-2.5">
@@ -217,13 +272,12 @@
             <StreakLine weeks={streakWeeks} />
           {:else}
             <!-- Never "0-week streak" (bug hunt 3.14): the week so far instead. -->
-            <span class="text-[13px] text-muted-foreground tabular-nums">{firstWeek ? "Week one" : "This week"} · {week.done} of {goal}</span>
+            <span class="text-[13px] text-muted-foreground tabular-nums">{headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
           {/if}
         </div>
-        <div class="flex justify-between" role="img"
-          aria-label={`This week: ${week.slots.filter((s) => s.state !== "rest").map((s) => `${WEEKDAYS[s.weekday]} ${s.state}`).join(", ")}`}>
+        <div class="-mx-1 flex justify-between" role="group" aria-label="This week">
           {#each week.slots as slot (slot.dateIso)}
-            <span class="flex w-8 flex-col items-center gap-1">
+            <button type="button" class="flex w-10 flex-col items-center gap-1 py-0.5" aria-label="{WEEKDAYS[slot.weekday]}: {slot.state === 'rest' ? 'rest' : `${slot.dayName ?? 'workout'}, ${slot.state}`}" onclick={() => (openSlot = slot)}>
               <span class="text-[11px] {slot.dateIso === todayIso ? 'font-semibold text-foreground' : 'text-muted-foreground'}">{LETTERS[slot.weekday]}</span>
               {#if slot.state === "done"}
                 <span class="flex size-[26px] items-center justify-center rounded-full bg-success text-background"><Check class="size-3.5" strokeWidth={3} /></span>
@@ -234,7 +288,7 @@
               {:else}
                 <span class="flex size-[26px] items-center justify-center"><span class="size-1 rounded-full bg-muted-foreground/40"></span></span>
               {/if}
-            </span>
+            </button>
           {/each}
         </div>
       </div>
@@ -250,10 +304,18 @@
       </div>
     {/if}
 
-    {#if learning && card.kind !== "continue"}
+    {#if learning && card.kind !== "continue" && !ended}
       <BeforeFirstSession program={learning} coachName={coachFor(learning.coachId)?.name ?? "your coach"} />
     {/if}
-    {#if coached && card.kind !== "continue" && (coached.next || coached.doneToday.length)}
+    {#if waiting && waiting.progress.status === "scheduled" && split && card.kind !== "continue" && !coached}
+      <div class="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-3">
+        <span class="text-[13px]">{coachFor(waiting.program.coachId)?.name ?? "Your coach"}'s {waiting.program.name} starts {new Date(waiting.progress.status === "scheduled" ? waiting.progress.startsAtMs : Date.now()).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</span>
+        <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(`/programs/${waiting!.program.id}`)}>See it</button>
+      </div>
+    {/if}
+    {#if ended && card.kind !== "continue"}
+      <ProgramEndedCard end={ended} onchosen={() => { ended = null; void loadCoached(); }} />
+    {:else if coached && card.kind !== "continue" && (coached.next || coached.doneToday.length)}
       {@const day = coached.doneToday.length ? null : coached.next?.day}
       {#if day && coached.next && coached.next.atMs <= Date.now()}
         <div class="flex flex-col gap-1.5">
@@ -306,8 +368,9 @@
           <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
         </div>
       {/if}
-    {:else if waiting && card.kind !== "continue"}
-      <!-- A coach's program waiting for Start (or its date): it leads Home, not "No plan yet". -->
+    {:else if waiting && card.kind !== "continue" && !(waiting.progress.status === "scheduled" && split)}
+      <!-- A coach's program waiting for Start (or its date): it leads Home, not "No plan yet". With its own
+           start date and a plan of their own meanwhile (decision 8), the plan keeps Home until then (J13). -->
       {@const wc = coachFor(waiting.program.coachId)?.name ?? "Your coach"}
       <div class="flex flex-col gap-1.5">
         <h2 class="text-2xl font-bold tracking-tight">{waiting.program.name}</h2>
@@ -389,6 +452,9 @@
   </Card.Content>
 </Card.Root>
 
+<WeekDaySheet slot={openSlot} day={openDay} dayName={openDay ? name(openDay) : (openSlot?.dayName ?? null)} sessionId={openSessionId}
+  isToday={openSlot?.dateIso === todayIso} onStart={(d) => void start(d)} onClose={() => (openSlot = null)} />
+
 {#snippet exercises()}
   {@render exerciseList(lines, more)}
 {/snippet}
@@ -402,7 +468,7 @@
           {#if line.target}<span class="shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}</span>{/if}
         </li>
       {/each}
-      {#if more > 0}<li class="text-[13px] text-muted-foreground">and {more} more</li>{/if}
+      {#if more > 0}<li><button type="button" class="-my-2 min-h-11 text-[13px] text-muted-foreground" onclick={() => (SHOWN = 99)}>and {more} more</button></li>{/if}
     </ul>
   {/if}
 {/snippet}

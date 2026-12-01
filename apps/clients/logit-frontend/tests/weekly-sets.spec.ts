@@ -5,6 +5,8 @@
 import { test, expect } from "@playwright/test";
 
 test("shows this week's sets per muscle and scores the split", async ({ page }) => {
+  // A Wednesday noon, so "this week" doesn't depend on when the test runs.
+  await page.clock.setFixedTime(new Date("2026-11-25T12:00:00"));
   await page.addInitScript(() => {
     localStorage.setItem("logit:onboarding:v1", JSON.stringify({ completed: true }));
     localStorage.setItem("logit:tours:v1", JSON.stringify({ home: true, session: true, splits: true }));
@@ -14,8 +16,9 @@ test("shows this week's sets per muscle and scores the split", async ({ page }) 
     const now = Date.now();
     const benchSession = (id: string, ago: number) => ({
       id,
-      startedAtMs: now - ago,
-      endedAtMs: now - ago + 3_600_000,
+      // Finished workouts only count, so they end in the past.
+      startedAtMs: now - ago - 3_600_000,
+      endedAtMs: now - ago,
       blocks: [{ id: `b-${id}`, type: "strength", orderIndex: 0, data: { exerciseName: "Bench Press", exerciseId: "core_bench_press", sets: sets(id) } }],
     });
     localStorage.setItem("logit:sessions:v1", JSON.stringify([benchSession("s1", 60_000), benchSession("s2", 120_000)]));

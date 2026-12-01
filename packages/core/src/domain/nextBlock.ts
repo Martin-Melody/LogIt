@@ -2,6 +2,7 @@
 // from the client's own sessions of this program; the rerun is their copy again, from a new
 // start, with the rules planning from today's numbers.
 
+import { formatWeight, type WeightUnit } from "./units";
 import { getProgramStartMs, renameExercise, touchCoachProgram, type CoachProgram, type ProgramStrength } from "./CoachProgram";
 import { editTemplate, forBuilder, setLength, setLighterWeeks } from "./programBuilder";
 import { createId } from "./ids";
@@ -90,12 +91,43 @@ export type NextBlockOptions = {
 
 /** The block again from a new start: their copy, numbers no longer pinned so the rules plan
  * from today's estimates, with the small changes picked. */
+/** The next block's name: "Strength block 1" → "Strength block 2", "Hypertrophy" → "Hypertrophy 2", so the
+ * client's Home and messages can tell the new block from the one before (21.75). */
+export function nextBlockName(name: string): string {
+  const m = /^(.*?)(\d+)\s*$/.exec(name.trim());
+  return m ? `${m[1]}${Number(m[2]) + 1}` : `${name.trim()} 2`;
+}
+
+/** The program as it ended: an exercise whose weeks ran out before the last is gone, one that ran to the end
+ * runs every week. Copied as it was, a knee swap made from week 2 put barbell squats back in the next block's
+ * week 1 (agent round 23, N4). */
+export function asItEnded(program: CoachProgram): CoachProgram {
+  const last = Math.max(...program.weeks.map((w) => w.weekNumber));
+  return {
+    ...program,
+    weeks: program.weeks.map((w) => ({
+      ...w,
+      days: w.days.map((d) => ({
+        ...d,
+        blocks: d.blocks
+          .filter((b) => !b.weeks || b.weeks.to >= last)
+          .map((b) => {
+            if (!b.weeks) return b;
+            const { weeks: _w, ...every } = b;
+            return every as typeof b;
+          }),
+      })),
+    })),
+  };
+}
+
 export function nextBlockFrom(current: CoachProgram, opts: NextBlockOptions, musclesOf: (exerciseName: string) => MuscleGroup[]): CoachProgram {
   const now = Date.now();
-  const { clientStartedAtMs: _c, ...rest } = current;
+  const { clientStartedAtMs: _c, ...rest } = asItEnded(current);
   let p: CoachProgram = {
     ...rest,
     id: createId("cprog"),
+    name: nextBlockName(current.name),
     archived: false,
     startMode: "fixed-date",
     startDateMs: opts.startDateMs,
@@ -126,12 +158,14 @@ export function nextBlockFrom(current: CoachProgram, opts: NextBlockOptions, mus
 }
 
 /** The block's numbers as a message (until the block summary card, canvas W7). */
-export function blockSummaryText(programName: string, r: BlockReview, nextStartMs?: number): string {
-  const point = (x: LiftPoint | null) => (!x ? "–" : "kg" in x ? `${x.kg} kg` : `${x.reps} reps`);
+export function blockSummaryText(programName: string, r: BlockReview, nextStartMs?: number, u: WeightUnit = "kg"): string {
+  const point = (x: LiftPoint | null) => (!x ? "–" : "kg" in x ? formatWeight(x.kg, u) : `${x.reps} reps`);
   const lines = [
     `${programName}: how your block went`,
     `Sessions: ${r.sessionsDone} of ${r.sessionsPlanned}`,
-    ...r.lifts.slice(0, 5).map((l) => `${l.name}: ${point(l.start)} → ${point(l.now)}`),
+    // Only lifts with both ends: a line of "Squat: 58.5 kg → –" for each went to a client who'd missed the
+    // last weeks (agent round 23, N4).
+    ...r.lifts.filter((l) => l.start && l.now).slice(0, 5).map((l) => `${l.name}: ${point(l.start)} → ${point(l.now)}`),
   ];
   const next = nextStartMs != null ? `\n\nYour next block starts ${new Date(nextStartMs).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}.` : "";
   return `${lines.join("\n")}${next}`;

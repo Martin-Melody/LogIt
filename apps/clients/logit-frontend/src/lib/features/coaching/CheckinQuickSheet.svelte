@@ -1,6 +1,7 @@
 <!-- Canvas W6: a quick look at a check-in on the phone: the answers (with last time's), a reply
      and Send and mark reviewed. The full review, with their week beside it, is on the web. -->
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { toast } from "$lib/components/ui/sonner/index";
@@ -52,8 +53,8 @@
       </Dialog.Header>
       <dl class="flex flex-col">
         {#each qs as q (q.id)}
-          {@const now = answerText(q, get(row.submission, q.id))}
-          {@const was = row.previous && (q.type === "scale" || q.type === "weight" || q.type === "measurement" || q.type === "number") ? answerText(q, get(row.previous, q.id)) : null}
+          {@const now = answerText(q, get(row.submission, q.id), $profile.weightUnit)}
+          {@const was = row.previous && (q.type === "scale" || q.type === "weight" || q.type === "measurement" || q.type === "number") ? answerText(q, get(row.previous, q.id), $profile.weightUnit) : null}
           <dt class="border-t border-border pt-2.5 text-[13px] text-muted-foreground">{q.prompt}</dt>
           <dd class="pb-2.5 text-[15px] whitespace-pre-wrap">{now}{#if was && was !== "–" && was !== now}<span class="text-[13px] text-muted-foreground"> (was {was})</span>{/if}</dd>
         {/each}

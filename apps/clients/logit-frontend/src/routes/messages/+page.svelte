@@ -2,10 +2,13 @@
      Instagram's inbox. Message requests are a row at the top with their count; they never badge
      Social. Bold = unread; a green dot = training now. -->
 <script lang="ts">
+  import { apiClient } from "@logit/core/api/client";
+  import { authStore } from "$lib/api/authStore.svelte";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { Ban, ChevronRight, Flag, MessageSquare, Trash2, User, Users } from "lucide-svelte";
+  import { Ban, ChevronRight, Flag, MessageSquare, SquarePen, Trash2, User, Users } from "lucide-svelte";
+  import NewMessageSheet from "$lib/features/social/NewMessageSheet.svelte";
   import { toast } from "svelte-sonner";
   import ActionSheet from "$lib/components/ActionSheet.svelte";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
@@ -22,7 +25,7 @@
   import { coachApi, isRealClient } from "@logit/core/api/coachApi";
   import { dmApi } from "@logit/core/api/dmApi";
   import { groupsApi } from "@logit/core/api/groupsApi";
-  import { requestLine } from "@logit/core/domain/coachRequest";
+  import { offerStateNow, requestLine } from "@logit/core/domain/coachRequest";
   import { trainingApi } from "@logit/core/api/trainingApi";
   import { getMessagesRepo } from "$lib/data/repoProvider";
   import { pullAndMergeMessages } from "$lib/sync/syncService";
@@ -102,8 +105,12 @@
     try { localStorage.setItem(CHIP_KEY, c); } catch { /* fine */ }
   }
   let creating = $state(false);
+  // The pen: New message, with New group inside it (mock-up B2).
+  let composing = $state(false);
   let requests = $state(0);
   let sent = $state(0);
+  // Coaches' offers waiting for an answer: the Requests row says so (21.60).
+  let offers = $state(0);
   let training = $state<Set<string>>(new Set());
   let error = $state(false);
   let now = $state(Date.now());
@@ -113,7 +120,8 @@
     const [coaches, clients, asking] = await Promise.all([
       coachApi.listCoaches().catch(() => []),
       coachApi.listClients().then((xs) => xs.filter(isRealClient)).catch(() => []),
-      coachApi.listRequests().then((xs) => xs.filter(isRealClient)).catch(() => []),
+      // Only a coach (Studio, or any self-hosted account) has requests; anyone else gets a 403.
+      authStore.user?.tier === "Studio" || apiClient.isSelfHosted() ? coachApi.listRequests().then((xs) => xs.filter(isRealClient)).catch(() => []) : Promise.resolve([]),
     ]);
     // Canvas R3/Z8: people asking you to coach them, as conversations with a label.
     const requestRows: Row[] = asking.map((q) => {
@@ -167,7 +175,10 @@
         trainingApi.friends().catch(() => []),
       ]);
       requests = unread.requests;
-      void Promise.all([coachApi.listMyRequests().catch(() => []), groupsApi.myRequests().catch(() => [])]).then(([c, g]) => (sent = c.length + g.length));
+      void Promise.all([coachApi.listMyRequests().catch(() => []), groupsApi.myRequests().catch(() => [])]).then(([c, g]) => {
+        sent = c.length + g.length;
+        offers = c.filter((r) => r.offer && offerStateNow(r.offer, Date.now()) === "open").length;
+      });
       training = new Set(friends.map((f) => f.username));
       now = Date.now();
       rows = [
@@ -210,14 +221,16 @@
   <PageHeader>
     <BackButton onclick={() => back("/social")} />
     <h1 class="page-title flex-1">Messages</h1>
-    <button type="button" aria-label="New group" class="flex size-11 items-center justify-center text-muted-foreground" onclick={() => (creating = true)}><Users class="size-5" /></button>
+    <button type="button" aria-label="New message" class="flex size-11 items-center justify-center text-muted-foreground" onclick={() => (composing = true)}><SquarePen class="size-5" /></button>
   </PageHeader>
 
   {#if requests > 0 || sent > 0}
     <!-- Canvas R4: received message requests, and coaches and groups you asked. -->
-    <a href={requests > 0 ? "/messages/requests" : "/messages/requests?tab=sent"} class="flex min-h-13 items-center justify-between gap-3 border-b border-border px-4 text-[15px] font-medium text-inherit no-underline hover:bg-muted/40">
+    <a href={requests > 0 && !offers ? "/messages/requests" : "/messages/requests?tab=sent"} class="flex min-h-13 items-center justify-between gap-3 border-b border-border px-4 text-[15px] font-medium text-inherit no-underline hover:bg-muted/40">
       Requests
-      <span class="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">{requests > 0 ? requests : `${sent} sent`}<ChevronRight class="size-4" /></span>
+      <span class="flex items-center gap-1.5 text-sm text-muted-foreground tabular-nums">
+        {#if offers > 0}<span class="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{offers === 1 ? "1 offer" : `${offers} offers`}</span>{:else}{requests > 0 ? requests : `${sent} sent`}{/if}<ChevronRight class="size-4" />
+      </span>
     </a>
   {/if}
   {#if chips.length}
@@ -242,7 +255,7 @@
   {:else if rows.length === 0}
     <div class="flex flex-col items-center gap-2 px-6 py-14 text-center text-muted-foreground">
       <MessageSquare class="size-6" />
-      <p class="text-sm">No messages yet. Open someone's profile and tap Message, or start a group.</p>
+      <p class="text-sm">No messages yet. Tap the pen to write to someone or start a group.</p>
     </div>
   {:else}
     <ul data-guide="phone-messages-list">
@@ -285,3 +298,4 @@
   <ReportSheet open targetType="User" targetId={reporting.userId} what="@{reporting.username}" onclose={() => (reporting = null)} />
 {/if}
 {#if creating}<GroupFormSheet onclose={() => (creating = false)} />{/if}
+{#if composing}<NewMessageSheet onclose={() => (composing = false)} onnewgroup={() => (creating = true)} />{/if}

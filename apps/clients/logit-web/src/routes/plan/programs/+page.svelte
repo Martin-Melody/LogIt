@@ -17,7 +17,7 @@
   } from "@logit/core/domain/CoachProgram";
   import { loadFromPercent } from "@logit/core/domain/oneRepMax";
   import { programWeekToSplit } from "@logit/core/domain/programToSplit";
-  import { toDisplayWeight, trimWeight, type WeightUnit } from "@logit/core/domain/units";
+  import { toDisplayWeight, trimWeight, type WeightUnit, formatWeight } from "@logit/core/domain/units";
   import { getOwnProfile, getWebDeps } from "$lib/deps";
   import { loadExerciseIndex, type ExerciseIndex } from "$lib/features/plan/exerciseIndex";
   import { saveSplit } from "$lib/features/plan/splits";
@@ -84,7 +84,7 @@
   const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
   function kg(n: number): string {
-    return `${trimWeight(Math.round(toDisplayWeight(n, unit) * 100) / 100)} ${unit}`;
+    return formatWeight(n, unit);
   }
 
   /** One set's prescription: "5", "8–10", "AMRAP" plus load and effort. */

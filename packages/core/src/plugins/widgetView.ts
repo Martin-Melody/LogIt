@@ -116,7 +116,9 @@ export type WidgetInput = {
     nextUp?: { dateIso: string; label: string };
   };
   /** Current targets per tracked exercise — the host runs the algorithm. */
-  progressionTargets?: { exerciseName: string; target: string }[];
+  progressionTargets?: { exerciseName: string; target: string; exerciseId?: string }[];
+  /** Whose plan the targets come from, when it isn't LogIt's ("Sam Coach's program", 20.20). */
+  progressionFrom?: string;
   nutrition?: {
     hasGoal: boolean;
     sourceLabel?: string;

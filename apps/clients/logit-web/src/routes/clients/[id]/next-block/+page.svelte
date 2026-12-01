@@ -2,12 +2,15 @@
      their new numbers, copy it and change things, or something different. Reached from Today
      ("Plan next block"), the client's Training tab and Ctrl K. -->
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight, formatBodyweight } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import PageCrumbs from "$lib/components/PageCrumbs.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Label } from "$lib/components/ui/label";
+  import { Textarea } from "$lib/components/ui/textarea";
   import { Switch } from "$lib/components/ui/switch";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import * as RadioGroup from "$lib/components/ui/radio-group";
@@ -17,7 +20,7 @@
   import AssignProgramDialog from "$lib/features/coaching/programs/AssignProgramDialog.svelte";
   import { getWebCoachProgramRepo, getWebDeps, getWebNutritionDeps } from "$lib/deps";
   import { loadExerciseIndex, type ExerciseIndex } from "$lib/features/plan/exerciseIndex";
-  import { loadCoachingOverview, currentProgram, parseSubmission, type ClientSummary, type ProgramStatus } from "$lib/features/coaching/coachingData";
+  import { loadCoachingOverview, currentProgram, justFinished, parseSubmission, programStatus, type ClientSummary, type ProgramStatus } from "$lib/features/coaching/coachingData";
   import { coachApi } from "@logit/core/api/coachApi";
   import { messagesApi } from "@logit/core/api/messagesApi";
   import { createId } from "@logit/core/domain/ids";
@@ -58,6 +61,15 @@
   let startIso = $state<string | undefined>(undefined);
   let weeks = $state(8);
   let sendSummary = $state(true);
+  // What goes to them, shown and editable before it's sent (Martin, 2026-12-01, call 6): it went out on
+  // "Set up the next block", unseen, before the coach had changed anything.
+  let summaryText = $state("");
+  let summaryEdited = $state(false);
+  $effect(() => {
+    if (summaryEdited || !program || !review) return;
+    const startMs = startIso ? P.fromDateInputValue(startIso) : null;
+    summaryText = blockSummaryText(program.name, review, startMs ?? undefined, weightUnit());
+  });
   let busy = $state(false);
   let assignOpen = $state(false);
 
@@ -67,7 +79,10 @@
       client = o.clients.find((c) => c.id === clientId) ?? null;
       if (!client) throw new Error("Not one of your clients.");
       const mine = await getWebCoachProgramRepo().listMyPrograms({ recipientId: clientId });
-      status = currentProgram(mine.map((m) => m.program));
+      // Running, or (decision 8) the block that just finished: what Today's "Plan what's next" is about.
+      const programs = mine.map((m) => m.program);
+      const done = justFinished(programs);
+      status = currentProgram(programs) ?? (done ? programStatus(done.program) : null);
       const p = status?.program;
       if (p) {
         weeks = p.weeks.length;
@@ -110,7 +125,7 @@
     }
   });
 
-  const point = (x: LiftPoint | null) => (!x ? "–" : "kg" in x ? `${x.kg} kg` : `BW × ${x.reps}`);
+  const point = (x: LiftPoint | null) => (!x ? "–" : "kg" in x ? formatWeight(x.kg, weightUnit()) : `BW × ${x.reps}`);
   function delta(a: LiftPoint | null, b: LiftPoint | null): string {
     if (!a || !b) return "";
     if ("kg" in a && "kg" in b) { const d = Math.round((b.kg - a.kg) * 2) / 2; return d === 0 ? "same" : `${d > 0 ? "+" : ""}${d}`; }
@@ -141,8 +156,8 @@
         keepSwaps: keepSwaps ? swaps : [],
       }, musclesOf);
       await getWebCoachProgramRepo().saveProgram(block, client.username);
-      if (sendSummary && review) {
-        await messagesApi.send({ relationshipId: client.relationshipId, messageId: createId("msg"), createdAtMs: Date.now(), body: blockSummaryText(program.name, review, startMs) }).catch(() => {});
+      if (sendSummary && review && summaryText.trim()) {
+        await messagesApi.send({ relationshipId: client.relationshipId, messageId: createId("msg"), createdAtMs: Date.now(), body: summaryText.trim() }).catch(() => {});
       }
       toast.success(`${first}'s next block starts ${new Date(startMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`);
       if (next === "copy") await goto(`/clients/${clientId}/programs/${block.id}?u=${encodeURIComponent(client.username)}`);
@@ -186,7 +201,7 @@
         <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13px]">
           {#if client.sharing.workouts && review}<dt class="text-muted-foreground">Sessions</dt><dd>{review.sessionsDone} of {review.sessionsPlanned}</dd>{/if}
           {#if checkins}<dt class="text-muted-foreground">Check-ins</dt><dd>{checkins.sent} sent{checkins.energy != null ? ` · energy average ${checkins.energy}` : ""}</dd>{/if}
-          {#if weight}<dt class="text-muted-foreground">Weight, 7-day average</dt><dd>{weight.start} → {weight.now} kg</dd>{/if}
+          {#if weight}<dt class="text-muted-foreground">Weight, 7-day average</dt><dd>{formatBodyweight(weight.start, weightUnit()).split(" ")[0]} → {formatBodyweight(weight.now, weightUnit())}</dd>{/if}
         </dl>
         {#if !client.sharing.workouts}
           <p class="text-xs text-muted-foreground">{first} doesn't share workouts with you, so there are no numbers from the block.</p>
@@ -241,6 +256,10 @@
           </div>
           {#if client.sharing.workouts && review}
             <label class="flex items-center justify-between gap-3 text-[13px]"><span>Send {first} how the block went too</span><Switch bind:checked={sendSummary} /></label>
+            {#if sendSummary}
+              <Textarea aria-label="Message to {first}" class="min-h-28 text-[13px]" bind:value={summaryText} oninput={() => (summaryEdited = true)} />
+              <span class="-mt-1 text-xs text-muted-foreground">Goes to {first} when you set up the block. Change it as you like.</span>
+            {/if}
           {/if}
         {/if}
         <Button class="self-start" disabled={busy || (next !== "different" && !startIso)} onclick={() => void setUp()}>{busy ? "Setting up…" : next === "different" ? "Pick a program…" : "Set up the next block"}</Button>

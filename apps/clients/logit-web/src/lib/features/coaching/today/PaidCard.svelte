@@ -9,7 +9,9 @@
 
   const EXAMPLE = [32000, 40000, 40000, 48000, 48000, 64000];
   const data = $derived(monthData.months[month] ?? null);
-  $effect(() => { if (!practice) void monthData.month(month).catch(() => {}); });
+  // Not a skeleton forever when it fails (agent round 26: two grey boxes that never filled).
+  let failed = $state(false);
+  $effect(() => { failed = false; if (!practice) void monthData.month(month).catch(() => (failed = true)); });
 
   const series = $derived(practice
     ? EXAMPLE.map((cents, i) => ({ month: shift(month, i - 5), cents }))
@@ -35,7 +37,9 @@
     {#if practice}<span class="rounded-md border border-dashed border-border px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">Example</span>
     {:else if best}<span class="rounded-md bg-warning/15 px-1.5 py-0.5 text-[11px] font-semibold text-warning">Best month yet</span>{/if}
   </div>
-  {#if !practice && !data}
+  {#if !practice && !data && failed}
+    <p class="py-2 text-[13px] text-muted-foreground">Couldn't load this month. Try again later.</p>
+  {:else if !practice && !data}
     <Skeleton class="h-40" />
   {:else}
     <div class="flex items-baseline gap-2">

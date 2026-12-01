@@ -127,6 +127,8 @@ export type SetEntry = {
    * entering what was actually done. `repsMax` is set when the plan is a range.
    */
   target?: SetTarget | null;
+  /** A coach's target effort for this set (R22), shown as "@8" until they log their own. */
+  targetRpe?: number;
 };
 
 export type SetTarget = {
@@ -141,7 +143,7 @@ export type SetTarget = {
   replanned?: { reps: number; weight: number; why: ReplanReason };
 };
 
-export type ReplanReason = "short" | "over" | "order";
+export type ReplanReason = "short" | "over" | "order" | "easy";
 
 /** A planned set nobody has done yet: still at 0 reps and not ticked. */
 export function isUnloggedPlannedSet(s: SetEntry): boolean {
@@ -185,11 +187,15 @@ export type GroupSettingsPatch = {
 };
 
 // Data payload for a strength (exercise + sets) block
+/** What a coach's program says about a block, shown in the workout (R21, R23, R24). */
+export type CoachWords = { note?: string; tempo?: string; minutes?: number };
+
 export type StrengthBlockData = {
   exerciseName: string;
   exerciseId?: string;
   sets: SetEntry[];
   superset?: SupersetInfo;
+  coach?: CoachWords;
 };
 
 export type CardioInterval = {
@@ -206,6 +212,7 @@ export type CardioBlockData = {
   /** What a coach's program planned, in words: "20 min · zone 2", "6 × 1:00 hard, 2:00 easy". */
   planned?: string;
   superset?: SupersetInfo;
+  coach?: CoachWords;
 };
 
 // ── Mobility / stretching ────────────────────────────────────────────────────
@@ -257,6 +264,7 @@ export type MobilityBlockData = {
   perSide: boolean;
   sets: MobilitySet[];
   superset?: SupersetInfo;
+  coach?: CoachWords;
   note?: string | null;
   /**
    * Rest to run after each completed set / side, in ms. Undefined = no rest
@@ -515,7 +523,7 @@ export function normalizeSupersets(session: WorkoutSession): WorkoutSession {
 export function addSet(
   session: WorkoutSession,
   exerciseEntryId: string,
-  defaults?: Partial<Pick<SetEntry, "reps" | "weight" | "setType" | "note" | "machineId" | "target" | "restDurationMs">>,
+  defaults?: Partial<Pick<SetEntry, "reps" | "weight" | "setType" | "note" | "machineId" | "target" | "restDurationMs" | "targetRpe">>,
 ): WorkoutSession {
   return updateStrengthBlock(session, exerciseEntryId, (data) => {
     const set: SetEntry = {
@@ -529,9 +537,25 @@ export function addSet(
       ...(defaults?.target ? { target: defaults.target } : {}),
       // A coach's planned rest (PB17); without one, the client's own rest settings apply.
       ...(defaults?.restDurationMs ? { restDurationMs: defaults.restDurationMs } : {}),
+      ...(defaults?.targetRpe ? { targetRpe: defaults.targetRpe } : {}),
     };
     return { ...data, sets: [...data.sets, set] };
   });
+}
+
+/** Today's machine for an exercise (the usual one is taken): the sets not done yet move onto it. Kept on the
+ * sets, so the place's usual machine stays as it was for next time (Martin, 2026-11-30). */
+export function useMachineToday(session: WorkoutSession, exerciseEntryId: string, machineId: string): WorkoutSession {
+  return updateStrengthBlock(session, exerciseEntryId, (data) => ({
+    ...data,
+    sets: data.sets.map((s) => (s.completed ? s : { ...s, machineId })),
+  }));
+}
+
+/** The machine an exercise is on today: the one its next set is planned on, else its last set's. */
+export function machineToday(data: StrengthBlockData): string | undefined {
+  const sorted = [...data.sets].sort((a, b) => a.orderIndex - b.orderIndex);
+  return sorted.find((s) => !s.completed && s.machineId)?.machineId ?? sorted.findLast((s) => s.machineId)?.machineId ?? undefined;
 }
 
 export function updateSet(
@@ -653,6 +677,27 @@ export function replanAfterSet(
   });
 }
 
+/**
+ * The first time on a lift (decision 2, the Weight finder): a set answered "3+ left" moves the planned sets
+ * after it that nobody has touched up one step (`up`: the next loadable weight, a beginner's 2.5 kg a side
+ * on a bar). "2" or fewer keeps them: that's the working weight. Keeps the original in `target.planned`,
+ * like the other re-plans, so "Keep the plan" puts it back.
+ */
+export function stepUpAfterEasySet(session: WorkoutSession, exerciseEntryId: string, setId: string, up: (kg: number) => number): WorkoutSession {
+  return updateStrengthBlock(session, exerciseEntryId, (data) => {
+    const sorted = [...data.sets].sort((a, b) => a.orderIndex - b.orderIndex);
+    const done = sorted.find((x) => x.id === setId);
+    if (!done?.completed || done.setType === "warmup" || isContinuationSet(done.setType) || !(done.weight > 0)) return data;
+    const next = new Map<string, SetEntry>();
+    for (const set of sorted) {
+      if (set.orderIndex <= done.orderIndex || !isUntouchedPlannedSet(set)) continue;
+      const weight = up(Math.max(done.weight, set.target!.weight));
+      if (weight > set.target!.weight + 0.001) next.set(set.id, replanSet(set, set.target!.reps, weight, "easy"));
+    }
+    return next.size ? { ...data, sets: data.sets.map((x) => next.get(x.id) ?? x) } : data;
+  });
+}
+
 /** How many reps under its aim a logged set fell, counted at the planned weight so a set
  * done heavier or lighter is judged fairly; null without a loaded plan. Negative = over. */
 export function shortBy(set: SetEntry): number | null {
@@ -673,6 +718,8 @@ export function replanForOrder(session: WorkoutSession, exerciseEntryId: string,
     untouched.forEach((set, i) => {
       const p = plan[i];
       if (!p || (p.reps === set.target!.reps && p.weight === set.target!.weight)) return;
+      // A plan with no weight (a lift with no history) never replaces a weight: it blanked the boxes (agent round A5).
+      if (!(p.weight > 0) && set.target!.weight > 0) return;
       next.set(set.id, replanSet(set, p.reps, p.weight, "order"));
     });
     if (next.size === 0) return data;
@@ -717,12 +764,15 @@ export function addWarmupSets(
 ): WorkoutSession {
   if (warmups.length === 0) return session;
   return updateStrengthBlock(session, exerciseEntryId, (data) => {
+    // Planned, like any set the app suggests: done when ticked, and dropped at the finish when not. With the reps
+    // filled in, four warm-ups nobody did were logged and counted (agent round 24, Róisín).
     const warmSets: SetEntry[] = warmups.map((w, i) => ({
       id: createId("set"),
       setType: "warmup",
-      reps: w.reps,
+      reps: 0,
       weight: w.weight,
       orderIndex: i,
+      target: { reps: w.reps, weight: w.weight },
     }));
     const shifted = data.sets.map((s) => ({ ...s, orderIndex: s.orderIndex + warmSets.length }));
     return { ...data, sets: [...warmSets, ...shifted] };
