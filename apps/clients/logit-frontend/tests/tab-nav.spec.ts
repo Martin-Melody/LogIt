@@ -109,7 +109,7 @@ test("signed out, Social's slot shows a stand-in on every launch, and the saved 
   expect(saved === null || saved[1] === "social").toBe(true);
 
   // Not listed twice: the stand-in leaves the More sheet.
-  await nav.getByRole("button", { name: "More" }).click();
+  await nav.getByRole("button", { name: "More", exact: true }).click();
   await expect(page.getByRole("button", { name: "Sessions", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Splits", exact: true })).toBeVisible();
 });

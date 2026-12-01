@@ -119,7 +119,9 @@ test("J9 a coach's first client", async ({ journey }) => {
   await expect(give.getByRole("button", { name: "Program" })).toContainText("Full-Body 3x/week");
   await tap(give.getByRole("button", { name: "Next: check it fits" }));
   await step("check it fits");
-  await expect(give.getByRole("row", { name: /^Squat/ })).toContainText("First set finds it");
+  // Nothing to go on: an empty box the coach could type into (mock-up D2), and the first set finds it.
+  await expect(give.getByRole("textbox", { name: "Squat starting weight kg" })).toHaveAttribute("placeholder", "First set");
+  await expect(give.getByRole("row", { name: /^Squat/ })).toContainText("Nothing to go on");
   await tap(give.getByRole("button", { name: "Assign" }));
   await expect(give).toBeHidden();
   await expect(page.getByRole("main").last()).toContainText("Full-Body 3x/week");

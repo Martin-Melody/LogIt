@@ -11,7 +11,7 @@ import { onboardWithStrongImport } from "./support/onboarding";
 import type { Page } from "@playwright/test";
 
 async function openBench(page: Page, tap: (l: ReturnType<Page["locator"]>) => Promise<void>) {
-  await tap(page.getByRole("button", { name: "More" }));
+  await tap(page.getByRole("button", { name: "More", exact: true }));
   await tap(page.getByRole("button", { name: "Progress", exact: true }));
   await tap(page.getByRole("tab", { name: "Exercises" }));
   await tap(page.getByRole("button", { name: /^Bench Press / }));

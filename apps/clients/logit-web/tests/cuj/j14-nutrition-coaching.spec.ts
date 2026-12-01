@@ -49,7 +49,7 @@ test("J14 nutrition coaching", async ({ journey }) => {
   const phone = await journey.phone("Ava");
   await clientSignsIn(phone, ava.username);
   await closeTour(phone);
-  await phone.tap(phone.page.getByRole("button", { name: "More" }));
+  await phone.tap(phone.page.getByRole("button", { name: "More", exact: true }));
   await phone.tap(phone.page.getByRole("button", { name: "Nutrition", exact: true }));
   const today = phone.page.getByRole("main");
   await expect(today).toContainText("From your coach");

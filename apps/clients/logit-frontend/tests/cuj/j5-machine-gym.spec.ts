@@ -124,7 +124,7 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await at(page, "2026-12-06T18:00:00");
   await page.goto("/");
   await closeTour(journey);
-  await tap(page.getByRole("link", { name: "More" }).or(page.getByRole("button", { name: "More" })).first());
+  await tap(page.getByRole("link", { name: "More", exact: true }).or(page.getByRole("button", { name: "More", exact: true })).first());
   await tap(page.getByRole("link", { name: /^Settings/ }).or(page.getByRole("button", { name: /^Settings/ })).first());
   await tap(page.getByRole("link", { name: /^Places/ }).or(page.getByRole("button", { name: /^Places/ })).first());
   await tap(page.getByRole("button", { name: "Add a place" }));

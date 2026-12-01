@@ -74,7 +74,7 @@ export async function kgOnScreen(page: Page) {
 
 /** An lb lifter switches units the only way the app offers: More › Settings › Units & equipment. */
 export async function switchToLb({ page, tap }: J) {
-  await tap(page.getByRole("link", { name: "More" }).or(page.getByRole("button", { name: "More" })).first());
+  await tap(page.getByRole("link", { name: "More", exact: true }).or(page.getByRole("button", { name: "More", exact: true })).first());
   await tap(page.getByRole("link", { name: /^Settings/ }).or(page.getByRole("button", { name: /^Settings/ })).first());
   await tap(page.getByRole("link", { name: /^Units & equipment/ }).or(page.getByRole("button", { name: /^Units & equipment/ })).first());
   await tap(page.getByRole("button", { name: "lb", exact: true }).first());

@@ -25,7 +25,7 @@ test("J6 a day of food against targets", async ({ journey }) => {
 
   // Goal: the goal from onboarding is already picked; the targets need sex, age, height and today's weight,
   // all on this one screen (decision 4).
-  await tap(page.getByRole("button", { name: "More" }));
+  await tap(page.getByRole("button", { name: "More", exact: true }));
   await tap(page.getByRole("button", { name: "Nutrition", exact: true }));
   await step("nutrition, no goal");
   await tap(page.getByRole("link", { name: /^Set a goal/ }));
