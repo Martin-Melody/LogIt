@@ -155,7 +155,7 @@
                 <span class="truncate text-sm font-medium">{s.exerciseName}</span>
                 <span class="text-xs text-muted-foreground">{s.statusDetail}</span>
               </span>
-              <span class="flex shrink-0 flex-col items-end gap-1"><ProgressStatusChip status={s.status} /><Sparkline values={s.spark} /></span>
+              <span class="flex shrink-0 flex-col items-end gap-1"><ProgressStatusChip status={s.status} /><Sparkline values={s.spark} status={s.status} /></span>
             </div>
           {:else}
             <p class="py-3 text-sm text-muted-foreground">No lifts trained in this range.</p>

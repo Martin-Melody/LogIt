@@ -4,6 +4,7 @@ import type {
   MobilitySessionSummary,
 } from "../../domain/analytics";
 import type { MobilityBlockData } from "../../domain/workout";
+import type { ExerciseHistoryEntry } from "../../domain/progression";
 import { resolveAnalyticsId } from "./getAnalyticsConfig";
 import { getExerciseHistory } from "./getExerciseHistory";
 import type { ProgressionDeps } from "./deps";
@@ -43,6 +44,8 @@ async function loadMobilitySessions(
 export type ExerciseAnalyticsResult = {
   output: AnalyticsOutput;
   metricDefinitions: AnalyticsMetricDefinition[];
+  /** The history the plugin read, oldest first or as the repo gave it. */
+  history: ExerciseHistoryEntry[];
 };
 
 export async function getExerciseAnalytics(
@@ -77,5 +80,5 @@ export async function getExerciseAnalytics(
     history,
     ...(mobilitySessions.length ? { mobilitySessions } : {}),
   });
-  return { output, metricDefinitions: plugin.metricDefinitions };
+  return { output, metricDefinitions: plugin.metricDefinitions, history };
 }
