@@ -2,8 +2,8 @@
 // ran out; her Home says so and she carries on with it as her own plan. Pat's Today says she finished; he plans
 // what's next from how it went, and on Monday her phone moves to the new block, with how the block went in the
 // conversation.
-import { test, expect } from "../../../logit-frontend/tests/cuj/support/journey";
-import { clientSignsIn, coachedClient, createCoach, sendProgram, weekOneProgram } from "../../../logit-frontend/tests/cuj/support/coach";
+import { test, expect, dayIn } from "../../../logit-frontend/tests/cuj/support/journey";
+import { clientSignsIn, coachedClient, createCoach, sendProgram, weekOneProgram, WEEK_ONE_NUMBERS } from "../../../logit-frontend/tests/cuj/support/coach";
 import { at, closeTour } from "../../../logit-frontend/tests/cuj/support/lifter";
 
 test("J13 a block ends and the next one arrives", async ({ journey }) => {
@@ -23,7 +23,7 @@ test("J13 a block ends and the next one arrives", async ({ journey }) => {
   await phone.step("block done");
   await phone.tap(done.getByRole("button", { name: /^Carry on with Strength block 1/ }));
   await expect(phone.page.getByText("Strength block 1 is your plan now")).toBeVisible();
-  await expect(phone.page.getByRole("main")).toContainText(/Squat\s*60 kg × 5 \/ 5 \/ 5/);
+  await expect(phone.page.getByRole("main")).toContainText(WEEK_ONE_NUMBERS);
   await phone.step("carrying on");
 
   // Pat: Today says Ava finished; Plan what's next starts from that block.
@@ -44,7 +44,8 @@ test("J13 a block ends and the next one arrives", async ({ journey }) => {
   await step("next block");
   await tap(page.getByRole("button", { name: "Set up the next block" }));
   // In the coach's own date order (a US browser says "Dec 7").
-  await expect(page.getByText("Their copy · starts Mon, 7 Dec").or(page.getByText("Their copy · starts Mon, Dec 7"))).toBeVisible();
+  const monday = await dayIn(page, "next monday");
+  await expect(page.getByText(`Their copy · starts Mon, ${monday.day} ${monday.month}`).or(page.getByText(`Their copy · starts Mon, ${monday.month} ${monday.day}`))).toBeVisible();
   // The new block has its own name (21.75).
   await expect(page.getByRole("heading", { name: "Strength block 2 · their copy" })).toBeVisible();
   await step("next block set up");
@@ -53,12 +54,13 @@ test("J13 a block ends and the next one arrives", async ({ journey }) => {
   journey.allowFailures("/boards/me");
   await phone.page.goto("/");
   await closeTour(phone);
-  await expect(phone.page.getByText("Pat Coach's Strength block 2 starts Monday, 7 Dec")).toBeVisible({ timeout: 15_000 });
-  await expect(phone.page.getByRole("button", { name: /^Start Lower/ })).toBeVisible();
+  await expect(phone.page.getByText(new RegExp(`^Pat Coach's Strength block 2 starts Monday, ${monday.short}`))).toBeVisible({ timeout: 15_000 });
+  // Her own plan's next day (which one depends on the weekday).
+  await expect(phone.page.getByRole("main")).toContainText(WEEK_ONE_NUMBERS);
   await phone.step("own plan until Monday");
 
   // Monday: Pat's block leads; her own plan is one tap away.
-  await at(phone.page, "2026-12-07T18:00:00");
+  await at(phone.page, `${monday.iso}T18:00:00`);
   await phone.page.goto("/");
   await closeTour(phone);
   await expect(phone.page.getByText("Pat Coach's program · Strength block 2 · week 1 of 1").first()).toBeVisible({ timeout: 15_000 });
@@ -69,6 +71,6 @@ test("J13 a block ends and the next one arrives", async ({ journey }) => {
   await phone.tap(phone.page.getByRole("link", { name: /^Messages/ }));
   await expect(phone.page.getByText(/Strength block 1: how your block went/)).toBeVisible();
   // Written by the coach's browser, so in their date order.
-  await expect(phone.page.getByText(/Your next block starts Monday, (7 December|December 7)/)).toBeVisible();
+  await expect(phone.page.getByText(new RegExp(`Your next block starts Monday, ${monday.long}`))).toBeVisible();
   await phone.step("how the block went");
 });

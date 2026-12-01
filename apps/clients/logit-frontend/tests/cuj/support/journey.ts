@@ -277,3 +277,24 @@ function slug(s: string) {
 }
 
 export { expect };
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/**
+ * A date as the browser sees it (its own time zone), so journeys don't hard-code the week they were written.
+ * `short`/`long` are regex sources for "7 Dec"/"Dec 7" and "7 December"/"December 7", either order.
+ * "next monday" follows the coach's next-block rule: the Monday after today, a week on if today is Monday.
+ */
+export async function dayIn(page: Page, which: "today" | "next monday") {
+  const { day, month, weekday, iso } = await page.evaluate((w) => {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    if (w === "next monday") d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
+    const p = (n: number) => String(n).padStart(2, "0");
+    return { day: d.getDate(), month: d.getMonth(), weekday: d.getDay(), iso: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` };
+  }, which);
+  const long = MONTHS[month]!, short = long.slice(0, 3), wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][weekday]!;
+  // \s, not a space: date formatting can put a non-breaking space between day and month.
+  const either = (a: string | number, b: string | number) => `(${a}\\s${b}|${b}\\s${a})`;
+  return { iso, day, month: short, short: either(day, short), long: either(day, long), weekdayDay: either(wd, day) };
+}

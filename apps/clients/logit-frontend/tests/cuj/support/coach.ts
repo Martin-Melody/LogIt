@@ -58,6 +58,9 @@ const sets = (count: number, s: Record<string, unknown>) =>
   Array.from({ length: count }, (_, i) => ({ id: id("pset"), orderIndex: i, setType: "normal", ...s }));
 
 /** A one-week program: Monday lower, Thursday upper, with the coach's words on the lifts. */
+/** weekOneProgram's numbers on Home, whichever day is next (Lower or Upper: it depends on the weekday). */
+export const WEEK_ONE_NUMBERS = /Squat\s*60 kg × 5 \/ 5 \/ 5|Bench Press\s*40 kg × 6 \/ 6 \/ 6/;
+
 export function weekOneProgram() {
   const now = Date.now();
   return {

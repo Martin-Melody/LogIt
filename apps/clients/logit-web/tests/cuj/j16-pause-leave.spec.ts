@@ -2,7 +2,7 @@
 // holiday; her phone says so, and when he's back it carries on. Later Ava stops coaching from her phone; Pat sees
 // it straight away; she keeps her own training. (A client can't pause; only the coach can: canvas E1.)
 import { test, expect } from "../../../logit-frontend/tests/cuj/support/journey";
-import { clientSignsIn, coachedClient, createCoach, sendProgram } from "../../../logit-frontend/tests/cuj/support/coach";
+import { clientSignsIn, coachedClient, createCoach, sendProgram, WEEK_ONE_NUMBERS } from "../../../logit-frontend/tests/cuj/support/coach";
 import { closeTour } from "../../../logit-frontend/tests/cuj/support/lifter";
 
 test("J16 coaching pauses, then the client leaves", async ({ journey }) => {
@@ -53,7 +53,7 @@ test("J16 coaching pauses, then the client leaves", async ({ journey }) => {
   await expect(phone.page.getByText(/^Pat Coach paused coaching until .*\. Your program keeps going; check-ins pause\.$/)).toBeVisible({ timeout: 15_000 });
   await phone.step("paused, on Home");
   await phone.page.goto("/clients");
-  await expect(phone.page.getByText(/Pat Coach paused coaching until Mon, (7 Dec|Dec 7)\. Payments and check-ins pause; your program keeps going\./)).toBeVisible();
+  await expect(phone.page.getByText(/Pat Coach paused coaching until \w{3}, (\d{1,2} \w{3}|\w{3} \d{1,2})\. Payments and check-ins pause; your program keeps going\./)).toBeVisible();
   await phone.step("paused on her phone");
 
   // Pat is back early.
@@ -90,7 +90,7 @@ test("J16 coaching pauses, then the client leaves", async ({ journey }) => {
   // Ava's Home: her own plan, with Pat's numbers.
   await phone.page.goto("/");
   await closeTour(phone);
-  await expect(phone.page.getByRole("main")).toContainText(/Squat\s*60 kg × 5 \/ 5 \/ 5/);
+  await expect(phone.page.getByRole("main")).toContainText(WEEK_ONE_NUMBERS);
   await phone.step("her own plan");
 
   // Pat ends coaching with Ben: the email and Pat's dialog say his program stays, so it does (J16).
@@ -113,7 +113,7 @@ test("J16 coaching pauses, then the client leaves", async ({ journey }) => {
   // Ben opens his phone: the program is his own plan now.
   await benPhone.page.goto("/");
   await closeTour(benPhone);
-  await expect(benPhone.page.getByRole("main")).toContainText(/Squat\s*60 kg × 5 \/ 5 \/ 5/, { timeout: 15_000 });
+  await expect(benPhone.page.getByRole("main")).toContainText(WEEK_ONE_NUMBERS, { timeout: 15_000 });
   await expect(benPhone.page.getByText("From Pat Coach")).toHaveCount(0);
   await benPhone.step("kept as his plan");
 });

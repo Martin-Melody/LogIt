@@ -1,6 +1,6 @@
 // J14: nutrition coaching (docs/quality-plan.md; flows F5.6, L6). Pat gives Ava targets (2,100 kcal, 160 g protein)
 // from the web; her phone's Nutrition shows them as Pat's; she logs her day; Pat sees how close she got.
-import { test, expect } from "../../../logit-frontend/tests/cuj/support/journey";
+import { test, expect, dayIn } from "../../../logit-frontend/tests/cuj/support/journey";
 import { clientSignsIn, coachedClient, createCoach, setTier } from "../../../logit-frontend/tests/cuj/support/coach";
 import { closeTour } from "../../../logit-frontend/tests/cuj/support/lifter";
 
@@ -81,10 +81,11 @@ test("J14 nutrition coaching", async ({ journey }) => {
   await tap(page.getByRole("tab", { name: "Nutrition" }));
   const days = page.getByRole("main").last();
   // Dates in Pat's own order (a US browser says "Nov 30").
-  await expect(days).toContainText(/Their copy · since (30 Nov|Nov 30) · 2,100 kcal · protein 160 g · targets only/);
+  const sinceDay = await dayIn(page, "today");
+  await expect(days).toContainText(new RegExp(`Their copy · since ${sinceDay.short} · 2,100 kcal · protein 160 g · targets only`));
   // Not a table (21.77): the region, and its first day (today).
   const week = page.getByRole("region", { name: "Last 7 days" });
-  await expect(week).toContainText(/(Mon 30|30 Mon)\s*650 of 2,100\s*48 of 160 g/);
+  await expect(week).toContainText(new RegExp(`${sinceDay.weekdayDay}\\s*650 of 2,100\\s*48 of 160 g`));
   await step("how close she got");
   await tap(week.getByRole("button", { name: "Comment" }).first());
   const note = "Good start: protein at lunch is spot on. Add a shake tonight.";

@@ -3,6 +3,8 @@
      share says "Not shared". -->
 <script lang="ts">
   import { coachApi } from "@logit/core/api/coachApi";
+  import { formatBodyweight, formatRate, formatWeight } from "@logit/core/domain/units";
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import { cardsFor } from "@logit/core/domain/coachCards";
   import { plugins } from "$lib/features/plugins/pluginData.svelte";
   import ClientPluginCard from "./client/ClientPluginCard.svelte";
@@ -61,7 +63,8 @@
       week = {
         sessions: inWeek ? inWeek.length : null,
         lifts: sessions ? weekLifts(sessions, from, until) : [],
-        weight: trend?.currentKg != null ? { kg: trend.currentKg, rate: trend.weeklyRateKg ?? null } : null,
+        // A rate needs two weigh-ins; with one, "±0.0" said nothing (21.93).
+        weight: trend?.currentKg != null ? { kg: trend.currentKg, rate: trend.points.length > 1 ? trend.weeklyRateKg : null } : null,
         food: days ? foodAverages(days) : null,
         target,
         habits: s.habits
@@ -84,7 +87,8 @@
     if (!plugins.installsLoaded) void plugins.loadInstalls().catch(() => {});
   });
   const k = (n: number) => n.toLocaleString("en-GB");
-  const set = (w: number, r: number) => `${k(w)} × ${r}`;
+  // In the coach's unit (21.93): these were raw kg numbers.
+  const set = (w: number, r: number) => `${formatWeight(w, weightUnit())} × ${r}`;
 </script>
 
 <aside aria-label="{first}'s week" class="flex flex-col gap-2 rounded-[10px] border border-border bg-card px-4 py-3.5 text-[13px]">
@@ -100,7 +104,7 @@
         <dd class="flex flex-col items-end border-t border-border py-2 tabular-nums">{set(l.weight, l.reps)}{#if l.was}<span class="text-xs text-muted-foreground">was {set(l.was.weight, l.was.reps)}</span>{/if}</dd>
       {/each}
       <dt class="border-t border-border py-2 text-muted-foreground">Weight, 7-day avg</dt>
-      <dd class="border-t border-border py-2 text-right tabular-nums">{!client.sharing.bodyweight ? "Not shared" : week.weight ? `${week.weight.kg.toFixed(1)}${week.weight.rate != null ? ` ${week.weight.rate > 0 ? "+" : week.weight.rate < 0 ? "−" : "±"}${Math.abs(week.weight.rate).toFixed(1)}` : ""}` : "No weigh-ins"}</dd>
+      <dd class="border-t border-border py-2 text-right tabular-nums">{!client.sharing.bodyweight ? "Not shared" : week.weight ? `${formatBodyweight(week.weight.kg, weightUnit())}${week.weight.rate != null ? `, ${Math.abs(week.weight.rate) < 0.05 ? "no change" : `${formatRate(week.weight.rate, weightUnit(), { signed: true })} a week`}` : ""}` : "No weigh-ins"}</dd>
       <dt class="border-t border-border py-2 text-muted-foreground">Calories, average</dt>
       <dd class="flex flex-col items-end border-t border-border py-2 tabular-nums">{!client.sharing.nutrition ? "Not shared" : week.food ? k(week.food.kcal) : "Nothing logged"}{#if week.food && week.target}<span class="text-xs text-muted-foreground">of {k(week.target.kcal)}</span>{/if}</dd>
       {#if client.sharing.nutrition && week.food}

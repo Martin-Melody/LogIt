@@ -58,7 +58,7 @@ test("J12 the check-in loop", async ({ journey }) => {
 
   // Ava's phone: the answer, on her check-in and in the conversation.
   await phone.page.goto("/checkins");
-  const sent = phone.page.getByRole("button", { name: /^Week of Nov 23/ });
+  const sent = phone.page.getByRole("button", { name: /^Week of / }).first();
   await expect(sent).toContainText("Reviewed");
   // Sent on the day it was due: not "1 day late" (21.70).
   await expect(sent).not.toContainText("late");
