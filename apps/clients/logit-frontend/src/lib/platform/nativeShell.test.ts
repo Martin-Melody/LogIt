@@ -37,3 +37,10 @@ describe("links that open the app", () => {
     expect(routeForAppLink("logit://somewhere")).toBeNull();
   });
 });
+
+describe("a coach's link opened in the app (mock-up C2)", () => {
+  it("goes to the coach-code screen with the code", () => {
+    expect(routeForAppLink("logit://c/twtj-n3s6")).toBe("/onboarding/coach?code=TWTJ-N3S6");
+    expect(routeForAppLink("https://app.getlogit.app/c/TWTJ-N3S6")).toBe("/onboarding/coach?code=TWTJ-N3S6");
+  });
+});

@@ -48,6 +48,9 @@
 
   let account = $state<"new" | "existing">("new");
   let name = $state("");
+  // Their own username (mock-up C2): Sam was signed up as "@sam" without knowing what to sign in with.
+  let username = $state("");
+  const usernameOk = $derived(/^[a-z0-9_]{3,30}$/.test(username.trim().toLowerCase()));
   let email = $state("");
   let password = $state("");
   let login = $state("");
@@ -63,7 +66,7 @@
 
   const missing = $derived(questions.filter((q) => !q.optional && !(answers[q.id] ?? "").trim()));
   const answered = $derived(questions.filter((q) => (answers[q.id] ?? "").trim()).length);
-  const accountReady = $derived(signedIn || (account === "new" ? !!(name.trim() && email.trim() && password) : !!(login.trim() && password)));
+  const accountReady = $derived(signedIn || (account === "new" ? !!(name.trim() && usernameOk && email.trim() && password) : !!(login.trim() && password)));
   const label = $derived(
     editing ? "Save my answers"
       : !signedIn && account === "existing" ? `Sign in and send to ${first}`
@@ -87,7 +90,7 @@
     try {
       if (!signedIn) {
         try {
-          if (account === "new") await apiClient.register("", email.trim(), password, name.trim());
+          if (account === "new") await apiClient.register(username.trim().toLowerCase(), email.trim(), password, name.trim());
           else await apiClient.login(login.trim(), password);
         } catch (err) {
           if (err instanceof ApiError && (err.code === "invite_required" || err.code === "invite_invalid")) {
@@ -150,6 +153,11 @@
       {#if account === "new"}
         <legend class="px-1 text-sm font-semibold">Your free LogIt account</legend>
         <div class="flex flex-col gap-1.5"><Label for="ask-name">Name</Label><Input id="ask-name" bind:value={name} autocomplete="name" /></div>
+        <div class="flex flex-col gap-1.5">
+          <Label for="ask-username">Username</Label>
+          <Input id="ask-username" bind:value={username} autocomplete="username" autocapitalize="none" spellcheck={false} />
+          <span class="text-xs {username.trim() && !usernameOk ? 'text-destructive' : 'text-muted-foreground'}">{username.trim() && !usernameOk ? "3–30 letters, numbers and underscores." : "You sign in to the app with this."}</span>
+        </div>
         <div class="flex flex-col gap-1.5"><Label for="ask-email">Email</Label><Input id="ask-email" type="email" bind:value={email} autocomplete="email" /></div>
         <div class="flex flex-col gap-1.5"><Label for="ask-password">Password</Label><Input id="ask-password" type="password" bind:value={password} autocomplete="new-password" /></div>
         <Button type="button" variant="ghost" size="sm" class="self-start" onclick={() => { account = "existing"; error = null; }}>I already have an account</Button>
@@ -171,14 +179,19 @@
     </fieldset>
   {/if}
 
+  {#if !editing}
+    <!-- Before sending, not after (mock-up C2): Sam couldn't find what Niamh would see, or what happens to his plan. -->
+    <div class="flex flex-col gap-1.5 rounded-[10px] bg-muted/60 px-3.5 py-3 text-[13px] leading-relaxed">
+      <p class="font-semibold">What {first} sees</p>
+      <p class="text-muted-foreground">Now: your name and these answers. If {first} offers you a spot and you take it: the parts you pick then (workouts, food, weight, habits, check-ins), changeable any time. Never your social posts or other messages.</p>
+      <p class="text-muted-foreground">Your own plan stays until {first} sends one. You only pay if you take a spot.</p>
+    </div>
+  {/if}
   {#if error}<p class="text-[13px] text-destructive" role="alert">{error}</p>{/if}
   <Button type="submit" size="lg" class="h-12 text-[15px] font-bold" disabled={sending || !accountReady}>
     {sending ? "Sending…" : label}
   </Button>
   {#if !editing}
-    <p class="text-center text-xs leading-relaxed text-muted-foreground">
-      Nothing else is shared with {first}. You only pay if {first} offers you a spot and you take it.
-    </p>
     {#if onIphone}
       <p class="rounded-lg bg-muted px-3 py-2 text-xs leading-relaxed">On an iPhone: workouts can only be logged in the Android app for now. Messages and check-ins work in your browser.</p>
     {/if}

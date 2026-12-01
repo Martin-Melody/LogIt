@@ -4,6 +4,7 @@
      with Offer a spot, Waiting list and Not a fit as sheets. Each step (an offer, the waiting
      list…) is a card in the messages. Online only: nothing here is kept for offline. -->
 <script lang="ts">
+  import { activeSplit } from "$lib/stores/activeSplit.store";
   import { onDestroy, onMount, tick } from "svelte";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
@@ -236,7 +237,14 @@
           <h2 class="text-[15px] font-semibold">{stage === "withdrawn" ? "You withdrew this request" : `${c} can't coach you right now`}</h2>
           <p class="text-sm leading-relaxed text-muted-foreground">Nothing was shared and nothing was paid. Your answers stay with {c} until you delete this request.</p>
         {:else}
-          <p class="text-sm text-muted-foreground">You asked {c} to coach you</p>
+          <!-- What happens now, in one place (mock-up C3): Sam couldn't find what Niamh would see or what
+               happens to his plan (agent round 24). -->
+          <h2 class="text-[15px] font-semibold">You asked {c} to coach you</h2>
+          <dl class="grid grid-cols-[5.75rem_minmax(0,1fr)] gap-x-2 gap-y-2.5 border-t border-border pt-3 text-[13px] leading-snug">
+            <dt class="text-muted-foreground">{c} sees</dt><dd>Your name and your {answers.length === 1 ? "answer" : `${answers.length} answers`}. Nothing else until you take a spot.</dd>
+            <dt class="text-muted-foreground">If you join</dt><dd>You pick what to share: workouts, food, weight, habits, check-ins. Change it any time.</dd>
+            <dt class="text-muted-foreground">Your plan</dt><dd>{$activeSplit ? `${$activeSplit.name} stays your plan` : "You train as you do now"} until {c} sends a program. Your workouts and numbers stay yours.</dd>
+          </dl>
         {/if}
         {#if answers.length}
           <dl class="flex flex-col gap-1.5 text-sm">

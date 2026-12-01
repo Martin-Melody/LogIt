@@ -87,6 +87,10 @@ export function routeForAppLink(url: string): string | null {
   // A group's link: logit://g?c=logit-gr1:… or https://getlogit.app/g#logit-gr1:…
   const group = url.match(/logit-gr1:[a-z0-9]+(?::[A-Za-z0-9_-]+)?/)?.[0];
   if (group) return `/groups/join?c=${encodeURIComponent(group)}`;
+  // A coach's link opened in the app (mock-up C2): logit://c/<code> from the web page's QR or "Open in LogIt",
+  // or the web address itself. The coach-code screen takes it from there, workouts and plan untouched.
+  const coach = url.match(/^(?:logit:\/\/c\/|https:\/\/app\.getlogit\.app\/c\/)([A-Za-z0-9-]{4,})\/?(?:[?#].*)?$/);
+  if (coach) return `/onboarding/coach?code=${encodeURIComponent(coach[1]!.toUpperCase())}`;
   // A profile or post on the web (canvas W1–W3): https://getlogit.app/@ava[/p/<id>], or the
   // website's "Open in LogIt" (logit://u/ava[/p/<id>]).
   const web = url.match(/^(?:https:\/\/getlogit\.app\/@|logit:\/\/u\/)([A-Za-z0-9_.-]+)(?:\/p\/([0-9a-f-]{36}))?\/?(?:[?#].*)?$/);
