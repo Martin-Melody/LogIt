@@ -106,15 +106,15 @@ export type MachineRebase = {
  * How to move a plan made from the whole history onto `machineId`. When the latest session was
  * on a different machine but an older one was on this machine, the weights scale by the ratio
  * of the two (60 kg here last time vs 80 kg on the other machine). Nothing changes when the
- * latest session was on this machine, or when sets were never tagged with a machine.
+ * latest session was on this machine, or when the latest session's sets have no machine.
  */
 export function rebaseForMachine(historyNewestFirst: HistoryLike[], machineId: string | undefined): MachineRebase {
   const same: MachineRebase = { factor: 1, firstTime: false };
   if (!machineId || historyNewestFirst.length === 0) return same;
   const latest = historyNewestFirst[0]!;
   if (latest.sets.some((s) => s.machineId === machineId)) return same;
-  const anyTagged = historyNewestFirst.some((h) => h.sets.some((s) => s.machineId));
-  if (!anyTagged) return same;
+  // Latest has no machine on it (none picked that day): unknown, not "another machine".
+  if (!latest.sets.some((s) => s.machineId)) return same;
   const onThis = historyNewestFirst.find((h) => h.sets.some((s) => s.machineId === machineId));
   if (!onThis) return { factor: 1, firstTime: true };
   const here = topWorkingKg(onThis, machineId);
