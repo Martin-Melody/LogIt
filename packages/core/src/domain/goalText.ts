@@ -6,16 +6,17 @@ import type { GoalView } from "./goalView";
 export function goalFormat(view: GoalView, weightUnit: WeightUnit) {
   const isWeight = view.unit === "kg" || view.unit === "bodyweight";
   const toDisplay = (v: number) => (isWeight ? toDisplayWeight(v, weightUnit) : v);
-  const unitLabel = isWeight ? weightUnit : view.unit === "reps" ? "reps" : "";
+  // "lb", not the stored "lbs" (agent round 23, M4: screens said both).
+  const unitLabel = isWeight ? weightUnitLabel(weightUnit) : view.unit === "reps" ? "reps" : "";
   const fmt = (v: number) => {
     if (isWeight) {
       // Tonnage reads better in tonnes.
       if (view.goal?.target.type === "count" && Math.abs(toDisplay(v)) >= 10_000) {
-        return `${(toDisplay(v) / 1000).toFixed(1)}k ${weightUnit}`;
+        return `${(toDisplay(v) / 1000).toFixed(1)}k ${weightUnitLabel(weightUnit)}`;
       }
-      if (view.unit === "bodyweight") return `${toDisplay(v).toFixed(1)} ${weightUnit}`;
+      if (view.unit === "bodyweight") return `${toDisplay(v).toFixed(1)} ${weightUnitLabel(weightUnit)}`;
       // Estimates and projections to the half: 113.25 kg reads as more precise than it is.
-      return `${trimWeight(Math.round(toDisplay(v) * 2) / 2)} ${weightUnit}`;
+      return `${trimWeight(Math.round(toDisplay(v) * 2) / 2)} ${weightUnitLabel(weightUnit)}`;
     }
     // Workouts, sets and reps come in whole numbers, even on a projection.
     const n = view.goal?.target.type === "count" || view.unit === "reps" ? Math.round(v) : Math.round(v * 10) / 10;

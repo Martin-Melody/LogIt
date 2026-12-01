@@ -121,9 +121,10 @@
     <ul class="divide-y divide-border">
       {#each entries.filter((e) => !e.deletedAtMs).slice().reverse() as e (e.id)}
         <li class="flex min-h-11 items-center gap-2 pl-3 pr-1 text-sm">
-          <span class="text-muted-foreground text-xs w-24">{e.dateIso}</span>
+          <!-- The day as people write it, not 2026-12-15 (agent round 23, M4). -->
+          <span class="text-muted-foreground text-xs w-24">{new Date(`${e.dateIso}T12:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>
           <span class="flex-1 tabular-nums">{formatBodyweight(e.weightKg, unit)}</span>
-          <button type="button" class="h-11 w-11 flex items-center justify-center text-muted-foreground hover:text-destructive" onclick={() => void remove(e.id)} aria-label="Delete {e.dateIso}">
+          <button type="button" class="h-11 w-11 flex items-center justify-center text-muted-foreground hover:text-destructive" onclick={() => void remove(e.id)} aria-label="Delete the weigh-in on {new Date(`${e.dateIso}T12:00`).toLocaleDateString(undefined, { day: "numeric", month: "long" })}">
             <Trash2 class="h-4 w-4" />
           </button>
         </li>

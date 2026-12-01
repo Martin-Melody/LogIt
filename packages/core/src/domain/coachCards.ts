@@ -3,7 +3,7 @@
 // renderer. Every card works over a period (This week, This month, This block) and only from
 // what the client shares; a card for something they don't share isn't drawn (the picker says why).
 
-import { formatBodyweight, formatEstimate, formatWeight, formatWeightChange, type WeightUnit } from "./units";
+import { formatBodyweight, formatEstimate, formatWeight, formatWeightChange, shownEstimateKg, type WeightUnit } from "./units";
 import type { WidgetView, WidgetStat } from "../plugins/widgetView";
 import { questionsFor, type AskedQuestion, type CheckinAnswer, type CheckinSchedule, type CheckinSubmission } from "./Checkin";
 import { dayTotals, type DiaryDay, type WeightEntry } from "./nutrition";
@@ -173,7 +173,7 @@ function trainingCard(i: CoachCardInput): WidgetView {
   for (const h of now.filter((h) => prior.get(h.id)?.e1rm).sort((a, b) => b.e1rm - a.e1rm).slice(0, 2)) {
     const was = prior.get(h.id)!.e1rm;
     const u = i.weightUnit ?? "kg";
-    stats.push({ label: `${h.name} estimate`, value: `${formatEstimate(was, u, { about: false, withUnit: false })} → ${formatEstimate(h.e1rm, u, { about: false })}`, sublabel: signed(h.e1rm - was, u) });
+    stats.push({ label: `${h.name} estimate`, value: `${formatEstimate(was, u, { about: false, withUnit: false })} → ${formatEstimate(h.e1rm, u, { about: false })}`, sublabel: signed(shownEstimateKg(h.e1rm, u) - shownEstimateKg(was, u), u) });
   }
   const records = now.filter((h) => { const p = prior.get(h.id); return !!p && p.e1rm > 0 && h.e1rm > p.e1rm; });
   stats.push({ label: "Records", value: String(records.length), sublabel: records.slice(0, 3).map((r) => `${r.name.toLowerCase()} ${kg(r.weight, i.weightUnit)} × ${r.reps}`).join(", ") || undefined });

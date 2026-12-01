@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import Switch from "$lib/components/ui/switch/Switch.svelte";
   import { back } from "$lib/navigation";
@@ -23,7 +24,7 @@
 
   const TEMPLATES: { id: PlaceTemplate; label: string; hint: string }[] = [
     { id: "gym", label: "A full gym", hint: "Barbells, dumbbells to 60 kg, racks, cables" },
-    { id: "home-rack", label: "Home rack", hint: "Bar and plates, a rack, a bench, dumbbells" },
+    { id: "home-rack", label: "Home rack", hint: "Bar and plates, a rack, a bench, a pull-up bar, dumbbells" },
     { id: "dumbbells", label: "Dumbbells", hint: "Adjustable dumbbells and a bench" },
     { id: "bodyweight", label: "Bodyweight", hint: "A pull-up bar, nothing else" },
   ];
@@ -35,7 +36,7 @@
   }
 
   function create() {
-    const p = placesStore.save(newPlace(name.trim() || (kind === "home" ? "Home" : "My gym"), kind, template));
+    const p = placesStore.save(newPlace(name.trim() || (kind === "home" ? "Home" : "My gym"), kind, template, Date.now(), $profile.weightUnit));
     void goto(`/settings/places/${p.id}`);
   }
 

@@ -1,4 +1,5 @@
 import type { CoachProgram, ProgramBlock, ProgramDay, ProgramSet, ProgramWeek } from "./CoachProgram";
+import { dayForWeek } from "./CoachProgram";
 import type { PlannedBlock, PlannedCardio, PlannedGroup, PlannedMobility, PlannedStrength, PlannedTargets, SplitDay, WorkoutSplit } from "./WorkoutSplit";
 import { createId } from "./ids";
 import { nowMs } from "./time";
@@ -24,7 +25,9 @@ export function programWeekToSplit(
   oneRepMaxKg: Map<string, number> = new Map(),
 ): WorkoutSplit {
   const now = nowMs();
-  const days = [...(week?.days ?? [])].sort((a, b) => a.orderIndex - b.orderIndex);
+  // The week as it runs: an exercise replaced from week 2 isn't in week 4 (agent round 23, T5: kept as a plan,
+  // the coach's swapped-out squats came back beside their replacement).
+  const days = [...(week?.days ?? [])].sort((a, b) => a.orderIndex - b.orderIndex).map((d) => dayForWeek(d, week?.weekNumber ?? 1));
   const byWeekday = days.length > 0 && days.every((d) => d.weekday != null);
   return {
     id: createId("split"),

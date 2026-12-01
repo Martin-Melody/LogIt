@@ -1349,6 +1349,7 @@
 
 {#if rangeBlock && day}
   <WeekRangeDialog bind:open={rangeOpen} mode={rangeMode} name={blockMain(rangeBlock)} weeks={rangeBlock.weeks} total={prog.weeks.length} search={searchExercises}
+    fromWeek={(() => { const pr = P.getProgramProgress(prog); return pr.status === "running" ? pr.weekNumber : undefined; })()}
     onrange={(range) => { const d = day!.id, id = rangeBlock!.id; edit((p, w) => P.setBlockWeeks(p, w, d, id, range)); }}
     onreplace={(from, name) => { const d = day!.id, id = rangeBlock!.id, nid = createId("pblock"); edit((p, w) => P.replaceFromWeek(p, w, d, id, from, { exerciseName: name, exerciseId: index?.get(name)?.id }, nid)); blockId = nid; }} />
 {/if}

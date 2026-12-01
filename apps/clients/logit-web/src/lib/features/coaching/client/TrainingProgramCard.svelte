@@ -203,9 +203,11 @@
         <h3 class="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">This week</h3>
         {#each [...week.days].sort((a, b) => a.orderIndex - b.orderIndex) as d, i (d.id)}
           {@const s = shared ? doneFor(d.id) : null}
+          {@const gone = !s && shared && d.weekday != null && (d.weekday + 6) % 7 < (new Date().getDay() + 6) % 7}
           <div class="flex items-center justify-between gap-3 border-t border-border py-2 text-[13px]">
             <span><b class="font-medium">{d.name ?? `Day ${i + 1}`}</b>{#if d.weekday != null}<span class="ml-1 text-muted-foreground">{WEEKDAYS[d.weekday]}</span>{/if}</span>
-            <span class={s ? "text-success" : "text-muted-foreground"}>{s ? `Done · ${doneSets(s)} of ${planned(dayForWeek(d, week.weekNumber))} sets` : shared ? "Planned" : ""}</span>
+            <!-- A day gone by without it isn't "Planned" (agent round 23, N3: Wed and Fri still said so on Saturday). -->
+            <span class={s ? "text-success" : gone ? "text-warning" : "text-muted-foreground"}>{s ? `Done · ${doneSets(s)} of ${planned(dayForWeek(d, week.weekNumber))} sets` : gone ? "Not done" : shared ? "Planned" : ""}</span>
           </div>
         {/each}
       </div>

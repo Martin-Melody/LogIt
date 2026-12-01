@@ -108,6 +108,8 @@
     changed({ ...recipe, cookedWeightG: weight, cookedOn: weight ? localDateIso() : undefined });
   }
 
+  // Tapping the box selects it, so typing replaces it: the cursor landed before the 1 and "4" made 41 servings;
+  // the serving updates as it's typed (agent round 23, A2).
   function onServings() {
     if (!recipe) return;
     const n = Math.max(1, Math.round(Number(servingsText) || 1));
@@ -239,7 +241,7 @@
           <span class="block font-medium">{byWeight ? "Usually split into" : "Makes"}</span>
           <span class="block text-xs text-muted-foreground">{byWeight ? "Boxes or plates, for a quick pick when logging" : "Equal servings"}</span>
         </span>
-        <input class="h-11 w-16 rounded-xl bg-muted text-center font-semibold tabular-nums outline-none focus:ring-2 focus:ring-ring" inputmode="numeric" bind:value={servingsText} onchange={onServings} onblur={onServings} aria-label="Servings" />
+        <input class="h-11 w-16 rounded-xl bg-muted text-center font-semibold tabular-nums outline-none focus:ring-2 focus:ring-ring" inputmode="numeric" bind:value={servingsText} onfocus={(e) => e.currentTarget.select()} oninput={() => { if (Number(servingsText) >= 1) onServings(); }} onchange={onServings} onblur={onServings} aria-label="Servings" />
       </label>
 
       <label class="mt-3 flex items-center gap-2.5">
@@ -248,7 +250,7 @@
           <span class="block font-medium">Food in the pot {#if !byWeight}<span class="font-normal text-muted-foreground">(optional)</span>{/if}</span>
           <span class="block text-xs text-muted-foreground">Weigh after cooking, minus the pot</span>
         </span>
-        <input class="h-11 w-24 rounded-xl bg-muted px-3 text-right font-semibold tabular-nums outline-none focus:ring-2 focus:ring-ring {byWeight && !r.cookedWeightG ? 'ring-2 ring-warning' : ''}" inputmode="decimal" bind:value={potText} oninput={onPot} aria-label="Cooked weight in grams" />
+        <input class="h-11 w-24 rounded-xl bg-muted px-3 text-right font-semibold tabular-nums outline-none focus:ring-2 focus:ring-ring {byWeight && !r.cookedWeightG ? 'ring-2 ring-warning' : ''}" inputmode="decimal" bind:value={potText} onfocus={(e) => e.currentTarget.select()} oninput={onPot} aria-label="Cooked weight in grams" />
         <span class="text-muted-foreground">g</span>
       </label>
 

@@ -118,6 +118,20 @@ async function schedule(r: WorkoutReminders): Promise<void> {
   }
 }
 
+/** Today's reminder once the workout's started: left in the shade it said "Full Body B today" halfway through
+ * Full Body B (agent round 23, A3). Only what's shown goes; next week's stays scheduled. */
+export async function clearShownReminders(): Promise<void> {
+  if (!canRemind()) return;
+  try {
+    const { LocalNotifications } = await import("@capacitor/local-notifications");
+    const { notifications } = await LocalNotifications.getDeliveredNotifications();
+    const ours = notifications.filter((n) => n.id >= ID_BASE && n.id <= ID_BASE + 6);
+    if (ours.length) await LocalNotifications.removeDeliveredNotifications({ notifications: ours });
+  } catch {
+    // Nothing shown, or not on a phone.
+  }
+}
+
 async function cancelAll(): Promise<void> {
   if (!canRemind()) return;
   try {

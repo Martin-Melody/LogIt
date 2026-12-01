@@ -13,7 +13,7 @@
 
 import type { Equipment, Exercise, Machine, MachineWeights } from "./exercise";
 import type { BarbellConfig } from "./plates";
-import { DEFAULT_BARBELL } from "./plates";
+import { DEFAULT_BARBELL, DEFAULT_BARBELL_LB } from "./plates";
 import { createId } from "./ids";
 
 export type PlaceKind = "gym" | "home" | "other";
@@ -184,8 +184,10 @@ export function dumbbellWeightsKg(d: Dumbbells | undefined): number[] {
 
 export type PlaceTemplate = "bodyweight" | "dumbbells" | "home-rack" | "gym";
 
-export function newPlace(name: string, kind: PlaceKind, template: PlaceTemplate, now = Date.now()): Place {
+export function newPlace(name: string, kind: PlaceKind, template: PlaceTemplate, now = Date.now(), unit: "kg" | "lbs" = "kg"): Place {
   const base: Place = { id: createId("place"), name, kind, kit: [], machines: [], createdAtMs: now, updatedAtMs: now };
+  // An lb lifter's bar and plates are lb ones (agent round 23, M3: a 20 kg bar and kg plates).
+  const lbBar = unit === "lbs" ? { ...DEFAULT_BARBELL_LB, platesKg: [...DEFAULT_BARBELL_LB.platesKg] } : null;
   switch (template) {
     case "bodyweight":
       return { ...base, kit: ["pull-up-bar"] };
@@ -194,14 +196,14 @@ export function newPlace(name: string, kind: PlaceKind, template: PlaceTemplate,
     case "home-rack":
       return {
         ...base,
-        barbell: { barKg: 20, platesKg: [20, 15, 10, 5, 2.5, 1.25] },
+        barbell: lbBar ?? { barKg: 20, platesKg: [20, 15, 10, 5, 2.5, 1.25] },
         dumbbells: { kind: "adjustable", minKg: 2.5, stepKg: 2.5, maxKg: 24 },
         kit: ["squat-rack", "flat-bench", "pull-up-bar"],
       };
     case "gym":
       return {
         ...base,
-        barbell: { ...DEFAULT_BARBELL, platesKg: [...DEFAULT_BARBELL.platesKg] },
+        barbell: lbBar ?? { ...DEFAULT_BARBELL, platesKg: [...DEFAULT_BARBELL.platesKg] },
         dumbbells: { kind: "pairs", kg: Array.from({ length: 24 }, (_, i) => (i + 1) * 2.5) },
         kit: ["squat-rack", "flat-bench", "incline-bench", "pull-up-bar", "dip-bars", "cable-pulley"],
       };

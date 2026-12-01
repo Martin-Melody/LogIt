@@ -98,9 +98,32 @@ export function nextBlockName(name: string): string {
   return m ? `${m[1]}${Number(m[2]) + 1}` : `${name.trim()} 2`;
 }
 
+/** The program as it ended: an exercise whose weeks ran out before the last is gone, one that ran to the end
+ * runs every week. Copied as it was, a knee swap made from week 2 put barbell squats back in the next block's
+ * week 1 (agent round 23, N4). */
+export function asItEnded(program: CoachProgram): CoachProgram {
+  const last = Math.max(...program.weeks.map((w) => w.weekNumber));
+  return {
+    ...program,
+    weeks: program.weeks.map((w) => ({
+      ...w,
+      days: w.days.map((d) => ({
+        ...d,
+        blocks: d.blocks
+          .filter((b) => !b.weeks || b.weeks.to >= last)
+          .map((b) => {
+            if (!b.weeks) return b;
+            const { weeks: _w, ...every } = b;
+            return every as typeof b;
+          }),
+      })),
+    })),
+  };
+}
+
 export function nextBlockFrom(current: CoachProgram, opts: NextBlockOptions, musclesOf: (exerciseName: string) => MuscleGroup[]): CoachProgram {
   const now = Date.now();
-  const { clientStartedAtMs: _c, ...rest } = current;
+  const { clientStartedAtMs: _c, ...rest } = asItEnded(current);
   let p: CoachProgram = {
     ...rest,
     id: createId("cprog"),
@@ -140,7 +163,9 @@ export function blockSummaryText(programName: string, r: BlockReview, nextStartM
   const lines = [
     `${programName}: how your block went`,
     `Sessions: ${r.sessionsDone} of ${r.sessionsPlanned}`,
-    ...r.lifts.slice(0, 5).map((l) => `${l.name}: ${point(l.start)} → ${point(l.now)}`),
+    // Only lifts with both ends: a line of "Squat: 58.5 kg → –" for each went to a client who'd missed the
+    // last weeks (agent round 23, N4).
+    ...r.lifts.filter((l) => l.start && l.now).slice(0, 5).map((l) => `${l.name}: ${point(l.start)} → ${point(l.now)}`),
   ];
   const next = nextStartMs != null ? `\n\nYour next block starts ${new Date(nextStartMs).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}.` : "";
   return `${lines.join("\n")}${next}`;

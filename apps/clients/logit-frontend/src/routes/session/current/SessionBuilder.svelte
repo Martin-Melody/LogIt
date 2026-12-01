@@ -4,6 +4,7 @@
   import { get } from "svelte/store";
   import { toast } from "$lib/components/ui/sonner/index";
   import { onMount, untrack } from "svelte";
+  import { clearShownReminders } from "$lib/features/onboarding/workoutReminders";
 
   import { getWorkoutRepo, getExerciseRepo } from "$lib/data/repoProvider";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -68,6 +69,8 @@
   import { recordCard, workoutCard } from "@logit/core/domain/messageCard";
   import { justAdded } from "$lib/features/session/blocks/justAdded";
 
+  // A workout is running: today's "Full Body B today" reminder has done its job.
+  onMount(() => void clearShownReminders());
   onMount(() => {
     // The tour waits for the first set row: on a slower phone it isn't drawn at 600 ms, and the
     // "Tick a set" step was left out. An empty workout starts it without that step.

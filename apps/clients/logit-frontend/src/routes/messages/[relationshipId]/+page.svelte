@@ -89,6 +89,9 @@
       if (last) await markThreadRead(relationshipId, last);
       await tick();
       listEl?.scrollTo({ top: listEl.scrollHeight });
+      // Whichever box scrolls (the list, or the page around it), the newest message is in view: it opened on
+      // "welcome aboard" a month back (agent round 23, T5).
+      listEl?.lastElementChild?.scrollIntoView({ block: "end" });
     } catch (e) {
       ui.error = e instanceof Error ? e.message : "Failed to load messages";
     }

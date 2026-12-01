@@ -20,6 +20,7 @@ export const muscleFocusWidget: WidgetPlugin = {
     );
     const exercisesById = new Map((input.exercises ?? []).map((e) => [e.id, e]));
 
+    // The last 7 days, and said so: as "this week" it lit up on a Monday before any workout (agent round 23).
     const since = input.now - WEEK_MS;
     const counts: Partial<Record<MuscleGroup, number>> = {};
     const add = (m: MuscleGroup, n: number) => {
@@ -50,15 +51,15 @@ export const muscleFocusWidget: WidgetPlugin = {
     if (!anySets) {
       return {
         title: "Muscle focus",
-        subtitle: "Sets logged this week",
+        subtitle: "Sets in the last 7 days",
         body: [],
-        empty: { text: "No sets logged this week yet.", action: { startEmptyWorkout: true } },
+        empty: { text: "No sets in the last 7 days.", action: { startEmptyWorkout: true } },
       };
     }
 
     return {
       title: "Muscle focus",
-      subtitle: "Sets logged this week",
+      subtitle: "Sets in the last 7 days",
       body: [
         {
           kind: "muscle-map",

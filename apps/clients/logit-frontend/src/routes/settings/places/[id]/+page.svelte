@@ -1,6 +1,7 @@
 <script lang="ts">
   import { profile } from "$lib/stores/profile.store";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatWeight, fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { DEFAULT_BARBELL, DEFAULT_BARBELL_LB, barbellForUnit } from "@logit/core/domain/plates";
   import Switch from "$lib/components/ui/switch/Switch.svelte";
   import { back } from "$lib/navigation";
   // One place (design canvas G1 for a gym, G10 for home): what's there. Every change saves
@@ -21,7 +22,9 @@
     "dip-bars": "Dip bars", bands: "Bands", "cable-pulley": "Cable pulley", "trap-bar": "Trap bar", "ez-bar": "EZ bar",
     rings: "Rings", box: "Box",
   };
-  const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25, 0.5];
+  // In the lifter's unit: an lb lifter was asked for the bar in kg and given kg plates (agent round 23, M3).
+  const unit = $derived($profile.weightUnit);
+  const PLATES = $derived(unit === "lbs" ? DEFAULT_BARBELL_LB.platesKg : [...DEFAULT_BARBELL.platesKg, 0.5]);
   const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
   const STATUS: Record<MachineStatus, string> = { in: "", out: "Out of order", coming: "Coming", removed: "Removed" };
 
@@ -110,22 +113,22 @@
         <h2 id="bar-h" class="text-sm font-semibold">Barbell and plates</h2>
         <span class="flex items-center gap-1 text-xs text-muted-foreground">There's a barbell
           <Switch checked={!!place.barbell} label="There's a barbell"
-            onchange={(on) => save({ barbell: on ? { barKg: 20, platesKg: [25, 20, 15, 10, 5, 2.5, 1.25] } : undefined })} />
+            onchange={(on) => save({ barbell: on ? barbellForUnit({ ...DEFAULT_BARBELL, platesKg: [...DEFAULT_BARBELL.platesKg] }, unit) : undefined })} />
         </span>
       </div>
       {#if place.barbell}
-        <label class="flex items-center justify-between gap-3 text-sm">Bar weight (kg)
-          <input type="number" inputmode="decimal" min="0" step="0.5" value={place.barbell.barKg}
-            onchange={(e) => save({ barbell: { ...place.barbell!, barKg: Number(e.currentTarget.value) || 20 } })}
+        <label class="flex items-center justify-between gap-3 text-sm">Bar weight ({weightUnitLabel(unit)})
+          <input type="number" inputmode="decimal" min="0" step={unit === "lbs" ? "1" : "0.5"} value={Math.round(toDisplayWeight(place.barbell.barKg, unit) * 10) / 10}
+            onchange={(e) => { const v = Number(e.currentTarget.value); save({ barbell: { ...place.barbell!, barKg: v > 0 ? fromDisplayWeight(v, unit) : barbellForUnit(DEFAULT_BARBELL, unit).barKg } }); }}
             class="h-11 w-24 rounded-md border bg-background px-3 text-right text-sm" />
         </label>
-        <div role="group" aria-label="Plates here (kg)" class="flex flex-wrap gap-1.5">
+        <div role="group" aria-label="Plates here ({weightUnitLabel(unit)})" class="flex flex-wrap gap-1.5">
           {#each PLATES as kg (kg)}
             <button type="button" aria-pressed={place.barbell.platesKg.includes(kg)} onclick={() => togglePlate(kg)}
-              class="h-10 min-w-12 rounded-full border px-3 text-sm {place.barbell.platesKg.includes(kg) ? 'border-foreground bg-primary font-semibold text-primary-foreground' : 'border-border'}">{kg}</button>
+              class="h-10 min-w-12 rounded-full border px-3 text-sm {place.barbell.platesKg.includes(kg) ? 'border-foreground bg-primary font-semibold text-primary-foreground' : 'border-border'}">{formatWeight(kg, unit, { withUnit: false })}</button>
           {/each}
         </div>
-        <p class="text-xs text-muted-foreground">Plates you have, in kg. Weights are planned so they can be loaded.</p>
+        <p class="text-xs text-muted-foreground">Plates you have, in {weightUnitLabel(unit)}. Weights are planned so they can be loaded.</p>
       {/if}
     </section>
 

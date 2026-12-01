@@ -317,6 +317,9 @@
 
   async function replanForNewPlace() {
     const working = data.sets.filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType));
+    // A coach's numbers aren't the app's to re-plan: Goblet Squat 3 × 10 became 22.5 × 5 when the exercise
+    // before it was removed (agent round 23, T5).
+    if (fromCoach) return;
     if (bodyweight || working.length === 0 || !working.every(isUntouchedPlannedSet)) return;
     await loadSuggestion(data.exerciseName, data.exerciseId);
     if (!suggestion || suggestion.sets.length === 0) return;
@@ -733,6 +736,14 @@
   }
 
   /** The swipe's edit button opens the set's details under its row; again closes them (S-C). */
+  /** A toast's "Change": straight to that set's reps box. Opening the set's options did nothing you could
+   * see once the exercise had folded (agent round 23, M5). */
+  function focusReps(setId: string) {
+    collapsed = false;
+    focusSetId = null;
+    queueMicrotask(() => (focusSetId = setId));
+  }
+
   function openEditSet(setId: string, _setNumber: number | null = null) {
     optionsSetId = optionsSetId === setId ? null : setId;
     if (effortSetId === setId) effortSetId = null;
@@ -781,7 +792,7 @@
     if (shown >= 3 || get(profile).askEffortAfterSet) return;
     setAccountItem(AS_PLANNED_KEY, String(shown + 1));
     const load = bodyweight ? formatLoad(kg, get(profile).weightUnit, true) : formatWeight(kg, get(profile).weightUnit);
-    toast(`Logged ${load} × ${reps}. Did more?`, { id: "logged-as-planned", action: { label: "Change", onClick: () => openEditSet(setId) } });
+    toast(`Logged ${load} × ${reps}. Did more?`, { id: "logged-as-planned", action: { label: "Change", onClick: () => focusReps(setId) } });
   }
 
   /** One step up from a weight. On a bar with no place set up, a beginner's jump on their own bar. */
@@ -798,6 +809,7 @@
   }
 
   let focusWeightSetId = $state<string | null>(null);
+  let askedWeightFor: string | null = null;
 
   async function handleComplete(setId: string) {
     const set = data.sets.find((s) => s.id === setId);
@@ -822,16 +834,22 @@
     const before = !wasCompleted && !fill?.weight ? carriedWeight(data.sets, set) : undefined;
     if (before !== undefined) fill = { reps: fill?.reps ?? set.reps, weight: before };
     // Still no weight (a first dumbbell set): ask for it rather than log 0 kg (decision 2).
-    if (!wasCompleted && !bodyweight && set.weight === 0 && !fill?.weight) {
+    // Asked once: ticked again with the box still empty, it was done with no weight (bodyweight split squats
+    // with no dumbbells; agent round 23, M2: 0 was refused and the set couldn't be logged).
+    if (!wasCompleted && !bodyweight && set.weight === 0 && !fill?.weight && askedWeightFor !== set.id) {
+      askedWeightFor = set.id;
       focusWeightSetId = null;
       queueMicrotask(() => (focusWeightSetId = set.id));
-      toast("What weight did you use?", { id: "weight-needed" });
+      toast("What weight did you use? No weight? Tick it again.", { id: "weight-needed" });
       return;
     }
     // In a superset / circuit the group's rest wins; else the set's own override,
     // else the per-type default. A group rest of 0 goes straight on.
     const effectiveRest = groupRest() ?? set.restDurationMs ?? get(profile).restDefaults[set.setType];
-    const startsRest = groupRestMs !== 0 && effectiveRest !== undefined;
+    // Nothing left in the whole workout: no rest to run into (agent round 23: a 1:30 rest after the last set).
+    const lastOfAll = !wasCompleted && ($currentSession?.blocks ?? []).every((b) =>
+      b.type === "strength" ? (b.data as StrengthBlockData).sets.every((x) => x.completed || x.id === setId) : b.type === "note");
+    const startsRest = groupRestMs !== 0 && effectiveRest !== undefined && !lastOfAll;
     // Before the save: ticking the last set makes the exercise "done", and it stays open for this.
     if (!wasCompleted) askEffort(set);
 
@@ -859,7 +877,7 @@
       // The weight was changed by hand, so the reps logged are the ones for that weight, not the plan's:
       // always say so (agent round A1: three testers typed the weight they'd done and lost a rep unseen).
       else if (fill && set.target && !bodyweight)
-        toast(`Logged ${formatWeight(fill.weight ?? set.weight, get(profile).weightUnit)} × ${fill.reps}, the reps for that weight. Did more or fewer?`, { id: "logged-at-weight", action: { label: "Change", onClick: () => openEditSet(setId) } });
+        toast(`Logged ${formatWeight(fill.weight ?? set.weight, get(profile).weightUnit)} × ${fill.reps}, the reps for that weight. Did more or fewer?`, { id: "logged-at-weight", action: { label: "Change", onClick: () => focusReps(setId) } });
     } else if (effortSetId === setId) {
       effortSetId = null;
     }

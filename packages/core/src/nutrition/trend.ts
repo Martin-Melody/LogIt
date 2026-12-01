@@ -100,10 +100,17 @@ export function smoothWeightSeries(
   let smoothed = dayMeans.get(firstIso)!;
   const span = daysBetween(firstIso, lastIso);
 
+  // Each weigh-in counts for the days since the one before: a weekly weigh-in moved the trend a day's
+  // worth, so 212, 209, 207 lb a few weeks apart still read 211.5 (agent round 23, M5). Daily, it's as before.
+  let sinceLast = 1;
   for (let i = 0; i <= span; i++) {
     const iso = addDays(firstIso, i);
     const actual = dayMeans.has(iso) ? dayMeans.get(iso)! : null;
-    if (actual != null) smoothed = alpha * actual + (1 - alpha) * smoothed;
+    if (actual != null) {
+      const a = i === 0 ? alpha : 1 - Math.pow(1 - alpha, sinceLast);
+      smoothed = a * actual + (1 - a) * smoothed;
+      sinceLast = 1;
+    } else sinceLast++;
     points.push({ dateIso: iso, actualKg: actual, smoothedKg: smoothed });
   }
 

@@ -57,6 +57,13 @@ export const plateStep = (unit: WeightUnit): number => (unit === "lbs" ? 5 : 2.5
  * claims a precision it doesn't have (Martin, 2026-11-30). "about 85 kg"; `about: false` gives "85 kg" for
  * sentences that already say "estimate".
  */
+/** An estimate as it's shown, back in kg: differences between two estimates are taken from these, so
+ * "105 → 97.5" says −7.5, not the −8.5 of the unrounded ones (agent round 23, D5). */
+export function shownEstimateKg(kg: number, unit: WeightUnit): number {
+  const step = plateStep(unit);
+  return fromDisplayWeight(Math.round(toDisplayWeight(kg, unit) / step) * step, unit);
+}
+
 export function formatEstimate(kg: number, unit: WeightUnit, opts: { about?: boolean; withUnit?: boolean } = {}): string {
   const step = plateStep(unit);
   const num = trimWeight(Math.round(toDisplayWeight(kg, unit) / step) * step);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Button } from "$lib/components/ui/button";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
@@ -95,7 +96,7 @@
       <div class="mx-3 mt-3.5 flex flex-col gap-1.5 rounded-xl bg-success/10 px-3.5 py-3">
         <span class="text-[13px] font-semibold text-success">Reviewed by {coachName} on {weekday(review.reviewedAtMs)}</span>
         {#if review.reply}<span class="text-[13px] leading-snug text-muted-foreground">{coachName}'s reply: "{review.reply}"</span>{/if}
-        {#if coach}<button type="button" class="w-fit text-[13px] text-muted-foreground underline" onclick={() => goto(`/messages/${coach.relationshipId}`)}>Open messages</button>{/if}
+        {#if coach}<Button variant="outline" size="sm" class="w-fit" onclick={() => goto(`/messages/${coach.relationshipId}`)}>Open messages</Button>{/if}
       </div>
     {:else}
       <p class="mx-3 mt-3.5 rounded-xl bg-muted px-3.5 py-3 text-[13px] text-muted-foreground">Sent. {coachName} hasn't marked it as reviewed yet.</p>
@@ -128,6 +129,10 @@
         </div>
       {/each}
     </div>
-    <p class="px-4 py-3 text-[13px] leading-normal text-muted-foreground">Sent check-ins can't be changed. Something to add? Message {coachName}.</p>
+    <!-- A real button: as words it read like a link and did nothing (agent round 23, T3). -->
+    <div class="flex flex-col items-start gap-2 px-4 py-3">
+      <p class="text-[13px] leading-normal text-muted-foreground">Sent check-ins can't be changed. Something to add?</p>
+      {#if coach}<Button variant="outline" size="sm" onclick={() => goto(`/messages/${coach.relationshipId}`)}>Message {coachName}</Button>{/if}
+    </div>
   {/if}
 </div>

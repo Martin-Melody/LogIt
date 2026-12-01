@@ -55,7 +55,8 @@
   onMount(() => {
     const repo = getWorkoutRepo();
     void repo.listRecentSessions({ limit: 1 }).then((r) => (firstWorkout = !r.some((x) => x.endedAtMs && x.id !== session.id))).catch(() => {});
-    void loadNextTime(repo);
+    // A coach's program says what's next (on Home); the app's own plan here disagreed with it (agent round 23, T1/T4).
+    if (!session.source?.coachId) void loadNextTime(repo);
   });
 
   async function loadNextTime(repo: WorkoutRepo) {

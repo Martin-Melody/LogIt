@@ -17,6 +17,7 @@
     search,
     onrange,
     onreplace,
+    fromWeek,
   }: {
     open?: boolean;
     mode: "replace" | "some";
@@ -26,6 +27,8 @@
     search: (q: string) => { name: string; detail?: string }[];
     onrange: (r: WeekRange | null) => void;
     onreplace: (from: number, exerciseName: string) => void;
+    /** A client's running copy: the week they're in, where a replace usually starts (agent round 23, N1: it opened on week 4 in week 2). */
+    fromWeek?: number;
   } = $props();
 
   let from = $state(1);
@@ -34,7 +37,9 @@
   $effect(() => {
     if (!open) return;
     const start = weeks?.from ?? 1, end = weeks?.to ?? total;
-    from = mode === "replace" ? Math.min(end, Math.max(start + 1, Math.ceil((start + end) / 2) + 1)) : start;
+    from = mode === "replace"
+      ? fromWeek != null && fromWeek > start && fromWeek <= end ? fromWeek : Math.min(end, Math.max(start + 1, Math.ceil((start + end) / 2) + 1))
+      : start;
     to = end;
     replacement = "";
   });
