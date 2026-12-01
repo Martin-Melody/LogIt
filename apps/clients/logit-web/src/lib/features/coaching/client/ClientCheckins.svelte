@@ -18,8 +18,7 @@
   import { coachApi, type CheckinInboxItem, type Sharing } from "@logit/core/api/coachApi";
   import {
     archiveCheckinSchedule, backToShared, copyForClient, missedCheckin, readyMadeForm,
-    type CheckinSchedule, type CheckinSubmission,
-  } from "@logit/core/domain/Checkin";
+    type CheckinSchedule, type CheckinSubmission, dueDay } from "@logit/core/domain/Checkin";
   import { getWebCheckinRepo } from "$lib/deps";
   import NotShared from "./NotShared.svelte";
   import SendFormDialog from "../forms/SendFormDialog.svelte";
@@ -62,7 +61,7 @@
   function cadenceText(s: CheckinSchedule): string {
     if (s.kind === "startup") return "Once, after taking a spot";
     if (s.cadence === "manual") return "Once";
-    const day = new Date(s.anchorMs).toLocaleDateString(undefined, { weekday: "long" });
+    const day = dueDay(s).toLocaleDateString(undefined, { weekday: "long" });
     return s.cadence === "weekly" ? `${day}s` : s.cadence === "biweekly" ? `Every 2 weeks, ${day}s` : "Monthly";
   }
 

@@ -5,7 +5,7 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { coachApi } from "@logit/core/api/coachApi";
-  import { archiveCheckinSchedule, readyMadeForm, type CheckinSchedule } from "@logit/core/domain/Checkin";
+  import { archiveCheckinSchedule, readyMadeForm, type CheckinSchedule, dueDay } from "@logit/core/domain/Checkin";
   import { createId } from "@logit/core/domain/ids";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
@@ -41,7 +41,7 @@
   const who = (f: CheckinSchedule) => copies.filter((c) => c.schedule.sourceId === f.id && !c.schedule.archived);
   const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const when = (f: CheckinSchedule) =>
-    f.cadence === "weekly" ? `Every ${new Date(f.anchorMs).toLocaleDateString(undefined, { weekday: "long" })}` : f.cadence === "monthly" ? "Monthly" : f.cadence === "biweekly" ? "Every 2 weeks" : "Once";
+    f.cadence === "weekly" ? `Every ${dueDay(f).toLocaleDateString(undefined, { weekday: "long" })}` : f.cadence === "monthly" ? "Monthly" : f.cadence === "biweekly" ? "Every 2 weeks" : "Once";
 
   async function create(which: "blank" | "weekly" | "health" | "monthly" | "startup") {
     const f = which === "blank" ? { ...readyMadeForm("weekly"), name: "New form", questions: [] } : readyMadeForm(which);

@@ -3,7 +3,7 @@
      check-ins, or already gets it, is listed and skipped. -->
 <script lang="ts">
   import type { ClientSummary } from "$lib/features/coaching/coachingData";
-  import { copyForClient, type CheckinCadence, type CheckinSchedule } from "@logit/core/domain/Checkin";
+  import { copyForClient, type CheckinCadence, type CheckinSchedule, anchorForFirstDue } from "@logit/core/domain/Checkin";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import { Button } from "$lib/components/ui/button";
@@ -66,7 +66,8 @@
     sending = true;
     try {
       const cadence: CheckinCadence = how === "once" ? "manual" : how;
-      const anchor = how === "once" ? Date.now() : new Date(`${first ?? today}T00:00`).getTime();
+      // The first one is due on the chosen day, by the end of it (agent round 23, T3).
+      const anchor = how === "once" ? Date.now() : anchorForFirstDue(new Date(`${first ?? today}T00:00`).getTime(), cadence);
       const repo = getWebCheckinRepo();
       await Promise.all(sendTo.map((c) => repo.saveSchedule(copyForClient(form, cadence, anchor), c.username)));
       toast.success(`${form.name} sent to ${sendTo.length === 1 ? sendTo[0]!.name : `${sendTo.length} clients`}`);

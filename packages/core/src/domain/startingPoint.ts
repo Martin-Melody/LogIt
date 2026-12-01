@@ -5,6 +5,7 @@ import { isBodyweightLift, knownLifts, relatedEstimate } from "./relatedLifts";
 import { comparePlan } from "./sessionHistory";
 import { loggedExercises } from "./loggedSets";
 import type { WorkoutSession } from "./workout";
+import { formatWeight } from "./units";
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -24,7 +25,7 @@ export type StartingPoint = {
   workouts: number;
   sinceMs: number | null;
   lifts: StartingLift[];
-  /** Over the last 8 weeks. */
+  /** Over the last 8 weeks, or since the first workout when that's sooner. */
   habits: { perWeek: number; weekdays: number[]; startHour: number | null; minutes: number | null; sets: number | null } | null;
   weeklySets: { muscle: string; sets: number }[];
   keeps: string[];
@@ -42,6 +43,9 @@ export function startingPoint(
 ): StartingPoint {
   const sessions = all.filter((s) => s.endedAtMs != null && !s.excludeFromProgression);
   const recent = sessions.filter((s) => s.startedAtMs >= now - 8 * WEEK);
+  // Weeks the averages cover: since the first of these workouts, up to 8. Over a fixed 8, a client in their
+  // first week read "Days a week · 0.3" (agent round 23, N1).
+  const weeks = recent.length ? Math.min(8, Math.max(1, Math.ceil((now - Math.min(...recent.map((s) => s.startedAtMs))) / WEEK))) : 8;
 
   // Lifts: what they've logged most in the last 6 months, then the ones asked about (a program's
   // exercises) worked out from those.
@@ -58,7 +62,7 @@ export function startingPoint(
     const r = relatedEstimate(name, known);
     if (!r) continue;
     const machine = r.confidence === "guess" && /machine|extension|curl|press machine|pulldown|cable/i.test(name);
-    lifts.push({ name, best: null, e1rm: Math.round(r.e1rmKg), from: { kind: "related", basis: `${r.basis.name} ${r.basis.weight} × ${r.basis.reps}`, machine }, how: r.confidence === "rough" ? "rough" : "low" });
+    lifts.push({ name, best: null, e1rm: Math.round(r.e1rmKg), from: { kind: "related", basis: `${r.basis.name} ${formatWeight(r.basis.weight, "kg")} × ${r.basis.reps}`, machine }, how: r.confidence === "rough" ? "rough" : "low" });
   }
 
   // How they train, from the last 8 weeks.
@@ -66,8 +70,8 @@ export function startingPoint(
   if (recent.length) {
     const byDay = new Array(7).fill(0) as number[];
     for (const s of recent) byDay[new Date(s.startedAtMs).getDay()]!++;
-    const perWeek = Math.round((recent.length / 8) * 10) / 10;
-    const weekdays = byDay.map((n, d) => ({ n, d })).filter((x) => x.n >= Math.max(2, recent.length / 8 / 2)).sort((a, b) => b.n - a.n).slice(0, Math.max(1, Math.round(perWeek))).map((x) => x.d).sort();
+    const perWeek = Math.round((recent.length / weeks) * 10) / 10;
+    const weekdays = byDay.map((n, d) => ({ n, d })).filter((x) => x.n >= Math.max(weeks > 1 ? 2 : 1, recent.length / weeks / 2)).sort((a, b) => b.n - a.n).slice(0, Math.max(1, Math.round(perWeek))).map((x) => x.d).sort();
     const startHour = median(recent.map((s) => new Date(s.startedAtMs).getHours() + new Date(s.startedAtMs).getMinutes() / 60));
     const minutes = median(recent.filter((s) => s.endedAtMs! - s.startedAtMs < 4 * 3600_000).map((s) => Math.round((s.endedAtMs! - s.startedAtMs) / 60_000)));
     const sets = median(recent.map((s) => loggedExercises(s).reduce((n, ex) => n + ex.sets.filter((x) => x.setType !== "warmup" && x.reps > 0).length, 0)));
@@ -82,7 +86,7 @@ export function startingPoint(
       for (const m of opts.muscleOf(ex.exerciseName).slice(0, 1)) perMuscle.set(m, (perMuscle.get(m) ?? 0) + n);
     }
   }
-  const weeklySets = [...perMuscle].map(([muscle, n]) => ({ muscle, sets: Math.round(n / 8) })).filter((x) => x.sets > 0).sort((a, b) => b.sets - a.sets);
+  const weeklySets = [...perMuscle].map(([muscle, n]) => ({ muscle, sets: Math.round(n / weeks) })).filter((x) => x.sets > 0).sort((a, b) => b.sets - a.sets);
 
   // Keeps coming back to: in the most workouts, beyond the main lifts above.
   const top = new Set(lifts.map((l) => key(l.name)));

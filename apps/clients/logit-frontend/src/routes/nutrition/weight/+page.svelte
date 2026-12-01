@@ -7,6 +7,7 @@
   import { Trash2 } from "lucide-svelte";
   import { back } from "$lib/navigation";
   import { Button } from "$lib/components/ui/button";
+  import { toast } from "svelte-sonner";
   import DateField from "$lib/components/ui/date-field";
   import {
     createWeightEntry,
@@ -52,6 +53,7 @@
     await syncGoalWeightSnapshot();
     await load();
     void syncOwnProfile(); // the weight cards others see
+    toast(`Logged ${formatBodyweight(entry.weightKg, unit)}`);
   }
 
   async function remove(id: string) {
@@ -84,16 +86,18 @@
     <h1 class="page-title">Weight</h1>
   </PageHeader>
 
-  <div class="px-3 py-3 border-b border-border flex items-end gap-2">
-    <label class="flex-1 flex flex-col gap-1">
+  <!-- Log on its own row: beside the date it was off the side of a phone screen (agent round 23, T2). -->
+  <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2 border-b border-border px-3 py-3">
+    <label class="flex min-w-0 flex-col gap-1">
       <span class="text-[11px] text-muted-foreground">Weight ({weightUnitLabel(unit)})</span>
-      <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" bind:value={ui.value} />
+      <input class="bg-muted rounded-md px-2 h-10 text-sm outline-none focus:ring-1 focus:ring-ring" inputmode="decimal" enterkeyhint="done" bind:value={ui.value}
+        onkeydown={(e) => { if (e.key === "Enter") void save(); }} />
     </label>
     <div class="flex flex-col gap-1">
       <span class="text-[11px] text-muted-foreground">Date</span>
       <DateField bind:value={ui.dateIso} maxIso={localDateIso()} aria-label="Entry date" class="w-[9.5rem]" />
     </div>
-    <Button onclick={() => void save()}>Log</Button>
+    <Button class="col-span-2" onclick={() => void save()}>Log</Button>
   </div>
 
   <div class="px-3 py-3 border-b border-border">

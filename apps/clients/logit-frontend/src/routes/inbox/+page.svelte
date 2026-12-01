@@ -361,7 +361,7 @@
               <div class="min-w-0 flex-1">
                 <p class="text-sm leading-snug">
                   <span class="font-semibold">{n.type === "GroupEventReminder" || n.type === "GroupReport" || n.type === "GroupDeclined" ? (n.group?.name ?? "Your group") : n.actor.displayName}</span>
-                  <span class="text-muted-foreground"> {verb(n)}</span>
+                  <span class="ml-1 text-muted-foreground">{verb(n)}</span>
                 </p>
                 {#if n.postBody}
                   <p class="mt-0.5 truncate text-xs text-muted-foreground">{n.postBody}</p>

@@ -334,6 +334,19 @@ export function periodDueMs(s: CheckinSchedule, index: number): number {
   return periodStartMs(s, index + 1);
 }
 
+/** The anchor for a schedule whose first check-in is due on the day starting `firstDayStartMs`: period 0
+ * ends when that day does. Anchored at the day's start, "every Sunday" was due at midnight going into Sunday,
+ * so a check-in sent on the Sunday was "Late" (agent round 23, T3). */
+export function anchorForFirstDue(firstDayStartMs: number, cadence: CheckinCadence): number {
+  const step = cadenceMs(cadence);
+  return step === 0 ? firstDayStartMs : firstDayStartMs + DAY_MS - step;
+}
+
+/** The day a schedule's check-ins are due on ("Every Sunday"): the last day of a period. */
+export function dueDay(s: CheckinSchedule): Date {
+  return new Date(periodDueMs(s, 0) - 1);
+}
+
 /** The latest closed period with nothing submitted for it, or null. Only the period just
  * before the current one counts: older gaps are history, not something to chase. Manual
  * and archived schedules are never missed. */

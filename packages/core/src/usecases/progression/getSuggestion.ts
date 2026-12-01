@@ -235,7 +235,7 @@ export async function getSuggestion(
       ? { kg: Math.round(estimate.kg * 10) / 10, fromWeightKg: estimate.from.weight, fromReps: estimate.from.reps, performedAtMs: estimate.from.performedAtMs }
       : undefined,
     estimate: related
-      ? { kg: related.e1rmKg, source: "related", confidence: related.confidence, basis: `${related.basis.name} ${related.basis.weight} × ${related.basis.reps}` }
+      ? { kg: related.e1rmKg, source: "related", confidence: related.confidence, basis: `${related.basis.name} ${formatWeight(related.basis.weight, deps.weightUnit?.() ?? "kg")} × ${related.basis.reps}` }
       : typedLift
         ? { kg: estimate ? Math.round(estimate.kg * 10) / 10 : null, source: "typed", confidence: "rough" }
         : estimate
@@ -248,7 +248,8 @@ export async function getSuggestion(
 
   if (related) {
     // A guess from another lift: say which, and that the first set checks it.
-    const from = `${related.basis.name.toLowerCase()} ${related.basis.weight} × ${related.basis.reps}`;
+    // In their unit, rounded: the kg as stored read "overhead press 52.163122549971035 × 5" for 115 lb (agent round 23, M2).
+    const from = `${related.basis.name.toLowerCase()} ${formatWeight(related.basis.weight, deps.weightUnit?.() ?? "kg")} × ${related.basis.reps}`;
     output = { ...output, change: { kind: "first", text: `From your ${from}`, detail: "A guess from another lift: your first set checks it." } };
     if (output.reasoning) output = { ...output, reasoning: { ...output.reasoning, inputs: { ...output.reasoning.inputs, relatedTo: from }, summary: [
       `Not logged yet, so this starts from your ${from}, on the light side${related.confidence === "guess" ? " (a different movement or a machine, so lighter still)" : ""}.`,

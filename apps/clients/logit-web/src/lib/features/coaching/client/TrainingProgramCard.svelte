@@ -204,7 +204,7 @@
         {#each [...week.days].sort((a, b) => a.orderIndex - b.orderIndex) as d, i (d.id)}
           {@const s = shared ? doneFor(d.id) : null}
           <div class="flex items-center justify-between gap-3 border-t border-border py-2 text-[13px]">
-            <span><b class="font-medium">{d.name ?? `Day ${i + 1}`}</b>{#if d.weekday != null}<span class="text-muted-foreground"> {WEEKDAYS[d.weekday]}</span>{/if}</span>
+            <span><b class="font-medium">{d.name ?? `Day ${i + 1}`}</b>{#if d.weekday != null}<span class="ml-1 text-muted-foreground">{WEEKDAYS[d.weekday]}</span>{/if}</span>
             <span class={s ? "text-success" : "text-muted-foreground"}>{s ? `Done · ${doneSets(s)} of ${planned(dayForWeek(d, week.weekNumber))} sets` : shared ? "Planned" : ""}</span>
           </div>
         {/each}

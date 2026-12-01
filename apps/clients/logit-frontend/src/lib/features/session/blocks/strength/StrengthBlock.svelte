@@ -229,8 +229,22 @@
   // The coach set this lift's weights: their numbers win, no first-time help (decision 3, Martin 2026-11-30).
   // A coach's workout says so on the session itself, before their program has loaded; their numbers can be the
   // plan or already in the boxes.
-  const coachWeights = $derived(
-    !!$currentSession?.source?.coachId && data.sets.some((s) => s.setType !== "warmup" && ((s.target?.weight ?? 0) > 0 || s.weight > 0)),
+  const fromCoach = $derived(!!$currentSession?.source?.coachId);
+  // The coach's numbers as a plan, whenever it arrives (typing never changes a plan).
+  const coachPlanWeights = $derived(fromCoach && data.sets.some((s) => s.setType !== "warmup" && (s.target?.weight ?? 0) > 0));
+  // The coach's numbers already in the boxes: looked at once, when the exercise first shows. Looked at again
+  // later, a weight the client typed counted as the coach's, hid the first-time card as the tick was tapped,
+  // and the tap missed (agent round 23, T1).
+  const boxWeightsNow = $derived(fromCoach && data.sets.some((s) => s.setType !== "warmup" && s.weight > 0));
+  let boxWeightsAtStart = $state<boolean | null>(null);
+  $effect(() => {
+    const now = boxWeightsNow;
+    if (untrack(() => boxWeightsAtStart) === null) boxWeightsAtStart = now;
+  });
+  const coachWeights = $derived(coachPlanWeights || (boxWeightsAtStart ?? boxWeightsNow));
+  // In a coach's program the card asks for the coach's reps, not the app's default range (8 when they said 5).
+  const coachReps = $derived(
+    $currentSession?.source?.coachId ? (data.sets.find((s) => s.setType !== "warmup" && (s.target?.reps ?? 0) > 0)?.target?.reps ?? null) : null,
   );
   // The one first-time flow (decision 2, the Weight finder): start light, and after each set "3+ left"
   // moves the next ones up a step; 2 or fewer, that's the working weight.
@@ -1450,7 +1464,7 @@
         {:else}
           <!-- One first-time flow for every lift (decision 2): the app moves the next set, the lifter only answers. -->
           <p class="text-sm font-semibold">{emptyBarStart ? `Start with the empty bar: ${formatWeight(emptyBarKg, $profile.weightUnit)}` : "First time: start light"}</p>
-          <p class="text-xs text-muted-foreground">Do {firstTimeMin > 1 && firstTimeMin < firstTimeReps ? `${firstTimeMin}–${firstTimeReps}` : firstTimeReps} slow reps. After each set, say how many more you could have done: 3 or more and the next set goes up; 2 or fewer, that's your weight.</p>
+          <p class="text-xs text-muted-foreground">Do {coachReps ?? (firstTimeMin > 1 && firstTimeMin < firstTimeReps ? `${firstTimeMin}–${firstTimeReps}` : firstTimeReps)} slow reps. After each set, say how many more you could have done: 3 or more and the next set goes up; 2 or fewer, that's your weight.</p>
           <!-- Named for what it opens: on an empty-bar start the header hides its How to, so this is it; otherwise it's the weight help (21.90). -->
           <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (emptyBarStart ? openHowTo() : (weightHelpOpen = true))}>{emptyBarStart ? "How to" : "Finding your weight"}</button>
         {/if}
