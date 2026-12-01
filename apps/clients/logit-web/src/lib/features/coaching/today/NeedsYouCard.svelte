@@ -10,7 +10,7 @@
   import HandoffDialog from "./HandoffDialog.svelte";
   import MaxesDialog from "./MaxesDialog.svelte";
   import { coachProblemText, type PaymentClient } from "@logit/core/domain/coachPayments";
-  import { needsYou, needsYouDetail, needsYouTitle, NUDGE, type CoachingOverview, type NeedsYou } from "../coachingData";
+  import { needsYou, needsYouDetail, needsYouTitle, NUDGE, QUIET_NUDGE, type CoachingOverview, type NeedsYou } from "../coachingData";
   import { notificationsApi } from "@logit/core/api/socialApi";
   /** Every item but a client who left (that one has no client to open: its own row). */
   type Shown = Exclude<NeedsYou, { kind: "left" }>;
@@ -20,7 +20,7 @@
   const items = $derived(needsYou(overview));
   // Canvas W1: grouped by the kind of work, so a batch of check-ins is one button.
   const review = $derived(items.filter((i) => i.kind === "checkin").sort((a, b) => a.at - b.at));
-  const reply = $derived(items.filter((i) => i.kind === "message" || i.kind === "waiting" || i.kind === "missed"));
+  const reply = $derived(items.filter((i) => i.kind === "message" || i.kind === "waiting" || i.kind === "missed" || i.kind === "quiet"));
   let checked = $state(new Set<string>());
   // J16: Got it on a client who left.
   let gone = $state(new Set<string>());
@@ -43,6 +43,7 @@
       case "lasting-swap": case "weights-found": case "maxes-found": return `/clients/${i.client.id}?tab=training`;
       case "message": case "waiting": return `/messages?c=${i.client.relationshipId}`;
       case "missed": return `/messages?c=${i.client.relationshipId}&draft=${encodeURIComponent(NUDGE)}`;
+      case "quiet": return `/messages?c=${i.client.relationshipId}&draft=${encodeURIComponent(QUIET_NUDGE)}`;
       case "ending": case "finished": return `/clients/${i.client.id}/next-block`;
       case "request": return `/clients?tab=requests&r=${i.request.relationshipId}`;
     }
@@ -153,8 +154,8 @@
       <a href="/clients/{i.client.id}?tab=training" class="h-8 shrink-0 rounded-[9px] bg-primary px-3 text-xs font-semibold leading-8 text-primary-foreground">Look</a>
     {:else if i.kind === "message" || i.kind === "waiting"}
       <a href="/messages?c={i.client.relationshipId}" class="h-8 shrink-0 rounded-[9px] {i.kind === 'waiting' ? 'bg-primary font-semibold text-primary-foreground' : 'border border-border font-medium hover:bg-muted'} px-3 text-xs leading-8">Reply</a>
-    {:else if i.kind === "missed"}
-      <a href="/messages?c={i.client.relationshipId}&draft={encodeURIComponent(NUDGE)}" class="h-8 shrink-0 rounded-[9px] border border-border px-3 text-xs font-medium leading-8 hover:bg-muted">Nudge</a>
+    {:else if i.kind === "missed" || i.kind === "quiet"}
+      <a href="/messages?c={i.client.relationshipId}&draft={encodeURIComponent(i.kind === 'quiet' ? QUIET_NUDGE : NUDGE)}" class="h-8 shrink-0 rounded-[9px] border border-border px-3 text-xs font-medium leading-8 hover:bg-muted">Nudge</a>
     {:else if i.kind === "ending"}
       <a href="/clients/{i.client.id}/next-block" class="h-8 shrink-0 rounded-[9px] border border-border px-3 text-xs font-medium leading-8 hover:bg-muted">Plan next block</a>
     {:else if i.kind === "finished"}

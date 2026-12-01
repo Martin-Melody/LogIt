@@ -319,3 +319,22 @@ export function atTheTop(extraLoad: ExtraLoad[] | undefined): "add-load" | "ask"
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
+
+/**
+ * Whether an exercise can be done at a place, from its equipment and the place's kit (call 9: a garage with no
+ * dumbbells or pull-up bar was offered dumbbell, cable and machine swaps). Unknown equipment counts as yes.
+ */
+export function placeCanDo(place: Place, ex: { name: string; equipment?: Equipment | null }): boolean {
+  const kit = new Set<string>(place.kit);
+  const name = ex.name.toLowerCase();
+  if (/pull-?ups?\b|chin-?ups?\b/.test(name) && !/assist|band|machine|lat/.test(name)) return kit.has("pull-up-bar") || kit.has("rings");
+  if (/\bdips?\b/.test(name) && !/machine|assist/.test(name)) return kit.has("dip-bars") || kit.has("rings");
+  switch (ex.equipment) {
+    case "barbell": return !!place.barbell;
+    case "dumbbell": return !!place.dumbbells;
+    case "cable": return kit.has("cable-pulley") || place.machines.some((m) => /cable/i.test(m.name));
+    case "machine": case "smith": return place.kind === "gym" || place.machines.length > 0;
+    case "band": return kit.has("bands");
+    default: return true;
+  }
+}

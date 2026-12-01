@@ -29,3 +29,18 @@ describe("the client's check-in line (phone and web)", () => {
     expect(checkinLine({ schedule, state: "sent", dueMs: due, submission: { submittedAtMs: due + 2 * 86_400_000 } } as never)).toMatch(/ · 2 days late$/);
   });
 });
+
+describe("a client gone quiet (call 5)", () => {
+  it("a running program and no workout for a week is on Needs you; paused or not sharing isn't", async () => {
+    const { needsYou } = await import("./coachOverview");
+    const program = { state: "running", week: 2, totalWeeks: 4, startsAtMs: now - 14 * DAY, program: { name: "Back to Lifting" } };
+    const tom = { id: "t", name: "Tom", relationshipId: "r", toReview: [], unread: 0, waitingSinceMs: null, missed: null, finished: null,
+      sharing: { workouts: true }, pausedUntil: null, lastSessionAtMs: now - 9 * DAY, program } as unknown as ClientSummary;
+    const o = { clients: [tom], requests: [], left: [] } as never;
+    const quiet = needsYou(o, now).filter((i) => i.kind === "quiet");
+    expect(quiet.map((i) => needsYouTitle(i, now))).toEqual(["Tom hasn't trained in 9 days"]);
+    expect(needsYou({ clients: [{ ...tom, lastSessionAtMs: now - 2 * DAY }], requests: [], left: [] } as never, now).some((i) => i.kind === "quiet")).toBe(false);
+    expect(needsYou({ clients: [{ ...tom, sharing: { workouts: false } }], requests: [], left: [] } as never, now).some((i) => i.kind === "quiet")).toBe(false);
+    expect(needsYou({ clients: [{ ...tom, pausedUntil: new Date(now + 3 * DAY).toISOString() }], requests: [], left: [] } as never, now).some((i) => i.kind === "quiet")).toBe(false);
+  });
+});

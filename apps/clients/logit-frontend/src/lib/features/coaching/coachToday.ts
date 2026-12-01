@@ -5,7 +5,7 @@ import { profile } from "$lib/stores/profile.store";
 // the web, and the phone says so.
 
 import { awayExcuse, coachApi, isRealClient, type CheckinInboxItem, type CoachingRequest, type RosterEntry } from "@logit/core/api/coachApi";
-import { clientSummary, needsYou, needsYouDetail, needsYouTitle, NUDGE, type NeedsYou } from "@logit/core/domain/coachOverview";
+import { clientSummary, needsYou, needsYouDetail, needsYouTitle, NUDGE, QUIET_NUDGE, type NeedsYou } from "@logit/core/domain/coachOverview";
 import { getProgramProgress, type CoachProgram } from "@logit/core/domain/CoachProgram";
 import { questionsFor, type CheckinSchedule, type CheckinSubmission } from "@logit/core/domain/Checkin";
 import { answerText } from "@logit/core/domain/coachCards";
@@ -69,6 +69,9 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
         break;
       case "missed":
         reply.push(row(i, `n:${i.client.id}`, `/messages/${i.client.relationshipId}?draft=${encodeURIComponent(NUDGE)}`, { button: "Nudge" }));
+        break;
+      case "quiet":
+        reply.push(row(i, `q:${i.client.id}`, `/messages/${i.client.relationshipId}?draft=${encodeURIComponent(QUIET_NUDGE)}`, { button: "Nudge" }));
         break;
       case "request": {
         const who = nameOf(i.request.client);

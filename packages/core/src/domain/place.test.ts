@@ -198,3 +198,13 @@ describe("the usual machine taken (21.36, Martin 2026-11-30: today only)", () =>
     expect(gym.choices).toEqual({ pulldown: "usual" });
   });
 });
+
+describe("what a place can do (call 9)", () => {
+  it("a garage with a bar, rack and bench: barbell yes; dumbbell, cable, machine, pull-ups no", async () => {
+    const { placeCanDo, newPlace } = await import("./place");
+    const garage = { ...newPlace("Garage", "home", "home-rack"), dumbbells: undefined, kit: ["squat-rack", "flat-bench"] as never };
+    const can = (name: string, equipment: string) => placeCanDo(garage, { name, equipment: equipment as never });
+    expect([can("Overhead Press", "barbell"), can("Lateral Raise", "dumbbell"), can("Face Pull", "cable"), can("Leg Press", "machine"), can("Pull-Up", "bodyweight"), can("Push-Up", "bodyweight")])
+      .toEqual([true, false, false, false, false, true]);
+  });
+});

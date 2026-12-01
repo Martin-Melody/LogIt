@@ -26,6 +26,18 @@ import { knownLifts, minRelatedE1rm, relatedEstimate, solidLifts, type RelatedEs
 const HISTORY_WINDOW = 20;
 /** 5 lb, the smallest jump on most lb bars and dumbbell racks. */
 const LB_STEP_KG = fromDisplayWeight(5, "lbs");
+/** Days without a lift before its next session starts lighter (call 3). */
+export const BREAK_DAYS = 14;
+
+/** For the first few sessions back from a break, only those count: planned from the best sets before it,
+ * the session after a lighter comeback jumped straight back up (Ciara's squat: 20 kg back, then 25). */
+export function sinceBreak(history: ExerciseHistoryEntry[], within = 3): ExerciseHistoryEntry[] {
+  const newestFirst = [...history].sort((a, b) => b.performedAtMs - a.performedAtMs);
+  for (let i = 0; i < Math.min(within, newestFirst.length - 1); i++) {
+    if (newestFirst[i]!.performedAtMs - newestFirst[i + 1]!.performedAtMs >= BREAK_DAYS * 86_400_000) return newestFirst.slice(0, i + 1);
+  }
+  return history;
+}
 
 export async function getSuggestion(
   exercise: { id?: string; name: string },
@@ -218,7 +230,7 @@ export async function getSuggestion(
 
   let output = await algorithm.suggest({
     exercise: exerciseWithMuscles,
-    history,
+    history: sinceBreak(history),
     state,
     userPreferences,
     plannedTargets: plannedTargets ?? (currentSession ? undefined : lastTimeSets(history)),
@@ -287,6 +299,28 @@ export async function getSuggestion(
     allStates ??= await progressionRepo.listExerciseStates();
     const anotherActive = allStates.some((s) => s.key !== key && s.activeExperiment);
     if (anotherActive) output = { ...output, nudge: undefined };
+  }
+
+  // Back after a break (Martin, 2026-12-01, call 3): the same or heavier weights after three weeks off was how
+  // testers came back. Two weeks or more since this lift: about 10% lighter, one weight on every set, and said so.
+  const lastDone = startingLift ? undefined : history.find((h) => h.sets.some((x) => x.reps > 0))?.performedAtMs;
+  const gapDays = lastDone ? Math.floor((nowMs() - lastDone) / 86_400_000) : 0;
+  const heaviest = Math.max(0, ...output.sets.map((x) => x.weight));
+  if (!related && gapDays >= BREAK_DAYS && heaviest > 0 && !output.bodyweightLoad) {
+    const step = machineIncrement ?? (deps.weightUnit?.() === "lbs" ? LB_STEP_KG : 2.5);
+    const weight = Math.max(step, Math.floor((heaviest * 0.9) / step + 1e-9) * step);
+    const weeks = Math.round(gapDays / 7);
+    output = {
+      ...output,
+      sets: output.sets.map((x) => (x.weight > 0 ? { ...x, weight } : x)),
+      change: {
+        kind: "deload",
+        text: "Welcome back: a lighter start",
+        detail: `${weeks >= 2 ? `${weeks} weeks` : `${gapDays} days`} since you last did this: about 10% lighter today, the same weight on every set. Next time picks up from how it goes.`,
+      },
+      // The Why sheet says it first: it explained the estimate and never the break (Ciara).
+      ...(output.reasoning ? { reasoning: { ...output.reasoning, summary: [`Back after ${weeks >= 2 ? `${weeks} weeks` : `${gapDays} days`} off this lift: about 10% lighter today, the same weight on every set.`, ...(output.reasoning.summary ?? [])] } } : {}),
+    };
   }
 
   // If the exercise is done on a machine with a known set of achievable weights,

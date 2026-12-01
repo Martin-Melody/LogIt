@@ -142,7 +142,11 @@
     </Card.Root>
 
     {#if isBodyweight}
-      <Button variant="outline" href="/nutrition/goal">Change target weight</Button>
+      <!-- Weigh in from here, where the goal is (call 8: Marcus looked here and on Profile, and found it under Nutrition). -->
+      <div class="flex gap-2">
+        <Button class="flex-1" href="/nutrition/weight">Log today's weight</Button>
+        <Button variant="outline" class="flex-1" href="/nutrition/goal">Change target</Button>
+      </div>
     {:else if goal}
       <div class="flex gap-2">
         <Button variant="outline" class="flex-1 gap-1.5" href="/progress/goals/{goal.id}/edit"><Pencil class="h-4 w-4" /> Edit</Button>

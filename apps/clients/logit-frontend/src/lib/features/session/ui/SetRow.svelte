@@ -3,7 +3,7 @@
   import type { GripAction } from "$lib/features/session/blocks/types";
   import type { WeightUnit } from "@logit/core/domain/units";
   import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, formatLoad, weightUnitLabel } from "@logit/core/domain/units";
-  import { setTypeMeta, targetRepsAt, type SetTarget } from "@logit/core/domain/workout";
+  import { setTypeMeta, type SetTarget } from "@logit/core/domain/workout";
   import { formatTargetReps } from "$lib/features/session/planFormat";
   import { effortLabel } from "./effort";
   import { popIn } from "$lib/transitions";
@@ -111,17 +111,10 @@
       : bodyweight ? "" : prev && prev.weight !== 0 ? trimWeight(shown(prev.weight)) : "",
   );
 
-  // The weight being typed: the reps the set aims for follow it before the box is left, so a tick
-  // straight after doesn't log reps that only appeared with it (agent round A1).
-  let typedWeight = $state<number | null>(null);
-  $effect(() => {
-    void weight;
-    typedWeight = null;
-  });
-
   const repsValue = $derived(reps > 0 || completed ? String(reps) : "");
   const repsPlaceholder = $derived(
-    planned && target ? (weightIsPlan || bodyweight ? formatTargetReps(target) : String(targetRepsAt(target, typedWeight ?? weight))) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 ? String(prev.reps) : "")),
+    // The plan's reps whatever the weight: a changed weight's reps were logged unasked (Martin, 2026-12-01, call 1).
+    planned && target ? formatTargetReps(target) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 ? String(prev.reps) : "")),
   );
 
   let repsEl = $state<HTMLInputElement | null>(null);
@@ -256,7 +249,6 @@
       {disabled}
       onfocus={selectAll}
       onkeydown={onWeightKeydown}
-      oninput={(e) => { const v = (e.currentTarget as HTMLInputElement).value.trim(); typedWeight = v && !bodyweight ? fromDisplayWeight(num(v), weightUnit) : null; }}
       onchange={(e) => void onWeightChange(fromDisplayWeight(num((e.currentTarget as HTMLInputElement).value), weightUnit))}
       data-testid="set-weight"
       bind:this={weightEl}

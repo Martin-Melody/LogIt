@@ -56,7 +56,7 @@
       goal
         ? goal.weight !== undefined
           ? { value: formatLoad(goal.weight, weightUnit, bodyweight), label: `Next, at ${goal.reps} on every set` }
-          : { value: `${goal.reps} reps`, label: "A set goes up at" }
+          : goal.plan ? { value: "Beat them", label: "These reps: your plan goes up" } : { value: `${goal.reps} reps`, label: "A set goes up at" }
         : suggestion.change
           ? { value: suggestion.change.text, label: "Today" }
           : null,

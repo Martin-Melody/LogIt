@@ -15,7 +15,7 @@
   import { selectDayOverride } from "$lib/stores/todaysPlan.store";
   import { startPlannedWorkout } from "$lib/features/session/startWorkout";
   import { localDateIso } from "@logit/core/domain/nutrition";
-  import { dayOfWeek, weekStartIso } from "@logit/core/domain/dateIso";
+  import { addDays, dayOfWeek, weekStartIso } from "@logit/core/domain/dateIso";
   import { targetForWeek } from "@logit/core/domain/weeklyStreak";
   import { planWeek, weekPlanLine, type WeekPlan, weekChipLabel } from "@logit/core/domain/weekPlan";
   import { inFirstWeek, planStartIso } from "./firstWeek";
@@ -23,6 +23,7 @@
   const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
   let week = $state<WeekPlan | null>(null);
+  let lastWeek = $state<WeekPlan | null>(null);
   const todayIso = localDateIso();
   const firstWeek = inFirstWeek(todayIso);
 
@@ -35,7 +36,14 @@
       return;
     }
     void refreshWeekSessions()
-      .then((sessions) => (week = planWeek(split, sessions, todayIso, planStartIso())))
+      .then((sessions) => {
+        week = planWeek(split, sessions, todayIso, planStartIso());
+        // On Monday and Tuesday, a look back (call 7: nothing said how last week went, or that a day was missed).
+        const lastSunday = addDays(weekStartIso(todayIso), -1);
+        const start = planStartIso();
+        lastWeek = [1, 2].includes(new Date(`${todayIso}T12:00`).getDay()) && (!start || start <= lastSunday)
+          ? planWeek(split, sessions, lastSunday, start) : null;
+      })
       .catch(() => (week = null));
   });
 
@@ -72,6 +80,9 @@
       </Card.Title>
     </Card.Header>
     <Card.Content class="flex flex-col gap-2.5">
+      {#if lastWeek && lastWeek.planned > 0 && !firstWeek}
+        <p class="text-[13px] text-muted-foreground">Last week: {lastWeek.done} of {lastWeek.planned} workouts{lastWeek.done >= lastWeek.planned ? ". All of them." : lastWeek.done === 0 ? ". A new week starts now." : "."}</p>
+      {/if}
       <div class="grid gap-1 text-center text-[11px] text-muted-foreground" style="grid-template-columns: repeat({shown.length}, minmax(0, 1fr))">
         {#each shown as slot (slot.dateIso)}
           <span class="flex flex-col gap-1">

@@ -10,6 +10,7 @@
   import PageCrumbs from "$lib/components/PageCrumbs.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Label } from "$lib/components/ui/label";
+  import { Textarea } from "$lib/components/ui/textarea";
   import { Switch } from "$lib/components/ui/switch";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import * as RadioGroup from "$lib/components/ui/radio-group";
@@ -60,6 +61,15 @@
   let startIso = $state<string | undefined>(undefined);
   let weeks = $state(8);
   let sendSummary = $state(true);
+  // What goes to them, shown and editable before it's sent (Martin, 2026-12-01, call 6): it went out on
+  // "Set up the next block", unseen, before the coach had changed anything.
+  let summaryText = $state("");
+  let summaryEdited = $state(false);
+  $effect(() => {
+    if (summaryEdited || !program || !review) return;
+    const startMs = startIso ? P.fromDateInputValue(startIso) : null;
+    summaryText = blockSummaryText(program.name, review, startMs ?? undefined, weightUnit());
+  });
   let busy = $state(false);
   let assignOpen = $state(false);
 
@@ -146,8 +156,8 @@
         keepSwaps: keepSwaps ? swaps : [],
       }, musclesOf);
       await getWebCoachProgramRepo().saveProgram(block, client.username);
-      if (sendSummary && review) {
-        await messagesApi.send({ relationshipId: client.relationshipId, messageId: createId("msg"), createdAtMs: Date.now(), body: blockSummaryText(program.name, review, startMs, weightUnit()) }).catch(() => {});
+      if (sendSummary && review && summaryText.trim()) {
+        await messagesApi.send({ relationshipId: client.relationshipId, messageId: createId("msg"), createdAtMs: Date.now(), body: summaryText.trim() }).catch(() => {});
       }
       toast.success(`${first}'s next block starts ${new Date(startMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`);
       if (next === "copy") await goto(`/clients/${clientId}/programs/${block.id}?u=${encodeURIComponent(client.username)}`);
@@ -246,6 +256,10 @@
           </div>
           {#if client.sharing.workouts && review}
             <label class="flex items-center justify-between gap-3 text-[13px]"><span>Send {first} how the block went too</span><Switch bind:checked={sendSummary} /></label>
+            {#if sendSummary}
+              <Textarea aria-label="Message to {first}" class="min-h-28 text-[13px]" bind:value={summaryText} oninput={() => (summaryEdited = true)} />
+              <span class="-mt-1 text-xs text-muted-foreground">Goes to {first} when you set up the block. Change it as you like.</span>
+            {/if}
           {/if}
         {/if}
         <Button class="self-start" disabled={busy || (next !== "different" && !startIso)} onclick={() => void setUp()}>{busy ? "Setting up…" : next === "different" ? "Pick a program…" : "Set up the next block"}</Button>

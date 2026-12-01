@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Separator } from "$lib/components/ui/separator/index.js";
   import { onMount } from "svelte";
+  import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import {
     Share2,
@@ -284,6 +285,12 @@
   const editing = $derived(draft !== null);
   const changed = $derived(!!draft && !!session && JSON.stringify(draft) !== JSON.stringify(session));
 
+  // Opened to fill in (Log a past workout): straight into the editor, once.
+  let editAsked = page.url.searchParams.get("edit") === "1";
+  $effect(() => {
+    if (editAsked && session && !draft) { editAsked = false; startEditing(); }
+  });
+
   function startEditing() {
     if (session) draft = structuredClone($state.snapshot(session)) as WorkoutSession;
   }
@@ -294,6 +301,8 @@
       return;
     }
     draft = null;
+    // A past workout started and left empty isn't kept.
+    if (session && session.blocks.length === 0) void deleteSession(id).then(() => goto("/sessions", { replaceState: true }));
   }
 
   async function saveEdit() {

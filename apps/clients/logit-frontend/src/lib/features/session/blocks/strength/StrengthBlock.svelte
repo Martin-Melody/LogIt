@@ -40,7 +40,6 @@
     useReplan,
     shortBy,
     isUntouchedPlannedSet,
-    targetRepsAt,
     getExercises,
     stepUpAfterEasySet,
     machineToday,
@@ -352,7 +351,10 @@
       const shortIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x) ?? 0) >= 1.99);
       const by = shortIdx >= 0 ? Math.round(shortBy(working[shortIdx]!)!) : null;
       // A short re-plan only ever comes down; "lighter/heavier" compared with the first plan could say "heavier" (A3).
-      const verb = nums.length === 1 ? "is lighter" : "are lighter";
+      // Lighter when a weight comes down; when only the reps do, say that ("same weight, fewer reps" read as
+      // "lighter" to Ciara).
+      const weightDown = pairs.some((p) => p.now.weight < p.was.weight);
+      const verb = weightDown ? (nums.length === 1 ? "is lighter" : "are lighter") : nums.length === 1 ? "aims for fewer reps" : "aim for fewer reps";
       const shortSet = shortIdx >= 0 ? working[shortIdx]! : null;
       const lighterThanAsked = shortSet?.target && shortSet.weight < shortSet.target.weight;
       text = !shortSet || !by
@@ -366,7 +368,12 @@
       const overIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x) ?? 0) <= -1.99);
       const by = overIdx >= 0 ? Math.round(-shortBy(working[overIdx]!)!) : null;
       const verb = nums.length === 1 ? "goes up" : "go up";
-      text = by ? `Set ${overIdx + 1} beat its aim by ${by} reps, so ${sets} ${verb}.` : `${sets[0]!.toUpperCase()}${sets.slice(1)} ${verb}.`;
+      // Done heavier than planned for the same reps: say that, not "beat its aim by 4 reps" (agent round 23, Ciara).
+      const overSet = overIdx >= 0 ? working[overIdx]! : null;
+      const heavier = overSet?.target && overSet.weight > overSet.target.weight;
+      text = !by ? `${sets[0]!.toUpperCase()}${sets.slice(1)} ${verb}.`
+        : heavier ? `Set ${overIdx + 1} was heavier than planned, so ${sets} ${verb}.`
+        : `Set ${overIdx + 1} beat its aim by ${by} reps, so ${sets} ${verb}.`;
     } else if (why === "easy") {
       text = `You had 3 or more left, so ${sets} ${nums.length === 1 ? "goes" : "go"} up.`;
     } else {
@@ -823,7 +830,8 @@
     let fill: { reps: number; weight?: number } | null = null;
     if (!wasCompleted && set.reps === 0) {
       if (set.target) {
-        fill = { reps: bodyweight ? set.target.reps : targetRepsAt(set.target, set.weight), ...(set.weight === 0 ? { weight: set.target.weight } : {}) };
+        // The plan's reps: ticking a set says "I did what it asked", whatever weight was typed (call 1).
+        fill = { reps: set.target.reps, ...(set.weight === 0 ? { weight: set.target.weight } : {}) };
       } else if (!setTypeMeta(set.setType).repsPlaceholder) {
         focusSetId = null;
         queueMicrotask(() => (focusSetId = set.id));
@@ -874,10 +882,7 @@
       // An empty reps box logged the plan's reps (bug hunt 3.12): say so the first few times,
       // so someone who did 12 learns they can change it.
       if (fill && set.target && fill.reps === set.target.reps) loggedAsPlanned(setId, fill.weight ?? set.weight, fill.reps);
-      // The weight was changed by hand, so the reps logged are the ones for that weight, not the plan's:
-      // always say so (agent round A1: three testers typed the weight they'd done and lost a rep unseen).
-      else if (fill && set.target && !bodyweight)
-        toast(`Logged ${formatWeight(fill.weight ?? set.weight, get(profile).weightUnit)} × ${fill.reps}, the reps for that weight. Did more or fewer?`, { id: "logged-at-weight", action: { label: "Change", onClick: () => focusReps(setId) } });
+
     } else if (effortSetId === setId) {
       effortSetId = null;
     }
@@ -1152,7 +1157,7 @@
     if (workingSets.length && done.length === workingSets.length) return setsLine(done, unit, bodyweight);
     const todo = workingSets.filter((x) => !x.completed).map((x) => ({
       weight: x.weight || x.target?.weight || 0,
-      reps: x.reps || (x.target ? (bodyweight ? x.target.reps : targetRepsAt(x.target, x.weight)) : 0),
+      reps: x.reps || (x.target ? x.target.reps : 0),
     }));
     // The plan still to do, worded like every plan (concept audit #5); done sets read as logged.
     return todo.length ? planText(todo, unit, bodyweight) : "";
@@ -1648,6 +1653,7 @@
     onOpenChange={(v) => (swapOpen = v)}
     exerciseName={data.exerciseName}
     exerciseId={data.exerciseId}
+    {place}
     {doneCount}
     totalCount={workingSetCount}
     canChangePlan={$currentSession?.source?.kind === "split"}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, beforeEach, afterEach, vi } from "vitest";
 import { getSuggestion, refreshProgressionState } from "./getSuggestion";
 import { linearProgression } from "../../progression/algorithms/linearProgression";
 import type { ExerciseProgressionState } from "../../domain/progression";
@@ -14,6 +14,10 @@ function tick() {
   clock += 86_400_000;
   return clock;
 }
+// "Now" is the day of the latest workout: on the real date every lift here would be weeks old and start
+// lighter after the break (BREAK_DAYS).
+beforeEach(() => void vi.spyOn(Date, "now").mockImplementation(() => clock + 3_600_000));
+afterEach(() => vi.restoreAllMocks());
 
 function sets(weight: number, reps: number[], extra: Partial<SetEntry> = {}): SetEntry[] {
   return reps.map((r, i) => ({ id: `set-${i}-${Math.random()}`, setType: "normal", reps: r, weight, orderIndex: i, completed: r > 0, ...extra }));
@@ -114,5 +118,31 @@ describe("skipping an exercise", () => {
 
     const preview = await getSuggestion(bench, deps);
     expect(preview?.sets.map((s) => [s.reps, s.weight])).toEqual([[7, 62.5], [6, 62.5], [6, 62.5]]);
+  });
+});
+
+describe("back after a break (call 3)", () => {
+  it("three weeks off: about 10% lighter, one weight on every set, and it says why", async () => {
+    const { deps, sessions } = makeDeps();
+    sessions.unshift(session("s1", sets(60, [8, 8, 8])));
+    await refreshProgressionState(bench, deps);
+    clock += 21 * 86_400_000;
+    const plan = await getSuggestion(bench, deps);
+    expect(new Set(plan?.sets.map((s) => s.weight))).toEqual(new Set([55]));
+    expect(plan?.change?.text).toBe("Welcome back: a lighter start");
+    expect(plan?.change?.detail).toMatch(/^3 weeks since you last did this/);
+  });
+});
+
+describe("the session after the comeback", () => {
+  it("plans from the comeback, not from before the break", async () => {
+    const { sinceBreak } = await import("./getSuggestion");
+    const day = 86_400_000;
+    const h = [
+      { performedAtMs: 30 * day, sets: [] }, { performedAtMs: 10 * day, sets: [] }, { performedAtMs: 8 * day, sets: [] },
+    ] as never as Parameters<typeof sinceBreak>[0];
+    expect(sinceBreak(h).map((e) => e.performedAtMs / day)).toEqual([30]);
+    const settled = [{ performedAtMs: 40 * day, sets: [] }, { performedAtMs: 38 * day, sets: [] }, { performedAtMs: 36 * day, sets: [] }, ...h] as never as Parameters<typeof sinceBreak>[0];
+    expect(sinceBreak(settled)).toBe(settled);
   });
 });

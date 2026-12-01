@@ -185,6 +185,7 @@ export type NeedsYou =
   | { kind: "checkin"; at: number; client: ClientSummary; item: CheckinInboxItem }
   | { kind: "message"; at: number; client: ClientSummary }
   | { kind: "missed"; at: number; client: ClientSummary; dueMs: number }
+  | { kind: "quiet"; at: number; client: ClientSummary; days: number }
   | { kind: "ending"; at: number; client: ClientSummary; program: ProgramStatus }
   // Decision 8: their program is over and nothing came after it.
   | { kind: "finished"; at: number; client: ClientSummary; program: CoachProgram }
@@ -210,6 +211,14 @@ export function needsYou(o: CoachingOverview, now = Date.now()): NeedsYou[] {
     else if (c.unread > 0) out.push({ kind: "message", at: now, client: c });
     if (c.missed) out.push({ kind: "missed", at: c.missed.dueMs, client: c, dueMs: c.missed.dueMs });
     const p = c.program;
+    // Gone quiet (Martin, 2026-12-01, call 5): a program running and no workout for a week. Today said
+    // "Nothing waiting" while a client missed two sessions and went silent over Christmas.
+    const paused = !!c.pausedUntil && Date.parse(c.pausedUntil) > now;
+    const since = c.lastSessionAtMs ?? p?.startsAtMs ?? null;
+    const quietDays = since != null ? Math.floor((now - since) / DAY) : 0;
+    if (p?.state === "running" && c.sharing.workouts && !paused && quietDays >= QUIET_DAYS) {
+      out.push({ kind: "quiet", at: since! + QUIET_DAYS * DAY, client: c, days: quietDays });
+    }
     const found = p?.state === "running" && p.week != null ? handoffDue(p.program, p.week) : null;
     if (found) out.push({ kind: "weights-found", at: now, client: c, program: p!, phase: found });
     const maxed = p?.state === "running" && p.week != null ? maxTestDue(p.program, p.week) : null;
@@ -242,6 +251,10 @@ export function programLine(p: ProgramStatus | null, now = Date.now()): string |
 
 /** The message a "Nudge" starts with. */
 export const NUDGE = "Hi! Just a reminder your check-in is waiting. Fill it in when you get a minute.";
+/** Days with no workout, while a program runs, before Needs you says so. */
+export const QUIET_DAYS = 7;
+/** The message a nudge to a quiet client starts with. */
+export const QUIET_NUDGE = "Hi! Haven't seen a workout from you in a while. Everything OK?";
 
 /** A Needs you item's first line. */
 export function needsYouTitle(i: NeedsYou, now = Date.now()): string {
@@ -257,6 +270,7 @@ export function needsYouTitle(i: NeedsYou, now = Date.now()): string {
       const late = daysBetween(i.dueMs, now);
       return `${i.client.name}'s check-in is ${late <= 0 ? "due" : `${late} day${late === 1 ? "" : "s"} late`}`;
     }
+    case "quiet": return `${i.client.name} hasn't trained in ${i.days} days`;
     case "finished": return `${i.client.name} finished ${i.program.name}`;
     case "ending": return `${i.client.name}'s program ends ${when(i.program.endsAtMs!, now) === "today" ? "today" : `on ${weekdayDate(i.program.endsAtMs!)}`}`;
     case "request": {
@@ -279,6 +293,7 @@ export function needsYouDetail(i: NeedsYou, now = Date.now()): string {
     case "maxes-found": return (i.program.week ?? 0) > i.phase.weeks.to ? `${i.phase.name} is done · see how far they've come` : `${i.phase.name} ends this week`;
     case "waiting": return i.days >= 7 ? "They can now stop coaching with a refund" : "After 7 days they can stop coaching with a refund";
     case "missed": return `${i.client.sessions7d} session${i.client.sessions7d === 1 ? "" : "s"} in the last 7 days`;
+    case "quiet": return i.client.program?.week != null ? `${i.client.program.program.name}, week ${i.client.program.week} of ${i.client.program.totalWeeks}` : "Nothing logged since their program started";
     case "ending": return `${i.program.program.name}, week ${i.program.week} of ${i.program.totalWeeks}`;
     case "finished": return `${i.program.weeks.length} ${i.program.weeks.length === 1 ? "week" : "weeks"} · nothing sent after it yet`;
     case "request": return `${i.request.linkName ? `Via "${i.request.linkName}"` : "From your profile"} · ${ago(Date.parse(i.request.requestedAt), now)}`;

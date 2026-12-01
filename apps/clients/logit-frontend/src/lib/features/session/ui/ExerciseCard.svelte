@@ -103,7 +103,7 @@
   // The reason line, one tap to Why this weight? (was text and an underlined "Why?").
   const reasonText = $derived.by(() => {
     if (!suggestion) return "";
-    if (goal) return goal.weight !== undefined ? `${goal.reps} on every set → ${formatLoad(goal.weight, weightUnit, bodyweight)}` : `A set goes up at ${goal.reps} reps`;
+    if (goal) return goal.weight !== undefined ? `${goal.reps} on every set → ${formatLoad(goal.weight, weightUnit, bodyweight)}` : goal.plan ? "Beat these reps and your plan goes up" : `A set goes up at ${goal.reps} reps`;
     return suggestion.change?.detail ?? suggestion.label ?? "";
   });
 </script>

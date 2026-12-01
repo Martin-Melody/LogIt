@@ -2,6 +2,7 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { ChevronRight, Plus, Search } from "lucide-svelte";
   import type { Exercise } from "@logit/core/domain/exercise";
+  import { placeCanDo, type Place } from "@logit/core/domain/place";
   import type { StrengthBlockData } from "@logit/core/domain/workout";
   import { loadLibrary } from "$lib/data/library/library";
   import { getWorkoutRepo } from "$lib/data/repoProvider";
@@ -16,6 +17,7 @@
     onOpenChange,
     exerciseName,
     exerciseId,
+    place = null,
     doneCount = 0,
     totalCount = 0,
     canChangePlan = false,
@@ -27,6 +29,8 @@
     onOpenChange: (v: boolean) => void;
     exerciseName: string;
     exerciseId?: string;
+    /** Where they are: suggestions they can't do there are left out (call 9). */
+    place?: Place | null;
     doneCount?: number;
     totalCount?: number;
     /** The workout came from a split day, so the plan can change too. */
@@ -70,7 +74,7 @@
   const sameMuscles = $derived(
     muscle
       ? others
-          .filter((e) => e.primaryMuscles?.includes(muscle))
+          .filter((e) => e.primaryMuscles?.includes(muscle) && (!place || placeCanDo(place, e)))
           .sort((a, b) => Number(lastTimes.has(b.id)) - Number(lastTimes.has(a.id)))
           .slice(0, 12)
       : [],

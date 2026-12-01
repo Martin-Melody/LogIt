@@ -68,12 +68,19 @@
 
   // Where you're at now for the picked exercise, so the target can be realistic.
   let hint = $state<string | null>(null);
+  // Where they are now for the goal's reps (kg), to say when a target is already about there (call 4: an
+  // 80 × 5 goal for June was "reached" the evening it was set).
+  let nowKg = $state<number | null>(null);
+  const step = $derived(unit === "lbs" ? 5 : 2.5);
+  const nowShown = $derived(nowKg == null ? null : Math.round(toDisplayWeight(nowKg, unit) / step) * step);
+  const alreadyThere = $derived(kind === "lift" && !seed && nowShown != null && Number(weight) > 0 && Number(weight) <= nowShown);
   $effect(() => {
     const ex = exercise;
     const k = kind;
     const r = Number(reps);
     const u = unit;
     hint = null;
+    nowKg = null;
     if (!ex || (k !== "lift" && k !== "reps")) return;
     const goalReps = k === "lift" && r >= 1 ? Math.round(r) : 1;
     void getExerciseHistory(
@@ -97,6 +104,7 @@
       const now = trend?.valueAt(nowMs) ?? series.points.at(-1)?.value;
       if (now == null) return;
       hint = `You're at ${formatEstimate(now, u)} for ${goalReps === 1 ? "1 rep" : `${goalReps} reps`} now.`;
+      nowKg = now;
     }).catch(() => {});
   });
 
@@ -206,6 +214,12 @@
         <ExerciseSearchInput placeholder="e.g. Bench Press" onConfirm={(sel) => (exercise = sel)} />
       {/if}
       {#if hint}<p class="text-xs text-muted-foreground">{hint}</p>{/if}
+      {#if alreadyThere && nowShown != null}
+        <div class="mt-1 flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs">
+          <span>That's about where you are now.</span>
+          <button type="button" class="h-9 shrink-0 rounded-md border border-border bg-background px-3 font-medium" onclick={() => (weight = trimWeight(nowShown + step))}>Aim for {trimWeight(nowShown + step)} {weightUnitLabel(unit)}</button>
+        </div>
+      {/if}
     </div>
 
     <div class="flex items-end gap-3">

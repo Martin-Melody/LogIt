@@ -436,7 +436,8 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     ...(notes ? { notes } : {}),
     change,
     reasoning,
-    progressGoal: { reps: aimReps },
+    // Beating the aim raises the estimate: one more than planned is what moves it.
+    progressGoal: { reps: aimReps + 1, plan: true },
   };
 }
 

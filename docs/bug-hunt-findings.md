@@ -649,3 +649,26 @@ training days 3, kit he doesn't have 2, Dev's day of food 3, Tom finding Niamh's
 8. **Weigh-ins live under Nutrition** (Marcus, Tom): the goal page and Profile can't log one.
 9. **Kit**: places don't change the plan or the swap list (Marcus spent 26 actions telling it he has no dumbbells).
 10. **Food data**: no plain foods (egg, banana, latte, coffee with milk), US brands first, serving units (1 Weetabix = 2 biscuits).
+
+**Calls implemented (Martin, 2026-12-01: "I like your recommendations, implement those, including the missed runs"):**
+1. A tick logs the plan's reps; a changed weight no longer changes them (the scaled hint and its message are gone).
+2. LogIt Adaptive's goal says "Beat these reps and your plan goes up" (aim + 1 under the hood); Linear keeps "A set goes up at N".
+3. Back after 14+ days off a lift: about 10% lighter, one weight on every set, "Welcome back: a lighter start" on the
+   exercise, in its Why sheet and on Home; the next few sessions plan from the comeback, not from before the break.
+4. A lift goal at or under where you are says so, with "Aim for X". (A goal "reached" the day it was set was a real
+   set: Dev lifted 80 × 7 that evening.)
+5. Coach Needs you: "<client> hasn't trained in N days" (running program, sharing workouts, not paused, 7+ days), Nudge.
+6. Next block: the "how your block went" message is shown and editable before it's sent.
+7. "Log a past workout" on Sessions (opens the editor; an empty one is deleted on Cancel); "Last week: 2 of 3
+   workouts" on Home's This week, Monday and Tuesday.
+8. "Log today's weight" on the weight goal page and on Profile's body stats.
+9. Swap suggestions leave out what the place can't do (`placeCanDo`: bar, dumbbells, cable, machines, pull-up bar…).
+10. Food data: mostly a test-build artefact (the phone app's bundled food database isn't in test builds); the web app
+    really has none, so web-only users see only Open Food Facts. Left as is.
+
+**The missed visits (Ciara, new to the gym again, browser phone, 7, 12 and 28 Dec):** setup 7; day 1 workout 4; the
+missed Wednesday and Friday moved to Saturday ("clever"); back after the flu 5 — the welcome-back session landed.
+Found: "beat its aim by 4 reps" for a heavier set (now "was heavier than planned"); fewer reps at the same weight called
+"lighter" (now "aims for fewer reps"); next time 20-rep curls at 2.5 kg (Adaptive adds reps until the next dumbbell
+isn't a 100% jump: a design choice, open); "Week one · 2 of 2" with another workout planned tomorrow (open); a tick
+logging the bottom of an 8–12 range when she did 10 (call 1 logs the plan; a range has no single number: open).

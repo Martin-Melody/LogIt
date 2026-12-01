@@ -234,12 +234,25 @@
     selectDayOverride(split.id, day.id);
     await startPlannedWorkout();
   }
+  // Days since the last finished workout, when it's been long enough for a lighter start (BREAK_DAYS), and
+  // nothing's been done since.
+  const awayDays = $derived.by(() => {
+    const last = $recentSessions.filter((x) => x.endedAtMs).map((x) => x.startedAtMs).sort((a, b) => b - a)[0];
+    if (!last) return null;
+    const days = Math.floor((Date.now() - last) / 86_400_000);
+    return days >= BREAK_DAYS ? days : null;
+  });
+  import { BREAK_DAYS } from "@logit/core/usecases/progression/getSuggestion";
   import BeforeFirstSession from "$lib/features/howto/BeforeFirstSession.svelte";
   import { inFirstWeek as programInFirstWeek, showsHowTos } from "$lib/features/howto/howtos";
 </script>
 
 <Card.Root class="w-full">
   <Card.Content class="flex flex-col gap-4 pt-1">
+    {#if awayDays != null && !coached}
+      <!-- Back after a break (call 3): said here as well as on each exercise, before they start. -->
+      <p class="rounded-lg bg-muted px-3 py-2 text-[13px]">Welcome back. It's been {awayDays >= 14 ? `${Math.round(awayDays / 7)} weeks` : `${awayDays} days`}, so today starts about 10% lighter.</p>
+    {/if}
     <!-- The client's own split's week, only while their own plan leads. -->
     {#if week && week.planned > 0 && !coached}
       <div class="flex flex-col gap-2.5">

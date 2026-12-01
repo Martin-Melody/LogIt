@@ -101,6 +101,8 @@
         <dt class="text-muted-foreground">Weight</dt>
         <dd class="font-medium">{fmt($profile.weight, weightUnitLabel($profile.weightUnit))}</dd>
       </dl>
+      <!-- Weigh in from where the weight is shown (call 8: testers looked here first). -->
+      <Button variant="outline" size="sm" class="mt-3 self-start" href="/nutrition/weight">Log today's weight</Button>
     {/if}
   </Card.Content>
 </Card.Root>
