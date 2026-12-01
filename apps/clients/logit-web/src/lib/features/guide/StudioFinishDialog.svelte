@@ -40,7 +40,7 @@
 
     <Dialog.Footer class="flex-wrap gap-2 sm:justify-start">
       {#if practice.locked}
-        <Button href="/upgrade" onclick={() => (open = false)}>Get Studio</Button>
+        <Button href="/studio" onclick={() => (open = false)}>Get Studio</Button>
         <Button variant="outline" onclick={() => (open = false)}>Keep practising</Button>
       {:else if practice.on}
         <Button onclick={() => { practice.set(false); open = false; }}>Back to real clients</Button>

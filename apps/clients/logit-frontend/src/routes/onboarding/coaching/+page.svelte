@@ -25,7 +25,7 @@
       return;
     }
     if (!hasStudio) {
-      await goto("/plans");
+      await goto("/plans?plan=studio");
       return;
     }
     if (trainToo) {

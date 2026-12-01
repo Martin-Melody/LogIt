@@ -16,7 +16,7 @@
       : "With Studio, clients pay you through LogIt's web checkout, straight to your own Stripe account. Until then, you can coach the sample clients for free."}
   </p>
   <div class="flex flex-wrap gap-2">
-    <a href={free ? "/upgrade" : `${MARKETING_URL}/pricing`} class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">See Studio</a>
+    <a href="/studio" class="rounded-[10px] bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground">See Studio</a>
     <a href="/coaching" class="rounded-[10px] border border-border px-4 py-2.5 text-sm font-medium hover:bg-muted">Back to Today</a>
   </div>
 </section>

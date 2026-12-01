@@ -133,7 +133,7 @@
           {/if}
         </span>
         {#if trial}
-          <Button size="sm" variant="outline" href={user?.tier === "Free" ? "/upgrade" : `${MARKETING_URL}/pricing`}>See Studio</Button>
+          <Button size="sm" variant="outline" href="/studio">See Studio</Button>
         {:else if !link}
           <Button size="sm" variant={steps[1] ? "outline" : "default"} disabled={making} onclick={() => void makeLink()}>{making ? "Making it…" : "Make my link"}</Button>
         {:else}
