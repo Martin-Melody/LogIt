@@ -225,6 +225,8 @@ export interface SocialSettings {
   showReadReceipts: boolean;
   /** "Show me on boards": the friends board and every group's board. */
   showOnBoards: boolean;
+  /** Profile and posts at getlogit.app, findable on Google; only for a public account (mock-up B4). Older servers: missing. */
+  showOnWeb?: boolean;
 }
 
 export interface FollowRequestItem {

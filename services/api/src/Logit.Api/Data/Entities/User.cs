@@ -80,6 +80,10 @@ public class User
     /// Social privacy (see Features/Social/Privacy.cs). A private account's follows need its
     /// approval, and only accepted followers see its posts, profile cards and follow lists.
     public bool IsPrivate { get; set; }
+    /// The public profile and posts at getlogit.app/@name, where search engines find them. Only for a
+    /// public account, and its own switch since 2026-12-01 (mock-up B4): new accounts start private
+    /// with this off; accounts public before then keep their web profile (the migration sets it).
+    public bool ShowOnWeb { get; set; }
     /// Whether this account's posts may appear in other people's Discover. Null = never asked
     /// (accounts from before Discover existed); treated as "no" until they answer once.
     public bool? ShowInDiscover { get; set; }

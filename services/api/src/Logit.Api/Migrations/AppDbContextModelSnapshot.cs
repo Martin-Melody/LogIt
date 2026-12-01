@@ -3236,6 +3236,9 @@ namespace Logit.Api.Migrations
                     b.Property<bool>("ShowOnBoards")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("ShowOnWeb")
+                        .HasColumnType("INTEGER");
+
                     b.Property<bool>("ShowReadReceipts")
                         .HasColumnType("INTEGER");
 

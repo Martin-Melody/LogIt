@@ -36,7 +36,7 @@ public static class PublicSocialEndpoints
     public static string GroupWebPath(Group g) => $"/groups/{(g.Slug.Length > 0 ? g.Slug : GroupPostEndpoints.Slugify(g.Name))}-{g.Id.ToString("N")[..8]}";
 
     /// Public accounts that chose to be in Discover: Explore's posts and People to follow.
-    private static IQueryable<User> Discoverable(AppDbContext db) => db.Users.Where(u => !u.IsPrivate && !u.IsSample && u.ShowInDiscover == true);
+    private static IQueryable<User> Discoverable(AppDbContext db) => db.Users.Where(u => !u.IsPrivate && u.ShowOnWeb && !u.IsSample && u.ShowInDiscover == true);
 
     private static IQueryable<Group> Findable(AppDbContext db) => db.Groups.Where(g => g.Access != GroupAccess.InviteOnly);
 
@@ -81,7 +81,7 @@ public static class PublicSocialEndpoints
         var words = term.TrimStart('#').Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(5).ToList();
         var first = words.FirstOrDefault() ?? "";
         var tags = Hashtags.Normalize(first) is { } prefix ? await Hashtags.SuggestAsync(db, prefix, 6) : [];
-        var people = term.StartsWith('#') ? [] : await db.Users.Where(u => !u.IsPrivate && !u.IsSample
+        var people = term.StartsWith('#') ? [] : await db.Users.Where(u => !u.IsPrivate && u.ShowOnWeb && !u.IsSample
                 && (u.Username.Contains(first) || u.DisplayName.ToLower().Contains(first)))
             .OrderByDescending(u => db.Follows.Count(f => f.FollowedId == u.Id)).Take(20)
             .Select(u => new PersonDto(u.Username, u.DisplayName, u.AvatarUrl, u.Bio)).ToListAsync();

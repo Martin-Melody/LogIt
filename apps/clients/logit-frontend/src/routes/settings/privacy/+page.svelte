@@ -83,7 +83,11 @@
     <div class="flex justify-center py-16"><Spinner class="size-5 text-muted-foreground" /></div>
   {:else}
     <SettingsSection title="Account">
-      {@render toggle("private", "Private account", "Off: anyone can see your profile and posts, in LogIt and on the web at getlogit.app, and find them on Google. On: people ask to follow you, only followers you accept see your posts, and nothing is on the web.", settings.isPrivate, (v) => set({ isPrivate: v }))}
+      {@render toggle("private", "Private account", settings.isPrivate ? "On: people ask to follow you, and only followers you accept see your posts. New accounts start here." : "Off: anyone in LogIt can see your profile and posts.", settings.isPrivate, (v) => set({ isPrivate: v }))}
+      <!-- Its own switch (mock-up B4): public in LogIt no longer means on Google. Older servers don't send it. -->
+      {#if settings.showOnWeb !== undefined}
+        {@render toggle("on-web", "On the web and Google", "Your profile and posts at getlogit.app, where search engines find them. For public accounts only.", !settings.isPrivate && settings.showOnWeb, (v) => set({ showOnWeb: v }), settings.isPrivate)}
+      {/if}
     </SettingsSection>
 
     <SettingsSection title="Who can reach you">

@@ -222,6 +222,8 @@ jobs:
           # the suite registers far more than the default 10 accounts per address per 10 minutes
           Registration__SignupsPer10Minutes: "1000"
           Auth__LoginsPer10Minutes: "1000"
+          # the social tests were written for accounts that start public (private by default since 2026-12-01)
+          Social__NewAccountsPrivate: "false"
         run: |
           nohup dotnet run --no-launch-profile > "$RUNNER_TEMP/api.log" 2>&1 &
           for i in $(seq 1 60); do

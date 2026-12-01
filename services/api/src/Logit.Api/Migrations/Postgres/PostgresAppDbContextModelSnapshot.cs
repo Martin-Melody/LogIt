@@ -3241,6 +3241,9 @@ namespace Logit.Api.Migrations.Postgres
                     b.Property<bool>("ShowOnBoards")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("ShowOnWeb")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("ShowReadReceipts")
                         .HasColumnType("boolean");
 

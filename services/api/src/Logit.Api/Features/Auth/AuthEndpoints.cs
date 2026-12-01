@@ -91,7 +91,11 @@ public static class AuthEndpoints
             // New accounts start in Discover (they can turn it off in Social settings); older
             // accounts are asked once, see User.ShowInDiscover.
             ShowInDiscover = true,
+            // Private until they choose otherwise (Martin, 2026-12-01; mock-up B4). Social:NewAccountsPrivate=false
+            // brings back the old start, public and on the web (test servers, or a self-hosted one that wants it).
+            IsPrivate = config.GetValue("Social:NewAccountsPrivate", true),
         };
+        user.ShowOnWeb = !user.IsPrivate;
 
         // The phone signing in holds a Free account's backup from now on (FreeBackup).
         Sync.FreeBackup.MoveTo(user, httpRequest.Headers[Sync.FreeBackup.DeviceHeader]);
