@@ -90,3 +90,12 @@ describe("rules on the phone, and the coach's own rules", () => {
     expect(Math.round(m.get("bench press")!)).toBe(76);
   });
 });
+
+describe("a starting weight typed when assigning (mock-up D2)", () => {
+  it("week 1 lifts it and the rule carries on from there", async () => {
+    const { setStartWeight } = await import("./CoachProgram");
+    const { p, id } = program({ kind: "linear", stepKg: 2.5 });
+    const typed = setStartWeight(p, "bench press", 70);
+    expect(texts(typed, id).slice(0, 5)).toEqual(["70 × 6", "70 × 7", "70 × 8", "70 × 6 · 2 sets", "72.5 × 6"]);
+  });
+});

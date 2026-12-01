@@ -51,6 +51,7 @@
   let step = $state<1 | 2>(1);
   let swaps = $state<Record<string, { exerciseName: string; exerciseId?: string }>>({});
   let findFirst = $state(false);
+  let startWeights = $state<Record<string, number>>({});
 
   $effect(() => {
     if (!open) return;
@@ -59,6 +60,7 @@
     step = 1;
     swaps = {};
     findFirst = false;
+    startWeights = {};
     loaded = false;
     void Promise.all([coachApi.listClients(), getWebCoachProgramRepo().listMyPrograms()]).then(([c, r]) => {
       clients = inView(c);
@@ -129,6 +131,8 @@
         let copy = withHowTos(P.copyProgramForClient(giving, start), howtos);
         // What the fit check changed, in their copy only (canvas SP2).
         if (checking) {
+          // Typed starting weights first, by the names they were typed against (before any swap renames them).
+          for (const [exercise, kg] of Object.entries(startWeights)) if (!swaps[exercise]) copy = P.setStartWeight(copy, exercise, kg);
           for (const [from, to] of Object.entries(swaps)) copy = P.renameExercise(copy, from, to);
           if (findFirst) copy = P.addFindWeekFirst(copy);
         }
@@ -160,7 +164,7 @@
       <p class="text-[13px] text-muted-foreground">Loading…</p>
     {:else if step === 2 && checking && giving}
       {@const c = people[0]!}
-      <FitCheck clientId={c.client.id} name={nameOf(c)} sharesWorkouts={c.sharing?.workouts !== false} sharesCheckins={c.sharing?.checkins !== false} program={giving} bind:swaps bind:findFirst />
+      <FitCheck clientId={c.client.id} name={nameOf(c)} sharesWorkouts={c.sharing?.workouts !== false} sharesCheckins={c.sharing?.checkins !== false} program={giving} bind:swaps bind:findFirst bind:startWeights />
     {:else}
       <div class="flex flex-col gap-4">
         {#if !program}

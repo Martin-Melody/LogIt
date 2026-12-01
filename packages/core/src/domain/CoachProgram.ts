@@ -1504,6 +1504,31 @@ export function renameExercise(program: CoachProgram, from: string, to: { exerci
   });
 }
 
+/** A starting weight the coach typed when assigning (mock-up D2, approved 2026-12-01): week 1's working sets
+ * of that exercise lift it, as if typed in the builder; the program's rule carries on from there. Niamh
+ * wrote Tom's in a message (agent round 22). */
+export function setStartWeight(program: CoachProgram, exerciseName: string, kg: number): CoachProgram {
+  const key = exerciseName.trim().toLowerCase();
+  const isIt = (b: ProgramBlock): b is ProgramStrength => b.type === "strength" && b.exerciseName.trim().toLowerCase() === key;
+  // Every week's copy of the sets carries the base weight: replace it where it was week 1's (or none),
+  // and leave weights the coach planned differently for later weeks.
+  const firstWeek = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber)[0];
+  const original = firstWeek?.days.flatMap((d) => d.blocks).find(isIt)?.sets.find((x) => x.setType !== "warmup")?.weight;
+  return touchCoachProgram({
+    ...program,
+    weeks: program.weeks.map((w) => ({
+      ...w,
+      days: w.days.map((d) => ({
+        ...d,
+        blocks: d.blocks.map((b) => !isIt(b) ? b : {
+          ...b,
+          sets: b.sets.map((x) => (x.setType === "warmup" || (x.weight !== undefined && x.weight !== original) ? x : { ...x, weight: kg, percent1RM: undefined })),
+        }),
+      })),
+    })),
+  });
+}
+
 /** The coach put a client's lasting swap back (canvas Q8). */
 export function revertSwap(program: CoachProgram, from: string, to: string, atMs = nowMs()): CoachProgram {
   return touchCoachProgram({ ...program, revertedSwaps: [...(program.revertedSwaps ?? []).filter((r) => r.from !== from), { from, to, atMs }] });

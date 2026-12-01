@@ -22,6 +22,7 @@
   import { getNutritionTargets, type ResolvedTargets } from "@logit/core/usecases/nutrition/getNutritionTargets";
   import { getWebDeps, getWebCoachProgramRepo, getWebNutritionDeps } from "$lib/deps";
   import GiveMealPlanDialog from "../nutrition/GiveMealPlanDialog.svelte";
+  import SetTargetsDialog from "../nutrition/SetTargetsDialog.svelte";
   import SuggestGoalDialog from "../nutrition/SuggestGoalDialog.svelte";
   let suggesting = $state(false);
   import { clientNutritionContext, targetsLine, type ClientNutritionContext } from "../nutrition/clientNutrition";
@@ -44,6 +45,7 @@
   let loaded = $state(false);
   // svelte-ignore state_referenced_locally
   let giving = $state(page.url.searchParams.get("give") === "1");
+  let settingTargets = $state(false);
 
   async function load() {
     ctx = await clientNutritionContext(clientId, sharing);
@@ -229,7 +231,11 @@
         {#if pace}<p>Goal pace: {pace} <span class="text-muted-foreground">(their goal, set by {first})</span></p>{/if}
         {#if ctx.current?.kcalMode === "adaptive"}<p class="text-muted-foreground">Adaptive targets follow their weight and food trend toward that pace.{ctx.current.proteinG ? ` Protein is set: ${ctx.current.proteinG} g.` : ""}</p>{/if}
         <span class="mt-1 flex flex-wrap gap-1.5">
-          {#if ctx.current}<Button variant="outline" size="sm" href="/clients/{clientId}/nutrition?u={username}">Change how targets are set</Button>{/if}
+          <!-- A button on the card (mock-up D4): targets without making a meal plan. A plan with meals or day
+               types keeps its own editor. -->
+          {#if !ctx.current || (!allMeals(ctx.current).length && (ctx.current.mode ?? "same") === "same" && ctx.current.kcalMode !== "adaptive")}
+            <Button size="sm" onclick={() => (settingTargets = true)}>{ctx.current ? "Change targets…" : "Set targets…"}</Button>
+          {:else}<Button variant="outline" size="sm" href="/clients/{clientId}/nutrition?u={username}">Change how targets are set</Button>{/if}
           {#if ctx.goal}<Button variant="outline" size="sm" onclick={() => (suggesting = true)}>Suggest a goal change…</Button>{/if}
         </span>
         {#if ctx.goal}<p class="text-xs text-muted-foreground">Goals are {first}'s; targets and programs are yours. Adaptive targets aim at their goal pace, so if the pace looks wrong, suggest a change rather than fight it with targets.</p>{/if}
@@ -239,4 +245,5 @@
 </div>
 
 <GiveMealPlanDialog bind:open={giving} clientIds={[clientId]} ongiven={() => void load()} />
+<SetTargetsDialog bind:open={settingTargets} {username} {first} current={ctx?.current ?? null} onsaved={() => void load()} />
 {#if ctx?.goal}<SuggestGoalDialog bind:open={suggesting} goal={ctx.goal} currentKg={ctx.weightKg} {relationshipId} name={first} />{/if}
