@@ -2,7 +2,8 @@ import type { ProgressStatus, ProgressionNudge } from "../../domain/progression"
 import { classifyTrend, exerciseKey } from "../../domain/progression";
 import type { Reasoning } from "../../domain/reasoning";
 import { nowMs } from "../../domain/time";
-import type { AnalyticsSeries } from "../../domain/analytics";
+import type { AnalyticsDataPoint, AnalyticsSeries } from "../../domain/analytics";
+import { sinceLastBreak } from "../../domain/strengthEstimate";
 import type { MuscleGroup } from "../../domain/exercise";
 import { isWithinTrainingBlockTag } from "../../domain/trainingBlockTag";
 import { getExerciseAnalytics } from "./getExerciseAnalytics";
@@ -136,6 +137,25 @@ export function pickPrimarySeries(series: AnalyticsSeries[]): AnalyticsSeries | 
   return series.find((s) => s.points.length > 0);
 }
 
+/**
+ * What the trend reads from a primary series (oldest first), shared with getMuscleGroupInsights:
+ * only sessions since the latest break of 3+ weeks, and an estimated 1RM as the rolling estimate
+ * Adaptive plans from (best of the last four sessions within six weeks), so one off day isn't a drop.
+ */
+export function trendInput(metricId: string, sorted: AnalyticsDataPoint[]) {
+  const beforeBreak = sinceLastBreak(sorted);
+  const points = sorted.slice(beforeBreak);
+  const rolling = metricId === "estimated_1rm";
+  return {
+    points,
+    values: points.map((p) => p.value),
+    sessionPositions: points.map((p) => p.sessionPosition),
+    dates: rolling ? points.map((p) => p.date) : undefined,
+    beforeBreak,
+    rolling,
+  };
+}
+
 function statusDetail(
   status: ProgressStatus,
   info: { slopePctPerSession: number; sessionsSincePr: number; lastTrainedMs: number },
@@ -179,24 +199,24 @@ export async function getExerciseProgressStory(
   const lastTrainedMs = points[points.length - 1]!.date;
 
   const ladder = (suggestion?.nextState as LinearTrialState | null)?.repRangeLadder;
-  const regimeComparable = computeComparableToCurrent(points, ladder);
+  const input = trendInput(primary.metricId, points);
+  const regimeComparable = computeComparableToCurrent(input.points, ladder);
 
   const tags = await deps.trainingBlockTagRepo.listForExercise(exerciseKey(exercise));
-  const { comparable: taggedComparable, excludedCount: excludedForTaggedBlock } = computeTaggedComparable(points, tags);
+  const { comparable: taggedComparable, excludedCount: excludedForTaggedBlock } = computeTaggedComparable(input.points, tags);
 
-  const comparableToCurrent = combineComparable(regimeComparable, taggedComparable, points.length);
-  const trend = classifyTrend({ values, sessionPositions, comparableToCurrent, lastTrainedMs, nowMs: nowMs() });
-  const trendReasoning: Reasoning =
-    excludedForTaggedBlock > 0
-      ? {
-          ...trend.reasoning,
-          inputs: { ...trend.reasoning.inputs, excludedForTaggedBlock },
-          summary: [
-            ...(trend.reasoning.summary ?? []),
-            `${excludedForTaggedBlock} ${excludedForTaggedBlock === 1 ? "session" : "sessions"} from a tagged training block ${excludedForTaggedBlock === 1 ? "was" : "were"} left out.`,
-          ],
-        }
-      : trend.reasoning;
+  const comparableToCurrent = combineComparable(regimeComparable, taggedComparable, input.points.length);
+  const trend = classifyTrend({ values: input.values, sessionPositions: input.sessionPositions, dates: input.dates, comparableToCurrent, lastTrainedMs, nowMs: nowMs() });
+  const notes = [
+    ...(input.rolling ? ["Each session counts as your best of it and the three before it (within six weeks): the same estimate your plans use."] : []),
+    ...(input.beforeBreak > 0 ? [`${input.beforeBreak} ${input.beforeBreak === 1 ? "session" : "sessions"} from before your last break of 3+ weeks ${input.beforeBreak === 1 ? "was" : "were"} left out.`] : []),
+    ...(excludedForTaggedBlock > 0 ? [`${excludedForTaggedBlock} ${excludedForTaggedBlock === 1 ? "session" : "sessions"} from a tagged training block ${excludedForTaggedBlock === 1 ? "was" : "were"} left out.`] : []),
+  ];
+  const trendReasoning: Reasoning = {
+    ...trend.reasoning,
+    inputs: { ...trend.reasoning.inputs, ...(excludedForTaggedBlock > 0 ? { excludedForTaggedBlock } : {}), ...(input.beforeBreak > 0 ? { excludedBeforeBreak: input.beforeBreak } : {}) },
+    summary: [...(trend.reasoning.summary ?? []), ...notes],
+  };
 
   // Last PR in the primary series.
   let runningMax = -Infinity;

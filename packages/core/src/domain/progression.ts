@@ -2,6 +2,7 @@ import type { SetEntry, SetType, PlannedSet } from "./workout";
 import type { PlannedTargets } from "./WorkoutSplit";
 import type { MuscleGroup, Machine, ExerciseType } from "./exercise";
 import type { Reasoning, ReasoningConfidence } from "./reasoning";
+import { rollingEstimate } from "./strengthEstimate";
 
 export type AlgorithmPreferencesField = {
   key: string;
@@ -419,6 +420,8 @@ export function classifyTrend(params: {
   values: number[];
   sessionPositions?: (number | undefined)[];
   comparableToCurrent?: (boolean | undefined)[];
+  /** Index-aligned session dates: when given, the trend reads the rolling strength estimate. */
+  dates?: number[];
   lastTrainedMs: number;
   nowMs: number;
 }): {
@@ -430,6 +433,7 @@ export function classifyTrend(params: {
   const keep = params.values.map((_, i) => params.comparableToCurrent?.[i] !== false);
   const values = params.values.filter((_, i) => keep[i]);
   const sessionPositions = params.sessionPositions?.filter((_, i) => keep[i]);
+  const dates = params.dates?.filter((_, i) => keep[i]);
   const excludedCount = params.values.length - values.length;
   const { lastTrainedMs, nowMs } = params;
 
@@ -499,12 +503,13 @@ export function classifyTrend(params: {
   const fatigue = calibrateFatigueDiscount(values, sessionPositions ?? []);
   // Credit position>0 readings back toward their fresh-equivalent before fitting the
   // slope. Position 0 and unknown-position readings pass through unchanged.
-  const adjustedWindow = window.map((v, i) => {
-    if (!fatigue.calibrated || fatigue.discountPct === 0) return v;
-    const pos = windowPositions[i];
-    if (pos === undefined || pos === 0) return v;
-    return v / (1 - fatigue.discountPct);
-  });
+  const credit = (v: number, pos: number | undefined) =>
+    !fatigue.calibrated || fatigue.discountPct === 0 || pos === undefined || pos === 0 ? v : v / (1 - fatigue.discountPct);
+  // With dates, each credited reading becomes the rolling estimate Adaptive plans from (best of
+  // the last few sessions), over the whole series so the window's first points have context.
+  const adjustedWindow = dates
+    ? rollingEstimate(values.map((v, i) => ({ date: dates[i]!, value: credit(v, sessionPositions?.[i]) }))).slice(-TREND_WINDOW)
+    : window.map((v, i) => credit(v, windowPositions[i]));
 
   function fitSlopePct(series: number[]): { slopePctPerSession: number; meanY: number } {
     const m = series.length;

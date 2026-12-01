@@ -1,5 +1,5 @@
 import type { AnalyticsPlugin, AnalyticsInput, AnalyticsOutput } from "../../domain/analytics";
-import { estimated1RM } from "../../domain/oneRepMax";
+import { repsLeft, setEstimateKg } from "../../domain/strengthEstimate";
 import { getSetVolumeKg } from "../../domain/workout";
 import { effectiveLoadKg, getLoadMode, type LoadMode } from "../../domain/bodyweight";
 import type { ExerciseHistoryEntry } from "../../domain/progression";
@@ -36,7 +36,7 @@ function bodyweightE1rm(entries: { entry: ExerciseHistoryEntry; workingSets: Set
   let best = 0;
   for (const { entry, workingSets } of entries) {
     if (entry.bodyweightKg == null) continue;
-    const kg = Math.max(...workingSets.map((s) => estimated1RM(effectiveLoadKg(s.weight, "bodyweight", entry.bodyweightKg), s.reps)));
+    const kg = Math.max(...workingSets.map((s) => setEstimateKg(effectiveLoadKg(s.weight, "bodyweight", entry.bodyweightKg), s.reps, repsLeft(s.rpe))));
     const value = Math.round(kg * 10) / 10;
     if (value > best) best = value;
     points.push({ date: entry.performedAtMs, value, sessionPosition: entry.sessionPosition });
@@ -70,7 +70,8 @@ function computeNormal(input: AnalyticsInput): AnalyticsOutput {
 
     const maxWeight = Math.max(...workingSets.map((s) => s.weight));
     const totalVolume = workingSets.reduce((sum, s) => sum + getSetVolumeKg(s), 0);
-    const best1RM = Math.max(...workingSets.map((s) => estimated1RM(s.weight, s.reps)));
+    // The same per-set estimate Adaptive plans from (reps left count, long sets cap at 15).
+    const best1RM = Math.max(...workingSets.map((s) => setEstimateKg(s.weight, s.reps, repsLeft(s.rpe))));
 
     if (maxWeight > allTimeMax) allTimeMax = maxWeight;
     if (best1RM > allTimeBest1RM) allTimeBest1RM = best1RM;
