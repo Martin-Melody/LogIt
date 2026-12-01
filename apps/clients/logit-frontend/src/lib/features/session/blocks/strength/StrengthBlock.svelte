@@ -640,11 +640,18 @@
     await onMutate((s: WorkoutSession) => withFirstSetFix(updateSet(s, blockId, setId, { reps: safe }), setId));
   }
 
+  /** A set logged or weighed now was done on the card's machine, not the one planned before a switch. */
+  function onMachineNow(): { machineId?: string } {
+    const id = exerciseData?.defaultMachineId;
+    return id ? { machineId: id } : {};
+  }
+
   async function handleWeightChange(setId: string, weight: number) {
     // Negative weight is meaningful: net assistance on a bodyweight / assisted-machine
     // movement (e.g. −25 = bodyweight minus 25 kg on the assisted dip machine).
     const safe = Number.isFinite(weight) ? weight : 0;
-    await onMutate((s: WorkoutSession) => withFirstSetFix(updateSet(s, blockId, setId, { weight: safe }), setId));
+    // The weight came from the machine on the card now, so the set is on it (machine-rebase plans read this).
+    await onMutate((s: WorkoutSession) => withFirstSetFix(updateSet(s, blockId, setId, { weight: safe, ...onMachineNow() }), setId));
     if (!bodyweight) warnIfTypo(setId, safe);
   }
 
@@ -752,6 +759,7 @@
         // The rest bar reads the set's rest, so a group rest is written onto the set.
         ...(!wasCompleted && startsRest && groupRest() !== undefined ? { restDurationMs: groupRest() } : {}),
         completed: !wasCompleted,
+        ...(!wasCompleted ? onMachineNow() : {}),
         restStartedAtMs: !wasCompleted && startsRest ? Date.now() : null,
       });
       const planned = wasCompleted ? next : withSetReplan(withFirstSetPlan(next, setId), setId);
