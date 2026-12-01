@@ -31,7 +31,7 @@
             <span class="text-sm font-medium truncate">{program.name}</span>
             <p class="text-xs text-muted-foreground mt-0.5">{program.description}</p>
             <p class="text-xs text-muted-foreground mt-0.5">
-              {program.weeks[0]?.days.length ?? 0} day{(program.weeks[0]?.days.length ?? 0) === 1 ? "" : "s"}/week
+              {program.weeks[0]?.days.length ?? 0} different workout{(program.weeks[0]?.days.length ?? 0) === 1 ? "" : "s"}
             </p>
           </div>
           <span class="text-muted-foreground text-sm shrink-0">›</span>

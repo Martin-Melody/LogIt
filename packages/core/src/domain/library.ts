@@ -294,7 +294,7 @@ export type LibraryFilter = {
 
 export function filterLibrary(entries: LibraryEntry[], f: LibraryFilter): LibraryEntry[] {
   const q = f.query?.trim().toLowerCase() ?? "";
-  return entries.filter((e) => {
+  const hits = entries.filter((e) => {
     if (f.kind && e.kind !== f.kind) return false;
     if (f.source && f.source !== "all") {
       if (f.source.startsWith("coach:")) {
@@ -307,6 +307,10 @@ export function filterLibrary(entries: LibraryEntry[], f: LibraryFilter): Librar
     }
     return true;
   });
+  // The exact name first, then names that start with it: "squat" listed Squat after Belt, Bulgarian,
+  // Front, Goblet… (seen 2026-12-01).
+  const rank = (e: LibraryEntry) => { const n = e.item.name.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : 2; };
+  return q ? hits.map((e, i) => ({ e, i, r: rank(e) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.e) : hits;
 }
 
 export type LibrarySection = { key: string; label: string; entries: LibraryEntry[] };

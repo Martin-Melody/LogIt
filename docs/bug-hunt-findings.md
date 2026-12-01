@@ -701,7 +701,7 @@ getlogit.app, logit.ie and the lab (melodyresidence.org) with a "not available i
 | D3 | Orla | "Set up my coaching" with "I train too" went to the goal question with no word of coaching (read as a loop) | "Coaching is set up. Now your own training", with Skip to clients | fixed |
 | D4 | Orla | "Share link" showed "Failed to execute 'writeText' on 'Clipboard'…" and never the link | The link is always shown; copy failure says to press and hold | fixed |
 | D5 | Kev | A client's program header "@sample.conor.a2d767d52b62's copy" | The client's name | fixed |
-| D6 | Orla | Split editor reps: typing "10" kept "1" (focus lost after each key) | – | open (check on a phone) |
+| D6 | Orla | Split editor reps: typing "10" kept "1" (focus lost after each key) | Saved when the field is left, not on every key (each save redrew the row) | fixed |
 | D7 | Paddy | Search "chest press machine" doesn't find "Machine Chest Press"; the search box keeps "row" after a pick ("rowleg press") | – | open |
 | D8 | Róisín | Import summary still says "1 not recognised" after matching it | – | open |
 | D9 | Tom (new phone) | Tours and "Before your first session" again for a returning user on a new phone; the coach chat titled "Conversation" ("Conversation offered you a spot") | – | open |
@@ -749,14 +749,14 @@ ending Tom's coaching. A client paying through Stripe test mode was left out: th
 | E7 | phone | Set-up progress bar 4 → 7 → 6 segments (Liam in round 24 too) | One bar that fills | fixed |
 | E8 | phone | Swap in a client's program: "box squat" showed nothing, not even "no results" | Says there's no such exercise; words match in any order | fixed |
 | E9 | end | "Check-ins answered 1 of 5 · you replied to all" | "Check-ins sent in 1 of 5 · you replied to every one" | fixed |
-| E10 | morning, phone | Check-in bodyweight (84.2 kg) next to "Weight, 7-day avg: No weigh-ins" | – | open (count check-in weights as weigh-ins?) |
-| E11 | phone | On a new phone, chats pulled from the server look unread in Messages while Needs you says nothing | – | open |
-| E12 | morning | Clients: "Late 1 day" for someone Today says missed 7 in a row | – | open |
+| E10 | morning, phone | Check-in bodyweight (84.2 kg) next to "Weight, 7-day avg: No weigh-ins" | The phone already logs a check-in's weight as a weigh-in; I sent Ciarán's check-in straight to the server | artefact |
+| E11 | phone | On a new phone, chats pulled from the server look unread in Messages while Needs you says nothing | The server has it read (at its real-time clock, before the message's moved-clock date) | artefact |
+| E12 | morning | Clients: "Late 1 day" for someone Today says missed 7 in a row | "Missed 7 in a row" there too | fixed |
 
 **Martin's calls from round 26:**
 1. **Ending on a date.** Tom asked to stop "after this month"; ending is now-only for the coach (a date only exists when the client pays monthly through Stripe). Recommend: "End on" with a date, and Today reminds the coach the week before.
 2. **After coaching ends, the coach loses everything:** the client leaves Clients, the chat (with her goodbye in it) disappears, search finds nothing, and last month's numbers drop their sessions. Recommend: a "Past clients" tab with the chat kept read-only and a "Invite back" button; month numbers frozen once the month is over.
-3. **After coaching ends, a Free client loses their server copy:** Tom (Free) signing in on a new phone got no workouts and no program (sync is Pro, or coached). The end dialog says he keeps his history: true on the old phone only. Recommend: on ending, the client's synced data becomes their free backup (the one-phone backup Free already has).
+3. ~~**After coaching ends, a Free client loses their server copy:**~~ **Withdrawn (my harness):** the browser "phones" send no device id, so a Free account can't use its one-phone backup there. A real phone sends one and signing in moves the backup to it, so Tom would get his workouts and program back. Same cause behind Sam's "Not backed up yet" (D10) and part of Tom's empty new phone in round 24. Original text: Tom (Free) signing in on a new phone got no workouts and no program (sync is Pro, or coached). The end dialog says he keeps his history: true on the old phone only. Recommend: on ending, the client's synced data becomes their free backup (the one-phone backup Free already has).
 4. **Program editing on the phone** (also round 24's call 2): the client's program page is read-only; the swap is only reachable from the chat.
 
 Artefacts left out (server clock is real time, 1 Dec; browsers were on 6 Jan / 1 Feb): Sam's offer "ran out" straight away
@@ -769,11 +769,16 @@ with "→ –" (sent in round 23, before that fix), the local server's admin car
 
 | # | Finding | Status |
 |---|---|---|
-| S1 | Splits header title cut to "S…" by Browse programs + New | open |
-| S2 | Browse programs: "5×5 Strength · 3x/week … · 2 days/week" | open |
-| S3 | Library search box shows two clear buttons (the browser's and ours) | open |
-| S4 | Library search "squat": plain "Squat" listed last, after Belt/Bulgarian/Front/Goblet… | open |
-| S5 | Squat chart x-axis shows "8 Dec" twice | open |
-| S6 | Setup "Start fresh" is a text link, not a button | open |
-| S7 | Up next shows "3 sets × 3 reps" for a 3–6 range (Home says "3–6 reps") | open (goes with one rep number) |
+| S1 | Splits header title cut to "S…" by Browse programs + New | Button says "Programs" | fixed |
+| S2 | Browse programs: "5×5 Strength · 3x/week … · 2 days/week" | "2 different workouts" | fixed |
+| S3 | Library search box shows two clear buttons (the browser's and ours) | The browser's is hidden | fixed |
+| S4 | Library search "squat": plain "Squat" listed last, after Belt/Bulgarian/Front/Goblet… | Exact name, then names starting with it | fixed |
+| S5 | Squat chart x-axis shows "8 Dec" twice | With 4 or fewer workouts the ticks are their dates | fixed |
+| S6 | Setup "Start fresh" is a text link, not a button | Outlined like its neighbours | fixed |
+| S7 | Up next shows "3 sets × 3 reps" for a 3–6 range (Home says "3–6 reps") | The folded line keeps the range | fixed |
 | E2 (round 26) | "Any message since" clearing a missed check-in also cleared it when the coach answered something else (J10 caught it) | replaced by "Mark as done" in the item's ⋯ menu |
+
+**Fixed 2026-12-01 evening (approved list, no mock-ups needed):** one rep number in the box with the range under the
+Reps heading; flat reps until a lifter's drop is known; light-dumbbell reps capped at the range + 3; Clients says
+"Missed N in a row"; a finished month's wins are kept (this browser); Mark as done on Needs you; J11's Assign uses the
+program just saved. J5 once failed on "Unexpected duplicate view-transition-name: bottom-nav" (passed twice after): watch.

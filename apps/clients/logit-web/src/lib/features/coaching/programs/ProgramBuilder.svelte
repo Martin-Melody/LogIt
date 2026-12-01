@@ -145,11 +145,13 @@
   }
 
   /** Save what's still waiting, before something copies the saved program (Assign: 21.66). */
-  export async function saveNow() {
+  export async function saveNow(): Promise<CoachProgram> {
     for (let i = 0; i < 40 && status !== "saved"; i++) {
       if (status === "saving") await new Promise((r) => setTimeout(r, 150));
       else await flush();
     }
+    // What was saved, for Assign to copy: the page's list may not have caught up yet (J11 flake).
+    return base;
   }
 
   /** Save now, merging in anything saved elsewhere since (canvas Z6). */

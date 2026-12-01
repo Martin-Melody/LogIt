@@ -217,7 +217,8 @@
             xAxis: {
               format: (v: Date) =>
                 v.toLocaleDateString(undefined, { day: "numeric", month: "short" }),
-              ticks: 4,
+              // A few workouts over a few days: their own dates, or 4 evenly spaced ticks named "8 Dec" twice.
+              ticks: chartData.length <= 4 ? chartData.map((d) => d.date) : 4,
             },
             // No rotated axis title: on a phone it overlapped the tick numbers, and the
             // toggle above already names the metric. The unit rides on the ticks.

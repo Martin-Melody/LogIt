@@ -538,7 +538,8 @@
           <span class="text-base font-semibold">Just enter my best lifts</span>
           <span class="text-sm text-muted-foreground">A recent heavy set or a max, for the lifts you care about</span>
         </button>
-        <button type="button" class="min-h-12 rounded-xl px-4 text-left text-sm text-muted-foreground" onclick={startFresh}>
+        <!-- A real button like its neighbours, not grey text (seen 2026-12-01). -->
+        <button type="button" class="flex min-h-12 items-center rounded-xl border border-border px-4 text-left text-sm font-medium" onclick={startFresh}>
           Start fresh
         </button>
       </div>

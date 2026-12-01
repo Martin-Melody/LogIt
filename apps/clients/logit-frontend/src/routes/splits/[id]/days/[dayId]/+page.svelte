@@ -834,8 +834,8 @@
                 oninput={(e) => {
                   const v = (e.currentTarget as HTMLInputElement).value;
                   draft[key] = v === "" ? null : Math.max(0, Number(v));
-                  commitDraft(block);
                 }}
+                onchange={() => commitDraft(block)}
               />
             </label>
           {/each}

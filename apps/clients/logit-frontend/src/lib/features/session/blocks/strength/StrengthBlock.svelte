@@ -1173,7 +1173,8 @@
     if (workingSets.length && done.length === workingSets.length) return setsLine(done, unit, bodyweight);
     const todo = workingSets.filter((x) => !x.completed).map((x) => ({
       weight: x.weight || x.target?.weight || 0,
-      reps: x.reps || (x.target ? x.target.reps : 0),
+      // A planned range stays a range here, as on Home ("3 sets × 3–6 reps", not "× 3"; seen 2026-12-01).
+      reps: x.reps || (x.target ? (x.target.repsMax !== undefined && x.target.repsMax !== x.target.reps ? ([x.target.reps, x.target.repsMax] as [number, number]) : x.target.reps) : 0),
     }));
     // The plan still to do, worded like every plan (concept audit #5); done sets read as logged.
     return todo.length ? planText(todo, unit, bodyweight) : "";

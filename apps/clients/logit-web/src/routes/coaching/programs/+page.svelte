@@ -66,7 +66,7 @@
   const selectedId = $derived(page.url.searchParams.get("id"));
   const selected = $derived(library.find((p) => p.id === selectedId) ?? null);
   // Assign copies the saved program: the builder saves what's waiting first (21.66).
-  let builder = $state<{ saveNow: () => Promise<void> } | undefined>();
+  let builder = $state<{ saveNow: () => Promise<CoachProgram> } | undefined>();
 
   const nameOf = (userId: string | null) => {
     const c = clients.find((x) => x.client.id === userId)?.client;
@@ -241,12 +241,12 @@
         {#if !selected.archived}
           <!-- Not greyed out with no clients: it said nothing about why (agent round C6). -->
           <Button size="sm" data-guide="programs-assign" onclick={async () => {
-            await builder?.saveNow();
+            const saved = await builder?.saveNow();
             if (clients.length === 0) {
               toast("Programs go to clients. Someone becomes your client when they take a spot you offered.", { action: { label: "Clients", onClick: () => void goto("/clients") } });
               return;
             }
-            assignFor = selected; assignOpen = true;
+            assignFor = saved && saved.id === selected.id ? saved : selected; assignOpen = true;
           }}>Assign…</Button>
         {/if}
       </span>

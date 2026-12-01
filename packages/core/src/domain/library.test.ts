@@ -147,3 +147,12 @@ describe("building the list", () => {
     expect(copy.item.id).not.toBe("core_squat");
   });
 });
+
+describe("filterLibrary ranking (seen 2026-12-01)", () => {
+  it("puts the exact name first, then names starting with the search", async () => {
+    const { filterLibrary } = await import("./library");
+    const e = (name: string) => ({ kind: "strength", source: "logit", item: { id: name, name, primaryMuscles: [], secondaryMuscles: [] } }) as never;
+    const out = filterLibrary([e("Belt Squat"), e("Goblet Squat"), e("Squat Jump"), e("Squat")], { query: "squat" });
+    expect(out.map((x: { item: { name: string } }) => x.item.name)).toEqual(["Squat", "Squat Jump", "Belt Squat", "Goblet Squat"]);
+  });
+});

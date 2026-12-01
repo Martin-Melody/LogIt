@@ -119,6 +119,9 @@
     if (!c.sharing.checkins) return { text: "Not shared", tone: "" };
     if (c.toReview.length) return { text: c.toReview.length === 1 ? "New" : `${c.toReview.length} new`, tone: "warn" };
     if (c.missed) {
+      // Same count as Today's "missed N in a row" (agent round 26: "Late 1 day" for 7 missed).
+      const row = c.missed.inARow ?? 1;
+      if (row > 1) return { text: `Missed ${row} in a row`, tone: "bad" };
       const late = daysBetween(c.missed.dueMs, Date.now());
       return { text: late > 0 ? `Late ${late} day${late === 1 ? "" : "s"}` : "Due today", tone: "bad" };
     }
