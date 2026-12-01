@@ -27,6 +27,23 @@ function bodyweightVolume(
   return points.length ? { points, total } : null;
 }
 
+/**
+ * Best estimated 1RM per session of (bodyweight ± the logged number), only for sessions with
+ * a bodyweight known. Null when none has one.
+ */
+function bodyweightE1rm(entries: { entry: ExerciseHistoryEntry; workingSets: SetEntry[] }[]): { points: Point[]; best: number } | null {
+  const points: Point[] = [];
+  let best = 0;
+  for (const { entry, workingSets } of entries) {
+    if (entry.bodyweightKg == null) continue;
+    const kg = Math.max(...workingSets.map((s) => estimated1RM(effectiveLoadKg(s.weight, "bodyweight", entry.bodyweightKg), s.reps)));
+    const value = Math.round(kg * 10) / 10;
+    if (value > best) best = value;
+    points.push({ date: entry.performedAtMs, value, sessionPosition: entry.sessionPosition });
+  }
+  return points.length ? { points, best } : null;
+}
+
 function withVolume(out: AnalyticsOutput, volume: { points: Point[]; total: number } | null): AnalyticsOutput {
   if (!volume) return out;
   return {
@@ -213,6 +230,15 @@ function computeBodyweight(input: AnalyticsInput): AnalyticsOutput {
 
   if (hasExtraLoad) {
     series.push({ metricId: "max_extra_load", label: "Extra load", points: extraLoadPoints });
+  }
+
+  // Weighted or assisted sets: more load at fewer reps is progress, which max reps reads as a
+  // drop (dips +7.5 × 10 → +15 × 8 showed as regressing). With a bodyweight known, the trend
+  // reads (bodyweight ± load) as an estimated 1RM instead; pure bodyweight work stays on reps.
+  const loaded = done.some(({ workingSets }) => workingSets.some((s) => s.weight !== 0)) ? bodyweightE1rm(done) : null;
+  if (loaded) {
+    metrics.push({ id: "estimated_1rm", value: loaded.best, formatted: `${loaded.best}kg` });
+    series.push({ metricId: "estimated_1rm", label: "Est. 1RM", points: loaded.points });
   }
 
   return withVolume({
