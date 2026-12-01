@@ -5,6 +5,10 @@
   let mainEl = $state<HTMLElement | null>(null);
   afterNav(({ type, to }) => {
     if (type !== "popstate" && !to?.url.hash && mainEl) mainEl.scrollTop = 0;
+    // Back pressed while the page cross-fade was starting: SvelteKit 2 still draws the page being left,
+    // under the address Back went to (21.89). Draw the page the address says.
+    if (to && location.pathname + location.search !== to.url.pathname + to.url.search)
+      void goto(location.href, { replaceState: true });
   });
   import { sendBoardWeekOnce } from "$lib/features/groups/boardSync";
   import CheerPill from "$lib/components/social/CheerPill.svelte";

@@ -46,7 +46,8 @@ test("J12 the check-in loop", async ({ journey }) => {
   await tap(page.getByRole("link", { name: "Review" }));
   const review = page.getByRole("main").last();
   await expect(review.getByText(said)).toBeVisible();
-  await expect(review.getByText("72.6 kg")).toBeVisible();
+  // In her answers, and in "Ava's week" too once her phone has synced the weigh-in (21.95).
+  await expect(review.getByText("72.6 kg").first()).toBeVisible();
   await expect(review.getByText("6 / 10")).toBeVisible();
   await step("review");
   const answer = "Sleep matters more than the squat this week. Keep Monday as planned.";

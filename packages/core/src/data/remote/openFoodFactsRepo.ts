@@ -170,6 +170,8 @@ export function createOpenFoodFactsRepo(): FoodDbRepo {
 
     async getFood(id) {
       const barcode = id.startsWith("off:") ? id.slice(4) : id;
+      // Only barcodes live there; a custom food's or recipe's id isn't worth a request (21.98).
+      if (!/^\d+$/.test(barcode)) return null;
       return this.getFoodByBarcode(barcode);
     },
 
