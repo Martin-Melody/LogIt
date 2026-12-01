@@ -29,7 +29,8 @@
       <span class="text-sm leading-relaxed text-slate-300">
         Scan with your phone's camera to install LogIt, then sign in as <strong class="text-slate-50">@{username}</strong>.
       </span>
-      <a href={PLAY_URL} target="_blank" rel="noopener" class="text-sm font-semibold text-slate-50 underline-offset-4 hover:underline">Or open Google Play</a>
+      <!-- A real button, not a text link (mock-up E3; PRODUCT.md principle 5). -->
+      <a href={PLAY_URL} target="_blank" rel="noopener" class="inline-flex h-9 w-fit items-center rounded-lg border border-white/25 px-3.5 text-sm font-semibold text-slate-50 no-underline hover:bg-white/10">Open Google Play</a>
     </div>
   </div>
   {@render children?.()}

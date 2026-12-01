@@ -57,16 +57,14 @@
     void apiClient.logout().then(() => goto("/login"));
   }
 
-  // A made-up trend for the Pro preview, clearly labelled as sample data.
-  const SAMPLE_TREND = "0,42 30,38 60,33 90,30 120,22 160,12";
 </script>
 
 
 <div class="flex min-h-screen flex-col items-center gap-7 bg-background px-6 pb-10 pt-14">
   <div class="flex w-full max-w-[1040px] flex-col gap-2">
     <p class="text-sm text-muted-foreground">Account ready · @{user?.username} · Free</p>
-    <h1 class="text-[32px] font-bold leading-tight tracking-tight">Your training starts on your phone</h1>
-    <p class="max-w-[70ch] text-[15px] text-muted-foreground">Logging happens in the gym, so LogIt lives on your phone. Your account is ready there too.</p>
+    <h1 class="text-[32px] font-bold leading-tight tracking-tight">LogIt logs on your phone</h1>
+    <p class="max-w-[70ch] text-[15px] text-muted-foreground">You log sets in the gym, so the app is where training happens. On a computer you plan and look back, with Pro.</p>
     {#if adminState.isAdmin}
       <Button href="/admin" variant="outline" class="mt-2 w-fit">Open the admin console</Button>
     {/if}
@@ -74,32 +72,21 @@
 
   <div class="flex w-full max-w-[1040px] flex-wrap items-stretch gap-5">
     <div class="flex min-w-0 flex-[1_1_380px]">
-      <GetTheApp>
-        <span class="text-[13px] text-slate-400">Already free: Social, getting coached, and backup of one phone.</span>
+      <GetTheApp title="Get LogIt on your Android phone">
+        <!-- Said plainly (mock-up E3): Gráinne and iPhone users had nowhere to go (agent round 24). -->
+        <span class="border-t border-white/10 pt-3 text-[13px] text-slate-300"><b class="font-semibold text-slate-50">On an iPhone?</b> There's no iPhone app yet. Your account is kept for when there is.</span>
+        <span class="text-[13px] text-slate-400">Free includes Social, getting coached, and backup of one phone.</span>
       </GetTheApp>
     </div>
 
     <section class="flex min-w-0 flex-[1.3_1_420px] flex-col gap-3.5 rounded-2xl border border-border bg-card p-6">
-      <div class="flex flex-wrap items-baseline justify-between gap-2.5">
-        <h2 class="text-lg font-bold">What Pro adds here</h2>
-        <span class="rounded-md bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Sample data</span>
-      </div>
-      <div class="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2.5">
-        <div class="flex flex-col gap-1.5 rounded-[10px] border border-border p-3">
-          <span class="text-[13px] font-semibold">Estimated max</span>
-          <svg viewBox="0 0 160 50" class="h-[50px] w-full" role="img" aria-label="A sample estimated max rising over 12 weeks">
-            <polyline points={SAMPLE_TREND} fill="none" stroke="currentColor" stroke-width="2.5" />
-          </svg>
-        </div>
-        <div class="flex flex-col gap-1.5 rounded-[10px] border border-border p-3">
-          <span class="text-[13px] font-semibold">Plan your week</span>
-          <span class="text-xs text-muted-foreground">Drag days, swap exercises, see sets per muscle add up</span>
-        </div>
-        <div class="flex flex-col gap-1.5 rounded-[10px] border border-border p-3">
-          <span class="text-[13px] font-semibold">Every device in sync</span>
-          <span class="text-xs text-muted-foreground">Phone, tablet and here, always the same</span>
-        </div>
-      </div>
+      <h2 class="text-lg font-bold">On a computer, with Pro</h2>
+      <!-- A plain list: the sample cards looked clickable and weren't (agent round 24, Gráinne). -->
+      <ul class="flex flex-col text-sm">
+        <li class="border-t border-border py-2.5">Every lift's trend, from your logged sets</li>
+        <li class="border-t border-border py-2.5">Plan your week: move days, swap exercises</li>
+        <li class="border-t border-border py-2.5">Phone, tablet and computer in sync</li>
+      </ul>
 
       {#if webCheckout}
         <div class="flex flex-wrap gap-2">
@@ -116,7 +103,7 @@
           Settings › Account › See plans. Google Play takes the payment, and this dashboard opens straight after.
         </p>
       {/if}
-      <a href={PRICING_URL} class="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">Compare plans</a>
+      <Button href={PRICING_URL} variant="outline" size="sm" class="w-fit">Compare plans</Button>
     </section>
   </div>
 
@@ -125,10 +112,13 @@
       <UsersIcon class="size-6 shrink-0" aria-hidden="true" />
       <div class="flex min-w-0 flex-col gap-0.5">
         <span class="text-[15px] font-semibold">Coach people?</span>
-        <span class="text-[13px] text-muted-foreground">Try the coaching space with sample clients. Inviting real clients comes with Studio.</span>
+        <span class="text-[13px] text-muted-foreground">Practise on sample clients for free. Real clients need Studio: €14.99 a month after 14 days free.</span>
       </div>
     </div>
-    <Button variant="outline" disabled={coachBusy} onclick={() => void tryCoaching()}>{coachBusy ? "Setting up…" : "Try it with sample clients"}</Button>
+    <span class="flex flex-wrap gap-2">
+      <Button variant="outline" href="/studio">About Studio</Button>
+      <Button disabled={coachBusy} onclick={() => void tryCoaching()}>{coachBusy ? "Setting up…" : "Try sample clients"}</Button>
+    </span>
   </section>
 
   {#if checkoutError}
