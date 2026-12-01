@@ -184,7 +184,7 @@
   {#if ui.loading}
     <p class="px-3 py-4 text-sm text-muted-foreground">Loading…</p>
   {:else}
-    {#if isStudio && today && (today.reply.length || today.checkins.length || today.decide.length)}
+    {#if isStudio && today && (today.reply.length || today.checkins.length || today.decide.length || today.known.length)}
       <section class="border-b border-border pb-2" aria-label="Needs you" data-guide="phone-needs-you">
         <p class="px-3 pt-3 text-[13px] text-muted-foreground">{new Date().toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</p>
         {#if today.reply.length}
@@ -218,19 +218,21 @@
             {/each}
           </ul>
         {/if}
-        {#if today.decide.length}
-          <p class="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Decide</p>
-          <ul class="divide-y divide-border">
-            {#each today.decide as x (x.key)}
-              <li class="flex min-h-14 items-center gap-3 px-3 py-2.5">
-                <span class="min-w-0 flex-1"><span class="block text-[15px]">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
-                {#if x.onTap}<Button size="sm" class="h-9" onclick={() => { const tap = x.onTap!; today = today ? { ...today, decide: today.decide.filter((d) => d.key !== x.key) } : today; void tap(); }}>{x.button}</Button>
-                {:else if x.web}<Button size="sm" variant="outline" class="h-9" href={x.href} target="_blank" rel="noopener">{x.button}</Button>
-                {:else}<Button size="sm" class="h-9" href={x.href}>{x.button}</Button>{/if}
-              </li>
-            {/each}
-          </ul>
-        {/if}
+        {#each [{ label: "Decide", list: "decide" as const }, { label: "Good to know", list: "known" as const }] as g (g.list)}
+          {#if today[g.list].length}
+            <p class="px-3 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{g.label}</p>
+            <ul class="divide-y divide-border">
+              {#each today[g.list] as x (x.key)}
+                <li class="flex min-h-14 items-center gap-3 px-3 py-2.5">
+                  <span class="min-w-0 flex-1"><span class="block text-[15px]">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
+                  {#if x.onTap}<Button size="sm" class="h-9" onclick={() => { const tap = x.onTap!; today = today ? { ...today, [g.list]: today[g.list].filter((d) => d.key !== x.key) } : today; void tap(); }}>{x.button}</Button>
+                  {:else if x.web}<Button size="sm" variant="outline" class="h-9" href={x.href} target="_blank" rel="noopener">{x.button}</Button>
+                  {:else}<Button size="sm" class="h-9" href={x.href}>{x.button}</Button>{/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        {/each}
         <div class="flex flex-col gap-2 px-3 pt-3">
           <p class="text-[13px] text-muted-foreground">Programs, meal plans, forms and payments are on the web.</p>
           <Button variant="outline" class="h-11" href={WEB_URL} target="_blank" rel="noopener">Sign in on a computer</Button>

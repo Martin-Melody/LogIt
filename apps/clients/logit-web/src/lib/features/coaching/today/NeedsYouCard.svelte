@@ -99,10 +99,9 @@
     <h3 class="pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Reply · {reply.length}</h3>
     {#each reply as i, n (n)}{@render row(i)}{/each}
   {/if}
-  {#if decide.length || payments.length || left.length}
-    <h3 class="pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Decide · {decide.length + payments.length + left.length}</h3>
+  {#if decide.length || payments.length}
+    <h3 class="pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Decide · {decide.length + payments.length}</h3>
     {#each decide as i, n (n)}{@render row(i)}{/each}
-    {#each left as i (i.left.notificationId)}{@render leftRow(i)}{/each}
     {#each payments as c (c.relationshipId)}
       {@const who = c.client.displayName || c.client.username}
       <div class="flex items-center gap-3 border-t border-border py-3 first-of-type:border-t-0">
@@ -114,6 +113,11 @@
         <a href="/coaching/payments" class="h-8 shrink-0 rounded-[9px] border border-border px-3 text-xs font-medium leading-8 hover:bg-muted">Open payments</a>
       </div>
     {/each}
+  {/if}
+  {#if left.length}
+    <!-- Nothing to decide when a client leaves: told, then Got it (21.96). -->
+    <h3 class="pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Good to know · {left.length}</h3>
+    {#each left as i (i.left.notificationId)}{@render leftRow(i)}{/each}
   {/if}
 </section>
 

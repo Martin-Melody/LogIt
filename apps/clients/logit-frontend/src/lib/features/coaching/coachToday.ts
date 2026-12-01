@@ -17,7 +17,7 @@ import { createRemoteCoachProgramRepo } from "@logit/core/data/remote/remoteCoac
 /** A Needs you row: the shared words (core coachOverview), and where tapping goes. */
 export type NeedsRow = { key: string; title: string; detail: string; href: string; button?: string; web?: boolean; onTap?: () => Promise<void> };
 export type CheckinRow = { item: CheckinInboxItem; submission: CheckinSubmission; previous: CheckinSubmission | null; schedule: CheckinSchedule | null; name: string; line: string; roster: RosterEntry };
-export type CoachToday = { reply: NeedsRow[]; checkins: CheckinRow[]; decide: NeedsRow[]; roster: RosterEntry[]; programs: { clientId: string; program: CoachProgram }[] };
+export type CoachToday = { reply: NeedsRow[]; checkins: CheckinRow[]; decide: NeedsRow[]; known: NeedsRow[]; roster: RosterEntry[]; programs: { clientId: string; program: CoachProgram }[] };
 
 const nameOf = (u: { displayName?: string | null; username: string }) => u.displayName || u.username;
 const first = (n: string) => n.split(" ")[0] || n;
@@ -52,6 +52,8 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
 
   const reply: NeedsRow[] = [];
   const decide: NeedsRow[] = [];
+  // Nothing to decide (a client left): told, then Got it (21.96).
+  const known: NeedsRow[] = [];
   for (const i of items) {
     switch (i.kind) {
       case "message": {
@@ -78,7 +80,7 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
         break;
       case "left":
         // J16: a client stopped coaching. Got it clears it here and on the web.
-        decide.push(row(i, `l:${i.left.notificationId}`, "/clients", { button: "Got it", onTap: () => notificationsApi.markRead([i.left.notificationId]) }));
+        known.push(row(i, `l:${i.left.notificationId}`, "/clients", { button: "Got it", onTap: () => notificationsApi.markRead([i.left.notificationId]) }));
         break;
       case "weights-found": case "maxes-found":
         decide.push(row(i, `w:${i.client.id}:${i.phase.id}`, `${webUrl}/clients/${i.client.id}?tab=training`, { button: "Check on the web", web: true }));
@@ -99,7 +101,7 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
     });
 
   const live = programs.filter((p) => p.recipientUserId && !p.program.archived);
-  return { reply, checkins, decide, roster, programs: live.map((p) => ({ clientId: p.recipientUserId!, program: p.program })) };
+  return { reply, checkins, decide, known, roster, programs: live.map((p) => ({ clientId: p.recipientUserId!, program: p.program })) };
 }
 
 /** "Upper/Lower, week 2 of 8 · 1 of 4 sessions this week" for a client's conversation header. */
