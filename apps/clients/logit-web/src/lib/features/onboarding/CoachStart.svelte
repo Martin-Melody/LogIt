@@ -113,7 +113,7 @@
       <li class="flex flex-wrap items-start gap-3 border-t border-border px-5 py-3.5">
         {@render tick(steps[0]!)}
         <span class="min-w-0 flex-[1_1_260px]"><b class="block text-sm font-semibold">Your coaching profile</b>
-          <span class="text-[13px] text-muted-foreground">What you coach, where, who it suits and your prices, and whether people can find you.</span></span>
+          <span class="text-[13px] text-muted-foreground">What you coach, who it suits, your prices, and whether people find you.</span></span>
         <Button size="sm" variant={steps[0] ? "outline" : "default"} href="/coaching/profile">{steps[0] ? "Edit it" : "Write it"}</Button>
       </li>
 
