@@ -100,6 +100,10 @@ test("J9 a coach's first client", async ({ journey }) => {
   await ava.step("take the spot");
   await ava.tap(take.getByRole("button", { name: "Take the spot" }));
   await expect(ava.page.getByText("You're coached by Pat now.")).toBeVisible();
+  // Told where everything from Pat lives (canvas C2), then Home.
+  await expect(ava.page.getByRole("heading", { name: "Pat is your coach" })).toBeVisible();
+  await expect(ava.page.getByText("More › My coach")).toBeVisible();
+  await ava.tap(ava.page.getByRole("button", { name: "Go to Home" }));
   await expect(ava.page.getByText("Pat Coach is putting your program together")).toBeVisible();
   await expect(ava.page.getByRole("region", { name: "Pat offered you a spot" })).toHaveCount(0);
   await ava.step("coached by Pat");

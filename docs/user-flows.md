@@ -80,7 +80,7 @@ Notification IDs (N…) point to table C.
 | F0.2 | Best lifts (lb / kg) and style | S2–S4 | F0.1 | | – | – | – | |
 | F0.3 | Import Strong / Hevy during onboarding, split found | S5 | F0.1 | | – | – | – | |
 | F0.4 | Skip the plan, just track | S10 | F0.1 | | – | – | – | |
-| F0.5 | "I have a coach" → account → code / QR → what they may see → connect | S6 | F3.1 | N1, N2 | – | – | – | |
+| F0.5 | "I have a coach" → account → code / QR → what they may see → connect → "Pat is your coach" (where My coach is) | S6 | F3.1 | N1, N2 | – | – | – | 2026-12-02: every way into coaching (code, invite, ask, offer) ends on /my-coach?joined=1 |
 | F0.6 | `/c/[code]` on the web → ask / accept offer → pay → get the app → sign in | S7 | F3.1 | N3–N8, E1 | – | – | – | |
 | F0.7 | "I coach people" → what a coach's day is → account → Studio → "I train too" on/off | C1, C2 | F3.1 | | – | – | – | |
 | F0.8 | Coach signs up on the web dashboard | C4 | F3.1 | | – | – | – | |
@@ -215,8 +215,8 @@ phone says so and links there, rather than leaving the coach with nothing.
 | Reply to messages, react | ✅ | ✅ | – | |
 | Look at a check-in, mark it reviewed | ✅ quick sheet | ✅ full | – | |
 | Answer a request: offer / waiting list / not a fit | ✅ as a conversation | ✅ | | check making an offer with a price on the phone |
-| Invite a client | ✅ share link, username | ✅ | – | |
-| Make / edit links, packages, questions | ❌ | ✅ | ❓ | |
+| Invite a client | ✅ Invite a client sheet: your links, QR (full screen too), share/copy, username, sent invites | ✅ | – | 2026-12-02 overhaul (canvas Hb4rzcNx34mo6QmE5WHNTu) |
+| Make / edit links, packages, questions | ⚠️ links yes (same options as the web); packages, questions no | ✅ | ✅ packages: "Open payments on the web" | |
 | Stripe set-up, payments | ❌ | ✅ | ❓ | likely stays web-only (Stripe onboarding) |
 | See the client list | ✅ with where each is (program week, sessions this week) | ✅ roster with state | – | |
 | See a client's workouts, progress, nutrition, habits | ✅ this week vs plan, last workout vs plan, weight, food days, habits | ✅ | ✅ Edit on the web | progress charts and food detail stay web-only |
@@ -229,7 +229,7 @@ phone says so and links there, rather than leaving the coach with nothing.
 | Sample clients / practice | ❌ | ✅ | ❓ | |
 | Pause, end date, end coaching with a client | ❓ | ✅ | ❓ | |
 | Own training | ✅ | ✅ | – | |
-| Find coaching at all | ✅ Coaching tab (takes Social's place once) + Home card | ✅ in the sidebar | – | |
+| Find coaching at all | ✅ Coaching tab (takes Social's place once) + Home card; tabs Clients / My coach (your own coach) | ✅ in the sidebar | – | |
 
 Mock-ups for the coach's phone (Coaching tab + Home card, a client, their program read-only) and the client's My coach: https://claude.ai/artifact/Hcxuoq7HVwYWYvbBywFsRj (2026-11-28, waiting for Martin's OK).
 

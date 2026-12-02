@@ -65,15 +65,17 @@ test("J16 coaching pauses, then the client leaves", async ({ journey }) => {
   await phone.step("coaching again");
 
   // Later, Ava stops coaching from her phone.
-  await phone.tap(phone.page.getByRole("button", { name: /^Pat Coach What Pat Coach can see/ }));
-  await phone.tap(phone.page.getByRole("button", { name: "Stop coaching with Pat Coach" }));
+  // Coached and not a coach: Coaching is My coach alone, no tabs (canvas A2).
+  await expect(phone.page.getByRole("heading", { name: "My coach" })).toBeVisible();
+  await expect(phone.page.getByRole("tab")).toHaveCount(0);
+  await phone.tap(phone.page.getByRole("button", { name: "Stop coaching with Pat" }));
   await expect(phone.page.getByText(/^Pat Coach stops seeing your data\. Your own workouts, food and weigh-ins stay/)).toBeVisible();
   // The program she was following stays, as her own plan (J16; on unless she switches it off).
   await expect(phone.page.getByRole("switch", { name: "Keep Strength block 1 as your own plan" })).toBeChecked();
   await phone.step("stop coaching?");
   await phone.tap(phone.page.getByRole("button", { name: "Stop coaching", exact: true }));
   await expect(phone.page.getByText("Strength block 1 is your plan now")).toBeVisible();
-  await expect(phone.page.getByRole("button", { name: "I have a coach" })).toBeVisible();
+  await expect(phone.page.getByRole("button", { name: "Type a code" })).toBeVisible();
   await phone.step("stopped");
 
   // Pat is told, on Today, until he says Got it.

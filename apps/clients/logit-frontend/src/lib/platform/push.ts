@@ -124,7 +124,9 @@ export function pushTarget(data: Record<string, string> | undefined): string {
   // An offer, or the reminder that it ends tomorrow: the request with the offer (21.60).
   if (type === "CoachOffer" || type === "CoachOfferEnding") return data?.actorId ? `/coach-offer/${data.actorId}` : "/messages/requests?tab=sent";
   if (type === "DirectMessage") return data?.threadId ? `/messages/chat?t=${data.threadId}` : "/messages";
-  if (type === "CoachInvite" || type === "CoachPaymentFailed" || type === "CoachRequest" || type === "CoachJoined" || type === "CoachCheckin") return "/clients";
+  // A client's own coaching lives in My coach; a coach's clients in Coaching.
+  if (type === "CoachInvite" || type === "CoachPaymentFailed") return "/my-coach";
+  if (type === "CoachRequest" || type === "CoachJoined" || type === "CoachCheckin") return "/clients";
   if (type === "CoachHabit") return "/habits";
   if (type === "CoachProgram") return "/splits";
   if (type === "CoachMealPlan") return "/nutrition/plan";
