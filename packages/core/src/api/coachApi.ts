@@ -626,10 +626,11 @@ export function coachApiFor(api: ApiFetcher) {
       return items;
     },
 
-    async setCheckinReviewed(clientUserId: string, submissionId: string, reviewed: boolean, reply?: string): Promise<number | null> {
+    /** `atMs`: when it was reviewed, for a sample client's starting history only (the server ignores it otherwise). */
+    async setCheckinReviewed(clientUserId: string, submissionId: string, reviewed: boolean, reply?: string, atMs?: number): Promise<number | null> {
       const res = await api.fetch<{ reviewedAtMs: number | null }>("/coach/checkins/reviews", {
         method: "POST",
-        body: JSON.stringify({ clientUserId, submissionId, reviewed, ...(reply?.trim() ? { reply: reply.trim() } : {}) }),
+        body: JSON.stringify({ clientUserId, submissionId, reviewed, ...(reply?.trim() ? { reply: reply.trim() } : {}), ...(atMs ? { atMs } : {}) }),
       });
       return res.reviewedAtMs;
     },

@@ -40,11 +40,11 @@ export function mondayFirst(weekdays: number[]): number[] {
   return [...weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
 }
 
-/** "I'll train Mon, Tue, Thu and Fri at 7:00." */
-export function reminderSentence(weekdays: number[], time: string): string {
+/** "I'll train Mon, Tue, Thu and Fri at 7:00.", or without a time (no reminder, so none was picked). */
+export function reminderSentence(weekdays: number[], time: string | null): string {
   const days = mondayFirst(weekdays).map((d) => DAY_SHORT[d]!);
   const list = days.length <= 1 ? (days[0] ?? "") : `${days.slice(0, -1).join(", ")} and ${days.at(-1)}`;
-  return `I'll train ${list} at ${time.replace(/^0(\d)/, "$1")}.`;
+  return time ? `I'll train ${list} at ${time.replace(/^0(\d)/, "$1")}.` : `I'll train ${list}.`;
 }
 
 export function canRemind(): boolean {
@@ -111,6 +111,9 @@ async function schedule(r: WorkoutReminders): Promise<void> {
         smallIcon: "ic_stat_logit",
         // Capacitor counts weekdays from Sunday = 1.
         schedule: { on: { weekday: wd + 1, hour: hour ?? 7, minute: minute ?? 0 }, allowWhileIdle: true },
+        // A minute late is fine for "training today". Exact (the plugin's default) opened Android's "Alarms &
+        // reminders" page on every schedule: after the first workout and again on sign-up (smoke test, 1.0.5).
+        isExactNotification: false,
       })),
     });
   } catch (e) {

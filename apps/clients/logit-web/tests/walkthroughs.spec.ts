@@ -71,12 +71,12 @@ const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
     await ((await conor.count()) ? conor.first() : list.getByRole("link").first()).click();
   },
   "client.tab-checkins": (p) => p.locator('[data-guide="client-tabs"]').getByRole("tab", { name: /Check-ins/ }).click(),
-  "checkin-form.added": async (p) => {
+  "client.tab-nutrition": (p) => p.locator('[data-guide="client-tabs"]').getByRole("tab", { name: /Nutrition/ }).click(),
+  "checkin-form.opened": async (p) => {
     const box = p.locator('[data-guide="client-forms"]');
-    const first = box.getByRole("button", { name: "Send LogIt's weekly check-in" });
-    if (await first.count()) return first.click();
-    await box.getByRole("button", { name: "Send a form" }).click();
-    await p.getByRole("dialog").getByRole("button", { name: /^Send to / }).click();
+    const open = box.getByRole("link", { name: /^(Change for|Edit) / });
+    if (await open.count()) return open.first().click();
+    await box.getByRole("button", { name: "Send LogIt's weekly check-in" }).click();
   },
   "checkin.reviewed": async (p) => {
     await p.locator("#reply").fill("Good week. Swap squats for leg press until the knee settles.");
@@ -88,7 +88,6 @@ const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
     await p.locator('[data-guide="programs-new"]').click();
     await p.getByRole("dialog", { name: "New program" }).getByRole("button", { name: "Start building Day 1" }).click();
   },
-  "program.saved": (p) => p.locator('[data-guide="program-save"]').click(),
   "program.assigned": async (p) => {
     // On the list the mark is the first program: open it, then its Assign….
     if (!/[?&]id=/.test(p.url())) {
@@ -115,6 +114,13 @@ const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
     await p.locator("#swap-list-add").press("Enter");
   },
   "message.sent": async (p) => {
+    // From Today's Needs you (Check-in days and nudges): Nudge opens the chat with the reminder written.
+    const nudge = p.locator('[data-guide="today-needs-you"]').getByRole("button", { name: "Nudge" }).or(p.locator('[data-guide="today-needs-you"]').getByRole("link", { name: "Nudge" }));
+    if (await nudge.count()) {
+      await nudge.first().click();
+      await p.locator('[data-guide="message-compose"]').getByRole("button", { name: "Send", exact: true }).click();
+      return;
+    }
     await p.locator('[data-guide="message-compose"] textarea').fill("How's the knee this week?");
     await p.locator('[data-guide="message-compose"]').getByRole("button", { name: "Send", exact: true }).click();
   },

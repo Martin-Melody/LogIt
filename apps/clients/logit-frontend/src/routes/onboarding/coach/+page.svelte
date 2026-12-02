@@ -44,6 +44,10 @@
   });
 
   function typed() {
+    // A pasted link works too: getlogit.app/c/9ZQ6-QPAY or getlogit.app/@name?l=9ZQ6QPAY. The coach's screens only
+    // ever say "link" (round 27, J9).
+    const fromUrl = code.match(/\/c\/([A-Za-z0-9-]{4,})|[?&]l=([A-Za-z0-9-]{4,})/);
+    if (fromUrl) code = (fromUrl[1] ?? fromUrl[2]!).toUpperCase();
     info = null;
     lookupError = null;
     if (timer) clearTimeout(timer);
@@ -127,7 +131,7 @@
       <label for="coach-code" class="text-sm font-medium">Coach's code</label>
       <input id="coach-code" type="text" autocapitalize="characters" autocomplete="off" bind:value={code} oninput={typed}
         class="h-[52px] rounded-[10px] border-2 border-primary bg-background px-3.5 text-lg font-semibold tracking-widest focus:outline-none" />
-      <span class="text-[13px] text-muted-foreground">It's on the invite they sent you.</span>
+      <span class="text-[13px] text-muted-foreground">The letters and numbers at the end of your coach's link, or paste the whole link.</span>
     </div>
 
     {#if isNativePlatform()}

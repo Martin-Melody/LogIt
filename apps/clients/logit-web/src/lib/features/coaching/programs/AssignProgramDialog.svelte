@@ -173,7 +173,7 @@
               options={[...library.map((p) => ({ value: p.id, label: `${p.name} · ${P.programSummary(p)}` })), ...(people.length <= 1 ? [{ value: BLANK, label: "Start from scratch, just for them" }] : [])]} />
           </label>
           <!-- Only your own programs are in the list: LogIt's are a step away (agent rounds 24 and 26 looked for them here). -->
-          <Button variant="outline" size="sm" class="self-start" href="/coaching/programs?start=logit" onclick={() => (open = false)}>Start from one of LogIt's programs</Button>
+          <Button variant="outline" size="sm" class="self-start" href={`/coaching/programs?start=logit${chosen.length ? `&assign=${chosen.map(encodeURIComponent).join(",")}` : ""}`} onclick={() => (open = false)}>Start from one of LogIt's programs</Button>
         {/if}
 
         <div class="flex flex-col gap-1.5">

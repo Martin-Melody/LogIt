@@ -97,7 +97,8 @@
 </script>
 
 <div class="flex flex-col gap-3">
-  <p class="text-[13px] text-muted-foreground">Starting weights for {first}. Type one if you know it; empty ones come from {sharesWorkouts ? "their training or their first set" : "their first set: they don't share workouts"}. Swap any exercise in their copy only.</p>
+  <!-- With a week of finding them first there's no box to type in (round 28: "Type one if you know it", no box). -->
+  <p class="text-[13px] text-muted-foreground">Starting weights for {first}. {opening ? `${first} finds them in ${weekRangeText(opening).toLowerCase()}.` : `Type one if you know it; empty ones come from ${sharesWorkouts ? "their training or their first set" : "their first set: they don't share workouts"}.`} Swap any exercise in their copy only.</p>
   {#if !sessions}
     <p class="py-4 text-center text-[13px] text-muted-foreground">Reading {first}'s training…</p>
   {:else}

@@ -29,6 +29,24 @@ describe("a short set re-plans the sets after it", () => {
     expect(out.slice(0, 2)).toEqual(sets(s).slice(0, 2));
   });
 
+  it("a short set fixed back to its aim puts the sets it re-planned back (round 27, J2)", () => {
+    const shortened = replanAfterSet(s, "b", "s2", loads);
+    const fixed = sets(shortened).map((x, i) => (i === 1 ? { ...x, reps: 10 } : x));
+    const back = sets(replanAfterSet({ ...shortened, blocks: [{ ...shortened.blocks[0]!, data: { ...(shortened.blocks[0]!.data as object), sets: fixed } }] } as WorkoutSession, "b", "s2", loads));
+    expect(back[2]).toEqual(sets(s)[2]);
+    expect(back[3]).toEqual(sets(s)[3]);
+  });
+
+  it("an earlier set still short keeps the re-plan when a later one is fixed", () => {
+    const two = session([
+      { reps: 6, weight: 17.5, completed: true, target: { reps: 10, weight: 17.5 } },
+      { reps: 10, weight: 17.5, completed: true, target: { reps: 10, weight: 17.5 } },
+      plan(8, 17.5),
+    ]);
+    const shortened = replanAfterSet(two, "b", "s1", loads);
+    expect(sets(replanAfterSet(shortened, "b", "s2", loads))[2]).toEqual(sets(shortened)[2]);
+  });
+
   it("does nothing for one rep short, an unticked set, or a set with no plan", () => {
     const oneShort = session([{ reps: 9, weight: 17.5, completed: true, target: { reps: 10, weight: 17.5 } }, plan(8, 17.5)]);
     expect(replanAfterSet(oneShort, "b", "s1", loads)).toEqual(oneShort);

@@ -150,7 +150,7 @@
   {#if !loaded}
     <Skeleton class="h-32" />
   {:else if ctx}
-    <section class="flex flex-wrap items-start justify-between gap-3 rounded-[12px] border border-border bg-card px-[18px] py-4" aria-label="Meal plan">
+    <section class="flex flex-wrap items-start justify-between gap-3 rounded-[12px] border border-border bg-card px-[18px] py-4" aria-label="Meal plan" data-guide="client-meal-plan">
       {#if ctx.current}
         <div class="min-w-0">
           <h2 class="text-[17px] font-bold">{ctx.current.name}</h2>

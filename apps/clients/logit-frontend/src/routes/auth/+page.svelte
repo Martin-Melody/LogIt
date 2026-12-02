@@ -1,5 +1,7 @@
 <script lang="ts">
   import { Spinner } from "$lib/components/ui/spinner/index.js";
+  import { Checkbox } from "$lib/components/ui/checkbox";
+  import { PRIVACY_URL, TERMS_URL } from "$lib/constants/urls";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
   import { cn } from "$lib/utils.js";
   import { goto } from "$app/navigation";
@@ -115,8 +117,13 @@
     mode === "register" && form.confirmPassword.length > 0 && form.password !== form.confirmPassword
   );
 
+  // 16+ (decided 2026-11-23): ticked once, when an account is made. getlogit.app's terms don't cover someone
+  // else's server, so there it's the age alone.
+  let ageOk = $state(false);
+
   const submitDisabled = $derived(
     authLoading ||
+    (mode === "register" && !ageOk) ||
     !form.username.trim() ||
     !form.password ||
     (mode === "register" && (!form.email.trim() || passwordMismatch || !form.confirmPassword)) ||
@@ -382,7 +389,6 @@
           <input id="password"
             type={showPassword ? "text" : "password"}
             autocomplete={mode === "login" ? "current-password" : "new-password"}
-            placeholder="••••••••"
             class="h-10 w-full rounded-md border bg-background px-3 pr-10 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
             bind:value={form.password} />
           <button type="button"
@@ -409,7 +415,6 @@
             <input id="confirm-password"
               type={showConfirmPassword ? "text" : "password"}
               autocomplete="new-password"
-              placeholder="••••••••"
               class="h-10 w-full rounded-md border bg-background px-3 pr-10 text-sm focus:outline-none focus:ring-1 focus:ring-ring {passwordMismatch ? 'border-destructive focus:ring-destructive' : ''}"
               bind:value={form.confirmPassword} />
             <button type="button"
@@ -422,6 +427,17 @@
             <p class="text-xs text-destructive">Passwords don't match.</p>
           {/if}
         </div>
+      {/if}
+
+      {#if mode === "register"}
+        <label class="flex min-h-11 items-start gap-3 py-2.5 text-sm leading-5">
+          <Checkbox bind:checked={ageOk} class="mt-px" />
+          {#if serverMode === "selfhosted"}
+            <span>I'm 16 or over.</span>
+          {:else}
+            <span>I'm 16 or over and I agree to the <a href={TERMS_URL} target="_blank" rel="noopener" class="underline underline-offset-[3px]">Terms</a> and <a href={PRIVACY_URL} target="_blank" rel="noopener" class="underline underline-offset-[3px]">Privacy policy</a>.</span>
+          {/if}
+        </label>
       {/if}
 
       {#if authError}

@@ -625,6 +625,21 @@ export function targetRepsAt(t: Pick<SetTarget, "reps" | "weight">, weight: numb
 }
 
 /** The set re-planned to `reps` × `weight`, keeping the very first plan in `planned`. */
+/** A set corrected back to (about) its aim: the untouched sets a short or over set re-planned go back to the
+ * plan, unless another ticked set before them is still 2+ off (round 27, J2: 3 reps fixed to 5 left set 3 lighter). */
+function undoShortReplans(sorted: SetEntry[], data: StrengthBlockData): StrengthBlockData {
+  const off = (x: SetEntry) => x.completed && x.setType !== "warmup" && !isContinuationSet(x.setType) && Math.abs(shortBy(x) ?? 0) >= SHORT_SET_REPS - 0.01;
+  const next = new Map<string, SetEntry>();
+  for (const set of sorted) {
+    const t = set.target;
+    if (!t?.planned || !t.replanned || (t.replanned.why !== "short" && t.replanned.why !== "over") || !isUntouchedPlannedSet(set)) continue;
+    if (sorted.some((x) => x.orderIndex < set.orderIndex && off(x))) continue;
+    const { planned, replanned: _, ...rest } = t;
+    next.set(set.id, { ...set, weight: planned.weight, target: { ...rest, reps: planned.reps, weight: planned.weight } });
+  }
+  return next.size ? { ...data, sets: data.sets.map((x) => next.get(x.id) ?? x) } : data;
+}
+
 function replanSet(set: SetEntry, reps: number, weight: number, why: ReplanReason): SetEntry {
   const { planned, replanned: _, ...current } = set.target!;
   return { ...set, weight, target: { ...current, reps, weight, planned: planned ?? { reps: current.reps, weight: current.weight, ...(current.repsMax !== undefined ? { repsMax: current.repsMax } : {}) }, replanned: { reps, weight, why } } };
@@ -654,7 +669,7 @@ export function replanAfterSet(
     const t = done?.target;
     if (!done?.completed || !t || !(t.weight > 0) || done.setType === "warmup" || isContinuationSet(done.setType)) return data;
     const short = shortBy(done);
-    if (short === null || Math.abs(short) < SHORT_SET_REPS - 0.01) return data;
+    if (short === null || Math.abs(short) < SHORT_SET_REPS - 0.01) return undoShortReplans(sorted, data);
     const over = short < 0;
     const ratio = estimated1RM(done.weight, done.reps) / estimated1RM(t.weight, t.reps);
     const next = new Map<string, SetEntry>();
@@ -1318,6 +1333,34 @@ export function swapExercise(
     exerciseName: next.exerciseName.trim(),
     exerciseId: next.exerciseId,
   }));
+}
+
+/**
+ * Swap during a workout ("the machine is taken"): sets already done stay as the exercise they were done on, and a
+ * new block for the new exercise goes right after it with no sets, so it's planned like an added exercise. With
+ * nothing done yet it's a plain swap. Round 27 (J5): a Lat Pulldown set became an Assisted Pull-Up set, and the
+ * next plan for the pull-up came from the pulldown's weight. Returns the block that now holds the new exercise.
+ */
+export function swapRestOfExercise(
+  session: WorkoutSession,
+  exerciseEntryId: string,
+  next: { exerciseName: string; exerciseId?: string },
+): { session: WorkoutSession; blockId: string } {
+  const block = session.blocks.find((b) => b.id === exerciseEntryId && b.type === "strength");
+  const data = block?.data as StrengthBlockData | undefined;
+  if (!block || !data || !data.sets.some((s) => s.completed && s.setType !== "warmup")) {
+    return { session: swapExercise(session, exerciseEntryId, next), blockId: exerciseEntryId };
+  }
+  const superset = (data as { superset?: SupersetInfo }).superset;
+  const added: SessionBlock<StrengthBlockData> = {
+    id: createId("ex"),
+    type: "strength",
+    orderIndex: block.orderIndex + 1,
+    data: { exerciseName: next.exerciseName.trim(), exerciseId: next.exerciseId, sets: [], ...(superset ? { superset } : {}) } as StrengthBlockData,
+  };
+  const kept = { ...block, data: { ...data, sets: data.sets.filter((s) => s.completed).map((s, i) => ({ ...s, orderIndex: i })) } };
+  const blocks = session.blocks.map((b) => (b.id === block.id ? kept : b.orderIndex > block.orderIndex ? { ...b, orderIndex: b.orderIndex + 1 } : b));
+  return { session: { ...session, blocks: [...blocks, added] }, blockId: added.id };
 }
 
 // ── Supersets / circuits ─────────────────────────────────────────────────────

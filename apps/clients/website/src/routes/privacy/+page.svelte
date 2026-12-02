@@ -2,7 +2,7 @@
   import TextPage from "$lib/site/TextPage.svelte";
   import { PRIVACY_EMAIL } from "$lib/site";
 
-  const UPDATED = "25 November 2026";
+  const UPDATED = "2 December 2026";
 </script>
 
 <svelte:head>
@@ -178,8 +178,8 @@
     Data Protection Commission.
   </p>
 
-  <h2>Children</h2>
-  <p>LogIt is not directed to children under 13 (or the minimum age in your country), and we do not knowingly collect data from them.</p>
+  <h2>Age</h2>
+  <p>LogIt is for people aged 16 and over, and we don't knowingly collect data from anyone younger. If we learn an account belongs to someone under 16, we close it and delete its data. If you think a child is using LogIt, email <a href="mailto:{PRIVACY_EMAIL}">{PRIVACY_EMAIL}</a>.</p>
 
   <h2>Changes</h2>
   <p>If this policy changes materially, we will update the date above and, where appropriate, tell account holders by email.</p>

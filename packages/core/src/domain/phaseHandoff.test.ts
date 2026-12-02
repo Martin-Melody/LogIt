@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { handoffDue, putPhase, removePhase, withHandoffs, type CoachProgram } from "./CoachProgram";
+import { handoffDue, programSummary, putPhase, removePhase, usesProgramRule, withHandoffs, type CoachProgram } from "./CoachProgram";
 import { foundWeights } from "./phaseHandoff";
 import { planExercise } from "./programPlan";
 
@@ -41,5 +41,18 @@ describe("phases and handoff (6.9)", () => {
     expect(handoffDue(checked, 2)).toBeNull();
     expect(withHandoffs(checked, () => 100)("Squat")).toBe(110);
     expect(withHandoffs(checked, () => 100)("Bench Press")).toBe(100);
+  });
+});
+
+describe("the program's own rule in its summary (round 27, J11)", () => {
+  it("is left out when every week has a stretch with its own rule", () => {
+    const fixedBase = { ...base, rule: { kind: "fixed" } } as unknown as CoachProgram;
+    const all = putPhase(putPhase(fixedBase, { id: "find", name: "Find your weights", weeks: { from: 1, to: 1 }, findsWeights: true }),
+      { id: "lin", name: "", weeks: { from: 2, to: 4 }, rule: { kind: "linear", stepKg: 2.5 } });
+    expect(usesProgramRule(all)).toBe(false);
+    expect(programSummary(all)).not.toContain("Fixed");
+    const some = putPhase(fixedBase, { id: "find", name: "Find your weights", weeks: { from: 1, to: 1 }, findsWeights: true });
+    expect(usesProgramRule(some)).toBe(true);
+    expect(programSummary(some)).toContain("Fixed");
   });
 });

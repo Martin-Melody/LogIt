@@ -94,6 +94,7 @@ test("the last set's effort question keeps the exercise open until it's answered
   const ask = page.getByTestId("effort-prompt");
   await expect(ask).toBeVisible();
   await expect(curlSets).toHaveCount(2);
+  await page.waitForTimeout(450); // the question ignores taps in its first 400 ms
   await ask.getByRole("button", { name: "1 left" }).click();
   await expect(curlSets).toHaveCount(0);
 });

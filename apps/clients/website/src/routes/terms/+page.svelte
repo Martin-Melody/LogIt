@@ -2,7 +2,7 @@
   import TextPage from "$lib/site/TextPage.svelte";
   import { CONTACT_EMAIL, PLAY_CANCEL_PATH } from "$lib/site";
 
-  const UPDATED = "19 November 2026";
+  const UPDATED = "2 December 2026";
 </script>
 
 <svelte:head>
@@ -27,7 +27,7 @@
   <h2>Your account</h2>
   <ul>
     <li>You are responsible for keeping your login details secure and for activity under your account.</li>
-    <li>You must give accurate account information and be old enough to form a binding contract in your country (at least 13, or older where required).</li>
+    <li><strong>LogIt is for people aged 16 and over.</strong> To make an account you must be 16 or over, old enough to agree to these terms where you live, and give accurate account information. If we learn an account belongs to someone under 16, we close it and delete its data.</li>
     <li>You can delete your account at any time; see <a href="/delete-account">Delete your account</a>.</li>
   </ul>
 

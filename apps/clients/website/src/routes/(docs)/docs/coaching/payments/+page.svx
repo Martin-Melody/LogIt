@@ -12,6 +12,8 @@ title: Getting paid
 
 <HowTo id="studio.payments" />
 
+<HowTo id="studio.paid-elsewhere" />
+
 ## Set up
 
 Payments is optional: only if clients pay you through LogIt. Payments › Packages walks you through

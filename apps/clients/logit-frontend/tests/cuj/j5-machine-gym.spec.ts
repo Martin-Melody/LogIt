@@ -95,7 +95,7 @@ test("J5 machine taken and another gym", async ({ journey }) => {
     }
     await tap(tick);
     const effort = page.getByRole("group", { name: /how many more could you have done/ }).last();
-    if (await effort.isVisible().catch(() => false)) await tap(effort.getByRole("button").filter({ hasText: /^2$/ }));
+    if (await effort.isVisible().catch(() => false)) await page.waitForTimeout(450), await tap(effort.getByRole("button").filter({ hasText: /^2$/ }));
   }
   const planned = await plannedWeights(page, "Lat Pulldown");
   await tap(page.getByRole("button", { name: "Add the machine you use" }));
@@ -104,7 +104,7 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   expect(await plannedWeights(page, "Lat Pulldown")).toEqual(planned);
   await tap(page.getByRole("button", { name: "Mark complete" }).first());
   const effort = page.getByRole("group", { name: /how many more could you have done/ }).last();
-  if (await effort.isVisible().catch(() => false)) await tap(effort.getByRole("button").filter({ hasText: /^2$/ }));
+  if (await effort.isVisible().catch(() => false)) await page.waitForTimeout(450), await tap(effort.getByRole("button").filter({ hasText: /^2$/ }));
   await step("lat pulldown, one set done");
 
   await tap(page.getByRole("button", { name: "Machine: Lat pulldown at My gym. Change" }));

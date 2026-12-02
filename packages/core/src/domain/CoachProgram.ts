@@ -1,3 +1,4 @@
+import { CORE_EXERCISES, coreExerciseById, findExerciseByName } from "./coreExercises";
 import { formatWeight, type WeightUnit } from "./units";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { weekTypeOf, weekTypeLabel } from "./weekTypes";
@@ -1438,11 +1439,17 @@ export function daysPerWeek(program: Pick<CoachProgram, "weeks">): number {
   return Math.max(0, ...program.weeks.map((w) => w.days.length));
 }
 
+/** Some week runs on the program's own rule. Not when every week has a stretch with its own (find your weights week
+ * 1, Linear weeks 2–4): "Fixed" next to that read as a contradiction (round 27, J11). */
+export function usesProgramRule(program: CoachProgram): boolean {
+  return stretchesOf(program).some((s) => s.plain || (s.what.kind === "progression" && !s.what.rule));
+}
+
 /** "8 weeks · 4 days a week · LogIt Adaptive · lighter weeks 4 and 8". */
 export function programSummary(program: CoachProgram): string {
   const weeks = program.weeks.length;
   const days = daysPerWeek(program);
-  const bits = [`${weeks} ${weeks === 1 ? "week" : "weeks"}`, `${days} ${days === 1 ? "day" : "days"} a week`, ruleLabel(program.rule)];
+  const bits = [`${weeks} ${weeks === 1 ? "week" : "weeks"}`, `${days} ${days === 1 ? "day" : "days"} a week`, ...(usesProgramRule(program) ? [ruleLabel(program.rule)] : [])];
   // Its stretches (canvas PW2): "find your weights weeks 1–2 · hypertrophy weeks 3–7 · deload weeks 4 and 8".
   const by = new Map<string, WeekRange[]>();
   for (const s of stretchesOf(program)) {
@@ -1457,6 +1464,15 @@ export function programSummary(program: CoachProgram): string {
     bits.push(`${label} ${many ? "weeks" : "week"} ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`}`);
   }
   return bits.join(" · ");
+}
+
+/** Exercises held for time, by name (the library has no hold flag): the builder starts them as holds, not 3 × 8
+ * (round 27, J11: Brian couldn't time a plank and typed "Hold 30 seconds" in the note). */
+export function measureFor(exerciseName: string, exerciseId?: string): ExerciseMeasure | undefined {
+  if (/\bplank\b|dead hang|wall sit|hollow (body|hold)|\bl-?sit\b|\bhold\b/i.test(exerciseName)) return "time";
+  // Bodyweight moves count reps, with no load box or "+2.5 kg" (round 28: Push-Up got both).
+  const known = exerciseId ? coreExerciseById(exerciseId) : findExerciseByName(CORE_EXERCISES, exerciseName);
+  return known?.exerciseType === "bodyweight" ? "reps" : undefined;
 }
 
 /** "3 × 6–8": working sets and their reps. */

@@ -53,7 +53,7 @@
   const target = $derived(fits !== null && fits < weekly ? Math.max(fits, doneThisWeek) : weekly);
   const workoutDays = $derived(split?.days.filter((d) => !d.rest) ?? []);
   const needed = $derived(split?.schedule === "weekdays" ? workoutDays.length : 0);
-  const sentence = $derived(weekdays.length ? reminderSentence(weekdays, time) : "");
+  const sentence = $derived(weekdays.length ? reminderSentence(weekdays, canRemind() && remind ? time : null) : "");
   const canConfirm = $derived(!saving && (needed === 0 || weekdays.length === needed));
 
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
@@ -220,7 +220,8 @@
     {/if}
 
     {#if sentence}
-      <p class="mt-3.5 rounded-xl border border-border px-3.5 py-3 text-base leading-snug">{sentence}</p>
+      <!-- Mock-up F12 (round 27): a sentence, not a box; three testers tapped the box to change the time. -->
+      <p class="mt-3.5 px-1 text-base leading-snug">{sentence}</p>
     {/if}
     {#if reminderNote}<p class="mt-2 text-sm text-muted-foreground">{reminderNote}</p>{/if}
 

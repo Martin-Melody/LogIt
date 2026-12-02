@@ -20,7 +20,7 @@ import { loadFromPercent } from "./oneRepMax";
 import { getExercises, type WorkoutSession } from "./workout";
 import { loggedExercises } from "./loggedSets";
 import type { ProgressionOutput } from "./progression";
-import { inWeek, phaseAt, ruleFor, type CoachProgram, type ProgramRule, type ProgramSet, type ProgramStrength, type ProgramWeek, phaseBlock, numbersAt } from "./CoachProgram";
+import { inWeek, phaseAt, ruleFor, strengthSummary, type CoachProgram, type ProgramRule, type ProgramSet, type ProgramStrength, type ProgramWeek, phaseBlock, numbersAt } from "./CoachProgram";
 import { weekTypeOf, weekTypeLabel, weekSets, weekWeight, weekReps } from "./weekTypes";
 
 export type PlanCell = {
@@ -120,6 +120,8 @@ function planWeek(program: CoachProgram, week: ProgramWeek, block: ProgramStreng
       ? { source: "rule", weight: weekWeight(wt, lastWeight), reps: weekReps(wt, String(r?.[0] ?? repsText(first) ?? "")), sets }
       : { source: "words", sets, words: `${sets} ${sets === 1 ? "set" : "sets"}, ${weekTypeLabel(wt).toLowerCase()} week` };
   }
+  // A hold or a carry isn't a load a rule can add to: a plank read "1, +2.5 kg each week" (round 27, J11).
+  if (block.measure === "time" || block.measure === "distance" || block.measure === "reps") return { source: "words", sets: count, words: strengthSummary(block) || "As typed" };
   const cell = planByRule(rule, block, first, r, k, ctx, count);
   if (!wt) return cell;
   return { ...cell, sets: weekSets(wt, cell.sets), weight: weekWeight(wt, cell.weight), reps: weekReps(wt, cell.reps), ...(cell.words ? { words: `${cell.words} · ${weekTypeLabel(wt)}` } : {}) };

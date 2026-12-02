@@ -148,8 +148,9 @@ the social feed **is** built, and the placeholder URLs/prices no longer apply.
       HTTP/2 has no status text, so the app showed an empty (hidden) error. Login now answers
       `{ error, code: "invalid_credentials" }`, the app falls back to a message per status when a server sends
       none, and any endpoint given a body missing a required text field answers 400 (`missing_field`), not 500.
-- [ ] **16+ in the terms and at sign-up** (decided 2026-11-23): an age line in the terms, and an
-      "I'm 16 or over" tick when an account is made.
+- [x] **16+ in the terms and at sign-up** (decided 2026-11-23; built 2026-12-02 to the approved mock-up): terms and
+      privacy say 16 and over, and every sign-up (app, web, coach link, asking a coach) has an "I'm 16 or over and I
+      agree to the Terms and Privacy policy" tick ("I'm 16 or over" on someone's own server).
 
 ## After both halves are done
 

@@ -15,7 +15,11 @@ import { createRemoteCheckinRepo } from "@logit/core/data/remote/remoteCheckinRe
 import { createRemoteCoachProgramRepo } from "@logit/core/data/remote/remoteCoachProgramRepo";
 
 /** A Needs you row: the shared words (core coachOverview), and where tapping goes. */
-export type NeedsRow = { key: string; title: string; detail: string; href: string; button?: string; web?: boolean; onTap?: () => Promise<void> };
+export type NeedsRow = { key: string; title: string; detail: string; href: string; button?: string; web?: boolean; onTap?: () => Promise<void>;
+  /** The client's page: the row itself opens it (mock-up F13). */
+  clientHref?: string;
+  /** Already nudged in the last three days: the button says so (mock-up F13). */
+  nudgedAtMs?: number };
 export type CheckinRow = { item: CheckinInboxItem; submission: CheckinSubmission; previous: CheckinSubmission | null; schedule: CheckinSchedule | null; name: string; line: string; roster: RosterEntry };
 export type CoachToday = { reply: NeedsRow[]; checkins: CheckinRow[]; decide: NeedsRow[]; known: NeedsRow[]; roster: RosterEntry[]; programs: { clientId: string; program: CoachProgram }[] };
 
@@ -47,8 +51,18 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
   // The same list the web's Today shows (core coachOverview), laid out for the phone.
   const clients = roster.map((r) => clientSummary(r, inbox, schedules, programs, now, awayExcuse(away)));
   const items = needsYou({ clients, inbox, schedules, programs, requests, sent: [], left }, now);
-  const row = (i: NeedsYou, key: string, href: string, extra: Partial<NeedsRow> = {}): NeedsRow =>
-    ({ key, title: needsYouTitle(i, now), detail: needsYouDetail(i, now), href, ...extra });
+  const row = (i: NeedsYou, key: string, href: string, extra: Partial<NeedsRow> = {}): NeedsRow => {
+    const client = (i as { client?: { id: string } }).client;
+    return { key, title: needsYouTitle(i, now), detail: needsYouDetail(i, now), href, ...(client ? { clientHref: `/clients/${client.id}` } : {}), ...extra };
+  };
+  /** A nudge sent in the last three days: the coach's message that starts as the nudge's draft does. Any other
+   * message isn't one (a reply about Thursday hid the Nudge button). */
+  const nudged = async (relationshipId: string): Promise<number | undefined> => {
+    const starts = [NUDGE, QUIET_NUDGE].map((t) => t.slice(0, 24));
+    const last = (await getMessagesRepo().listThread(relationshipId).catch(() => []))
+      .filter((m) => m.mine && now - m.createdAtMs < 3 * 86_400_000 && starts.some((t) => m.body?.startsWith(t))).at(-1);
+    return last?.createdAtMs;
+  };
 
   const reply: NeedsRow[] = [];
   const decide: NeedsRow[] = [];
@@ -68,10 +82,10 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
         reply.push(row(i, `m:${i.client.id}`, `/messages/${i.client.relationshipId}`));
         break;
       case "missed":
-        reply.push(row(i, `n:${i.client.id}`, `/messages/${i.client.relationshipId}?draft=${encodeURIComponent(NUDGE)}`, { button: "Nudge" }));
+        reply.push(row(i, `n:${i.client.id}`, `/messages/${i.client.relationshipId}?draft=${encodeURIComponent(NUDGE)}`, { button: "Nudge", nudgedAtMs: await nudged(i.client.relationshipId) }));
         break;
       case "quiet":
-        reply.push(row(i, `q:${i.client.id}`, `/messages/${i.client.relationshipId}?draft=${encodeURIComponent(QUIET_NUDGE)}`, { button: "Nudge" }));
+        reply.push(row(i, `q:${i.client.id}`, `/messages/${i.client.relationshipId}?draft=${encodeURIComponent(QUIET_NUDGE)}`, { button: "Nudge", nudgedAtMs: await nudged(i.client.relationshipId) }));
         break;
       case "request": {
         const who = nameOf(i.request.client);
@@ -111,6 +125,6 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
 export function clientLine(roster: RosterEntry, program: CoachProgram | null, now = Date.now()): string {
   const p = program ? getProgramProgress(program, now) : null;
   const days = p?.status === "running" ? (program!.weeks.find((w) => w.weekNumber === p.weekNumber)?.days.length ?? 0) : 0;
-  const parts = [p?.status === "running" ? `${program!.name}, week ${p.weekNumber} of ${program!.weeks.length}` : "", roster.sharing?.workouts === false ? "" : `${roster.sessions7d}${days ? ` of ${days}` : ""} session${roster.sessions7d === 1 && !days ? "" : "s"} this week`];
+  const parts = [p?.status === "running" ? `${program!.name}, week ${p.weekNumber} of ${program!.weeks.length}` : "", roster.sharing?.workouts === false ? "" : `${roster.sessions7d}${days ? ` of ${days}` : ""} session${roster.sessions7d === 1 && !days ? "" : "s"} in the last 7 days`];
   return parts.filter(Boolean).join(" · ");
 }

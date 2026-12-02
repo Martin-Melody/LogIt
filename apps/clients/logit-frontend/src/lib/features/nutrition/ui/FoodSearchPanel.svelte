@@ -1,7 +1,7 @@
 <script lang="ts">
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { log } from "@logit/core/platform/log";
   import { ScanBarcode, ScanText, Search, X, Zap } from "lucide-svelte";
   import {
@@ -101,8 +101,13 @@
   let input = $state<HTMLInputElement | null>(null);
 
   onMount(() => {
-    void loadLists();
     if (autofocus) setTimeout(() => input?.focus(), 50);
+  });
+  // On open, and again whenever the lists come back into view (search cleared, another tab): foods added while
+  // the sheet stayed open weren't in Recent (round 27, J6: "Nothing logged yet" after four).
+  $effect(() => {
+    void tab;
+    if (!searching) void untrack(loadLists);
   });
 
   async function loadLists() {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { weightUnit } from "$lib/weightUnit.svelte";
+  import { estimatesFrom, planForWeek } from "@logit/core/domain/programPlan";
   import { formatWeight } from "@logit/core/domain/units";
   import { loggedExercises } from "@logit/core/domain/loggedSets";
   import type { PluginConsent } from "@logit/core/api/coachApi";
@@ -111,6 +112,7 @@
   }
 
   /** What the program plans for a lift next: the first day not done yet this week, else next week. */
+  const estimates = $derived(estimatesFrom(sessions));
   function nextTime(lift: string): string | null {
     const p = program?.program;
     if (!p || program?.state !== "running" || !program.week) return null;
@@ -121,10 +123,11 @@
         if (n === program.week && sessions.some((s) => s.source?.kind === "program" && s.source.dayId === d.id && s.startedAtMs >= Date.now() - 7 * DAY)) continue;
         const b = d.blocks.find((x) => x.type === "strength" && x.exerciseName.trim().toLowerCase() === key);
         if (b?.type !== "strength") continue;
-        const set = [...b.sets].filter((s) => s.setType !== "warmup").sort((a, c) => a.orderIndex - c.orderIndex)[0];
-        if (!set) continue;
-        const reps = set.reps ?? set.repsMin;
-        return set.weight ? `${set.weight} × ${reps ?? "?"}` : reps ? `${reps} reps` : null;
+        // What the rule plans that week, as their phone does (planForWeek), not week 1's typed weight: Conor's
+        // Linear +2.5 kg block read "Next time 75 × 8" after 80 × 8 (round 28).
+        const cell = planForWeek(p, n, { e1rm: (name) => estimates.get(name.trim().toLowerCase()) ?? null, weightUnit: weightUnit() })(b.id);
+        if (!cell) continue;
+        return cell.weight != null ? `${formatWeight(cell.weight, weightUnit())} × ${cell.reps ?? "?"}` : (cell.words ?? null);
       }
     }
     return null;

@@ -24,6 +24,13 @@ describe("Today's week ahead (canvas W1)", () => {
     const items = weekAhead(o, [liam as never], now);
     expect(items.map((i) => i.text)).toEqual(["Emma's program ends", "Liam's paid-until date passes", "2 check-ins due"]);
   });
+  it("leaves out a check-in the client has already sent (round 27, J12)", () => {
+    const schedule = { id: "f", cadence: "weekly", anchorMs: now - 7 * DAY + 6 * DAY, archived: false };
+    const o = overview([client("Aoife")], [{ recipientUserId: "Aoife", schedule }] as unknown as CoachingOverview["schedules"]);
+    expect(weekAhead(o, [], now).map((i) => i.text)).toEqual(["1 check-in due"]);
+    const sent = { ...o, inbox: [{ scheduleId: "f", clientUserId: "Aoife", dataJson: JSON.stringify({ periodIndex: 0 }) }] } as unknown as CoachingOverview;
+    expect(weekAhead(sent, [], now)).toEqual([]);
+  });
   it("counts last week only for clients who share it, and names the quiet ones", () => {
     const o = overview([
       client("A", { program: running(4), sessions7d: 4, foodDays7d: 6, lastSessionAtMs: now - DAY }),

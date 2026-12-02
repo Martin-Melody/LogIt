@@ -18,7 +18,7 @@ export const sandboxApi = {
     const { clients } = await apiClient.fetch<{ clients: SandboxClient[] }>("/coach/sandbox");
     return clients;
   },
-  async create(clients: { key: string; displayName: string; active: boolean; sharing?: Sharing }[]): Promise<SandboxClient[]> {
+  async create(clients: { key: string; displayName: string; active: boolean; sharing?: Sharing; sinceDaysAgo?: number }[]): Promise<SandboxClient[]> {
     const res = await apiClient.fetch<{ clients: SandboxClient[] }>("/coach/sandbox", {
       method: "POST",
       body: JSON.stringify({ clients }),

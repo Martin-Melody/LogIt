@@ -319,6 +319,12 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     aimReps = lo;
   }
 
+  // At the weight they did last time, one rep past their best set there: "beat these reps" moves a rep a session.
+  // The estimate can say more (5 reps "with 3+ left" reads as 8), but after 5, 5, 3 a plan of 7, 7, 7 at the same
+  // empty bar asked for two more on every set (round 27, J1). A weight that moves up isn't held back by this.
+  const bestThere = Math.max(0, ...lastWorking.filter((s) => Math.abs(s.weight - topWeight) < 0.01).map((s) => s.reps));
+  if (bestThere > 0) aimReps = Math.max(lo, Math.min(aimReps, bestThere + 1));
+
   // Today's session: trim for muscles already worked, but only once there's enough history
   // to know how much this lifter's reps actually drop when tired.
   const preceding = input.sessionContext?.precedingExercises ?? [];
@@ -332,8 +338,11 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const sets: SuggestedSet[] = [];
   let dropped = false;
   const startWeight = fatigued;
+  // Until this lifter's own drop is known the sets don't plan one at all (below): planned with the usual drop, a
+  // set under the range came out lighter first, so 185 × 5 planned 155 × 4, 155 × 3, 150 × 3 (round 27, J4).
+  const perSet = drop.learned ? drop.drop : 0;
   for (let i = 0; i < setCount; i++) {
-    const reps = Math.round(aimReps - drop.drop * i);
+    const reps = Math.round(aimReps - perSet * i);
     if (reps >= lo) {
       sets.push({ reps, weight: i === 0 && pushGoal ? startWeight + step : startWeight, setType: "normal" });
     } else {

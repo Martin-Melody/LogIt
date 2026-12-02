@@ -11,7 +11,7 @@
   import { Button } from "$lib/components/ui/button";
   import { toast } from "$lib/components/ui/sonner";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
-  import { archiveCoachProgram, dayForWeek, getProgramStartMs, renameExercise, revertSwap, ruleLabel, type CoachProgram, type ProgramRule } from "@logit/core/domain/CoachProgram";
+  import { archiveCoachProgram, dayForWeek, getProgramStartMs, renameExercise, revertSwap, ruleLabel, usesProgramRule, type CoachProgram, type ProgramRule } from "@logit/core/domain/CoachProgram";
   import { activeLastingSwaps } from "@logit/core/domain/swaps";
   import { pluginsNeeded } from "@logit/core/domain/programPlan";
   import type { PluginConsent } from "@logit/core/api/coachApi";
@@ -177,7 +177,7 @@
         <p class="text-xs text-muted-foreground">
           Their copy ·
           {status.state === "running" && start ? `started ${weekdayDate(start)}` : status.state === "scheduled" ? `starts ${weekdayDate(status.startsAtMs!)}` : "waiting for them to tap Start"}
-          · {ruleLabel(p.rule, weightUnit())}{nextLighter ? ` · next lighter week: week ${nextLighter}` : ""}
+          · {usesProgramRule(p) ? ruleLabel(p.rule, weightUnit()) : "by stretch"}{nextLighter ? ` · next lighter week: week ${nextLighter}` : ""}
         </p>
       </div>
       <span class="flex items-center gap-1.5">

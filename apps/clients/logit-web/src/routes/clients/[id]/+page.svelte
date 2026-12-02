@@ -112,6 +112,7 @@
     else u.searchParams.set("tab", t);
     void goto(u, { noScroll: true, keepFocus: true });
     if (t === "checkins") guideSignal("client.tab-checkins");
+    if (t === "nutrition") guideSignal("client.tab-nutrition");
   }
 
   function assign() {

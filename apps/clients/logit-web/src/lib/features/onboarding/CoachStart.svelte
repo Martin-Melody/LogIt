@@ -104,7 +104,7 @@
     <header class="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-2">
       <span class="flex items-baseline gap-3">
         <h2 id="coach-start-title" class="text-lg font-bold tracking-tight">Set up coaching</h2>
-        <span class="text-[13px] text-muted-foreground tabular-nums">{done} of 4 done</span>
+        <span class="text-[13px] text-muted-foreground tabular-nums">{done} of 4 done · payments optional</span>
       </span>
       <Button variant="ghost" size="sm" class="text-muted-foreground" onclick={hide}>Hide this</Button>
     </header>
@@ -113,7 +113,7 @@
       <li class="flex flex-wrap items-start gap-3 border-t border-border px-5 py-3.5">
         {@render tick(steps[0]!)}
         <span class="min-w-0 flex-[1_1_260px]"><b class="block text-sm font-semibold">Your coaching profile</b>
-          <span class="text-[13px] text-muted-foreground">What you coach, where, who it suits, and your prices, on your profile.</span></span>
+          <span class="text-[13px] text-muted-foreground">What you coach, who it suits, your prices, and whether people find you.</span></span>
         <Button size="sm" variant={steps[0] ? "outline" : "default"} href="/coaching/profile">{steps[0] ? "Edit it" : "Write it"}</Button>
       </li>
 

@@ -169,7 +169,7 @@
           </div>
         {/if}
       </div>
-      <p class="text-xs leading-relaxed text-muted-foreground">The offer holds one of your spots for {hold} days. If {p} pays a little after, the spot is still {p}'s.</p>
+      <p class="text-xs leading-relaxed text-muted-foreground">The offer holds one of your spots for {hold} days. {pays ? `If ${p} pays a little after, the spot is still ${p}'s.` : `If ${p} says yes a little after, the spot is still ${p}'s.`}</p>
 
       <div class="flex flex-col gap-1.5">
         <Label for="offer-message">Message <span class="font-normal text-muted-foreground">optional</span></Label>

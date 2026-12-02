@@ -15,9 +15,9 @@ before the first release, even to a closed test.
 - Expected result: PEGI 3 / "Rated for 3+" with "Users interact" and "In-app purchases" notices.
 
 ## Target audience and content
-- Target age groups: **18 and over** (simplest), or 16–17 and 18+ if you want teens. Don't include
-  under-13 groups: that brings in the Families policy (and the privacy policy says the app isn't for
-  under-13s).
+- Target age groups: **16–17 and 18 and over** (decided 2026-11-23: the whole app is 16+, because of the social
+  features). Never an under-16 group: under-13 brings in the Families policy, and the terms, privacy policy and
+  the sign-up tick all say 16 and over.
 - Could the app unintentionally appeal to children? **No**
 
 ## Ads

@@ -33,13 +33,16 @@ export function weekAhead(o: CoachingOverview, payments: PaymentClient[], now = 
   // Check-ins due, counted per day.
   const byClient = new Map(o.clients.map((c) => [c.id, c]));
   const due = new Map<number, number>();
+  // A period the client has already sent isn't due any more (round 27, J12: "1 check-in due" after it came in).
+  const sent = new Set(o.inbox.map((it) => { try { return `${it.scheduleId}:${(JSON.parse(it.dataJson) as { periodIndex?: number }).periodIndex}`; } catch { return ""; } }));
   for (const s of o.schedules) {
     const c = s.recipientUserId ? byClient.get(s.recipientUserId) : null;
     if (!c || s.schedule.archived || !c.sharing.checkins || (c.pausedUntil && Date.parse(c.pausedUntil) > now)) continue;
     const i = currentPeriodIndex(s.schedule, now);
     if (i == null) continue;
-    for (const ms of [periodDueMs(s.schedule, i), periodDueMs(s.schedule, i + 1)]) {
-      if (soon(ms)) due.set(startOfDay(ms), (due.get(startOfDay(ms)) ?? 0) + 1);
+    for (const k of [i, i + 1]) {
+      const ms = periodDueMs(s.schedule, k);
+      if (soon(ms) && !sent.has(`${s.schedule.id}:${k}`)) due.set(startOfDay(ms), (due.get(startOfDay(ms)) ?? 0) + 1);
     }
   }
   for (const [day, n] of due) out.push({ atMs: day, text: `${n} check-in${n === 1 ? "" : "s"} due`, href: "/coaching/checkins" });

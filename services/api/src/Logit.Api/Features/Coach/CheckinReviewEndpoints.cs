@@ -118,12 +118,16 @@ public static class CheckinReviewEndpoints
         if (reply is { Length: > MaxReplyChars }) reply = reply[..MaxReplyChars];
         if (existing is null)
         {
+            var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var at = nowMs;
+            if (req.AtMs is long past && past < nowMs && await db.Users.AnyAsync(u => u.Id == req.ClientUserId && u.IsSample))
+                at = past;
             existing = new CheckinReview
             {
                 CoachId = coachId,
                 ClientUserId = req.ClientUserId,
                 SubmissionId = req.SubmissionId,
-                ReviewedAtMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+                ReviewedAtMs = at,
                 Reply = reply,
             };
             db.CheckinReviews.Add(existing);
@@ -154,4 +158,5 @@ public record InboxItem(
     Guid RelationshipId, Guid ClientUserId, string Id, string ScheduleId, long SubmittedAtMs,
     long UpdatedAtMs, string DataJson, long? ReviewedAtMs);
 
-public record SetReviewedRequest(Guid ClientUserId, string SubmissionId, bool Reviewed = true, string? Reply = null);
+/// <param name="AtMs">When it was reviewed: only for a sample client's history (round 28), never later than now.</param>
+public record SetReviewedRequest(Guid ClientUserId, string SubmissionId, bool Reviewed = true, string? Reply = null, long? AtMs = null);

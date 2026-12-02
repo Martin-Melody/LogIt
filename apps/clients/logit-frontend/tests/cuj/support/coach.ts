@@ -220,6 +220,7 @@ export async function askCoachOnPhone({ page, tap, step }: PhoneLike, code: stri
     await tap(page.getByRole("textbox", { name: field, exact: true }));
     await page.getByRole("textbox", { name: field, exact: true }).fill(value);
   }
+  await tap(page.getByRole("checkbox", { name: /I'm 16 or over/ }));
   await step("create account");
   await tap(page.getByRole("button", { name: "Create account" }).last());
 

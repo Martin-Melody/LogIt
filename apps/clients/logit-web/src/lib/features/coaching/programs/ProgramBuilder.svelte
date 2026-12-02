@@ -174,7 +174,6 @@
       if (JSON.stringify($state.snapshot(prog)) === JSON.stringify(snap)) prog = toSave;
       status = "saved";
       savedAt = Date.now();
-      guideSignal("program.saved");
       onchange?.(toSave);
     } catch {
       status = "error";
@@ -308,10 +307,31 @@
     edit((p, w) => {
       let next = P.addStrengthBlock(p, w, d, { exerciseName: name, exerciseId: id });
       const nb = templateOf(next).days.find((x) => x.id === d)!.blocks.at(-1)!;
-      for (let i = 0; i < 3; i++) next = P.addSet(next, w, d, nb.id, { reps: 8, restSec: 120 });
+      const measure = P.measureFor(name, id);
+      if (measure) next = mapTemplateDay(next, d, (dd) => ({ ...dd, blocks: dd.blocks.map((x) => (x.id === nb.id ? ({ ...x, measure } as ProgramBlock) : x)) }));
+      for (let i = 0; i < 3; i++) next = P.addSet(next, w, d, nb.id, setsFor(measure));
       if (superset) next = P.supersetWithPrevious(next, w, d, nb.id);
       blockId = nb.id;
       return next;
+    });
+  }
+
+  /** A new exercise's sets by what it measures: 3 × 0:30 holds, 3 × 10 bodyweight reps, else 3 × 8. */
+  const setsFor = (measure: P.ExerciseMeasure | undefined) =>
+    measure === "time" ? { reps: 1, durationSec: 30, restSec: 60 } : measure === "reps" ? { reps: 10, restSec: 90 } : { reps: 8, restSec: 120 };
+
+  /** Another exercise in this slot: the old one's note goes (Brian's "Hold 30 seconds" followed a plank onto Lat
+   * Pulldown, round 27), and a hold swapped for a lift (or back) starts from that kind's sets. */
+  function changeExercise(b: ProgramStrength, name: string) {
+    const measure = P.measureFor(name, index?.get(name)?.id);
+    const kindChanged = (b.measure ?? "weight") !== (measure ?? "weight");
+    patchBlock(b.id, (x) => {
+      if (x.type !== "strength") return x;
+      const { note: _n, ...rest } = x;
+      const sets = kindChanged
+        ? [0, 1, 2].map((i) => ({ id: createId("pset"), orderIndex: i, setType: "normal" as const, ...setsFor(measure) }))
+        : x.sets;
+      return { ...rest, exerciseName: name, exerciseId: index?.get(name)?.id, measure, sets } as ProgramBlock;
     });
   }
 
@@ -1025,7 +1045,7 @@
           </div>
           {#if renaming}
             <NamePicker id="rename-ex" label="Change to" placeholder="Search exercises" autofocus search={searchExercises}
-              onPick={(n) => { patchBlock(b.id, { exerciseName: n, exerciseId: index?.get(n)?.id } as Partial<ProgramBlock>); renaming = false; }} onCancel={() => (renaming = false)} />
+              onPick={(n) => { changeExercise(b, n); renaming = false; }} onCancel={() => (renaming = false)} />
           {/if}
           {#key b.id}
             {@const m = b.measure ?? "weight"}
@@ -1114,7 +1134,7 @@
               </div>
             {/if}
             <div class="flex items-center justify-between gap-2">
-              <span class="flex flex-col"><Label>Progression</Label><span class="text-[13px]">{b.rule ? P.ruleLabel(b.rule, weightUnit()) : editing && P.phaseAt(prog, editing.from)?.rule ? `The stretch's · ${P.ruleLabel(rule, weightUnit())}` : `The program's · ${P.ruleLabel(prog.rule, weightUnit())}`}</span></span>
+              <span class="flex flex-col"><Label>Progression</Label><span class="text-[13px]">{b.rule ? P.ruleLabel(b.rule, weightUnit()) : editing && P.phaseAt(prog, editing.from)?.rule ? `The stretch's · ${P.ruleLabel(rule, weightUnit())}` : P.usesProgramRule(prog) ? `The program's · ${P.ruleLabel(prog.rule, weightUnit())}` : "The program's, by stretch"}</span></span>
               <Button variant="outline" size="sm" onclick={() => { pickingFor = b; picking = true; }}>Change</Button>
             </div>
             <!-- Canvas PX3: its numbers and progression by stretch; click one to edit it. -->

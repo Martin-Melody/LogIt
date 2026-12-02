@@ -71,10 +71,11 @@ export function portionLabel(amount: number, o: PortionOption | undefined, grams
   return `${each}${o.label}${/\d\s*g\)?$/.test(o.label) ? "" : ` (${Math.round(grams)} g)`}`;
 }
 
-/** How much one tap of − / + changes the amount. */
-export function stepFor(o: PortionOption | undefined, amount: number): number {
+/** How much one tap of − / + changes the amount. A serving goes in whole ones from 1 (1 → 2 slices; half steps
+ * logged 1.5 slices for someone meaning 2, round 27 J14) and in quarters below it, so half a portion still works. */
+export function stepFor(o: PortionOption | undefined, amount: number, dir: 1 | -1 = 1): number {
   if (!o) return 1;
-  if (o.grams !== null) return amount < 1 ? 0.25 : 0.5;
+  if (o.grams !== null) return amount < 1 || (dir < 0 && amount <= 1) ? 0.25 : 1;
   switch (o.id) {
     case "g":
     case "ml":

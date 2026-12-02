@@ -10,6 +10,7 @@
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { Textarea } from "$lib/components/ui/textarea";
+  import AgeTick from "$lib/components/AgeTick.svelte";
   import * as ToggleGroup from "$lib/components/ui/toggle-group";
 
   type Pkg = { id: string; name: string; amountCents: number; currency: string; interval: "month" | "once"; weeks: number | null };
@@ -66,7 +67,8 @@
 
   const missing = $derived(questions.filter((q) => !q.optional && !(answers[q.id] ?? "").trim()));
   const answered = $derived(questions.filter((q) => (answers[q.id] ?? "").trim()).length);
-  const accountReady = $derived(signedIn || (account === "new" ? !!(name.trim() && usernameOk && email.trim() && password) : !!(login.trim() && password)));
+  let ageOk = $state(false);
+  const accountReady = $derived(signedIn || (account === "new" ? !!(name.trim() && usernameOk && email.trim() && password && ageOk) : !!(login.trim() && password)));
   const label = $derived(
     editing ? "Save my answers"
       : !signedIn && account === "existing" ? `Sign in and send to ${first}`
@@ -160,6 +162,7 @@
         </div>
         <div class="flex flex-col gap-1.5"><Label for="ask-email">Email</Label><Input id="ask-email" type="email" bind:value={email} autocomplete="email" /></div>
         <div class="flex flex-col gap-1.5"><Label for="ask-password">Password</Label><Input id="ask-password" type="password" bind:value={password} autocomplete="new-password" /></div>
+        <AgeTick bind:checked={ageOk} />
         <Button type="button" variant="ghost" size="sm" class="self-start" onclick={() => { account = "existing"; error = null; }}>I already have an account</Button>
       {:else}
         <!-- K7: only the account part swaps; the answers above are kept. -->

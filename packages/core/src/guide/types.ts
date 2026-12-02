@@ -64,6 +64,9 @@ export type Step = {
   /** For a step whose target appears later (a sample client's request, a check-in arriving):
    * shown while waiting for it, instead of "not showing right now". */
   arrives?: string;
+  /** Said when the step's part of the page isn't there, e.g. "Shows once you've logged a workout" (round 28: an
+   * account with no training got "isn't showing right now" on half the Sessions chapter). */
+  whenMissing?: string;
   /** Shown instead of `body` when the page has nothing to show yet (no synced data). */
   empty?: string;
   /** Leave this step out of the docs how-to (e.g. "here's the sidebar"). */

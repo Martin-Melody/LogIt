@@ -270,7 +270,7 @@ export function showingUpAnswer(weeks: WeekResult[], streak: WeeklyStreak): Insi
       state: "empty",
       answer: "No workouts in this range",
       detail: `Your target is ${streak.weeklyTarget} days a week.`,
-      mini: { kind: "weeks", weeks: weeks.map((w) => w.outcome) },
+      // No week strip: eleven yellow "missed" weeks under "No workouts" read as near-perfect attendance (round 27, J11).
     });
   }
   const basis = judged.length ? judged : since;

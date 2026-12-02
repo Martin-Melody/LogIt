@@ -10,13 +10,17 @@
   import { Dumbbell, Activity, Info } from "lucide-svelte";
 
   import { Button } from "$lib/components/ui/button";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import { setsLine } from "$lib/features/session/planFormat";
+  import { profile } from "$lib/stores/profile.store";
   import { Badge } from "$lib/components/ui/badge";
 
   import type { CoachProgram, ProgramDay, ProgramStrength } from "@logit/core/domain/CoachProgram";
-  import { dayForWeek, getCurrentWeek, getProgramProgress, supersetLabels } from "@logit/core/domain/CoachProgram";
+  import { dayForWeek, getCurrentWeek, getProgramProgress, strengthSummary, supersetLabels } from "@logit/core/domain/CoachProgram";
   import { stretchesOf, stretchTitle, stretchWhatText } from "@logit/core/domain/stretches";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
   import { getCoachProgramRepo } from "$lib/data/repoProvider";
+  import { pullAndMergeCoachPrograms } from "$lib/sync/syncService";
   import { currentSession } from "$lib/stores/currentSession.store";
   import CoachPluginCard from "$lib/features/coaching/CoachPluginCard.svelte";
   import { programPlugins, syncProgramPlugins, type ProgramPlugin } from "$lib/features/coaching/programPlugins";
@@ -61,9 +65,23 @@
     return [...a].sort((x, y) => x.orderIndex - y.orderIndex);
   }
 
+  // Mock-up F16 (round 27): the coach's weekday when they set one ("Mon · Lower"), and never "Day 1 — Day 1".
+  const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function dayLabel(day: ProgramDay, i: number): string {
-    return `Day ${i + 1}${day.name ? ` — ${day.name}` : ""}`;
+    const name = day.name?.trim() && day.name.trim() !== `Day ${i + 1}` ? day.name.trim() : null;
+    if (day.weekday != null) return `${WEEKDAY[day.weekday]} · ${name ?? `Day ${i + 1}`}`;
+    return name ? `Day ${i + 1} — ${name}` : `Day ${i + 1}`;
   }
+
+  /** The preview's line for a lift: "60 kg × 5 / 5 / 5" when the coach gave weights, else "3 × 5". */
+  function plannedLine(block: ProgramStrength): string {
+    const work = sortByOrder(block.sets).filter((x) => x.setType !== "warmup");
+    if (block.measure && block.measure !== "weight") return strengthSummary(block);
+    if (!work.length || work.some((x) => x.weight == null)) return strengthSummary(block) || setSummary(block);
+    return setsLine(work.map((x) => ({ weight: x.weight!, reps: x.reps ?? x.repsMin ?? 0 })), $profile.weightUnit);
+  }
+
+  let preview = $state<{ day: ProgramDay; label: string; canStart: boolean } | null>(null);
 
   /** "3 × 5" / "3 × 8-10" / "" — a compact prescription summary for a strength block. */
   function setSummary(block: ProgramStrength): string {
@@ -78,12 +96,12 @@
     return `${block.sets.length} × ${reps}`;
   }
 
-  async function load() {
-    ui.loading = true;
+  async function load(quiet = false) {
+    if (!quiet) ui.loading = true;
     ui.error = null;
     try {
       program = await getCoachProgramRepo().getAssignedProgram(programId);
-      openWeekId = currentWeek?.id ?? program?.weeks[0]?.id ?? null;
+      if (!quiet || !openWeekId) openWeekId = currentWeek?.id ?? program?.weeks[0]?.id ?? null;
     } catch (e) {
       ui.error = e instanceof Error ? e.message : "Failed to load program";
       program = null;
@@ -124,7 +142,9 @@
     if (program) void loadPlugins();
   });
 
-  onMount(() => void load());
+  // What's here first, then again with the coach's latest: Jack's program opened as one empty day because the phone
+  // had only the copy from when Fiona pressed Create (round 27, J9).
+  onMount(() => void load().then(() => pullAndMergeCoachPrograms().catch(() => false)).then((ok) => { if (ok) void load(true); }));
 </script>
 
 <div class="flex flex-col pb-24">
@@ -132,7 +152,7 @@
     <BackButton onclick={() => back("/splits")} />
     <div class="min-w-0 flex-1">
       <p class="text-base font-semibold truncate">{program?.name ?? "Program"}</p>
-      <p class="text-xs text-muted-foreground">From your coach · read-only</p>
+      <p class="text-xs text-muted-foreground">From {(program && coachFor(program.coachId)?.name) || "your coach"} · read-only</p>
     </div>
   </PageHeader>
 
@@ -202,8 +222,10 @@
             <ul class="divide-y divide-border border-t border-border">
               {#each sortByOrder(w.days).map((d) => dayForWeek(d, w.weekNumber)) as day, i (day.id)}
                 {@const labels = supersetLabels(day)}
+                {@const canStart = currentWeek ? currentWeek.id === w.id : w.weekNumber === 1}
                 <li class="flex items-center gap-3 px-3 py-2.5">
-                  <div class="min-w-0 flex-1">
+                  <button type="button" class="min-w-0 flex-1 text-left" aria-label="Look at {dayLabel(day, i)}"
+                    onclick={() => (preview = { day, label: dayLabel(day, i), canStart: canStart && day.blocks.length > 0 })}>
                     <p class="text-sm font-medium">{dayLabel(day, i)}</p>
                     <div class="mt-1 flex flex-col gap-0.5">
                       {#each sortByOrder(day.blocks) as block (block.id)}
@@ -224,9 +246,9 @@
                         </p>
                       {/each}
                     </div>
-                  </div>
+                  </button>
                   <!-- A workout always runs this week's version, so only this week's days start one. -->
-                  {#if currentWeek ? currentWeek.id === w.id : w.weekNumber === 1}
+                  {#if canStart}
                     <Button
                       size="sm"
                       variant="outline"
@@ -246,3 +268,30 @@
     {/each}
   {/if}
 </div>
+
+<!-- Mock-up F16: look at a session without starting it (Jamie could only see Niamh's weights by starting). -->
+<Dialog.Root open={!!preview} onOpenChange={(o) => { if (!o) preview = null; }}>
+  <Dialog.Content sheet class="flex flex-col gap-3 bg-card">
+    {#if preview}
+      <div class="flex flex-col gap-0.5 pr-8">
+        <Dialog.Title class="text-[19px] font-bold">{preview.label}</Dialog.Title>
+        <Dialog.Description class="text-[13px] text-muted-foreground">What {(program && coachFor(program.coachId)?.name?.split(" ")[0]) || "your coach"} planned. Nothing starts until you tap Start.</Dialog.Description>
+      </div>
+      <ul class="flex flex-col gap-2">
+        {#each sortByOrder(preview.day.blocks) as block (block.id)}
+          <li class="flex flex-col gap-1 rounded-[10px] bg-muted px-3 py-2.5">
+            {#if block.type === "strength"}
+              <span class="flex items-baseline justify-between gap-3 text-[15px] font-semibold"><span>{block.exerciseName}</span><span class="shrink-0 text-sm font-medium tabular-nums">{plannedLine(block)}</span></span>
+              {#if block.note}<span class="text-[13px] text-muted-foreground">“{block.note}”</span>{/if}
+            {:else}
+              <span class="text-[15px] font-semibold">{blockLine(block)}</span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      {#if preview.canStart}
+        <Button class="h-12" disabled={ui.starting} onclick={() => { const d = preview!.day; preview = null; void startDay(d); }}>Start this session</Button>
+      {/if}
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>

@@ -200,6 +200,8 @@ test.describe("online account - requires API", () => {
     await page.locator('input[id="email"]').fill(email);
     await page.locator('input[id="password"]').fill("TestPass123!");
     await page.locator('input[id="confirm-password"]').fill("TestPass123!");
+    // Self-hosted: the 16+ tick is the age alone.
+    await page.getByRole("checkbox", { name: "I'm 16 or over." }).click();
 
     const responsePromise = page.waitForResponse(
       (r) => r.url().includes("/auth/register") && r.status() === 200,

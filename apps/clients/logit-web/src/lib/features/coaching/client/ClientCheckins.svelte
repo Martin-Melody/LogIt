@@ -85,23 +85,28 @@
       const repo = getWebCheckinRepo();
       await repo.saveSchedule(template);
       await repo.saveSchedule(copyForClient(template, "weekly", Date.now()), username);
-      guideSignal("checkin-form.added");
       // Next: the questions, in the one editor.
       void goto(`/coaching/checkins/forms/${template.id}`);
     }, `Weekly check-in sent to ${name}`);
   }
 
   // The history table: a column per number question across the forms they answered.
+  // Same wording, one column: two forms that both ask for bodyweight showed it twice (round 28).
   const columns = $derived.by(() => {
-    const seen = new Map<string, string>();
-    for (const f of mine) for (const q of f.questions) if (["number", "scale", "weight", "measurement"].includes(q.type) && seen.size < 3) seen.set(q.id, q.prompt.replace(/\s*\(.*\)$/, ""));
-    return [...seen.entries()].map(([id, label]) => ({ id, label }));
+    const seen = new Map<string, string[]>();
+    for (const f of mine) for (const q of f.questions) {
+      if (!["number", "scale", "weight", "measurement"].includes(q.type)) continue;
+      const label = q.prompt.replace(/\s*\(.*\)$/, "");
+      if (seen.has(label)) seen.get(label)!.push(q.id);
+      else if (seen.size < 3) seen.set(label, [q.id]);
+    }
+    return [...seen.entries()].map(([label, ids]) => ({ id: ids[0]!, ids, label }));
   });
-  function cell(i: CheckinInboxItem, qid: string): string {
+  function cell(i: CheckinInboxItem, ids: string[]): string {
     const s = parseSubmission(i);
-    const a = s?.answers.find((x) => x.questionId === qid);
+    const a = s?.answers.find((x) => ids.includes(x.questionId) && x.number !== undefined);
     if (a?.number === undefined) return "–";
-    const q = mine.flatMap((f) => f.questions).find((x) => x.id === qid);
+    const q = mine.flatMap((f) => f.questions).find((x) => x.id === a.questionId);
     return q?.type === "weight" ? formatBodyweight(a.number, weightUnit()) : q?.type === "measurement" ? `${a.number} cm` : String(a.number);
   }
 </script>
@@ -171,7 +176,7 @@
                 <Table.Row class="border-t border-border">
                   <Table.Cell>{shortDate(i.submittedAtMs)}</Table.Cell>
                   <Table.Cell>{f?.name ?? "Check-in"}</Table.Cell>
-                  {#each columns as col (col.id)}<Table.Cell class="tabular-nums">{cell(i, col.id)}</Table.Cell>{/each}
+                  {#each columns as col (col.id)}<Table.Cell class="tabular-nums">{cell(i, col.ids)}</Table.Cell>{/each}
                   <Table.Cell>
                     {#if i.reviewedAtMs}<span class="text-muted-foreground">Reviewed {when(i.reviewedAtMs)}</span>{:else}<span class="rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold text-warning">To review</span>{/if}
                   </Table.Cell>
@@ -189,4 +194,4 @@
 {/if}
 
 <SendFormDialog bind:open={sendOpen} forms={shared} {copies} clients={me} clientIds={[clientId]}
-  onsent={async () => { guideSignal("checkin-form.added"); await load(); }} />
+  onsent={() => load()} />

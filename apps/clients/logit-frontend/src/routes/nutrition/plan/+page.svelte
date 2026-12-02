@@ -7,7 +7,7 @@
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
-  import { Check, MoreVertical } from "lucide-svelte";
+  import { Check, MoreVertical, Plus } from "lucide-svelte";
   import { back } from "$lib/navigation";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu/index.js";
@@ -96,8 +96,9 @@
           {#snippet child({ props })}<Button {...props} variant="ghost" size="icon" class="size-11" aria-label="More"><MoreVertical class="size-5" /></Button>{/snippet}
         </DropdownMenu.Trigger>
         <DropdownMenu.Content align="end">
+          <DropdownMenu.Item class="min-h-11" onSelect={() => void goto("/nutrition/log")}>Log food</DropdownMenu.Item>
           {#if plan.mode === "training-rest"}<DropdownMenu.Item class="min-h-11" onSelect={() => (showOther = !showOther)}>{showOther ? "Back to today" : `See ${s?.training ? "rest" : "training"} day plan`}</DropdownMenu.Item>{/if}
-          <DropdownMenu.Item class="min-h-11" onSelect={() => void goto("/nutrition/plan/grocery")}>Grocery list</DropdownMenu.Item>
+          {#if day?.meals.some((m) => m.foods.length)}<DropdownMenu.Item class="min-h-11" onSelect={() => void goto("/nutrition/plan/grocery")}>Grocery list</DropdownMenu.Item>{/if}
         </DropdownMenu.Content>
       </DropdownMenu.Root>
     {/if}
@@ -153,8 +154,10 @@
       </section>
     {/each}
     {#if !showOther}
+      <!-- Mock-up F11 (round 27): Mark had nowhere to log from Kate's plan. A plan of targets only has no grocery list. -->
       <div class="flex flex-wrap gap-2 px-4 py-3">
-        <Button variant="outline" class="h-11" href="/nutrition/plan/grocery">Grocery list</Button>
+        <Button class="h-11 flex-1 gap-1.5" href="/nutrition/log"><Plus class="size-4" />Log food</Button>
+        {#if day?.meals.some((m) => m.foods.length)}<Button variant="outline" class="h-11" href="/nutrition/plan/grocery">Grocery list</Button>{/if}
         {#if plan.mode === "training-rest"}<Button variant="outline" class="h-11" onclick={() => (showOther = true)}>{s?.training ? "Rest" : "Training"} day plan</Button>{/if}
       </div>
     {/if}

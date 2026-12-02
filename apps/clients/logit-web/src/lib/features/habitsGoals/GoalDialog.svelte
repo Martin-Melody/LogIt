@@ -221,7 +221,7 @@
             <GoalChart view={preview} toDisplay={fmt.toDisplay} unitLabel={fmt.unitLabel} width={500} height={150} />
           {/if}
           <p class="text-xs leading-relaxed text-muted-foreground">
-            {#if nowText}{nowText} {/if}{sentence(goalStatusText(preview, unit))}
+            {#if nowText}{`${nowText} `}{/if}{sentence(goalStatusText(preview, unit))}
             {#if deadlineText(preview, unit)}{sentence(deadlineText(preview, unit)!)}{/if}
           </p>
         </div>
