@@ -78,8 +78,10 @@
     if (phone) return null;
     const r = openDialog ?? rect;
     if (!r) return null;
-    const fits = (x: number, y: number) => x >= 8 && y >= 8 && x + popW <= vw - 8 && y + popH <= vh - 8;
-    const clampY = (y: number) => Math.min(Math.max(8, y), vh - popH - 8);
+    // Clear of the Pause guide pill at the bottom (round 28: it sat on the step's Skip).
+    const BOTTOM = 64;
+    const fits = (x: number, y: number) => x >= 8 && y >= 8 && x + popW <= vw - 8 && y + popH <= vh - BOTTOM;
+    const clampY = (y: number) => Math.min(Math.max(8, y), vh - popH - BOTTOM);
     const clampX = (x: number) => Math.min(Math.max(8, x), vw - popW - 8);
     const tries = [
       { x: r.right + PAD + GAP, y: clampY(r.top - PAD) },
@@ -88,8 +90,16 @@
       { x: clampX(r.left - PAD), y: r.top - PAD - GAP - popH },
     ];
     const found = tries.find((t) => fits(t.x, t.y));
-    // No room beside an open dialog: the bottom-left corner, clear of it as far as possible.
-    return found ?? (openDialog ? { x: 16, y: vh - popH - 16 } : null);
+    if (found) return found;
+    // No room beside it (a big editor, an open dialog): the corner that covers least of it, not the middle of the
+    // page on top of what the step describes (round 28).
+    const corners = [
+      { x: vw - popW - 16, y: vh - popH - BOTTOM }, { x: 16, y: vh - popH - BOTTOM },
+      { x: vw - popW - 16, y: 72 }, { x: 16, y: 72 },
+    ];
+    const overlap = (c: { x: number; y: number }) =>
+      Math.max(0, Math.min(c.x + popW, r.right) - Math.max(c.x, r.left)) * Math.max(0, Math.min(c.y + popH, r.bottom) - Math.max(c.y, r.top));
+    return corners.reduce((a, b) => (overlap(b) < overlap(a) ? b : a));
   });
 
   // A target that turns up later (a sample client's request): wait for it, don't call it missing.
@@ -110,10 +120,11 @@
   {#if openDialog}
     <!-- The person's own dialog is in front; no dimming over it. -->
   {:else if rect}
-    <div aria-hidden="true" class="pointer-events-none fixed z-[60] rounded-xl ring-2 ring-primary transition-[top,left,width,height] duration-150"
+    <!-- Under menus and dropdowns (z-50), so a picker the step opens isn't behind the dimming (round 28, Insights). -->
+    <div aria-hidden="true" class="pointer-events-none fixed z-[45] rounded-xl ring-2 ring-primary transition-[top,left,width,height] duration-150"
       style="top:{rect.top - PAD}px;left:{rect.left - PAD}px;width:{rect.width + PAD * 2}px;height:{rect.height + PAD * 2}px;box-shadow:0 0 0 9999px rgb(4 6 9 / 0.55)"></div>
   {:else}
-    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[60] bg-black/40"></div>
+    <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[45] bg-black/40"></div>
   {/if}
 
   <div
@@ -135,7 +146,7 @@
         {step.arrives}
       </div>
     {:else if missing}
-      <p class="mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">This part of the page isn't showing right now. You can carry on with Next.</p>
+      <p class="mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">{step.whenMissing ?? "This part shows once there's something here."} You can carry on with Next.</p>
     {/if}
 
     {#if kind === "do" && !empty && !missing && !waiting}
