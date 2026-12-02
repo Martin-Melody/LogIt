@@ -10,3 +10,5 @@ title: Habits and macro targets
 <FeatureFacts id="coach-habits-nutrition" />
 
 <HowTo id="studio.habits" />
+
+<HowTo id="studio.meal-plan" />

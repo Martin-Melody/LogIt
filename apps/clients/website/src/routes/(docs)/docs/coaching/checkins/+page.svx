@@ -12,6 +12,8 @@ title: Check-ins
 
 <HowTo id="studio.checkins" />
 
+<HowTo id="studio.checkin-days" />
+
 ## Reviewing
 
 Check-ins › To review is a queue, oldest first, so a Sunday's check-ins are one sitting. Each one

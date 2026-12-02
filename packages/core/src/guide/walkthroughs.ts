@@ -356,6 +356,38 @@ export const STUDIO_CHAPTERS: Chapter[] = [
     ],
   },
   {
+    // Round 28: Rachel wanted to know what her client sees at each step, and no chapter said.
+    id: "studio.client-view",
+    walkthrough: "studio",
+    title: "What your client sees",
+    blurb: "Your program, check-ins and messages on their phone",
+    minutes: 2,
+    feature: "coach-clients",
+    usesSamples: true,
+    steps: [
+      {
+        id: "open", on: "web", route: "/clients", target: "clients-list", kind: "do", signal: "client.opened",
+        title: "From their side",
+        body: "Open a client: with the sample clients, Conor. When someone takes the spot you offer, LogIt on their phone gets My coach: you, your messages, and the switches for what they share with you. Nothing of your plan reaches them until you send it.",
+      },
+      {
+        id: "program", on: "web", route: "/clients/[id]", target: "client-tabs", kind: "look",
+        title: "Your program on their Home",
+        body: "Their Home shows the day's session from your program with your weights, reps and notes, on the weekday you set. They tap Start, the sets are yours, and what they log comes back here under Training, set by set. A first week of finding their weights asks them how each set felt.",
+      },
+      {
+        id: "forms", on: "web", route: "/clients/[id]", target: "client-forms", kind: "look",
+        title: "Check-ins on their phone",
+        body: "A form shows on their Home the day it's due, one question at a time, with weight in their own unit. Your reply arrives in their chat and next to that check-in, so they see what it answered.",
+      },
+      {
+        id: "messages", on: "web", route: "/messages", target: "messages-thread", kind: "look",
+        title: "Messages and swaps",
+        body: "Every message is a notification on their phone. If they swap an exercise \"for the rest of the program\", you're told here with their reason, and the swap shows in their copy of the program.",
+      },
+    ],
+  },
+  {
     id: "studio.checkins",
     walkthrough: "studio",
     title: "Check-ins",
@@ -382,7 +414,7 @@ export const STUDIO_CHAPTERS: Chapter[] = [
       {
         id: "add", on: "web", route: "/clients/[id]", target: "client-forms", kind: "do", signal: "checkin-form.added",
         title: "Send a form",
-        body: "Choose Send a form. The first time it sends LogIt's weekly check-in, due a week from today; it becomes a shared form you can change for everyone at once. Once you have forms, Send a form asks which one, how often (weekly, monthly or once) and when the first is due.",
+        body: "Choose Send a form: pick a form, how often (weekly, monthly or once) and when the first is due. With no forms yet it sends LogIt's weekly check-in, which becomes a shared form you can change for everyone at once. The sample clients already have your weekly one, so try another.",
       },
       {
         id: "edit", on: "web", route: "/coaching/checkins/forms/[id]", target: "checkin-form-editor", kind: "look",
@@ -393,7 +425,35 @@ export const STUDIO_CHAPTERS: Chapter[] = [
         id: "review", on: "web", route: "/coaching/checkins", target: "checkin-review", kind: "do", signal: "checkin.reviewed",
         title: "Read and reply",
         body: "Open the check-in. Their answers sit next to their week's sessions, bodyweight and food. Write a reply and choose Send and mark reviewed: the reply goes to your messages with them, and they see it with the check-in.",
-        arrives: "Waiting for Conor to fill in your form. When he does, pick his check-in in the list.",
+        arrives: "Conor's check-in from yesterday is waiting: pick it in the list.",
+      },
+    ],
+  },
+  {
+    // Round 28: when check-ins are due, and what to do about a missed one.
+    id: "studio.checkin-days",
+    walkthrough: "studio",
+    title: "Check-in days and nudges",
+    blurb: "When forms are due, and a missed one",
+    minutes: 2,
+    feature: "coach-checkins",
+    usesSamples: true,
+    steps: [
+      {
+        id: "missed", on: "web", route: "/coaching/checkins", target: "checkins-tabs", kind: "look",
+        title: "Due on the same day each week",
+        body: "A form is due on the same weekday every week (or month), counted from the first one you chose when you sent it; send it again to change the day for one client. Missed lists anyone a day or more late.",
+      },
+      {
+        id: "nudge", on: "web", route: "/coaching", target: "today-needs-you", kind: "do", signal: "message.sent",
+        title: "Nudge them",
+        body: "On Today, Dara's check-in is a day late. Choose Nudge: a friendly reminder is written for you in your chat with them. Change it if you like, and send it.",
+        arrives: "Send the nudge from the chat.",
+      },
+      {
+        id: "arrives", on: "web", route: "/coaching/checkins", target: "checkins-tabs", kind: "look",
+        title: "It comes in",
+        body: "Dara sends the missed one a moment later: it's under To review with the week it covers. Review and reply as usual. A client who often misses shows on Today as quiet, with Nudge.",
       },
     ],
   },
@@ -442,6 +502,33 @@ export const STUDIO_CHAPTERS: Chapter[] = [
         id: "tabs", on: "web", route: "/clients/[id]", target: "client-tabs", kind: "look",
         title: "Habits and Nutrition",
         body: "On the Habits tab, Add a habit gives them something to tick off, like 8,000 steps or 3 litres of water, every day, a few times a week or on set days, to one client or several at once. You see this week as the same day squares their app shows. On the Nutrition tab, set calorie and macro targets that show in their food diary.",
+      },
+    ],
+  },
+  {
+    // Round 28: "Give a meal plan…" was never covered.
+    id: "studio.meal-plan",
+    walkthrough: "studio",
+    title: "Give a meal plan",
+    blurb: "Targets or meals, and how close they got",
+    minutes: 2,
+    feature: "coach-habits-nutrition",
+    usesSamples: true,
+    steps: [
+      {
+        id: "open", on: "web", route: "/clients", target: "clients-list", kind: "do", signal: "client.opened",
+        title: "A client who shares food",
+        body: "Open Conor (he shares his food diary; Dara doesn't, so you'd see that it's private).",
+      },
+      {
+        id: "tab", on: "web", route: "/clients/[id]", target: "client-tabs", kind: "do", signal: "client.tab-nutrition",
+        title: "Their food",
+        body: "Choose the Nutrition tab: each day's calories and protein against their targets, and what they ate.",
+      },
+      {
+        id: "give", on: "web", route: "/clients/[id]", target: "client-meal-plan", kind: "look",
+        title: "Give a meal plan",
+        body: "Give a meal plan… offers two kinds: targets only (calories and protein, the rest from their own app), or meals for each day with foods and amounts, different on training and rest days if you like. They see it as Today's food from you and log against it; you see how close they got here and in the Nutrition section, across all your clients.",
       },
     ],
   },
@@ -502,6 +589,22 @@ export const STUDIO_CHAPTERS: Chapter[] = [
         id: "tabs", on: "web", route: "/coaching/payments", target: "payments-tabs", kind: "look",
         title: "Paid through your own Stripe",
         body: "Coaching › Payments is optional: connect your own Stripe account, make packages (monthly, or a block of weeks), and offer one when someone asks to be coached. LogIt takes no cut. Clients tab: who pays what, with Manage to change a package, refund, or mark someone paid elsewhere.",
+      },
+    ],
+  },
+  {
+    // Round 28: most new coaches are paid by transfer or cash; the payments chapter only covered Stripe.
+    id: "studio.paid-elsewhere",
+    walkthrough: "studio",
+    title: "Clients who pay you directly",
+    blurb: "Cash, bank transfer, Revolut: record it, no Stripe",
+    minutes: 1,
+    feature: "coach-payments",
+    steps: [
+      {
+        id: "elsewhere", on: "web", route: "/coaching/payments", target: "payments-tabs", kind: "look",
+        title: "Paid elsewhere",
+        body: "You don't need Stripe to coach. In Payments, choose the Clients tab, then Manage › Switch to paid elsewhere… and say until when they've paid. LogIt doesn't take or track the money; Today tells you the week a paid-until date comes up, and coaching carries on unless you pause or end it.",
       },
     ],
   },
