@@ -11,6 +11,7 @@
   import { formatMoney } from "@logit/core/domain/coachPayments";
   import GetTheApp from "$lib/features/onboarding/GetTheApp.svelte";
   import { Input } from "$lib/components/ui/input";
+  import AgeTick from "$lib/components/AgeTick.svelte";
   import { Label } from "$lib/components/ui/label";
   import Logo from "@logit/ui/Logo.svelte";
   import { Button } from "$lib/components/ui/button";
@@ -51,6 +52,7 @@
   let signingUp = $state(false);
   let signUpError = $state<string | null>(null);
   let inviteOnly = $state(false);
+  let ageOk = $state(false);
 
   async function signUp(e: SubmitEvent) {
     e.preventDefault();
@@ -255,8 +257,9 @@
               <div class="flex flex-col gap-1.5"><Label for="su-name">Name</Label><Input id="su-name" bind:value={name} autocomplete="name" required /></div>
               <div class="flex flex-col gap-1.5"><Label for="su-email">Email</Label><Input id="su-email" type="email" bind:value={email} autocomplete="email" required /></div>
               <div class="flex flex-col gap-1.5"><Label for="su-password">Password</Label><Input id="su-password" type="password" bind:value={password} autocomplete="new-password" required /></div>
+              <AgeTick bind:checked={ageOk} />
               {#if signUpError}<p class="text-xs text-destructive">{signUpError}</p>{/if}
-              <button type="submit" disabled={signingUp || !name.trim() || !email.trim() || !password}
+              <button type="submit" disabled={signingUp || !name.trim() || !email.trim() || !password || !ageOk}
                 class="h-12 rounded-[10px] bg-primary text-[15px] font-bold text-primary-foreground disabled:opacity-50">
                 {signingUp ? "Creating your account…" : "Create account and continue"}
               </button>

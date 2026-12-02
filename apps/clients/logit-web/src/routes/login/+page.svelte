@@ -4,6 +4,7 @@
      Signed in on the phone? Scan the QR instead (PairingQr). -->
 <script lang="ts">
   import { Separator } from "$lib/components/ui/separator/index.js";
+  import AgeTick from "$lib/components/AgeTick.svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { onMount, tick } from "svelte";
@@ -49,6 +50,7 @@
   }
   onMount(() => void loadRegistration());
 
+  let ageOk = $state(false);
   const passwordMismatch = $derived(
     mode === "register" && confirmPassword.length > 0 && password !== confirmPassword,
   );
@@ -58,7 +60,7 @@
     (mode === "login"
       ? step === "who" ? !!usernameOrEmail.trim() : !!password
       : !!password && !!username.trim() && !!email.trim() && !!displayName.trim() && !!confirmPassword && !passwordMismatch &&
-        (!inviteRequired || !!inviteCode.trim()) && (!settingUp || !!adminKey.trim())),
+        (!inviteRequired || !!inviteCode.trim()) && (!settingUp || !!adminKey.trim()) && ageOk),
   );
 
   async function switchMode(m: Mode) {
@@ -239,6 +241,7 @@
               <p class="text-xs text-destructive">Passwords don't match.</p>
             {/if}
           </div>
+          <AgeTick bind:checked={ageOk} />
         {/if}
 
         {#if error}
