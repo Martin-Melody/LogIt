@@ -51,18 +51,18 @@ export const PRO_CHAPTERS: Chapter[] = [
         empty: "Nothing has synced from your phone yet. When you finish a workout in the app, signed in to this account, it shows up here within a minute, set by set.",
       },
       {
-        id: "detail", on: "web", route: "/sessions", target: "session-detail", kind: "look",
+        id: "detail", on: "web", route: "/sessions", target: "session-detail", kind: "look", whenMissing: "It shows once you've logged a workout on your phone: pick one in the list.",
         title: "Set by set",
         body: "Pick a session to see every set, the plan it came from and any note you wrote.",
       },
       {
-        id: "lifts", on: "web", route: "/progress", target: "progress-lifts", kind: "look",
+        id: "lifts", on: "web", route: "/progress", target: "progress-lifts", kind: "look", whenMissing: "Your lifts show here once you've logged a workout.",
         title: "Each lift's trend",
         body: "Open Training › Progress. Every lift you've done twice or more is listed with how it's going. Choose Compare to put up to a few lifts on one chart.",
         empty: "Lifts appear here once you've done the same exercise in two workouts.",
       },
       {
-        id: "chart", on: "web", route: "/progress", target: "progress-chart", kind: "look",
+        id: "chart", on: "web", route: "/progress", target: "progress-chart", kind: "look", whenMissing: "A lift's chart shows once you've logged it a couple of times: pick one in the list.",
         title: "Estimated 1RM over time",
         body: "The chart shows your estimated one-rep max session by session, worked out from your heaviest sets, so you can see progress even when reps and weights change.",
       },
@@ -82,13 +82,13 @@ export const PRO_CHAPTERS: Chapter[] = [
         body: "Open Training › Plan. These are the splits from your phone. The one marked Active is what Quick start trains from.",
       },
       {
-        id: "editor", on: "web", route: "/plan", target: "plan-editor", kind: "look",
+        id: "editor", on: "web", route: "/plan", target: "plan-editor", kind: "look", whenMissing: "The editor opens once you have a split: make one with New split, or set up your plan on your phone.",
         title: "Change anything",
         body: "Pick a split to edit its days, exercises and sets with a keyboard. Try a small change, like adding a set.",
         empty: "No split here yet. Make one with + New split, or copy a ready-made one from Programs.",
       },
       {
-        id: "save", on: "web", route: "/plan", target: "plan-save", kind: "do", signal: "plan.saved",
+        id: "save", on: "web", route: "/plan", target: "plan-save", kind: "do", signal: "plan.saved", whenMissing: "Save appears once you have a split to change.",
         title: "Save it to your phone",
         body: "Choose Save. Your phone gets the change the next time it syncs. If you changed the same split on the phone meanwhile, you're asked which one to keep.",
         arrives: "Change something in the split first: the Save bar appears at the bottom.",
@@ -376,12 +376,12 @@ export const STUDIO_CHAPTERS: Chapter[] = [
         body: "Their Home shows the day's session from your program with your weights, reps and notes, on the weekday you set. They tap Start, the sets are yours, and what they log comes back here under Training, set by set. A first week of finding their weights asks them how each set felt.",
       },
       {
-        id: "forms", on: "web", route: "/clients/[id]", target: "client-forms", kind: "look",
+        id: "forms", on: "web", route: "/clients/[id]", target: "client-tabs", kind: "do", signal: "client.tab-checkins",
         title: "Check-ins on their phone",
-        body: "A form shows on their Home the day it's due, one question at a time, with weight in their own unit. Your reply arrives in their chat and next to that check-in, so they see what it answered.",
+        body: "Open Check-ins. A form shows on their Home the day it's due, one question at a time, with weight in their own unit. Your reply arrives in their chat and next to that check-in, so they see what it answered.",
       },
       {
-        id: "messages", on: "web", route: "/messages", target: "messages-thread", kind: "look",
+        id: "messages", on: "web", route: "/messages", target: "messages-list", kind: "look",
         title: "Messages and swaps",
         body: "Every message is a notification on their phone. If they swap an exercise \"for the rest of the program\", you're told here with their reason, and the swap shows in their copy of the program.",
       },
@@ -412,9 +412,9 @@ export const STUDIO_CHAPTERS: Chapter[] = [
         body: "Choose the Check-ins tab.",
       },
       {
-        id: "add", on: "web", route: "/clients/[id]", target: "client-forms", kind: "do", signal: "checkin-form.added",
-        title: "Send a form",
-        body: "Choose Send a form: pick a form, how often (weekly, monthly or once) and when the first is due. With no forms yet it sends LogIt's weekly check-in, which becomes a shared form you can change for everyone at once. The sample clients already have your weekly one, so try another.",
+        id: "add", on: "web", route: "/clients/[id]", target: "client-forms", kind: "do", signal: "checkin-form.opened",
+        title: "The forms they get",
+        body: "Send a form picks a form, how often (weekly, monthly or once) and when the first is due; with no forms yet it sends LogIt's weekly check-in, shared so a change reaches everyone at once. Conor already gets your weekly one: choose Change for Conor only to open it.",
       },
       {
         id: "edit", on: "web", route: "/coaching/checkins/forms/[id]", target: "checkin-form-editor", kind: "look",

@@ -13,6 +13,7 @@
   import PageCrumbs from "$lib/components/PageCrumbs.svelte";
   import { getWebCheckinRepo } from "$lib/deps";
   import FormEditor from "$lib/features/coaching/forms/FormEditor.svelte";
+  import { guideSignal } from "$lib/features/guide/signal";
   import { askToForm, formToAsk } from "$lib/features/coaching/forms/askForm";
 
   const id = $derived(page.params.id ?? "");
@@ -26,6 +27,7 @@
   let pending: CheckinSchedule | null = null;
 
   onMount(async () => {
+    guideSignal("checkin-form.opened");
     try {
       if (id === "ask") {
         intake = await coachApi.getIntake();
