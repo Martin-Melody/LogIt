@@ -16,7 +16,8 @@
     void refreshMessagesUnread();
   });
   onMount(() => {
-    const visible = () => document.visibilityState === "visible" && void refreshMessagesUnread();
+    // Coach messages reach the phone by sync: fetch them here too, or a coach's reply showed no badge (round 27, J12).
+    const visible = () => document.visibilityState === "visible" && void refreshMessagesUnread(true);
     document.addEventListener("visibilitychange", visible);
     const poll = setInterval(visible, 60_000);
     return () => {

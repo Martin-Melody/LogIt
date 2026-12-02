@@ -22,7 +22,7 @@ import {
 } from "./CoachProgram";
 import { programDaySession } from "./programDaySession";
 import { sourceFromProgramDay } from "./sessionHistory";
-import { getExercises, swapExercise, type WorkoutSession } from "./workout";
+import { getExercises, swapExercise, swapRestOfExercise, type WorkoutSession } from "./workout";
 
 const library = logitEntries("strength");
 const ex = (name: string) => {
@@ -181,5 +181,34 @@ describe("in the workout", () => {
       ["Leg Curl", "Seated Leg Curl", "muscles"],
     ]);
     expect(programSwaps([a, b], library, { coachId: "someone-else" })).toEqual([]);
+  });
+});
+
+describe("swapping in a workout after some sets (round 27, J5)", () => {
+  const session = (): WorkoutSession => ({
+    id: "w", startedAtMs: 0,
+    blocks: [
+      { id: "a", type: "strength", orderIndex: 0, data: { exerciseName: "Lat Pulldown", exerciseId: "core_lat_pulldown", sets: [
+        { id: "s1", orderIndex: 0, setType: "normal", reps: 8, weight: 35, completed: true, target: { reps: 8, weight: 35 } },
+        { id: "s2", orderIndex: 1, setType: "normal", reps: 0, weight: 35, target: { reps: 8, weight: 35 } },
+      ] } },
+      { id: "b", type: "strength", orderIndex: 1, data: { exerciseName: "Seated Row", sets: [] } },
+    ],
+  }) as unknown as WorkoutSession;
+
+  it("keeps the done sets on the old exercise and starts the new one in its own block right after", () => {
+    const { session: s, blockId } = swapRestOfExercise(session(), "a", { exerciseName: "Assisted Pull-Up", exerciseId: "core_assisted_pull_up" });
+    const ex = getExercises(s);
+    expect(ex.map((e) => [e.exerciseName, e.sets.length])).toEqual([["Lat Pulldown", 1], ["Assisted Pull-Up", 0], ["Seated Row", 0]]);
+    expect(ex[1]!.id).toBe(blockId);
+    expect(ex[0]!.sets[0]).toMatchObject({ weight: 35, completed: true });
+  });
+
+  it("with nothing done yet it's a plain swap of the same block", () => {
+    const fresh = session();
+    (fresh.blocks[0]!.data as { sets: { completed?: boolean }[] }).sets[0]!.completed = false;
+    const { session: s, blockId } = swapRestOfExercise(fresh, "a", { exerciseName: "Assisted Pull-Up" });
+    expect(blockId).toBe("a");
+    expect(getExercises(s).map((e) => e.exerciseName)).toEqual(["Assisted Pull-Up", "Seated Row"]);
   });
 });

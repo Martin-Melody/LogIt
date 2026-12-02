@@ -105,7 +105,18 @@ export function planWeek(
   const leftOver: WeekPlan["leftOver"] = [];
   let pointer = doneOn.has(t) ? t + 1 : t;
   let notDue = 0;
+  // The week the plan started in: today and the lifter's own days after it, in the split's order. What
+  // doesn't fit isn't asked for (Mon/Wed/Fri joined on Wednesday: B on Friday, not Thursday; round 27).
+  const firstWeek = !!start && start > monday;
+  const ownDays = new Set(workouts.map((d) => pos(d.weekday!)));
   for (const day of remaining) {
+    if (firstWeek) {
+      let at = pointer;
+      while (at < 7 && (doneOn.has(at) || (at !== t && !ownDays.has(at)))) at++;
+      if (at > 6) notDue++;
+      else placed.set(at, { day }), (pointer = at + 1);
+      continue;
+    }
     const original = pos(day.weekday!);
     let at = Math.max(pointer, original);
     while (doneOn.has(at) && at < 7) at++;

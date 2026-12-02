@@ -382,7 +382,6 @@
           <input id="password"
             type={showPassword ? "text" : "password"}
             autocomplete={mode === "login" ? "current-password" : "new-password"}
-            placeholder="••••••••"
             class="h-10 w-full rounded-md border bg-background px-3 pr-10 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
             bind:value={form.password} />
           <button type="button"
@@ -409,7 +408,6 @@
             <input id="confirm-password"
               type={showConfirmPassword ? "text" : "password"}
               autocomplete="new-password"
-              placeholder="••••••••"
               class="h-10 w-full rounded-md border bg-background px-3 pr-10 text-sm focus:outline-none focus:ring-1 focus:ring-ring {passwordMismatch ? 'border-destructive focus:ring-destructive' : ''}"
               bind:value={form.confirmPassword} />
             <button type="button"

@@ -111,6 +111,9 @@ async function schedule(r: WorkoutReminders): Promise<void> {
         smallIcon: "ic_stat_logit",
         // Capacitor counts weekdays from Sunday = 1.
         schedule: { on: { weekday: wd + 1, hour: hour ?? 7, minute: minute ?? 0 }, allowWhileIdle: true },
+        // A minute late is fine for "training today". Exact (the plugin's default) opened Android's "Alarms &
+        // reminders" page on every schedule: after the first workout and again on sign-up (smoke test, 1.0.5).
+        isExactNotification: false,
       })),
     });
   } catch (e) {

@@ -28,7 +28,7 @@
     addWarmupSets,
     updateSet,
     removeSet,
-    swapExercise,
+    swapRestOfExercise,
     isContinuationSet,
     setTypeMeta,
     applySetPlan,
@@ -511,11 +511,15 @@
         const ex = await getExerciseRepo().create(trimmed);
         exerciseId = ex.id;
       }
-      // Re-plan for the new exercise once its suggestion loads; logged sets stay.
-      planPending = true;
-      await onMutate((s: WorkoutSession) =>
-        swapExercise(s, blockId, { exerciseName: trimmed, exerciseId }),
-      );
+      // Sets already done stay as this exercise; the rest go to a new block for the new one, planned there.
+      // Nothing done yet: this block becomes the new exercise and re-plans once its suggestion loads.
+      let movedTo = blockId;
+      await onMutate((s: WorkoutSession) => {
+        const out = swapRestOfExercise(s, blockId, { exerciseName: trimmed, exerciseId });
+        movedTo = out.blockId;
+        return out.session;
+      });
+      if (movedTo === blockId) planPending = true;
       if (changePlan) await swapInPlan(from, { name: trimmed, exerciseId });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't swap the exercise");
@@ -723,7 +727,13 @@
 
   async function handleRepsChange(setId: string, reps: number) {
     const safe = Number.isFinite(reps) ? Math.max(0, reps) : 0;
-    await onMutate((s: WorkoutSession) => withFirstSetFix(updateSet(s, blockId, setId, { reps: safe }), setId));
+    await onMutate((s: WorkoutSession) => {
+      const next = withFirstSetFix(updateSet(s, blockId, setId, { reps: safe }), setId);
+      const set = (next.blocks.find((b) => b.id === blockId)?.data as StrengthBlockData | undefined)?.sets.find((x) => x.id === setId);
+      // A ticked set fixed back to near its aim puts the sets it made lighter back (round 27, J2). Still short:
+      // left as it is, since re-planning again would make them lighter twice.
+      return set?.completed && Math.abs(shortBy(set) ?? 0) < 1.99 ? withSetReplan(next, setId) : next;
+    });
   }
 
   /** A set logged or weighed now was done on the card's machine, not the one planned before a switch. */

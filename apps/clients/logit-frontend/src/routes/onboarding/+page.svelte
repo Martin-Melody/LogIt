@@ -32,6 +32,7 @@
   import { currentSession } from "$lib/stores/currentSession.store";
   import { goalsStore } from "$lib/features/goals/goalsStore";
   import { saveSplit } from "$lib/usecases/Splits/saveSplit";
+  import { getSplitPlan } from "$lib/usecases/Splits/splitRotation";
   import { saveStarterPlan } from "$lib/features/onboarding/saveStarterPlan";
   import { setMovesMissed } from "$lib/features/onboarding/weekSessions";
   import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
@@ -321,8 +322,9 @@
     save({ historySplitId: null });
     go(3);
   }
-  /** Today's day of the found split, else its first. */
-  const historyDay = $derived(historySplit ? (historySplit.days.find((d) => d.weekday === new Date().getDay()) ?? historySplit.days[0] ?? null) : null);
+  /** What Home will start: the found split's order after the last workout, on its weekdays (decision 1). Picking
+   * by weekday alone said "Start Legs now" while Home said Push (round 27, J2). */
+  const historyDay = $derived(historySplit ? (getSplitPlan(historySplit).startNext ?? historySplit.days.find((d) => !d.rest) ?? null) : null);
   const startName = $derived(historyDay?.name ?? firstDay?.name ?? "");
   function sparkPoints(kgs: number[]): string {
     const lo = Math.min(...kgs), hi = Math.max(...kgs);

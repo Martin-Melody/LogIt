@@ -44,11 +44,22 @@ describe("this week of a weekday plan", () => {
     void upB; void loB;
   });
 
-  it("a plan started mid-week lays out its earlier workouts without calling them moved", () => {
+  it("a plan started mid-week: today, then its own days, in order, without calling anything moved", () => {
+    // Mon/Tue/Thu/Fri joined on Wednesday: today, Thursday and Friday; Lower B isn't asked for (no Saturday).
     const p = planWeek(split, [], "2026-11-18", "2026-11-18");
-    expect(names(p)).toEqual(["-", "-", "Upper A:today", "Lower A:planned", "Upper B:planned", "Lower B:planned", "-"]);
+    expect(names(p)).toEqual(["-", "-", "Upper A:today", "Lower A:planned", "Upper B:planned", "-", "-"]);
     expect(p.moves).toEqual([]);
-    expect(weekPlanLine(p, 3)).toBe("Four to go, five days left.");
+    expect(weekPlanLine(p, 3)).toBe("Three to go, five days left.");
+  });
+
+  it("Mon/Wed/Fri joined on Wednesday, Full Body A done: B is Friday, not tomorrow (round 27, J1 and J4)", () => {
+    const mwf = { ...starterPlanToSplit(buildStarterPlan({ goal: "fit", experience: "new", days: 3, equipment: "gym", minutes: 45 })), createdAtMs: 0 };
+    const [a, b] = mwf.days.filter((d) => !d.rest);
+    const p = planWeek(mwf, [did("2026-11-18", a!.id)], "2026-11-18", "2026-11-18");
+    expect(p.slots.map((x) => x.state)).toEqual(["rest", "rest", "done", "rest", "planned", "rest", "rest"]);
+    expect(p.slots[4]!.dayId).toBe(b!.id);
+    expect(p.onSchedule).toBe(2);
+    expect(weekPlanLine(p, 3)).toBe("One to go, five days left.");
   });
 
   it("a Thursday start on Mon/Wed/Fri asks for what fits its days, and never names a day before it (round 10)", () => {
@@ -58,11 +69,12 @@ describe("this week of a weekday plan", () => {
     // Full Body A done on the day they joined: Friday is left on their days, not Thu + Fri + Sat.
     const thu = planWeek(mwf, [did("2026-11-26", a!.id)], "2026-11-26", "2026-11-26");
     expect(thu.onSchedule).toBe(2);
-    // Friday skipped: on Saturday B (a Wednesday workout, before they joined) is today, not "moved".
+    expect(thu.slots.map((x) => x.state)).toEqual(["rest", "rest", "rest", "done", "planned", "rest", "rest"]);
+    // Friday skipped: on Saturday B is today, not "moved", and nothing is pushed onto Sunday.
     const sat = planWeek(mwf, [did("2026-11-26", a!.id)], "2026-11-28", "2026-11-26");
     expect(sat.slots[5]).toMatchObject({ dayId: b!.id, state: "today" });
     expect(sat.slots[5]!.movedFromWeekday).toBeUndefined();
-    expect(weekPlanLine(sat, 6)).toBe("Friday's workout moved to Sunday. Two to go, two days left.");
+    expect(weekPlanLine(sat, 6)).toBe("One to go, two days left.");
   });
 
   it("on a device without the saved start, the split's own date stands in (made Saturday, nothing moved)", () => {

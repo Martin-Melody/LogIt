@@ -6,6 +6,7 @@
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
+  import { syncAll } from "$lib/sync/syncService";
   import { page } from "$app/state";
   import {
     Loader2,
@@ -238,6 +239,13 @@
     return n.type === "Comment" ? "commented on your post" : "followed you";
   }
 
+  // What a coach just sent comes down with a sync: without one the page opened empty or showed the old program
+  // (round 27, J7 and J13: "sent you a program" opened "No splits yet").
+  async function openSocial(n: ApiNotification) {
+    if (n.type === "CoachProgram" || n.type === "CoachMealPlan" || n.type === "CoachHabit") await syncAll().catch(() => {});
+    await goto(socialTarget(n));
+  }
+
   function socialTarget(n: ApiNotification) {
     if (n.type === "CoachInvite") return "/clients";
     if (n.type === "CoachProgram") return "/splits";
@@ -344,7 +352,7 @@
             <button
               type="button"
               class="flex w-full items-start gap-3 px-3 py-3 text-left hover:bg-muted/40 {r.read ? '' : 'bg-primary/5'}"
-              onclick={() => goto(socialTarget(n))}
+              onclick={() => void openSocial(n)}
             >
               <div class="relative shrink-0">
                 <div class="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-muted text-xs font-semibold">

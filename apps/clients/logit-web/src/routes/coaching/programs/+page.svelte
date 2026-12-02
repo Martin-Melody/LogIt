@@ -48,6 +48,7 @@
 
   let assignOpen = $state(false);
   let assignFor = $state<CoachProgram | null>(null);
+  let assignClientIds = $state<string[]>([]);
   type Source = "yours" | "logit" | "community";
   // Canvas PG1/PG10: Programs and Rules (Exercises joins them in 2.6).
   // "rules" is the old name of Progressions (and its swaps half), kept for old links.
@@ -116,6 +117,9 @@
       rows = [...rows, { program: p, recipientUserId: null }];
       toast.success(`${p.name} is in your programs`);
       select(p.id);
+      // Came from assigning to a client (?assign=): carry on with that, for the same client (round 27, J15).
+      const assign = page.url.searchParams.get("assign");
+      if (assign) { assignClientIds = assign.split(","); assignFor = p; assignOpen = true; }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't copy it");
       throw e;
@@ -128,7 +132,7 @@
 
   const rowActions = (p: CoachProgram): RowAction[] => [
     { id: "open", label: `Open ${p.name}`, run: () => select(p.id) },
-    { id: "assign", label: "Assign…", run: () => { assignFor = p; assignOpen = true; }, disabled: p.archived ? "Archived" : clients.length === 0 ? "No clients yet" : undefined, separatorBefore: true },
+    { id: "assign", label: "Assign…", run: () => { assignClientIds = []; assignFor = p; assignOpen = true; }, disabled: p.archived ? "Archived" : clients.length === 0 ? "No clients yet" : undefined, separatorBefore: true },
     { id: "duplicate", label: "Duplicate", run: () => void duplicateOf(p) },
     p.archived
       ? { id: "unarchive", label: "Back in your programs", run: () => void setArchivedOf(p, false) }
@@ -246,7 +250,7 @@
               toast("Programs go to clients. Someone becomes your client when they take a spot you offered.", { action: { label: "Clients", onClick: () => void goto("/clients") } });
               return;
             }
-            assignFor = saved && saved.id === selected.id ? saved : selected; assignOpen = true;
+            assignClientIds = []; assignFor = saved && saved.id === selected.id ? saved : selected; assignOpen = true;
           }}>Assign…</Button>
         {/if}
       </span>
@@ -367,7 +371,7 @@
   {/if}
 </div>
 
-<AssignProgramDialog bind:open={assignOpen} program={assignFor} onassigned={load} />
+<AssignProgramDialog bind:open={assignOpen} program={assignFor} clientIds={assignClientIds} onassigned={load} />
 <StartFromProgramDialog bind:open={startOpen} bind:tab={startTab} yours={active} oncopy={copyIn} />
 
 {#snippet openRow(p: CoachProgram, grow: string)}
