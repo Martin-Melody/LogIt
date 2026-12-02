@@ -216,7 +216,7 @@
           <h2 class="text-sm font-semibold">{firstOf(c.name)}</h2>
           <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
             <dt class="text-muted-foreground">Program</dt><dd>{c.program ? `${c.program.program.name}${c.program.week ? `, week ${c.program.week} of ${c.program.totalWeeks}` : ""}` : "None from you"}</dd>
-            {#if c.program?.state === "running"}<dt class="text-muted-foreground">This week</dt><dd>{c.sharing.workouts ? `${c.sessions7d} of ${c.program.daysPerWeek} sessions` : "Not shared"}</dd>{/if}
+            {#if c.program?.state === "running"}<dt class="text-muted-foreground">Last 7 days</dt><dd>{c.sharing.workouts ? `${c.sessions7d} of ${c.program.daysPerWeek} sessions` : "Not shared"}</dd>{/if}
             <dt class="text-muted-foreground">Last check-in</dt><dd>{c.lastCheckinAtMs ? `${weekdayDate(c.lastCheckinAtMs)}${c.toReview.length ? " · to review" : " · reviewed"}` : "None yet"}</dd>
             {#if panel?.weightKg != null}<dt class="text-muted-foreground">Weight, 7-day</dt><dd>{formatBodyweight(panel.weightKg, weightUnit())}{panel.rateKg != null ? ` ${formatRate(panel.rateKg, weightUnit(), { signed: true })} a week` : ""}</dd>{/if}
             {#if panel?.paidUntil}<dt class="text-muted-foreground">Paid until</dt><dd>{weekdayDate(Date.parse(panel.paidUntil))}</dd>{/if}

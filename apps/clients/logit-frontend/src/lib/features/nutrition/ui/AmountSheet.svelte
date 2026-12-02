@@ -120,7 +120,7 @@
   }
 
   function step(dir: 1 | -1) {
-    const s = stepFor(active, amount);
+    const s = stepFor(active, amount, dir);
     // Snap to the step grid first, so 137 g + 10 goes to 140, not 147.
     const snapped = dir > 0 ? Math.floor(amount / s + 1e-9) * s + s : Math.ceil(amount / s - 1e-9) * s - s;
     setAmount(Math.max(s, snapped));

@@ -10,7 +10,8 @@
 
 <section data-guide="today-week" class="flex flex-col rounded-[10px] border border-border bg-card px-[18px] py-4">
   <div class="flex items-baseline justify-between pb-1">
-    <h2 class="text-sm font-semibold">This week</h2>
+    <!-- The server's count is the last 7 days; "This week" is Monday to Sunday elsewhere (decision 1, round 27 F24). -->
+    <h2 class="text-sm font-semibold">Last 7 days</h2>
     <span class="text-xs text-muted-foreground">Sessions, last 7 days</span>
   </div>
   {#each overview.clients as c (c.relationshipId)}

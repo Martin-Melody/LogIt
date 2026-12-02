@@ -125,6 +125,6 @@ export async function loadCoachToday(webUrl: string, now = Date.now()): Promise<
 export function clientLine(roster: RosterEntry, program: CoachProgram | null, now = Date.now()): string {
   const p = program ? getProgramProgress(program, now) : null;
   const days = p?.status === "running" ? (program!.weeks.find((w) => w.weekNumber === p.weekNumber)?.days.length ?? 0) : 0;
-  const parts = [p?.status === "running" ? `${program!.name}, week ${p.weekNumber} of ${program!.weeks.length}` : "", roster.sharing?.workouts === false ? "" : `${roster.sessions7d}${days ? ` of ${days}` : ""} session${roster.sessions7d === 1 && !days ? "" : "s"} this week`];
+  const parts = [p?.status === "running" ? `${program!.name}, week ${p.weekNumber} of ${program!.weeks.length}` : "", roster.sharing?.workouts === false ? "" : `${roster.sessions7d}${days ? ` of ${days}` : ""} session${roster.sessions7d === 1 && !days ? "" : "s"} in the last 7 days`];
   return parts.filter(Boolean).join(" · ");
 }

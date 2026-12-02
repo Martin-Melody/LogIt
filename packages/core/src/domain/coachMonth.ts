@@ -15,7 +15,7 @@ export type PageCardId = "needs" | "ahead" | "week" | "lastweek" | "paid" | "cli
 export const PAGE_CARDS: { id: PageCardId; name: string; hint: string; pages: PageId[]; fixed?: boolean }[] = [
   { id: "needs", name: "Needs you", hint: "Always first, can't be removed", pages: ["today"], fixed: true },
   { id: "ahead", name: "The week ahead", hint: "Programs ending, check-ins due, payments", pages: ["today", "month"] },
-  { id: "week", name: "This week", hint: "Each client's sessions", pages: ["today"] },
+  { id: "week", name: "Last 7 days", hint: "Each client's sessions", pages: ["today"] },
   { id: "lastweek", name: "Last week", hint: "Sessions, check-ins, food", pages: ["today", "month"] },
   { id: "paid", name: "Paid to you", hint: "Six months through LogIt", pages: ["today", "month"] },
   { id: "clients", name: "Clients", hint: "Spots, joined, left", pages: ["today", "month"] },

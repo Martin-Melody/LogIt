@@ -851,13 +851,13 @@ client en-US New York; J5 on a 360 × 740 phone; J11 dark laptop.
 | F28 | J9 | The client's program opened as one empty day | The program page pulls the coach's latest when it opens | fixed |
 | F29 | J9 | "If jack_lee pays a little after…" with no payment | "says yes a little after" when there's no payment | fixed |
 
-**Still open:**
+**Decided and fixed before the merge (Martin: "let's do these before we merge"):**
 
-| # | Who | Finding |
-|---|---|---|
-| F17 | J1 | Bench next time 20 kg × 7/7/7 after 5, 5, 3 with 0 left at the empty bar: the estimate follows the strong first sets; the bar can't go lighter. Needs a look at how a failed last set should count |
-| F24 | J15 | One sample client's sessions read 2 (Clients, last 7 days), 1 (overview, this week) and 3 of 3 (the check-in's week): three windows, each right, side by side. Concept audit: one wording per window |
-| F26 | J14 | Amount + on a serving goes 1 → 1.5 (half portions, by design); a tester logged 1.5 slices meaning 2. Suggested: whole steps from 1 up. Martin's call |
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| F17 | J1 | Bench next time 20 kg × 7/7/7 after 5, 5, 3 (Weight finder, "3+ left" on the first sets, empty bar) | At the weight done last time, the first set aims at most one rep past the best set there ("beat these reps" is a rep a session); 20 × 6/6/6. A weight that goes up isn't held back | fixed |
+| F24 | J15 | One client's sessions read 2, 1 and "3 of 3" on three screens | Each says its window: the rolling server count reads "Last 7 days" (Today card, Messages panel, command search, the coach's phone); the check-in panel names its 7 days ("25 Nov – 2 Dec, up to the check-in"); "This week" stays Monday to Sunday (decision 1) | fixed |
+| F26 | J14 | + on a serving went 1 → 1.5 (a tester logged 1.5 slices meaning 2) | Whole servings from 1 (1 → 2 → 3), quarters below it (0.5 → 0.75 → 1, and − from 1 goes to 0.75) | fixed |
 
 **16+ at sign-up (approved 2 Dec):** built on the phone's sign-up, the web sign-up, the coach's link page and asking a
 coach with a new account; terms and privacy say 16 and over; J7's tap budget 40 → 41 for the tick.

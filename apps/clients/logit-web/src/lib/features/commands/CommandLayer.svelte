@@ -171,7 +171,7 @@
     const bits = [c.isSample ? "Sample" : `@${c.username}`];
     if (c.sharing.workouts) {
       bits.push(c.lastSessionAtMs ? `trained ${when(c.lastSessionAtMs)}` : "no workouts yet");
-      bits.push(`${c.sessions7d} this week`);
+      bits.push(`${c.sessions7d} in the last 7 days`);
     }
     return bits.join(" · ");
   }
