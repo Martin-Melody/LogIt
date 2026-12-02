@@ -70,10 +70,11 @@ public static partial class SandboxEndpoints
         }).ToList();
     }
 
-    /// "sample.niamh.0a1b2c3d4e5f" -> "niamh": the key the apps use to know who's who.
+    /// "niamh.sample.rachel_pt" (or the older "sample.niamh.0a1b2c3d4e5f") -> "niamh": the key the apps use to know who's who.
     public static string KeyOf(string username)
     {
         var parts = username.Split('.');
+        if (parts.Length >= 3 && parts[1] == "sample") return parts[0];
         return parts.Length == 3 && parts[0] == "sample" ? parts[1] : "";
     }
 
@@ -94,12 +95,18 @@ public static partial class SandboxEndpoints
         // No usable password: the hash is of 32 random bytes nobody keeps.
         var unusable = BCrypt.Net.BCrypt.HashPassword(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
         var now = DateTime.UtcNow;
+        // Readable handles, "conor.sample.rachel_pt", not "sample.conor.78527a7a0bbc" (round 28); a short code only
+        // when that one's taken (an old sandbox's user still being removed, or two coaches' names cut the same).
+        var coachName = (await db.Users.Where(u => u.Id == me).Select(u => u.Username).FirstOrDefaultAsync()) ?? "coach";
+        if (coachName.Length > 16) coachName = coachName[..16];
         foreach (var spec in req.Clients)
         {
             var tag = Convert.ToHexString(RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
+            var handle = $"{spec.Key}.sample.{coachName}";
+            if (await db.Users.AnyAsync(u => u.Username == handle)) handle = $"{handle}.{tag[..4]}";
             var user = new User
             {
-                Username = $"sample.{spec.Key}.{tag}",
+                Username = handle,
                 Email = $"sample.{tag}@sample.invalid",
                 PasswordHash = unusable,
                 DisplayName = spec.DisplayName.Trim(),

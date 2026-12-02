@@ -15,7 +15,7 @@ import type { CheckinSchedule, CheckinSubmission } from "../domain/Checkin";
 import { parseProgram, type CoachProgram } from "../domain/CoachProgram";
 import { createId } from "../domain/ids";
 import type { WorkoutSession } from "../domain/workout";
-import { SAMPLE_CLIENTS, planSampleActions, sampleSpec, sampleStory, type SampleKey, type SampleAction } from "./sandbox";
+import { SAMPLE_CLIENTS, planSampleActions, sampleLibrary, sampleSpec, sampleStory, type SampleKey, type SampleAction } from "./sandbox";
 import { offerStateNow } from "../domain/coachRequest";
 import { sampleAnswers } from "./sandbox";
 
@@ -46,6 +46,8 @@ export async function addSampleClients(now = Date.now()): Promise<SandboxClient[
     SAMPLE_CLIENTS.map((s) => ({ key: s.key, displayName: s.displayName, active: s.active, sharing: s.sharing, sinceDaysAgo: s.sinceDaysAgo })),
   );
   const coachId = apiClient.getUser()?.id;
+  // Your other templates: one to give Niamh, one archived.
+  for (const t of sampleLibrary()) await coachProgramApi.upsert({ programId: t.id, dataJson: JSON.stringify(t), updatedAtMs: t.updatedAtMs }).catch(() => null);
   for (const c of created) {
     const story = sampleStory(c.key as SampleKey, now);
     const api = await as(c.userId);

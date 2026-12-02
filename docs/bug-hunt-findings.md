@@ -925,4 +925,23 @@ first run stopped at an empty Guide (H1); after the fix a second run did all 18 
 "Payments aren't switched on for this server" (no Stripe on it), docs and pricing pages blocked, a new tab the driver
 couldn't leave (closetab added).
 
-**Open, for Martin:** see the round 28 summary (guides that are missing, the sample clients, H10–H17).
+**Then (Martin: "do it in whatever order you think is best… bring them all up to the complexity Conor is going to be
+brought to"):**
+
+| # | Finding | Fix | Status |
+|---|---|---|---|
+| H10 | Sample clients too thin: Conor "your client for 4 weeks" with no past check-ins, messages or program, two alternating food days, a flat weight, the knee only in a check-in, canned replies ("no knee pain at all" a minute after you asked); Niamh's one-line request and instant 0-volume workout; Dara's mismatched counts; nothing missed, late or ending, so Needs you and The week ahead stayed empty | All three start with a real few weeks (`sampleStory`): Conor a block from you in week 3 with workouts against it, a week of varied food with times, a falling weight, two reviewed check-ins with your replies, yesterday's waiting and a question; Dara a block ending this week, workouts and check-ins only, a missed check-in and a question; Niamh three weeks of her own training and food, full intake answers, a first program workout with weights a minute after she starts. Replies answer what you asked. Server: "client since" and past review times for samples only | fixed |
+| H11 | Guides missing for: what the client sees, giving a meal plan, check-in days and missed ones, being paid without Stripe | Four chapters, each a how-to on its docs page (22 web chapters now) | fixed |
+| H12 | A coach who starts on the web can't set a goal or a weekly target ("Your profile hasn't synced from the app yet") | Those merged fields go into a placeholder profile dated 0, which the phone's own profile still beats when it syncs | fixed |
+| H13 | Pro chapters on an account with no training: "This part of the page isn't showing right now" | Each such step says what makes it appear ("shows once you've logged a workout"; "make a split first") | fixed |
+| H14 | The guide pop-up covered what it described; the Insights lift picker opened under the dimming; the Pause pill sat on Skip | With no room beside the target, the corner that covers least of it; dimming under menus; pop-ups clear of the pill | fixed |
+| H15 | Conor's page showed "Next time" bench 75 × 8 after he did 80 × 8: it read week 1's typed weight, not the plan from what he'd done | "Next time" uses the program planner with his estimates, as his phone does | fixed |
+| H16 | Sample usernames looked like codes | `conor.sample.<your username>` | fixed |
+| H17 | Every sample sat on one 4-week block with no phases, the library held only their copies, nothing archived | Your library gets the templates the samples came from: Upper / Lower strength (6 weeks: a week finding weights, Linear, a lighter week 6), Beginner full body (for Niamh), Back to training, and an archived Summer at home. Conor is in week 4 of his copy: week 1 logged as climbing sets with how hard each felt, the found weights checked by you in week 2, and leg press for squats from week 4 for his knee (the template keeps squats). Dara is in the last week of hers | fixed |
+| H19 | Check-ins chapter: "Send a form" sent Conor a second weekly check-in (the samples come with one), then the editor step had no page; his table then showed Bodyweight twice | The step opens the form he gets (Change for Conor only), which the editor's opening completes; questions worded the same share one column |  fixed |
+| H20 | What your client sees: the forms step pointed at the Check-ins tab without asking you to open it | It waits for you to choose Check-ins | fixed |
+| H18 | New accounts start private on Social, so a coach can't be found | Mock-up: "Let people find you" on the coaching profile (off by default) | mock-up, waits for OK |
+
+**Still open:** the "Next time" weights on a coach's Linear program read from week 1's typed weight (Conor's page: "Next
+time 75 × 8" after 80 × 8); sample usernames read like codes (`@sample.niamh.78527a7a0bbc`); the coach's own Social
+account starts private (approved default, but a coach may want to be found).

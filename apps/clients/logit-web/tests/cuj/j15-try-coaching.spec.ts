@@ -64,14 +64,15 @@ test("J15 trying coaching", async ({ journey }) => {
   const conor = page.getByRole("row", { name: /^Conor Sample/ });
   await expect(conor).toBeVisible();
   await step("sample clients");
-  await tap(conor.getByRole("link", { name: "Open" }).or(conor.getByRole("button", { name: "Open" })).first());
+  // "1 new": he asked something before you arrived (round 28 samples).
+  await tap(conor.getByRole("link", { name: /^(Open|\d+ new)$/ }).first());
   const box = page.getByRole("textbox", { name: "Message Conor" });
   await tap(box);
   await box.fill("How's the knee this week?");
   await box.press("Enter");
   await expect(page.getByText("How's the knee this week?").last()).toBeVisible();
   // A sample answers while LogIt is open, as a client would.
-  await expect(page.getByText("Thanks, that makes sense.").last()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/^Stairs are fine/).last()).toBeVisible({ timeout: 30_000 });
   await step("Conor answers");
 
   // Sam gets Studio (bought in the app; here the plan is set, as payments are a journey of their own).
@@ -81,7 +82,8 @@ test("J15 trying coaching", async ({ journey }) => {
   await step("still there with Studio");
   await page.goto("/coaching");
   const checklist = page.getByRole("region", { name: "Set up coaching" });
-  await expect(checklist).toContainText("1 of 4 done");
+  // The program copied while trying, and the weekly form the samples came with.
+  await expect(checklist).toContainText("2 of 4 done");
   // Real clients now: an invite link of their own.
   await tap(checklist.getByRole("button", { name: "Make my link" }));
   await expect(checklist).toContainText(/\/c\/[A-Z0-9]{4}-[A-Z0-9]{4}/);

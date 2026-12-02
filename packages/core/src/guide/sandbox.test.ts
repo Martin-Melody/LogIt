@@ -4,7 +4,7 @@ import { createCoachProgram, setProgramStart, type CoachProgram } from "../domai
 import { coreExerciseById } from "../domain/coreExercises";
 import { dayTotals } from "../domain/nutrition";
 import { getExercises } from "../domain/workout";
-import { planSampleActions, sampleHistory, sampleStory, answerCheckin, sampleSpec, FIRST_WORKOUT_AFTER_MS, REPLY_AFTER_MS, type SampleState } from "./sandbox";
+import { planSampleActions, sampleHistory, sampleLibrary, sampleStory, answerCheckin, sampleSpec, FIRST_WORKOUT_AFTER_MS, REPLY_AFTER_MS, type SampleState } from "./sandbox";
 
 const NOW = new Date(2026, 10, 16, 12, 0, 0).getTime(); // a Monday
 
@@ -57,6 +57,29 @@ describe("sample history", () => {
     expect(st.checkins.every((c) => c.submission.submittedAtMs! < NOW)).toBe(true);
     expect(st.thread.at(-1)!.from).toBe("client");
     expect(st.thread.filter((m) => m.checkinReplyTo)).toHaveLength(2);
+  });
+
+  it("puts Conor on a copy of a 6-week template: finding weights in week 1 (checked), leg press for squats from week 4", () => {
+    const { program, sessions } = sampleStory("conor", NOW);
+    const { template, copy } = program!;
+    expect(template.phases?.find((p) => p.findsWeights)?.weeks).toEqual({ from: 1, to: 1 });
+    expect(template.weeks[5]!.type?.kind).toBe("deload");
+    expect(copy.sourceProgramId).toBe(template.id);
+    expect(copy.handoffs?.[0]?.e1rm?.["Bench Press"]).toBeGreaterThan(80);
+    const lower = (w: number) => copy.weeks[w - 1]!.days.find((d) => d.name === "Lower")!.blocks.map((b) => (b as { exerciseName: string }).exerciseName);
+    expect(lower(3)).toContain("Squat");
+    expect(lower(4)).not.toContain("Squat");
+    // Week 1's sets climb, each with how hard it felt.
+    const first = sessions.find((s) => s.source?.kind === "program")!;
+    const bench = getExercises(first)[0]!;
+    expect(bench.sets.map((x) => x.weight)).toEqual([...bench.sets.map((x) => x.weight)].sort((a, b) => a - b));
+    expect(bench.sets[0]!.weight).toBeLessThan(bench.sets.at(-1)!.weight);
+    expect(bench.sets.every((x) => x.rpe)).toBe(true);
+  });
+
+  it("adds a template for Niamh and an archived one to your library", () => {
+    const lib = sampleLibrary();
+    expect(lib.map((p) => [p.name, p.archived])).toEqual([["Beginner full body", false], ["Summer at home", true]]);
   });
 
   it("gives Dara a block ending this week, workouts only, a missed check-in and a question; Niamh her own three weeks", () => {

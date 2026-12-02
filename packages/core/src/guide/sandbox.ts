@@ -16,7 +16,9 @@ import {
   createCheckinSchedule, createSubmission, currentPeriodIndex, markSubmitted, periodDueMs, setAnswer,
   type CheckinQuestion, type CheckinSchedule, type CheckinSubmission,
 } from "../domain/Checkin";
-import { copyProgramForClient, createCoachProgram, type CoachProgram, type ProgramDay } from "../domain/CoachProgram";
+import { FIND_YOUR_WEIGHTS_PACK, WEIGHT_FINDER_ID, copyProgramForClient, createCoachProgram, putPhase, type CoachProgram, type ProgramDay } from "../domain/CoachProgram";
+import { estimated1RM } from "../domain/oneRepMax";
+import { WEEK_TYPES } from "../domain/weekTypes";
 import { coreExerciseById } from "../domain/coreExercises";
 import { createId } from "../domain/ids";
 import { addDiaryItem, createDiaryDay, createWeightEntry, type DiaryDay, type WeightEntry } from "../domain/nutrition";
@@ -78,10 +80,10 @@ export const SAMPLE_CLIENTS: SampleSpec[] = [
     displayName: "Conor",
     active: true,
     sharing: { ...SHARE_ALL },
-    about: "31, your client for 3½ weeks, in week 3 of Strength block 1. Wants to drop 3 kg for a wedding in March without losing strength. His left knee flares on deep squats: his latest check-in and a question are waiting for you.",
-    sinceDaysAgo: 24,
+    about: "31, your client for 4 weeks, in week 4 of Upper / Lower strength: a week finding his weights, then Linear, a lighter week to finish. His copy swaps squats for leg press (left knee). Wants to drop 3 kg for a wedding in March; his latest check-in and a question are waiting for you.",
+    sinceDaysAgo: 26,
     answers: [
-      { when: /knee|stairs|squat|pain|hurt|sore|physio/i, say: "Stairs are fine. It's only below parallel it starts, and the leg press last week was pain-free." },
+      { when: /knee|stairs|squat|pain|hurt|sore|physio/i, say: "Stairs are fine now. It's only deep squats that set it off, so leg press from this week suits me." },
       { when: /pint|drink|wedding|alcohol|beer/i, say: "Ha, noted. A few and back on track Monday." },
       { when: /food|eat|protein|calorie|kcal|diet|meal|lunch/i, say: "Around 2,200 most days. Protein's the hard bit at lunch, I'll add a shake." },
       { when: /check-?in/i, say: "Will do, Sunday evening as usual." },
@@ -89,7 +91,7 @@ export const SAMPLE_CLIENTS: SampleSpec[] = [
       { when: /weight|scale|kg/i, say: "Down about 2 kg since I started, a bit slower this week." },
     ],
     replies: ["Thanks, makes sense.", "Grand, will do.", "Sounds good, talk Sunday."],
-    checkinNote: "Knee felt off on squats again on Wednesday. Could I swap them for leg press for a week or two?",
+    checkinNote: "Knee's much better without the squats, and leg press feels solid.",
     injuryNote: "Left knee, patellar tendon. Saw a physio in October; deep squats set it off.",
     foodNote: "Mostly on track, one takeaway at the weekend.",
     weightKg: 82.4,
@@ -146,28 +148,62 @@ function mondayBefore(now: number, weeksBack: number): number {
 
 type Lift = { id: string; sets: number; reps: number; startKg: number; stepKg: number };
 type DayPlan = { name: string; weekday: number; lifts: Lift[] };
-type ProgramPlan = { name: string; weeks: number; weeksBack: number; days: DayPlan[] };
+type ProgramPlan = {
+  name: string; description: string; weeks: number; days: DayPlan[];
+  /** Week 1 finds their weights (LogIt's Weight finder), and the program plans from what it found. */
+  findWeek?: boolean;
+  /** A lighter week (half the sets) at this week number. */
+  deloadWeek?: number;
+  archived?: boolean;
+};
+/** A client's copy of one of your programs: started `weeksBack` weeks before this week's Monday. */
+type Assigned = { template: string; weeksBack: number; swap?: { fromWeek: number; day: string; from: string; to: Lift }; handoffWeek?: number };
 
 const L = (id: string, sets: number, reps: number, startKg: number, stepKg = 2.5): Lift => ({ id, sets, reps, startKg, stepKg });
 
-const PROGRAMS: Partial<Record<SampleKey, ProgramPlan>> = {
-  // Week 3 of 4 today.
-  conor: {
-    name: "Strength block 1", weeks: 4, weeksBack: 2,
+/** Your program library: templates you've built, one archived (round 28: phases, templates changed for one client). */
+const TEMPLATES: Record<string, ProgramPlan> = {
+  upperLower: {
+    name: "Upper / Lower strength", description: "Three days: upper, lower, upper. A week finding weights, four building, a lighter week.",
+    weeks: 6, findWeek: true, deloadWeek: 6,
     days: [
       { name: "Upper A", weekday: 1, lifts: [L("core_bench_press", 3, 8, 75), L("core_barbell_row", 3, 10, 62.5), L("core_overhead_press", 3, 8, 42.5, 1.25), L("core_lat_pulldown", 3, 12, 57.5)] },
       { name: "Lower", weekday: 3, lifts: [L("core_squat", 3, 6, 100), L("core_romanian_deadlift", 3, 8, 82.5), L("core_leg_press", 3, 12, 150, 5)] },
       { name: "Upper B", weekday: 5, lifts: [L("core_incline_dumbbell_press", 3, 10, 26, 2), L("core_seated_cable_row", 3, 12, 55), L("core_lateral_raise", 3, 15, 8, 1), L("core_tricep_pushdown", 3, 12, 27.5)] },
     ],
   },
-  // The last week of 4 today.
-  dara: {
-    name: "Back to training", weeks: 4, weeksBack: 3,
+  fullBody: {
+    name: "Beginner full body", description: "Three full-body days for someone new to a plan. Finds their weights in week 1.",
+    weeks: 4, findWeek: true,
+    days: [
+      { name: "Full Body A", weekday: 1, lifts: [L("core_goblet_squat", 3, 10, 16, 2), L("core_dumbbell_bench_press", 3, 10, 12, 1), L("core_seated_cable_row", 3, 12, 35)] },
+      { name: "Full Body B", weekday: 3, lifts: [L("core_romanian_deadlift", 3, 10, 30), L("core_lat_pulldown", 3, 10, 35), L("core_hip_thrust", 3, 10, 40)] },
+      { name: "Full Body C", weekday: 5, lifts: [L("core_leg_press", 3, 12, 60, 5), L("core_incline_dumbbell_press", 3, 10, 10, 1), L("core_face_pull", 3, 15, 12.5)] },
+    ],
+  },
+  backToTraining: {
+    name: "Back to training", description: "Two full-body days to ease back in after time off.",
+    weeks: 4,
     days: [
       { name: "Full Body A", weekday: 2, lifts: [L("core_goblet_squat", 3, 10, 20, 2), L("core_dumbbell_bench_press", 3, 10, 16, 2), L("core_lat_pulldown", 3, 12, 45), L("core_leg_curl", 3, 12, 30)] },
       { name: "Full Body B", weekday: 4, lifts: [L("core_leg_press", 3, 12, 100, 5), L("core_seated_cable_row", 3, 12, 40), L("core_hip_thrust", 3, 10, 60), L("core_face_pull", 3, 15, 15)] },
     ],
   },
+  summer: {
+    name: "Summer at home", description: "Dumbbells and bodyweight while the gym was out of reach. Finished.",
+    weeks: 4, archived: true,
+    days: [
+      { name: "Home A", weekday: 2, lifts: [L("core_goblet_squat", 3, 12, 12, 2), L("core_dumbbell_bench_press", 3, 12, 10, 1), L("core_hip_thrust", 3, 12, 20)] },
+      { name: "Home B", weekday: 4, lifts: [L("core_romanian_deadlift", 3, 12, 20), L("core_incline_dumbbell_press", 3, 12, 8, 1), L("core_lateral_raise", 3, 15, 4, 1)] },
+    ],
+  },
+};
+
+const ASSIGNED: Partial<Record<SampleKey, Assigned>> = {
+  // Week 4 of 6: found his weights in week 1 (you checked them in week 2); squats swapped for leg press from week 4.
+  conor: { template: "upperLower", weeksBack: 3, handoffWeek: 2, swap: { fromWeek: 4, day: "Lower", from: "core_squat", to: L("core_leg_press", 3, 10, 160, 5) } },
+  // The last of 4 weeks.
+  dara: { template: "backToTraining", weeksBack: 3 },
 };
 
 /** Weeks before the coaching started: their own training, no program. */
@@ -179,9 +215,9 @@ const OWN_TRAINING: Partial<Record<SampleKey, { fromDaysAgo: number; toDaysAgo: 
       { name: "Full body", weekday: 0, lifts: [L("core_goblet_squat", 3, 10, 14, 2), L("core_dumbbell_bench_press", 3, 10, 10, 1), L("core_seated_cable_row", 3, 12, 30), L("core_lat_pulldown", 3, 10, 30)] },
     ],
   },
-  // Conor's first week, before the block started.
+  // Conor's first days with you, before the block started.
   conor: {
-    fromDaysAgo: 24, toDaysAgo: 15, weekdays: [1, 3, 5],
+    fromDaysAgo: 26, toDaysAgo: 1, weekdays: [1, 3, 5],
     days: [
       { name: "Upper", weekday: 0, lifts: [L("core_bench_press", 3, 8, 72.5), L("core_barbell_row", 3, 10, 60), L("core_overhead_press", 3, 8, 42.5)] },
       { name: "Lower", weekday: 0, lifts: [L("core_squat", 3, 6, 97.5), L("core_romanian_deadlift", 3, 8, 80), L("core_leg_press", 3, 12, 140)] },
@@ -191,28 +227,66 @@ const OWN_TRAINING: Partial<Record<SampleKey, { fromDaysAgo: number; toDaysAgo: 
 
 const kgAt = (lift: Lift, week: number) => Math.round((lift.startKg + lift.stepKg * week) / 0.5) * 0.5;
 
-/** A coach's program from the plan, the same days every week, weights typed for week 1 (+step a week, Linear). */
-function buildProgram(plan: ProgramPlan, now: number): { template: CoachProgram; copy: CoachProgram; startMs: number } {
+/** One of your templates as a program: the same days every week, week 1's weights typed, Linear +2.5 kg, its phases. */
+function buildTemplate(plan: ProgramPlan): CoachProgram {
   const days: ProgramDay[] = plan.days.map((d, i) => ({
     id: createId("pday"), orderIndex: i, name: d.name, weekday: d.weekday,
-    blocks: d.lifts.map((l, j) => ({
-      type: "strength" as const, id: createId("pblock"), orderIndex: j,
-      exerciseName: coreExerciseById(l.id)!.name, exerciseId: l.id,
-      sets: Array.from({ length: l.sets }, (_, k) => ({ id: createId("pset"), orderIndex: k, setType: "normal" as const, reps: l.reps, weight: l.startKg, restSec: 120 })),
-    })),
+    blocks: d.lifts.map((l, j) => liftBlock(l, j)),
   })) as ProgramDay[];
-  const startMs = mondayBefore(now, plan.weeksBack);
-  const template: CoachProgram = {
+  let p: CoachProgram = {
     ...createCoachProgram(plan.name),
+    description: plan.description,
     lengthWeeks: plan.weeks,
     rule: { kind: "linear", stepKg: 2.5 },
-    weeks: Array.from({ length: plan.weeks }, (_, w) => ({ id: createId("pweek"), weekNumber: w + 1, days: structuredClone(days).map((d) => ({ ...d, id: `${d.id}_w${w + 1}` })) })),
+    archived: !!plan.archived,
+    weeks: Array.from({ length: plan.weeks }, (_, w) => ({
+      id: createId("pweek"), weekNumber: w + 1,
+      days: structuredClone(days).map((d) => ({ ...d, id: `${d.id}_w${w + 1}` })),
+      ...(plan.deloadWeek === w + 1 ? { type: { kind: "deload" as const, setsTimes: WEEK_TYPES.deload.setsTimes, progression: "pauses" as const } } : {}),
+    })),
   } as CoachProgram;
-  return { template, copy: copyProgramForClient(template, { mode: "fixed-date", startDateMs: startMs }), startMs };
+  if (plan.findWeek) p = putPhase(p, { id: createId("phase"), name: "Find your weights", weeks: { from: 1, to: 1 }, findsWeights: true, blockPluginId: WEIGHT_FINDER_ID, pack: FIND_YOUR_WEIGHTS_PACK });
+  return p;
+}
+
+function liftBlock(l: Lift, j: number) {
+  return {
+    type: "strength" as const, id: createId("pblock"), orderIndex: j,
+    exerciseName: coreExerciseById(l.id)!.name, exerciseId: l.id,
+    sets: Array.from({ length: l.sets }, (_, k) => ({ id: createId("pset"), orderIndex: k, setType: "normal" as const, reps: l.reps, weight: l.startKg, restSec: 120 })),
+  };
+}
+
+/** The client's copy: started on a past Monday, with any swap you made for them, and the found weights you checked. */
+function assign(plan: ProgramPlan, template: CoachProgram, a: Assigned, now: number): { copy: CoachProgram; startMs: number } {
+  const startMs = mondayBefore(now, a.weeksBack);
+  let copy = copyProgramForClient(template, { mode: "fixed-date", startDateMs: startMs });
+  if (a.swap) {
+    const swap = a.swap;
+    copy = { ...copy, weeks: copy.weeks.map((w) => w.weekNumber < swap.fromWeek ? w : {
+      ...w,
+      days: w.days.map((d) => d.name !== swap.day ? d : {
+        ...d,
+        blocks: d.blocks.map((b) => (b.type === "strength" && b.exerciseId === swap.from ? { ...liftBlock(swap.to, b.orderIndex), note: "Instead of squats while the knee settles." } : b)),
+      }),
+    }) } as CoachProgram;
+  }
+  const find = copy.phases?.find((p) => p.findsWeights);
+  if (find && a.handoffWeek) {
+    const e1rm: Record<string, number> = {};
+    for (const d of plan.days) for (const l of d.lifts) e1rm[coreExerciseById(l.id)!.name] = Math.round(estimated1RM(l.startKg, l.reps));
+    copy = { ...copy, handoffs: [{ phaseId: find.id, checkedAtMs: startMs + 7 * DAY + 9 * HOUR, e1rm }] };
+  }
+  return { copy, startMs };
+}
+
+/** Your templates that no sample is on: one to give Niamh, and an archived one (added once, with the samples). */
+export function sampleLibrary(): CoachProgram[] {
+  return [buildTemplate(TEMPLATES.fullBody!), buildTemplate(TEMPLATES.summer!)];
 }
 
 /** A finished workout of `lifts` at `week`'s weights, with how hard the last set of each felt. */
-function workout(name: string, lifts: Lift[], week: number, startedAtMs: number, opts: { shortLast?: string; rpe?: number } = {}): WorkoutSession {
+function workout(name: string, lifts: Lift[], week: number, startedAtMs: number, opts: { shortLast?: string; rpe?: number; finding?: boolean } = {}): WorkoutSession {
   let s: WorkoutSession = { id: createId("sess"), startedAtMs, endedAtMs: startedAtMs + (45 + lifts.length * 4) * 60_000, blocks: [], name };
   for (const lift of lifts) {
     const ex = coreExerciseById(lift.id);
@@ -220,14 +294,17 @@ function workout(name: string, lifts: Lift[], week: number, startedAtMs: number,
     s = addExercise(s, { exerciseName: ex.name, exerciseId: ex.id });
     const entryId = getExercises(s).at(-1)!.id;
     const kg = kgAt(lift, week);
+    // Finding weights: each set heavier (80%, 90%, then the weight), how hard each felt answered every set.
+    const ramp = [0.8, 0.9, 1];
     for (let i = 0; i < lift.sets; i++) {
       const last = i === lift.sets - 1;
       const short = last && opts.shortLast === lift.id;
-      s = addSet(s, entryId, { reps: short ? lift.reps - 2 : lift.reps, weight: kg });
-      if (last) {
+      const w = opts.finding ? Math.round((kg * ramp[Math.min(i, 2)]!) / 2.5) * 2.5 || kg : kg;
+      s = addSet(s, entryId, { reps: short ? lift.reps - 2 : lift.reps, weight: w });
+      if (last || opts.finding) {
         const block = s.blocks.find((b) => b.id === entryId)!;
         const data = block.data as { sets: { rpe?: number | null }[] };
-        data.sets[data.sets.length - 1]!.rpe = short ? 10 : (opts.rpe ?? 8);
+        data.sets[data.sets.length - 1]!.rpe = opts.finding ? [6, 7, 8][Math.min(i, 2)]! : short ? 10 : (opts.rpe ?? 8);
       }
     }
   }
@@ -290,9 +367,9 @@ type PastCheckin = { period: number; late?: boolean; note: string; energy: numbe
 /** The weekly form's history: periods 0 and 1 reviewed with your reply, period 2 (due yesterday) waiting. */
 const PAST_CHECKINS: Partial<Record<SampleKey, PastCheckin[]>> = {
   conor: [
-    { period: 0, note: "Good first week. Bench felt strong, squats a bit stiff on the knee but OK.", energy: 7, review: { reply: "Great start, Conor. Keep the squats to parallel for now and tell me if the knee gets worse.", afterHours: 14 } },
-    { period: 1, note: "Knee was sore after Wednesday, I dropped the last squat set. Everything else went up.", energy: 6, review: { reply: "Good call dropping that set. Same weights next week and stop at parallel. If it's sore on the stairs, tell me.", afterHours: 18 } },
-    { period: 2, note: "Knee felt off on squats again on Wednesday. Could I swap them for leg press for a week or two?", energy: 6 },
+    { period: 0, note: "Finding my weights was good, bench felt strong. Squats a bit stiff on the knee but OK.", energy: 7, review: { reply: "Great start, Conor. I've checked the weights you found: weeks 2 to 5 build from them. Squats to parallel for now.", afterHours: 14 } },
+    { period: 1, note: "Knee was sore again after Wednesday's squats, I dropped the last set. Could I swap them for leg press for a while?", energy: 6, review: { reply: "Yes: from week 4 your Lower day has leg press instead of squats. Stop at parallel until then, and tell me how the stairs feel.", afterHours: 18 } },
+    { period: 2, note: "First week without squats coming up. Knee's better, only a bit stiff on the stairs.", energy: 7 },
   ],
   dara: [
     { period: 0, note: "Great to be back. Sore for days after the first one!", energy: 6, review: { reply: "Welcome back! Soreness settles after week 2. Keep the weights where they are this week.", afterHours: 20 } },
@@ -307,9 +384,8 @@ const THREADS: Partial<Record<SampleKey, ThreadLine[]>> = {
     { from: "coach", daysAgo: 24, hour: 18, body: "Welcome aboard, Conor! Have a look at what you've logged so far and I'll have your first block ready for Monday." },
     { from: "client", daysAgo: 24, hour: 19, body: "Thanks! For the record: 31, 180 cm, lifting about 3 years. I want to drop 3 kg for a wedding in March without losing strength. Left knee is the only issue (patellar tendon, physio in October)." },
     { from: "coach", daysAgo: 23, hour: 9, body: "Perfect, that's really useful. We'll keep squats to parallel and build from there. Keep your walks and the Saturday 5k, easy pace." },
-    { from: "client", daysAgo: 10, hour: 20, body: "Squats felt off on the left knee again today, I dropped the last set." },
-    { from: "coach", daysAgo: 10, hour: 21, body: "Good call. Keep them but stop at parallel this week, and tell me how it feels on the stairs." },
-    { from: "client", daysAgo: 9, hour: 8, body: "Stairs are fine, it's only deep squats." },
+    { from: "client", daysAgo: 14, hour: 9, body: "Squats felt off on the left knee again this morning, I dropped the last set." },
+    { from: "coach", daysAgo: 14, hour: 12, body: "Good call. Stop at parallel for now; put it in your check-in and we'll decide on Sunday." },
     // Waiting for you.
     { from: "client", daysAgo: 0, hour: -3, body: "Also, is it OK to have a few pints at the wedding on Saturday? Ha" },
   ],
@@ -345,42 +421,54 @@ export function sampleStory(key: SampleKey, now: number): SampleStory {
   const days: DiaryDay[] = [];
   const weights: WeightEntry[] = [];
 
-  // Their own training before coaching (and before any program of yours starts).
+  // Your program for them, if they're on one.
+  const a = ASSIGNED[key];
+  const plan = a ? TEMPLATES[a.template]! : null;
+  let program: SampleStory["program"] = null;
+  let programStart = Infinity;
+  if (a && plan) {
+    const template = buildTemplate(plan);
+    const { copy, startMs } = assign(plan, template, a, now);
+    program = { template, copy };
+    programStart = startMs;
+  }
+
+  // Their own training before that.
   const own = OWN_TRAINING[key];
-  const plan = PROGRAMS[key];
-  const programStart = plan ? mondayBefore(now, plan.weeksBack) : Infinity;
   if (own) {
     let n = 0;
     for (let back = own.fromDaysAgo; back >= own.toDaysAgo; back--) {
       const dayMs = today - back * DAY;
       if (!own.weekdays.includes(new Date(dayMs).getDay()) || back === 9 || dayMs >= programStart) continue; // one missed day
-      const plan = own.days[n % own.days.length]!;
-      sessions.push(workout(plan.name, plan.lifts, Math.floor((own.fromDaysAgo - back) / 7), dayMs + 18.5 * HOUR, { rpe: 7 }));
+      const p = own.days[n % own.days.length]!;
+      sessions.push(workout(p.name, p.lifts, Math.floor((own.fromDaysAgo - back) / 7), dayMs + 18.5 * HOUR, { rpe: 7 }));
       n++;
     }
   }
 
-  // The program from you, and the workouts logged against it.
-  let program: SampleStory["program"] = null;
-  if (plan) {
-    const built = buildProgram(plan, now);
-    program = { template: built.template, copy: built.copy };
-    for (let dayMs = built.startMs; dayMs < today; dayMs += DAY) {
-      const week = Math.floor((dayMs - built.startMs) / (7 * DAY));
+  // The workouts logged against your program, day by day up to yesterday.
+  if (program && plan && a) {
+    for (let dayMs = programStart; dayMs < today; dayMs += DAY) {
+      const week = Math.floor((dayMs - programStart) / (7 * DAY)); // 0-based
       const day = plan.days.find((d) => d.weekday === new Date(dayMs).getDay());
       if (!day) continue;
-      // Conor missed last Friday; Dara missed a Thursday in week 2.
+      // Conor missed a Friday in week 2; Dara a Thursday in week 2.
       if (key === "conor" && week === 1 && day.weekday === 5) continue;
       if (key === "dara" && week === 1 && day.weekday === 4) continue;
-      // Conor's knee: the last squat set short in week 2, and leg press instead of squats this week.
-      const kneeWeek = key === "conor" && day.name === "Lower" && week >= 2;
-      const lifts = kneeWeek ? day.lifts.filter((l) => l.id !== "core_squat") : day.lifts;
-      const s = workout(day.name, lifts, week, dayMs + (key === "conor" ? 7.5 : 18.5) * HOUR, {
+      const copyDay = program.copy.weeks[week]!.days.find((d) => d.name === day.name)!;
+      // The copy's own lifts that week (a swap shows), at the template's weights for the week.
+      const lifts = copyDay.blocks.flatMap((b) => {
+        if (b.type !== "strength") return [];
+        const planned = day.lifts.find((l) => l.id === b.exerciseId) ?? (a.swap && a.swap.to.id === b.exerciseId ? a.swap.to : null);
+        return planned ? [planned] : [];
+      });
+      const finding = !!plan.findWeek && week === 0;
+      const s = workout(day.name, lifts, finding ? 0 : Math.max(0, week - (plan.findWeek ? 1 : 0)), dayMs + (key === "conor" ? 7.5 : 18.5) * HOUR, {
+        finding,
         shortLast: key === "conor" && day.name === "Lower" && week === 1 ? "core_squat" : undefined,
         rpe: week >= 2 ? 9 : 8,
       });
-      const copyDay = built.copy.weeks[week]!.days.find((d) => d.name === day.name)!;
-      sessions.push({ ...s, source: sourceFromProgramDay(built.copy, copyDay, programDaySession(copyDay)) });
+      sessions.push({ ...s, source: sourceFromProgramDay(program.copy, copyDay, programDaySession(copyDay)) });
     }
   }
 
