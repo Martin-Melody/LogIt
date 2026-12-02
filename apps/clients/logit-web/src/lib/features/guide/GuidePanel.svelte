@@ -31,6 +31,9 @@
     </Sheet.Header>
 
     <div class="flex flex-col gap-6 px-4 pb-6">
+      {#if walkthroughs.length === 0}
+        <p class="text-sm text-muted-foreground">The chapters come with Pro and Studio, or with trying coaching on sample clients. The docs below cover everything.</p>
+      {/if}
       {#each walkthroughs as w (w)}
         {@const chapters = chaptersOf(w)}
         {@const done = guide.doneCount(w)}

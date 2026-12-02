@@ -9,6 +9,7 @@ import { emptyProgress, markDone, markUndone, routeMatches, type GuideProgress }
 import type { Chapter, Step, Walkthrough } from "@logit/core/guide/types";
 import { onGuideSignal } from "./signal";
 import { practice } from "./sandbox.svelte";
+import { coachTrial } from "$lib/workspace";
 
 const LOCAL_KEY = "logit-web:guide:v1";
 
@@ -28,11 +29,13 @@ function writeLocal(v: ReturnType<typeof readLocal>) {
   }
 }
 
-/** Which walkthroughs this account sees. Studio gets both. */
+/** Which walkthroughs this account sees. Studio gets both; trying coaching with sample clients gets the coaching
+ * one too (round 28: a new coach trying it before buying Studio opened an empty Guide). */
 export function walkthroughsFor(tier: string | undefined, selfHosted: boolean): Walkthrough[] {
   if (selfHosted || tier === "Studio") return ["studio", "pro"];
-  if (tier === "Pro") return ["pro"];
-  return [];
+  const trying = coachTrial();
+  if (tier === "Pro") return trying ? ["studio", "pro"] : ["pro"];
+  return trying ? ["studio"] : [];
 }
 
 /** The web chapters of a walkthrough (the phone's short tours have only phone steps). */
