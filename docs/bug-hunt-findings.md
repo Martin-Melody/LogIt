@@ -823,7 +823,7 @@ client en-US New York; J5 on a 360 × 740 phone; J11 dark laptop.
 | F7 | J12, J13, J16 | The empty password box showed "••••••••" ("is it already filled in?") | Placeholder removed on the phone's sign-in | fixed |
 | F8 | J15 | Assign › "Start from one of LogIt's programs" copied the program but forgot the client | The client goes along (`?assign=`) and the Assign dialog opens again for them | fixed |
 
-**Need a mock-up first (visible changes):**
+**Need a mock-up first (visible changes)**, drawn on the canvas "LogIt round 27 screen fixes", waiting for Martin:
 
 | # | Who | Finding |
 |---|---|---|
@@ -834,25 +834,33 @@ client en-US New York; J5 on a 360 × 740 phone; J11 dark laptop.
 | F13 | J10 | Nudge leaves no "Nudged"; tapping a client's name in the chat header or their Needs you row does nothing |
 | F14 | J16 | "Stop coaching" / "Keep" under "Keep Strength block 1" reads as keeping the program |
 | F15 | J10 | The check-in sheet doesn't show that the client also sent a message (Orla answered the check-in before seeing the knee question) |
-| F16 | J7, J9, J13 | A coach program's days show as "Day 1 — Day 1" with no weekday, even when the coach set Mon/Wed/Fri; a session can only be looked at by starting it |
-| F27 | J9 | The phone asks for "your coach's code"; the coach's screens only ever say "link" (and show it two ways: `getlogit.app/@name?l=9ZQ6QPAY` and `/c/9ZQ6-QPAY`) |
+| F16 | J7, J9, J13 | A coach program's days show as "Day 1 — Day 1" with no weekday, even when the coach set Mon/Wed/Fri; a session can only be looked at by starting it; "From your coach" instead of the name |
 
-**Open (logic, to look at):**
+**Fixed in a second pass (2 Dec, logic and wording only):**
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| F18 | J4 | Bench from 185 × 5 planned 155 × 4, 155 × 3, 150 × 3 (falling reps on a new account) | Adaptive plans no per-set drop until the lifter's own is known; the 1 Dec "flat reps" rule only ran when every set had the same weight, and a set falling under the range had already been made lighter | fixed |
+| F19 | J11 | "Fixed" next to a Linear progression; a plank "+2.5 kg each week"; Change exercise kept the old note and reps | The program's own rule is left out where every week has a stretch with its own (`usesProgramRule`); holds and carries never get load from a rule; plank, dead hang, wall sit, hollow hold and L-sit start as holds (3 × 0:30); changing an exercise drops its note and, if it's another kind, starts from that kind's sets | fixed |
+| F20 | J11 | "Am I showing up? No workouts in this range" over an 11-of-12 yellow bar | No week strip when there are no workouts | fixed |
+| F21 | J12 | Coach's "The week ahead" kept "1 check-in due" after it was sent; next week's showed as just "Wed" | Periods already sent aren't due; a day a week out shows its date ("Wed 9"). "Nothing due" with sessions ahead is by design (the card is check-ins, program ends and payments) | fixed |
+| F22 | J6 | Chart x-axis "30 Nov, 30 Nov, 30 Nov, 30 Nov, 1 Dec"; Recent "Nothing logged yet" after four foods | Four or fewer points: ticks on them, no repeated labels (phone and web); the food lists reload when the search is cleared or the tab changes | fixed |
+| F23 | J5 | The effort question slides in where the next tick was: two mis-taps logged "0 left" | Taps in its first 400 ms are ignored (no visual change). Tests that answer it wait 450 ms first | fixed |
+| F25 | J16 | After stopping coaching, Home said "Strength block 1, From Your coach" | Stopping pulls the coach's programs straight away, so their copy leaves now | fixed |
+| F27 | J9 | The phone asks for "your coach's code"; the coach only ever sees a link | The field takes a pasted link too (`/c/9ZQ6-QPAY` or `?l=9ZQ6QPAY`) and says "The letters and numbers at the end of your coach's link, or paste the whole link." | fixed |
+| F28 | J9 | The client's program opened as one empty day | The program page pulls the coach's latest when it opens | fixed |
+| F29 | J9 | "If jack_lee pays a little after…" with no payment | "says yes a little after" when there's no payment | fixed |
+
+**Still open:**
 
 | # | Who | Finding |
 |---|---|---|
-| F17 | J1 | Bench next time 20 kg × 7/7/7 after 5, 5, 3 with 0 left (Weight finder, empty bar) |
-| F18 | J4 | Bench from 185 × 5 planned 155 × 4, 155 × 3, 150 × 3 (falling reps); Incline Dumbbell Press 15 lb × 13 |
-| F19 | J11 | "Fixed" next to a Linear progression (header, each exercise, the client's copy); a plank gets "+2.5 kg each week"; Change exercise keeps the old note and reps |
-| F20 | J11 | "Am I showing up? No workouts in this range" over an 11-of-12 yellow bar |
-| F21 | J12, J13 | Coach's "The week ahead": "1 check-in due" after it was sent; "Nothing due in the next 7 days" with sessions on Mon 7 and Thu 10 |
-| F22 | J6 | Nutrition chart x-axis "30 Nov, 30 Nov, 30 Nov, 30 Nov, 1 Dec" on 2 Dec; Recent says "Nothing logged yet" after four foods |
-| F23 | J5 | The effort question slides in where the next set's tick was: two mis-taps logged "0 left" |
-| F24 | J15 | One sample client's sessions: 2 (Clients), 1 (overview), 3 of 3 (check-in week) |
-| F25 | J16 | After stopping coaching (program kept), Home still says "Strength block 1, From Your coach" |
-| F26 | J14 | Amount + on a serving goes 1 → 1.5 (by design, half portions); a tester logged 1.5 slices meaning 2 |
-| F28 | J9 | The client's program opened as one empty day: the first sync came the moment the coach pressed Create, and later edits waited for the next sync (F5 covers the notification path; opening the program page doesn't sync) |
-| F29 | J9 | Offer dialog says "If jack_lee pays a little after…" with "No payment through LogIt" picked |
+| F17 | J1 | Bench next time 20 kg × 7/7/7 after 5, 5, 3 with 0 left at the empty bar: the estimate follows the strong first sets; the bar can't go lighter. Needs a look at how a failed last set should count |
+| F24 | J15 | One sample client's sessions read 2 (Clients, last 7 days), 1 (overview, this week) and 3 of 3 (the check-in's week): three windows, each right, side by side. Concept audit: one wording per window |
+| F26 | J14 | Amount + on a serving goes 1 → 1.5 (half portions, by design); a tester logged 1.5 slices meaning 2. Suggested: whole steps from 1 up. Martin's call |
+
+**16+ at sign-up (approved 2 Dec):** built on the phone's sign-up, the web sign-up, the coach's link page and asking a
+coach with a new account; terms and privacy say 16 and over; J7's tap budget 40 → 41 for the tick.
 
 **Not app problems (my harness):** no workouts or weigh-ins behind the seeded check-ins (J8, J10: "0 sessions", "No
 weigh-ins" next to a check-in weight); seeded programs have no exercise ids (J8's blank "Exercise" row); forms anchored
