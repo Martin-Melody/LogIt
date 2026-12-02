@@ -175,10 +175,15 @@
 <div class="flex h-full flex-col">
   <PageHeader>
     <BackButton onclick={() => back("/messages")} />
-    <span class="flex min-w-0 flex-col">
-      <h1 class="page-title">{coachOf?.name ?? name}</h1>
-      {#if coachOf?.line}<span class="truncate text-[12px] text-muted-foreground">{coachOf.line}</span>{/if}
-    </span>
+    {#if coachOf}
+      <!-- Mock-up F13 (round 27): a coach taps their client's name to open them. -->
+      <a href="/clients/{coachOf.id}" class="flex min-w-0 flex-col text-inherit no-underline">
+        <h1 class="page-title">{coachOf.name}</h1>
+        {#if coachOf.line}<span class="truncate text-[12px] text-muted-foreground">{coachOf.line}</span>{/if}
+      </a>
+    {:else}
+      <span class="flex min-w-0 flex-col"><h1 class="page-title">{name}</h1></span>
+    {/if}
   </PageHeader>
 
   {#if ui.error}<p class="px-3 py-2 text-sm text-destructive shrink-0">{ui.error}</p>{/if}

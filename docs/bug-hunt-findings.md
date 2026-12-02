@@ -823,18 +823,18 @@ client en-US New York; J5 on a 360 × 740 phone; J11 dark laptop.
 | F7 | J12, J13, J16 | The empty password box showed "••••••••" ("is it already filled in?") | Placeholder removed on the phone's sign-in | fixed |
 | F8 | J15 | Assign › "Start from one of LogIt's programs" copied the program but forgot the client | The client goes along (`?assign=`) and the Assign dialog opens again for them | fixed |
 
-**Need a mock-up first (visible changes)**, drawn on the canvas "LogIt round 27 screen fixes", waiting for Martin:
+**Built to the approved mock-ups (canvas "LogIt round 27 screen fixes", Martin 2 Dec "looks great"):**
 
-| # | Who | Finding |
-|---|---|---|
-| F9 | J6 | Barcode: "Couldn't start the camera. Type the barcode instead." with nowhere to type |
-| F10 | J12 | A reviewed check-in shows an empty reply box and "Send reply" instead of the reply sent |
-| F11 | J14 | The coach's plan on the phone ("Today's food 0 of 2,400") has no way to log food; ⋮ only has Grocery list |
-| F12 | J1, J4, J5 | "I'll train Mon, Wed and Fri at 9:00" is a bordered box that looks tappable and does nothing (the time field is above it, only when reminders are on) |
-| F13 | J10 | Nudge leaves no "Nudged"; tapping a client's name in the chat header or their Needs you row does nothing |
-| F14 | J16 | "Stop coaching" / "Keep" under "Keep Strength block 1" reads as keeping the program |
-| F15 | J10 | The check-in sheet doesn't show that the client also sent a message (Orla answered the check-in before seeing the knee question) |
-| F16 | J7, J9, J13 | A coach program's days show as "Day 1 — Day 1" with no weekday, even when the coach set Mon/Wed/Fri; a session can only be looked at by starting it; "From your coach" instead of the name |
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| F9 | J6 | Barcode: "Type the barcode instead" with nowhere to type | A barcode box and Look it up when the camera fails or is refused | fixed |
+| F10 | J12 | A reviewed check-in showed an empty reply box and "Send reply" | The reply sent (matched by its check-in) with Open it, Add to the reply and Move back to review; one toast "Reply sent to Luke…" | fixed |
+| F11 | J14 | The coach's plan on the phone had no way to log food | Log food (button and ⋮); Grocery list only when the plan has meals | fixed |
+| F12 | J1, J4, J5 | "I'll train … at 9:00" looked like a tappable box | Plain sentence; no time when there's no reminder | fixed |
+| F13 | J10 | No "Nudged"; names and rows didn't open the client; lines cut off | Rows (Home and Coaching) and the chat header name open the client; "Nudged" with when, after a nudge in the last three days; lines wrap | fixed |
+| F14 | J16 | "Stop coaching" / "Keep" | "Stop coaching with Dara?" heading and Cancel | fixed |
+| F15 | J10 | The check-in sheet didn't show the client's unanswered question | "<name> also asked you" above the answers, phone and web | fixed |
+| F16 | J7, J9, J13 | "Day 1 — Day 1", no weekday, "From your coach", no look without starting | "Mon · Lower", the coach's name, tapping a day opens what's planned with Start this session | fixed |
 
 **Fixed in a second pass (2 Dec, logic and wording only):**
 

@@ -27,6 +27,7 @@
   import { authStore } from "$lib/api/authStore.svelte";
   import { clientLine, loadCoachToday, type CoachToday, type CheckinRow } from "$lib/features/coaching/coachToday";
   import CheckinQuickSheet from "$lib/features/coaching/CheckinQuickSheet.svelte";
+  import { Check } from "lucide-svelte";
   import OfferButton from "$lib/components/coaching/OfferButton.svelte";
   import { keepProgramAsPlan } from "$lib/features/coaching/keepProgram";
   import { refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
@@ -202,9 +203,11 @@
             {#each today.reply as x (x.key)}
               <li>
                 {#if x.button}
+                  <!-- Mock-up F13 (round 27): the row opens the client, the button is the quick action; "Nudged" once sent. -->
                   <div class="flex min-h-14 items-center gap-3 px-3 py-2.5">
-                    <span class="min-w-0 flex-1"><span class="block text-[15px] font-medium">{x.title}</span><span class="block truncate text-[13px] text-muted-foreground">{x.detail}</span></span>
-                    <Button size="sm" variant="outline" class="h-9" href={x.href}>{x.button}</Button>
+                    <a href={x.clientHref ?? x.href} class="min-w-0 flex-1 text-inherit no-underline"><span class="block text-[15px] font-medium">{x.title}</span><span class="block text-[13px] text-muted-foreground">{x.nudgedAtMs ? `Nudged ${new Date(x.nudgedAtMs).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : x.detail}</span></a>
+                    {#if x.nudgedAtMs}<span class="flex h-9 items-center gap-1.5 px-2 text-[13px] text-muted-foreground"><Check class="size-3.5" aria-hidden="true" />Nudged</span>
+                    {:else}<Button size="sm" variant="outline" class="h-9" href={x.href}>{x.button}</Button>{/if}
                   </div>
                 {:else}
                   <a href={x.href} class="flex min-h-14 items-center gap-3 px-3 py-2.5 text-inherit no-underline active:bg-muted/40">
@@ -221,7 +224,7 @@
           <ul class="divide-y divide-border">
             {#each today.checkins as x (x.item.clientUserId + x.item.id)}
               <li class="flex min-h-14 items-center gap-3 px-3 py-2.5">
-                <span class="min-w-0 flex-1"><span class="block text-[15px] font-medium">{x.name}</span><span class="block truncate text-[13px] text-muted-foreground">{x.line}</span></span>
+                <a href="/clients/{x.item.clientUserId}" class="min-w-0 flex-1 text-inherit no-underline"><span class="block text-[15px] font-medium">{x.name}</span><span class="block text-[13px] text-muted-foreground">{x.line}</span></a>
                 <Button size="sm" variant="outline" class="h-9" onclick={() => (looking = x)}>Look</Button>
               </li>
             {/each}
@@ -372,6 +375,8 @@
                   {#if confirmStop === c.relationshipId}
                     {@const plan = manage[c.relationshipId]?.plan}
                     {@const theirs = $assignedPrograms.find((p) => !p.archived && p.coachId === c.coach.id) ?? null}
+                    <!-- Mock-up F14 (round 27): a question, and Cancel, not "Keep" under "Keep <program>". -->
+                    <p class="pb-1 text-[17px] font-bold">Stop coaching with {name.split(" ")[0]}?</p>
                     <p class="pb-2 text-xs text-muted-foreground">
                       {plan && plan.interval === "month" && plan.state === "paid" && plan.paidUntil && Date.parse(plan.paidUntil) > Date.now()
                         ? `Your plan stops renewing. Coaching carries on until ${new Date(plan.paidUntil).toLocaleDateString(undefined, { day: "numeric", month: "short" })}, the end of what you paid for.`
@@ -400,7 +405,7 @@
                           await pullAndMergeCoachPrograms().catch(() => false);
                           await assignedPrograms.refresh().catch(() => {});
                         })}>Stop coaching</Button>
-                      <Button size="sm" variant="outline" onclick={() => (confirmStop = null)}>Keep</Button>
+                      <Button size="sm" variant="outline" onclick={() => (confirmStop = null)}>Cancel</Button>
                     </div>
                   {:else}
                     <Button size="sm" variant="outline" class="text-destructive" onclick={() => (confirmStop = c.relationshipId)}>Stop coaching with {name}</Button>

@@ -13,12 +13,27 @@
   import { authStore } from "$lib/api/authStore.svelte";
   import SavedReplyPicker from "./SavedReplyPicker.svelte";
   import type { CheckinRow } from "./coachToday";
+  import { getMessagesRepo } from "$lib/data/repoProvider";
 
   let { row, webUrl, ondone, onclose }: { row: CheckinRow | null; webUrl: string; ondone: () => void; onclose: () => void } = $props();
   let reply = $state("");
   let busy = $state(false);
   let picking = $state(false);
   $effect(() => { void row; reply = ""; });
+
+  // Mock-up F15 (round 27): what they wrote since your last message, still unanswered, so the reply covers it.
+  // Orla answered Aoife's check-in before seeing her knee question.
+  let asked = $state<{ id: string; body: string; atMs: number }[]>([]);
+  $effect(() => {
+    const rel = row?.item.relationshipId;
+    asked = [];
+    if (!rel) return;
+    void getMessagesRepo().listThread(rel).then((thread) => {
+      if (row?.item.relationshipId !== rel) return;
+      const lastMine = thread.filter((m) => m.mine).at(-1)?.createdAtMs ?? 0;
+      asked = thread.filter((m) => !m.mine && m.body?.trim() && m.createdAtMs > lastMine).slice(-3).map((m) => ({ id: m.id, body: m.body!.trim(), atMs: m.createdAtMs }));
+    }, () => {});
+  });
 
   const qs = $derived(row ? questionsFor(row.submission, row.schedule).filter((q) => q.type !== "photo") : []);
   const get = (s: NonNullable<CheckinRow["previous"]> | CheckinRow["submission"], id: string) => s.answers.find((a) => a.questionId === id);
@@ -51,6 +66,13 @@
         <Dialog.Title>{row.name} · {row.schedule?.name ?? "Check-in"}</Dialog.Title>
         <Dialog.Description>{new Date(row.item.submittedAtMs).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}{sessions ? ` · ${sessions}` : ""}</Dialog.Description>
       </Dialog.Header>
+      {#if asked.length}
+        <div class="flex flex-col gap-1 rounded-[10px] bg-muted px-3 py-2.5">
+          <span class="text-xs font-semibold text-highlight">{row.name.split(" ")[0]} also asked you, {new Date(asked[0]!.atMs).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
+          {#each asked as m (m.id)}<span class="text-sm leading-snug">“{m.body}”</span>{/each}
+          <span class="text-xs text-muted-foreground">Your reply below answers both.</span>
+        </div>
+      {/if}
       <dl class="flex flex-col">
         {#each qs as q (q.id)}
           {@const now = answerText(q, get(row.submission, q.id), $profile.weightUnit)}

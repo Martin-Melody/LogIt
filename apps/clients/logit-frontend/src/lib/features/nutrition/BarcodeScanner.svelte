@@ -11,6 +11,7 @@
 
   let video: HTMLVideoElement | null = $state(null);
   let error = $state<string | null>(null);
+  let typedCode = $state("");
   let torchSupported = $state(false);
   let torchOn = $state(false);
   let started = false;
@@ -244,9 +245,16 @@
   </div>
 
   {#if error}
-    <div class="flex-1 flex items-center justify-center px-6">
-      <p class="text-sm text-white/80 text-center">{error}</p>
-    </div>
+    <!-- Mock-up F9 (round 27): the message said "type the barcode" with nowhere to type. -->
+    <form class="flex flex-1 flex-col justify-center gap-4 px-7" onsubmit={(e) => { e.preventDefault(); handleCode(typedCode); }}>
+      <p class="text-center text-sm text-white/80">{error}</p>
+      <label for="typed-barcode" class="text-[13px] text-white/70">Barcode</label>
+      <input id="typed-barcode" bind:value={typedCode} inputmode="numeric" autocomplete="off"
+        class="h-12 rounded-[10px] border border-white/30 bg-white/10 px-3.5 text-lg tracking-[0.06em] tabular-nums text-white focus:outline-none focus:ring-1 focus:ring-white/60" />
+      <button type="submit" disabled={typedCode.replace(/\D/g, "").length < 6}
+        class="h-12 rounded-[10px] bg-white text-[15px] font-semibold text-slate-900 disabled:opacity-50">Look it up</button>
+      <p class="text-center text-xs text-white/60">The numbers under the stripes, 8 or 13 digits.</p>
+    </form>
   {:else}
     <div class="flex-1 relative">
       <!-- svelte-ignore a11y_media_has_caption -->

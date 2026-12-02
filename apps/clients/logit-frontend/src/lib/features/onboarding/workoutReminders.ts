@@ -40,11 +40,11 @@ export function mondayFirst(weekdays: number[]): number[] {
   return [...weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
 }
 
-/** "I'll train Mon, Tue, Thu and Fri at 7:00." */
-export function reminderSentence(weekdays: number[], time: string): string {
+/** "I'll train Mon, Tue, Thu and Fri at 7:00.", or without a time (no reminder, so none was picked). */
+export function reminderSentence(weekdays: number[], time: string | null): string {
   const days = mondayFirst(weekdays).map((d) => DAY_SHORT[d]!);
   const list = days.length <= 1 ? (days[0] ?? "") : `${days.slice(0, -1).join(", ")} and ${days.at(-1)}`;
-  return `I'll train ${list} at ${time.replace(/^0(\d)/, "$1")}.`;
+  return time ? `I'll train ${list} at ${time.replace(/^0(\d)/, "$1")}.` : `I'll train ${list}.`;
 }
 
 export function canRemind(): boolean {

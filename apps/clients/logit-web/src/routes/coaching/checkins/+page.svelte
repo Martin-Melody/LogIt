@@ -70,6 +70,32 @@
     return hit ?? list[0] ?? null;
   });
   const selClient = $derived(selected ? clientOf(selected.clientUserId) : undefined);
+
+  // Mock-ups F10 and F15 (round 27): the reply already sent shows on a reviewed check-in, and what the client wrote
+  // since your last message, unanswered, shows above the answers so the reply covers it.
+  let thread = $state<{ relationshipId: string; messages: Awaited<ReturnType<typeof messagesApi.list>> } | null>(null);
+  let adding = $state(false);
+  async function loadThread(relationshipId: string) {
+    const messages = await messagesApi.list(relationshipId).catch(() => null);
+    if (messages && selected?.relationshipId === relationshipId) thread = { relationshipId, messages };
+  }
+  $effect(() => {
+    const rel = selected?.relationshipId;
+    adding = false;
+    if (rel && thread?.relationshipId !== rel) { thread = null; void loadThread(rel); }
+  });
+  const sentReply = $derived.by(() => {
+    if (!selected || thread?.relationshipId !== selected.relationshipId) return null;
+    return thread.messages.filter((m) => {
+      if (!m.mine || m.kind !== "checkin-reply" || !m.cardJson) return false;
+      try { return (JSON.parse(m.cardJson) as { submissionId?: string }).submissionId === selected.id; } catch { return false; }
+    }).at(-1) ?? null;
+  });
+  const asked = $derived.by(() => {
+    if (!selected || thread?.relationshipId !== selected.relationshipId) return [];
+    const lastMine = thread.messages.filter((m) => m.mine).at(-1)?.createdAtMs ?? 0;
+    return thread.messages.filter((m) => !m.mine && m.body?.trim() && m.createdAtMs > lastMine && !m.kind).slice(-3);
+  });
   const firstName = (n: string | undefined) => (n ?? "").split(" ")[0] || n || "them";
   /** Who's after this one in the queue. */
   const nextUp = $derived(selected && selected.reviewedAtMs == null ? toReview.find((i) => i !== selected) ?? null : null);
@@ -135,8 +161,13 @@
       coachBadges.fromOverview(overview);
       reply = "";
       if (reviewedNow) guideSignal("checkin.reviewed");
-      toast.success(reviewedNow ? (sendReply ? "Reply sent, marked as reviewed" : "Marked as reviewed") : "Moved back to review");
-      if (reviewedNow && !toReview.length) toast.success("That's every check-in reviewed");
+      // One toast that says the reply went (Grace only saw "That's every check-in reviewed", round 27 J12).
+      const who = firstName(clientOf(done.clientUserId)?.name);
+      const sentLine = text ? `Reply sent to ${who}` : null;
+      if (reviewedNow && !toReview.length) toast.success(sentLine ? `${sentLine}. That's every check-in reviewed` : "That's every check-in reviewed");
+      else toast.success(reviewedNow ? (sentLine ? `${sentLine}, marked as reviewed` : "Marked as reviewed") : "Moved back to review");
+      if (text) void loadThread(done.relationshipId);
+      adding = false;
       // Go on to the next one waiting.
       const u = new URL(page.url);
       u.searchParams.delete("id");
@@ -267,8 +298,26 @@
           </div>
 
 
+          {#if asked.length}
+            <div class="flex flex-col gap-1 rounded-[10px] bg-muted px-3.5 py-2.5">
+              <span class="text-xs font-semibold text-highlight">{firstName(selClient?.name)} also asked you, {when(asked[0]!.createdAtMs)}</span>
+              {#each asked as m (m.messageId)}<span class="text-[13px] leading-relaxed">“{m.body.trim()}”</span>{/each}
+              <span class="text-xs text-muted-foreground">Your reply below answers both.</span>
+            </div>
+          {/if}
           <CheckinAnswers schedule={selSchedule} submission={selSubmission} {previous} />
 
+          {#if selected.reviewedAtMs != null && sentReply && !adding}
+            <div class="flex flex-col gap-2 border-t border-border pt-3">
+              <span class="text-xs font-medium text-muted-foreground">Your reply · {when(sentReply.createdAtMs)}</span>
+              <p class="max-w-[520px] self-start whitespace-pre-wrap rounded-xl bg-primary px-3 py-2.5 text-[13px] leading-relaxed text-primary-foreground">{sentReply.body}</p>
+              <span class="text-xs text-muted-foreground">In your conversation with {firstName(selClient?.name)}. <a href="/messages?c={selected.relationshipId}" class="underline underline-offset-[3px]">Open it</a></span>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick={() => (adding = true)} class="h-[34px] rounded-[9px] border border-border px-3 text-[13px] font-medium hover:bg-muted">Add to the reply</button>
+                <button type="button" disabled={busy} onclick={() => markReviewed(false, false)} class="h-[34px] rounded-[9px] border border-border px-3 text-[13px] font-medium hover:bg-muted disabled:opacity-50">Move back to review</button>
+              </div>
+            </div>
+          {:else}
           <div class="flex flex-col gap-2 border-t border-border pt-3">
             <label for="reply" class="text-xs font-medium text-muted-foreground">Reply to {firstName(selClient?.name)}</label>
             <SavedReplyPicker bind:this={picker} bind:draft={reply} bind:open={repliesOpen} fill={{ firstName: firstName(selClient?.name), coachName: me }} />
@@ -293,6 +342,7 @@
             </div>
             <p class="text-[11px] text-muted-foreground"><kbd class="font-sans">Ctrl</kbd> <kbd class="font-sans">Enter</kbd> sends{nextName ? ` and goes to ${nextName}` : ""} · the reply goes into your conversation with {firstName(selClient?.name)}, saying which check-in it answers.</p>
           </div>
+          {/if}
         </section>
         <!-- `selected` goes null when the last one is reviewed; the key must not read it then. -->
         {#if selClient && selected}<div class="lg:col-start-2 xl:col-start-auto">{#key selected?.id}<CheckinWeekPanel client={selClient} untilMs={selected?.submittedAtMs ?? 0} />{/key}</div>{/if}
