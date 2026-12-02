@@ -2,6 +2,7 @@
      preview of exactly what people see. -->
 <script lang="ts">
   import AutoMessagesSection from "$lib/features/coaching/AutoMessagesSection.svelte";
+  import FindableCard from "$lib/features/coaching/FindableCard.svelte";
   import { onMount } from "svelte";
   import { apiClient, ApiError } from "@logit/core/api/client";
   import { coachApi } from "@logit/core/api/coachApi";
@@ -256,6 +257,7 @@
           <Button variant="outline" size="sm" class="self-start" href="/coaching/payments">Manage packages</Button>
         </section>
 
+        <FindableCard />
         <AutoMessagesSection />
         <section class="flex flex-col gap-2 border-t border-border pt-6" aria-labelledby="agreement-title">
           <h2 id="agreement-title" class="text-base font-semibold">When someone becomes your client</h2>
