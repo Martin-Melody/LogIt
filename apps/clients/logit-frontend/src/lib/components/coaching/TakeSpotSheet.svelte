@@ -56,7 +56,7 @@
       await refreshCoaches().catch(() => false);
       onclose();
       toast.success(`You're coached by ${c} now.`);
-      await goto("/");
+      await goto("/my-coach?joined=1");
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't take the spot. Try again.";
     } finally {

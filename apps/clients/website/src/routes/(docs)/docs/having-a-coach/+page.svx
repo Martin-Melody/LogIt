@@ -42,7 +42,11 @@ keep that coach until the end of what you paid for.
 You can change your answers or withdraw while the request is open. If you don't have the app yet,
 you get an email when the coach replies (stop them from the link in the email).
 
-If a coach invited you by username, accept it in My coach. Some coaches charge through their link:
+Once you have a coach, everything from them is in **My coach** (More › My coach in the app, or the
+My coach tab in Coaching): what's due, their program, habits and replies, a Message button, what they
+can see, your plan and stopping.
+
+If a coach invited you by username, accept it in My coach: you pick what they can see first. Some coaches charge through their link:
 you pay on the link's page before coaching starts.
 
 <HowTo id="pro.coach" />

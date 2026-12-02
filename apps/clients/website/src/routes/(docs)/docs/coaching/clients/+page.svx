@@ -96,7 +96,8 @@ show you appear under Insights on their Training tab, and you can build charts f
 
 <HowTo id="studio.client-view" />
 
-On the phone you reply (with your saved replies), look at a check-in and mark it reviewed with a
+On the phone, Coaching has two tabs: **Clients** (the people you coach) and **My coach** (your own
+coach, if you have one). On Clients you reply (with your saved replies), look at a check-in and mark it reviewed with a
 reply, answer requests (offer a spot, waiting list, not a fit) and swap an exercise in a client's
 program. Building programs and meal plans, forms, packages and payments stay on the web.
 

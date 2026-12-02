@@ -20,6 +20,10 @@ away** skips asking and the conversation, for a set program you sell to anyone.
 Every link has a QR code: download it, print a poster, or show it full screen to someone in the gym.
 Edit a link, or switch it off and on again, from its ⋯ menu.
 
+On the phone, **Coaching › Clients › Invite a client** has the same links: pick one, then Share, Copy
+or **Show QR full screen** for someone to scan. **New link** and **Edit** have the same options as on
+the web, and you can invite someone by username or cancel an invite you sent from there too.
+
 Trying Studio with sample clients, your links are real but not live yet: Copy and QR switch on with
 Studio, and **Try it as Niamh** shows you what a request through the link looks like.
 

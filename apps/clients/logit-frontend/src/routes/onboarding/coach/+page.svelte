@@ -36,10 +36,14 @@
   const paid = $derived(!!info?.package);
 
   onMount(() => {
-    const fromLink = new URLSearchParams(location.search).get("code");
+    const params = new URLSearchParams(location.search);
+    const fromLink = params.get("code");
     if (fromLink) {
       code = fromLink.toUpperCase();
       void lookup();
+    } else if (params.get("scan") === "1" && isNativePlatform()) {
+      // My coach › Scan QR (canvas A3) goes straight to the camera.
+      void scan();
     }
   });
 
@@ -99,7 +103,8 @@
       else if (info.relationship === "paused") await coachApi.requestCoaching(code.trim(), sharing);
       resetTours();
       onboarding.complete();
-      await goto("/clients");
+      // Canvas C2: say where everything from the coach lives.
+      await goto("/my-coach?joined=1");
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't connect. Try again.";
       sending = false;
@@ -109,7 +114,7 @@
 
 <div class="flex flex-col min-h-screen bg-background text-foreground px-6 pt-10 pb-7">
   <div class="flex items-center min-h-11">
-    <button type="button" class="flex items-center gap-1 min-h-11 text-sm text-muted-foreground" onclick={() => { if (get(onboarding).completed) { back("/clients"); return; } onboarding.setStep(1); void goto("/onboarding"); }}>
+    <button type="button" class="flex items-center gap-1 min-h-11 text-sm text-muted-foreground" onclick={() => { if (get(onboarding).completed) { back("/my-coach"); return; } onboarding.setStep(1); void goto("/onboarding"); }}>
       <ArrowLeft class="h-4 w-4" /> Back
     </button>
   </div>
@@ -184,7 +189,7 @@
         onclick={() => { resetTours(); onboarding.complete(); void goto(`/messages/request/${info!.relationshipId}?name=${encodeURIComponent(coachName)}`); }}>Open the conversation</button>
     {:else if info && info.relationship === "active"}
       <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold"
-        onclick={() => { resetTours(); onboarding.complete(); void goto("/clients"); }}>Open My coach</button>
+        onclick={() => { resetTours(); onboarding.complete(); void goto("/my-coach"); }}>Open My coach</button>
     {:else}
       <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
         disabled={!info || info.isSelf || sending || (info.state !== "active" && info.relationship !== "invited")} onclick={() => void connect()}>

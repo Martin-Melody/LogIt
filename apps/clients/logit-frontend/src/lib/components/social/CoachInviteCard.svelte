@@ -15,7 +15,7 @@
     <span class="text-[12px] text-muted-foreground">{mine ? "You offered a spot" : `${first} offered you a spot`}</span>
     <span class="flex items-baseline justify-between gap-2"><span class="text-[15px] font-semibold">{invite.offer.packageName}</span>{#if invite.offer.pays}<span class="text-[12px] text-muted-foreground">{mine ? formatMoney(invite.offer.amountCents, invite.offer.currency) : "Paid on the website"}</span>{/if}</span>
     <span class="text-[12px] text-muted-foreground">Held until {new Date(invite.offer.holdUntilMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</span>
-    {#if !mine}<button type="button" class="h-10 rounded-lg bg-primary text-sm font-semibold text-primary-foreground" onclick={() => void goto("/clients")}>Look at the offer</button>{/if}
+    {#if !mine}<button type="button" class="h-10 rounded-lg bg-primary text-sm font-semibold text-primary-foreground" onclick={() => void goto("/my-coach")}>Look at the offer</button>{/if}
   {:else}
     <span class="text-[12px] text-muted-foreground">{mine ? "Your coaching invite" : `${first} coaches`}</span>
     <span class="text-[15px] font-semibold">{invite.headline}</span>

@@ -84,7 +84,7 @@
       onclose();
       onsent?.();
       if (initial) return; // edited in place: the conversation is already open
-      await goto(r.status === "active" ? "/clients" : `/messages/request/${r.relationshipId}?name=${encodeURIComponent(name)}`);
+      await goto(r.status === "active" ? "/my-coach?joined=1" : `/messages/request/${r.relationshipId}?name=${encodeURIComponent(name)}`);
     } catch (e) {
       error = e instanceof Error ? e.message : `Couldn't send it to ${c}. Try again.`;
     } finally {

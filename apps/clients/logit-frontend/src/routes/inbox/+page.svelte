@@ -247,10 +247,10 @@
   }
 
   function socialTarget(n: ApiNotification) {
-    if (n.type === "CoachInvite") return "/clients";
+    if (n.type === "CoachInvite" || n.type === "CoachPaymentFailed") return "/my-coach";
     if (n.type === "CoachProgram") return "/splits";
     if (n.type === "CoachMealPlan") return "/nutrition/plan";
-    if (n.type === "CoachPaymentFailed" || n.type === "CoachRequest" || n.type === "CoachJoined" || n.type === "CoachCheckin") return "/clients";
+    if (n.type === "CoachRequest" || n.type === "CoachJoined" || n.type === "CoachCheckin") return "/clients";
     if (n.type === "CoachHabit") return "/habits";
     if (n.type === "CoachOffer" || n.type === "CoachOfferEnding") return `/coach-offer/${n.actor.id}`;
     if (n.type === "Follow") return `/social/${n.actor.username}`;
