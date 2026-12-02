@@ -782,3 +782,98 @@ with "→ –" (sent in round 23, before that fix), the local server's admin car
 Reps heading; flat reps until a lifter's drop is known; light-dumbbell reps capped at the range + 3; Clients says
 "Missed N in a row"; a finished month's wins are kept (this browser); Mark as done on Needs you; J11's Assign uses the
 program just saved. J5 once failed on "Unexpected duplicate view-transition-name: bottom-nav" (passed twice after): watch.
+
+## Round 27 — fresh eyes over all sixteen journeys (2026-12-02, release/closed-test)
+
+One agent tester per journey, each given a person and a goal only (screenshots in, taps out; the round 22–26 driver),
+against main (bf71cef6) on a local hosted-mode API. Real clock (Wed 2 Dec, ~09:00), so nothing here comes from a moved
+clock; the coaches and clients around each journey were made on the server (`r27/seed.mts`), and Niamh's "yes" in J7
+came from a script a minute after the request. Settings mixes: J3, J6, J10, J16 dark; J4 en-US Chicago in lb; J14's
+client en-US New York; J5 on a 360 × 740 phone; J11 dark laptop.
+
+| Journey | Ease (per task) | Keep using | In their words |
+|---|---|---|---|
+| J1 new lifter | 6 · 5 · 3 | 7 | "It's already got my week wrong: it wants me in tomorrow when I can't go" |
+| J2 progress | 6 · 5 · 5 | 8 | Numbers agree everywhere; the corrected short set didn't undo itself |
+| J3 import | 5 · 7 · 6 | 7 | Import and weights right; can't find how to add a fourth day |
+| J4 experienced, lb | 6 · 5 · 6 | 7 | Bench planned 155 × 4/3/3 from 185 × 5; Thursday workout on a Mon/Wed/Fri plan |
+| J5 machine / gym | 6 · 3 · 3 | 5 | "A pulldown set saved as an assisted pull-up, and next time's plan built on it" |
+| J6 food day | 4 · 3 · 5 | 5 | Totals agree everywhere; food is hard to find for a food-first user |
+| J7 client | 6 · 3 · 4 | 6 | "A notification leading to an empty page and Home saying I had no plan" |
+| J8 coach review (web) | 7 · 6 · 5 | 7 | Review screen great; nothing says the change reached Tom |
+| J9 first client | 6 · 6 · 5 · 4 | 8 / 7 | Set-up checklist and request → offer → spot "felt professional"; Jack's program opened empty |
+| J10 coach's phone | 6 · 4 · 7 · 4 | 7 | Check-in and the client's question are apart, nearly gave the wrong advice |
+| J11 program builder | 5 · 6 · 3 | 6 | "I set Linear. Why does it keep saying Fixed?" |
+| J12 check-in loop | 6 · 6 · 5 | 7 / 8 | Reviewed check-in shows an empty reply box; no badge for the coach's reply |
+| J13 next block | 5 · 5 · 4 | 6 / 7 | The new block took minutes to reach the phone; the notification opened the old one |
+| J14 nutrition coaching | 6 · 4 · 6 | 7 / 5 | The coach's plan screen on the phone has no way to log food |
+| J15 trying coaching | 6 · 5 · 4 | 7 | Studio is clear; whether it replaces Pro isn't |
+| J16 pause / leave | 2 · 6 · 5 · 6 | 5 / 7 | No way for a client to pause (by design, canvas E1); ending is clear |
+
+**Fixed on release/closed-test (logic only, no screens changed):**
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| F1 | J1, J4, J5 | Mon/Wed/Fri joined on a Wednesday, Full Body A done: B tomorrow (Thursday), C Friday; Mon/Tue/Thu/Fri joined Wednesday showed Saturday too; "1 of 2" next to three planned days | The week the plan starts in lays its workouts on today and the lifter's own days after it, in order; what doesn't fit isn't asked for (`planWeek`, first week only; later weeks keep O8's moves) | fixed |
+| F2 | J2, J3 | After an import the last screen said "Start Legs now" (Wednesday's day) while Home said Push (the split's order after Pull) | Onboarding starts what Home would: `getSplitPlan(split).startNext` | fixed |
+| F3 | J2 | A short set (3 of 5) made set 3 lighter; fixing it back to 5 left set 3 lighter, with "Set 3 is lighter." and no reason | A ticked set changed back to within 2 reps of its aim puts the sets it re-planned back, unless an earlier set is still short (`replanAfterSet`) | fixed |
+| F4 | J5 | Swapping after one set ("the set done stays as Lat Pulldown") moved the done set to Assisted Pull-Up; next time's pull-up plan came from the pulldown's 35 kg; "Just today" dropped Lat Pulldown from next time | `swapRestOfExercise`: done sets stay on their exercise, the new one gets its own block right after, planned like an added exercise. The past-workout editor keeps the old rename (that one is fixing a mislabel) | fixed |
+| F5 | J7, J13 | "<coach> sent you a program" opened Splits before the program had synced ("No splits yet", or only the finished block) | Coach program, meal plan and habit notifications sync before opening | fixed |
+| F6 | J12, J13 | No badge on Messages for an unread coach reply (coach messages only arrive with a sync) | The minute check and coming back to the app pull new coach messages first | fixed |
+| F7 | J12, J13, J16 | The empty password box showed "••••••••" ("is it already filled in?") | Placeholder removed on the phone's sign-in | fixed |
+| F8 | J15 | Assign › "Start from one of LogIt's programs" copied the program but forgot the client | The client goes along (`?assign=`) and the Assign dialog opens again for them | fixed |
+
+**Need a mock-up first (visible changes):**
+
+| # | Who | Finding |
+|---|---|---|
+| F9 | J6 | Barcode: "Couldn't start the camera. Type the barcode instead." with nowhere to type |
+| F10 | J12 | A reviewed check-in shows an empty reply box and "Send reply" instead of the reply sent |
+| F11 | J14 | The coach's plan on the phone ("Today's food 0 of 2,400") has no way to log food; ⋮ only has Grocery list |
+| F12 | J1, J4, J5 | "I'll train Mon, Wed and Fri at 9:00" is a bordered box that looks tappable and does nothing (the time field is above it, only when reminders are on) |
+| F13 | J10 | Nudge leaves no "Nudged"; tapping a client's name in the chat header or their Needs you row does nothing |
+| F14 | J16 | "Stop coaching" / "Keep" under "Keep Strength block 1" reads as keeping the program |
+| F15 | J10 | The check-in sheet doesn't show that the client also sent a message (Orla answered the check-in before seeing the knee question) |
+| F16 | J7, J9, J13 | A coach program's days show as "Day 1 — Day 1" with no weekday, even when the coach set Mon/Wed/Fri; a session can only be looked at by starting it |
+| F27 | J9 | The phone asks for "your coach's code"; the coach's screens only ever say "link" (and show it two ways: `getlogit.app/@name?l=9ZQ6QPAY` and `/c/9ZQ6-QPAY`) |
+
+**Open (logic, to look at):**
+
+| # | Who | Finding |
+|---|---|---|
+| F17 | J1 | Bench next time 20 kg × 7/7/7 after 5, 5, 3 with 0 left (Weight finder, empty bar) |
+| F18 | J4 | Bench from 185 × 5 planned 155 × 4, 155 × 3, 150 × 3 (falling reps); Incline Dumbbell Press 15 lb × 13 |
+| F19 | J11 | "Fixed" next to a Linear progression (header, each exercise, the client's copy); a plank gets "+2.5 kg each week"; Change exercise keeps the old note and reps |
+| F20 | J11 | "Am I showing up? No workouts in this range" over an 11-of-12 yellow bar |
+| F21 | J12, J13 | Coach's "The week ahead": "1 check-in due" after it was sent; "Nothing due in the next 7 days" with sessions on Mon 7 and Thu 10 |
+| F22 | J6 | Nutrition chart x-axis "30 Nov, 30 Nov, 30 Nov, 30 Nov, 1 Dec" on 2 Dec; Recent says "Nothing logged yet" after four foods |
+| F23 | J5 | The effort question slides in where the next set's tick was: two mis-taps logged "0 left" |
+| F24 | J15 | One sample client's sessions: 2 (Clients), 1 (overview), 3 of 3 (check-in week) |
+| F25 | J16 | After stopping coaching (program kept), Home still says "Strength block 1, From Your coach" |
+| F26 | J14 | Amount + on a serving goes 1 → 1.5 (by design, half portions); a tester logged 1.5 slices meaning 2 |
+| F28 | J9 | The client's program opened as one empty day: the first sync came the moment the coach pressed Create, and later edits waited for the next sync (F5 covers the notification path; opening the program page doesn't sync) |
+| F29 | J9 | Offer dialog says "If jack_lee pays a little after…" with "No payment through LogIt" picked |
+
+**Not app problems (my harness):** no workouts or weigh-ins behind the seeded check-ins (J8, J10: "0 sessions", "No
+weigh-ins" next to a check-in weight); seeded programs have no exercise ids (J8's blank "Exercise" row); forms anchored
+on a Wednesday ("Week of 25 Nov", "Late · Wednesday", Dev "2 days late" on day one); browser phones have no reminders
+(J1/J4/J5's time line has its field on a real phone), no camera (J6) and no bundled food database (J6/J14 search);
+"Opens localhost:4320" (J16); the "make this account the admin" card (J15); a coach's own program existing only as the
+client's copy (J16: Dara's programs empty after Ella left); persona times vs the real 09:00 clock.
+
+Tool audit: 16 agents, 1,202 calls; three flagged, all harmless (two `echo` lines setting a variable, one `type` with a newline in it). Nothing outside the ux command and its screenshots.
+
+**After the fixes:** all sixteen journeys pass (18 runs with J1-lb and J3-lb), core 1,366 tests, phone 246, both apps
+type-check clean.
+
+**Release smoke test, 1.0.5 (versionCode 6, main bf71cef6, pointed at api.getlogit.app), emulator, fresh install:**
+onboarding → Full Body A → effort "3+" raised sets 2 and 3 → rest alert "Rest complete" in the background (inexact
+without Alarms & reminders, within Android's one-minute window) → "Save to a free account" → smoketest105 created on
+production, "Free · Backed up just now" → account deleted (sign-in now 401). One finding:
+
+| # | Finding | Fix | Status |
+|---|---|---|---|
+| S1 | "That's my plan" with reminders on, and again "Create account", opened Android's Alarms & reminders page with no word of why | Workout reminders don't ask for exact alarms (`isExactNotification: false`; the plugin's default opened the page on every schedule). The rest alert already did this (20 Nov) | fixed |
+
+Also seen on the release build, already in the list above: Home's "Full Body B, Next · tomorrow" on a Mon/Wed/Fri
+plan (F1, not in 1.0.5).
