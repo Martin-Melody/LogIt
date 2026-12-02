@@ -121,7 +121,7 @@ function planWeek(program: CoachProgram, week: ProgramWeek, block: ProgramStreng
       : { source: "words", sets, words: `${sets} ${sets === 1 ? "set" : "sets"}, ${weekTypeLabel(wt).toLowerCase()} week` };
   }
   // A hold or a carry isn't a load a rule can add to: a plank read "1, +2.5 kg each week" (round 27, J11).
-  if (block.measure === "time" || block.measure === "distance") return { source: "words", sets: count, words: strengthSummary(block) || "As typed" };
+  if (block.measure === "time" || block.measure === "distance" || block.measure === "reps") return { source: "words", sets: count, words: strengthSummary(block) || "As typed" };
   const cell = planByRule(rule, block, first, r, k, ctx, count);
   if (!wt) return cell;
   return { ...cell, sets: weekSets(wt, cell.sets), weight: weekWeight(wt, cell.weight), reps: weekReps(wt, cell.reps), ...(cell.words ? { words: `${cell.words} · ${weekTypeLabel(wt)}` } : {}) };

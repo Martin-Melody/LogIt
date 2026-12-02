@@ -5,7 +5,6 @@
   import { DateField } from "$lib/components/ui/date-field/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import OptionSelect from "$lib/components/option-select.svelte";
-  import { guideSignal } from "$lib/features/guide/signal";
   import { onMount } from "svelte";
   import { beforeNavigate, goto } from "$app/navigation";
   import * as P from "@logit/core/domain/CoachProgram";
@@ -196,7 +195,6 @@
     try {
       const next = P.touchCoachProgram($state.snapshot(draft) as CoachProgram);
       await onSave(next, tick);
-      guideSignal("program.saved");
       draft = next;
       saved = JSON.stringify(next);
       tick = [];

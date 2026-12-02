@@ -297,7 +297,7 @@ export const STUDIO_CHAPTERS: Chapter[] = [
       {
         id: "actions", on: "web", route: "/clients/[id]", target: "client-actions", kind: "look",
         title: "Message, give a program, or pause",
-        body: "Message them or give them a program from the top of their page. ⋯ has Change package, Send a form, their answers from when they asked, and Pause or End coaching: away, ill or injured, or ending with a refund and another coach to suggest.",
+        body: "Message them or give them a program from the top of their page. Their ⋯ on the Clients list (or a right-click on their row) has Change package, Send a form, their answers from when they asked, and Pause or End coaching: away, ill or injured, or ending with a refund and another coach to suggest.",
       },
     ],
   },
@@ -320,10 +320,11 @@ export const STUDIO_CHAPTERS: Chapter[] = [
         body: "You build one week and it applies to every week. Pick a day and use + Add to search exercises, cardio and drills; pick several to add them as a superset or circuit. Click an exercise to open it in place: what it measures, sets, reps (8 or 8-10), load (kg, or 75% of their best), rest, tempo, swaps and a note. Drag the grip to reorder. Above the days: the progression that moves the numbers, the length, and the weeks as stretches (Find your weights in weeks 1–3, Hypertrophy in 4–7, a Deload); click one to change it or drag its edge. See every week shows it with an example lifter's numbers.",
       },
       {
-        id: "save", on: "web", route: "/coaching/programs", target: "program-save", kind: "do", signal: "program.saved",
+        // A look, not a do: any edit during the step before fired the signal, so the chapter ended before this
+        // step showed (round 28).
+        id: "save", on: "web", route: "/coaching/programs", target: "program-save", kind: "look",
         title: "It saves as you go",
-        body: "There's no Save button: every change is saved, and Ctrl Z undoes. Nothing reaches a client until you assign it; later, Update their copies sends your changes to the clients you tick.",
-        arrives: "Change something in the program, like its name.",
+        body: "There's no Save button: every change is saved, and Ctrl Z undoes. Nothing reaches a client until you assign it; later, Update their copies sends your changes to the clients you tick. To make more days, use the day's ⋯ › Duplicate day, and click a day's name to rename it.",
       },
     ],
   },
@@ -345,7 +346,7 @@ export const STUDIO_CHAPTERS: Chapter[] = [
         // The tab in the route takes them back to the list from the program they just assigned.
         id: "library", on: "web", route: "/coaching/programs?tab=programs", target: "programs-library", kind: "look",
         title: "Who uses what",
-        body: "Back in Programs, each of yours shows how many clients have it. Edit the original and Save offers to update their copies too. LogIt's and the community's programs are read-only until you copy one.",
+        body: "Back in Programs, each of yours shows how many clients have it. Edit the original (it saves as you go) and Update their copies sends the changes to the clients you tick. LogIt's and the community's programs are read-only until you copy one.",
       },
       {
         id: "started", on: "web", route: "/clients", target: "clients-list", kind: "look",
@@ -381,7 +382,7 @@ export const STUDIO_CHAPTERS: Chapter[] = [
       {
         id: "add", on: "web", route: "/clients/[id]", target: "client-forms", kind: "do", signal: "checkin-form.added",
         title: "Send a form",
-        body: "Choose Send a form, pick one of your forms and how often. The first time, send LogIt's weekly check-in: it becomes a shared form you can change for everyone at once.",
+        body: "Choose Send a form. The first time it sends LogIt's weekly check-in, due a week from today; it becomes a shared form you can change for everyone at once. Once you have forms, Send a form asks which one, how often (weekly, monthly or once) and when the first is due.",
       },
       {
         id: "edit", on: "web", route: "/coaching/checkins/forms/[id]", target: "checkin-form-editor", kind: "look",

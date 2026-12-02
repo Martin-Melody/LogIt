@@ -885,3 +885,44 @@ production, "Free · Backed up just now" → account deleted (sign-in now 401). 
 
 Also seen on the release build, already in the list above: Home's "Full Body B, Next · tomorrow" on a Mon/Wed/Fri
 plan (F1, not in 1.0.5).
+
+## Round 28 — a coach's first time on the web, every guide (2026-12-02, release/closed-test)
+
+Martin asked for it: one agent as Rachel, a PT new to LogIt, makes her account on the web (Studio "bought on her phone"
+by a script a minute later; no Stripe), then goes through every walkthrough in the Guide with the sample clients. The
+first run stopped at an empty Guide (H1); after the fix a second run did all 18 chapters (Studio 10, Pro 8). Would pay:
+5/10 ("the coaching core is solid and fast to learn"; payments, the sync error and thin samples held it back).
+
+| Guide | Done | Ease | Alone next week |
+|---|---|---|---|
+| Get asked to coach | yes | 5 | yes |
+| Your clients and sharing | yes | 6 | yes |
+| Build a program | struggled | 3 | probably |
+| Give it to a client | yes | 6 | yes |
+| Check-ins | yes | 5 | probably |
+| Messages | yes | 6 | yes |
+| Habits and macro targets | yes | 5 | yes |
+| Exercise swaps | yes | 5 | probably |
+| Your Today page | yes | 6 | yes |
+| Getting paid | read | 2 | no |
+| Pro: dashboard / sessions / plan / habits and goals / insights / social / plugins / having a coach | yes (goal step skipped) | 4 / 3 / 4 / 2 / 5 / 5 / 4 / 6 | – |
+
+**Fixed:**
+
+| # | Finding | Fix | Status |
+|---|---|---|---|
+| H1 | Trying coaching before Studio (Free or Pro): the Guide had no chapters | Trying coaching gets the coaching walkthrough; an empty Guide says why | fixed |
+| H2 | Builder search "push up" found nothing (and "dumbbell curl" missed Incline Dumbbell Curl, J11) | Words in any order, hyphens as spaces, like the phone | fixed |
+| H3 | Push-Up got a Load box and "+2.5 kg" | Bodyweight library exercises start as reps (3 × 10); a rule never adds load to reps, holds or distance | fixed |
+| H4 | Build a program: Next on step 2 ended the chapter (step 3 waited for a "saved" signal the edits had already sent) | Step 3 is a look; it also says how to add and rename days | fixed |
+| H5 | Guide text didn't match the screen: ⋯ on the client page (it's on the Clients list), "Edit the original and Save" (no Save), "pick one of your forms and how often" (the first send doesn't ask) | Text matches what's there | fixed |
+| H6 | "Type one if you know it" with no box (a find-your-weights week first) | Says the week finds them | fixed |
+| H7 | Goal preview "…yet.Log…" | Space kept | fixed |
+| H8 | "Set up coaching · 0 of 4 done" over five rows | "· payments optional" | fixed |
+| H9 | Monthly note placeholder mentioned a knee (read as Dara's) | Neutral example | fixed |
+
+**Not app problems (my harness):** the localhost invite link and "make this account the admin" box (a local server),
+"Payments aren't switched on for this server" (no Stripe on it), docs and pricing pages blocked, a new tab the driver
+couldn't leave (closetab added).
+
+**Open, for Martin:** see the round 28 summary (guides that are missing, the sample clients, H10–H17).

@@ -90,13 +90,18 @@ export async function loadExerciseIndex(sessions: WorkoutSession[]): Promise<Exe
     search(query, limit = 8) {
       const q = key(query);
       if (!q) return [];
+      // Words in any order, hyphens as spaces: "push up" finds Push-Up, "dumbbell curl" finds Incline Dumbbell
+      // Curl (rounds 27 and 28; the phone's search already did this).
+      const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const fq = flat(q);
+      const words = fq.split(" ").filter(Boolean);
       const scored = list
         .map((e) => {
-          const n = e.name.toLowerCase();
-          const at = n.indexOf(q);
-          if (at === -1) return null;
+          const n = flat(e.name);
+          if (!words.every((w) => n.includes(w))) return null;
+          const at = n.indexOf(fq);
           // Starts-with first, then ones you've done, then the rest.
-          return { e, score: (at === 0 ? 0 : 2) + (e.last ? 0 : 1) };
+          return { e, score: (at === 0 ? 0 : at > 0 ? 2 : 4) + (e.last ? 0 : 1) };
         })
         .filter((x): x is { e: ExerciseInfo; score: number } => x != null)
         .sort((a, b) => a.score - b.score || a.e.name.localeCompare(b.e.name));

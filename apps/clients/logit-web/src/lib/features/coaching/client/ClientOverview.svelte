@@ -146,7 +146,7 @@
         <section aria-label="Send it to {first}" class="flex flex-col gap-2 rounded-[10px] border border-border bg-card px-[18px] py-4 text-[13px]">
           <h2 class="text-sm font-semibold">Send it to {first}</h2>
           <label for="month-note" class="text-xs text-muted-foreground">Your note (it goes at the top)</label>
-          <Textarea id="month-note" rows={3} maxlength={MAX_NOTE} bind:value={note} placeholder="Brilliant month. Three records, and the knee is holding up." />
+          <Textarea id="month-note" rows={3} maxlength={MAX_NOTE} bind:value={note} placeholder="Brilliant month: three new records. Keep it up." />
           <p class="text-xs text-muted-foreground">{first} sees these same numbers (only what they share, never photos) as a card in your conversation, and in their Progress.</p>
           <Button class="self-start" disabled={sending} onclick={() => void sendMonth()}>{sentFor === monthOf(period.fromMs) ? "Send again" : `Send to ${first}`}</Button>
         </section>

@@ -104,7 +104,7 @@
     <header class="flex flex-wrap items-center justify-between gap-3 px-5 pt-4 pb-2">
       <span class="flex items-baseline gap-3">
         <h2 id="coach-start-title" class="text-lg font-bold tracking-tight">Set up coaching</h2>
-        <span class="text-[13px] text-muted-foreground tabular-nums">{done} of 4 done</span>
+        <span class="text-[13px] text-muted-foreground tabular-nums">{done} of 4 done · payments optional</span>
       </span>
       <Button variant="ghost" size="sm" class="text-muted-foreground" onclick={hide}>Hide this</Button>
     </header>

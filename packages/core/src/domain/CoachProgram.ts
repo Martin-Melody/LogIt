@@ -1,3 +1,4 @@
+import { CORE_EXERCISES, coreExerciseById, findExerciseByName } from "./coreExercises";
 import { formatWeight, type WeightUnit } from "./units";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { weekTypeOf, weekTypeLabel } from "./weekTypes";
@@ -1467,8 +1468,11 @@ export function programSummary(program: CoachProgram): string {
 
 /** Exercises held for time, by name (the library has no hold flag): the builder starts them as holds, not 3 × 8
  * (round 27, J11: Brian couldn't time a plank and typed "Hold 30 seconds" in the note). */
-export function measureFor(exerciseName: string): ExerciseMeasure | undefined {
-  return /\bplank\b|dead hang|wall sit|hollow (body|hold)|\bl-?sit\b|\bhold\b/i.test(exerciseName) ? "time" : undefined;
+export function measureFor(exerciseName: string, exerciseId?: string): ExerciseMeasure | undefined {
+  if (/\bplank\b|dead hang|wall sit|hollow (body|hold)|\bl-?sit\b|\bhold\b/i.test(exerciseName)) return "time";
+  // Bodyweight moves count reps, with no load box or "+2.5 kg" (round 28: Push-Up got both).
+  const known = exerciseId ? coreExerciseById(exerciseId) : findExerciseByName(CORE_EXERCISES, exerciseName);
+  return known?.exerciseType === "bodyweight" ? "reps" : undefined;
 }
 
 /** "3 × 6–8": working sets and their reps. */
