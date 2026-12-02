@@ -55,7 +55,8 @@ export async function doWorkout(j: J, opts: { weights?: Record<string, number>; 
     await tap(tick);
     const effort = page.getByRole("group", { name: /how many more could you have done/ }).last();
     const answer = opts.effort ?? "2";
-    if (await effort.isVisible().catch(() => false)) await tap(effort.getByRole("button").filter({ hasText: new RegExp(`^${answer.replace("+", "\\+")}$`) }));
+    // The question ignores taps in its first 400 ms (a mis-tap guard, round 27): read it first, as a person does.
+    if (await effort.isVisible().catch(() => false)) await page.waitForTimeout(450), await tap(effort.getByRole("button").filter({ hasText: new RegExp(`^${answer.replace("+", "\\+")}$`) }));
   }
   await tap(page.getByRole("button", { name: "Finish workout" }));
 }

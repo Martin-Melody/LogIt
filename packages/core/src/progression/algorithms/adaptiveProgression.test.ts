@@ -94,6 +94,12 @@ describe("LogIt Adaptive", () => {
     expect(out.reasoning?.summary?.join(" ")).toMatch(/68 kg and 60 kg sets were well under/);
   });
 
+  it("a low rep range with no known drop: one weight, one rep count, not 155 × 4, 155 × 3, 150 × 3 (round 27, J4)", async () => {
+    const out = await adaptiveProgression.suggest(input({ history: [entry(3, [[84, 5]])], plannedTargets: { sets: 3, reps: 3, repsMax: 6 } as ProgressionInput["plannedTargets"] }));
+    expect(new Set(out.sets.map((s) => s.weight)).size).toBe(1);
+    expect(new Set(out.sets.map((s) => s.reps)).size).toBe(1);
+  });
+
   it("goes up when you beat the planned reps", async () => {
     const out = await adaptiveProgression.suggest(input({ history: [entry(2, [[95, 9], [95, 8], [95, 7]]), entry(6, [[95, 7], [95, 6], [95, 5]])] }));
     expect(out.sets[0]!.weight).toBe(100); // e1RM 123.5 → 7 reps at ≈ 100

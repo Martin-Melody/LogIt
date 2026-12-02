@@ -17,6 +17,7 @@
   import { stretchesOf, stretchTitle, stretchWhatText } from "@logit/core/domain/stretches";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
   import { getCoachProgramRepo } from "$lib/data/repoProvider";
+  import { pullAndMergeCoachPrograms } from "$lib/sync/syncService";
   import { currentSession } from "$lib/stores/currentSession.store";
   import CoachPluginCard from "$lib/features/coaching/CoachPluginCard.svelte";
   import { programPlugins, syncProgramPlugins, type ProgramPlugin } from "$lib/features/coaching/programPlugins";
@@ -78,12 +79,12 @@
     return `${block.sets.length} × ${reps}`;
   }
 
-  async function load() {
-    ui.loading = true;
+  async function load(quiet = false) {
+    if (!quiet) ui.loading = true;
     ui.error = null;
     try {
       program = await getCoachProgramRepo().getAssignedProgram(programId);
-      openWeekId = currentWeek?.id ?? program?.weeks[0]?.id ?? null;
+      if (!quiet || !openWeekId) openWeekId = currentWeek?.id ?? program?.weeks[0]?.id ?? null;
     } catch (e) {
       ui.error = e instanceof Error ? e.message : "Failed to load program";
       program = null;
@@ -124,7 +125,9 @@
     if (program) void loadPlugins();
   });
 
-  onMount(() => void load());
+  // What's here first, then again with the coach's latest: Jack's program opened as one empty day because the phone
+  // had only the copy from when Fiona pressed Create (round 27, J9).
+  onMount(() => void load().then(() => pullAndMergeCoachPrograms().catch(() => false)).then((ok) => { if (ok) void load(true); }));
 </script>
 
 <div class="flex flex-col pb-24">

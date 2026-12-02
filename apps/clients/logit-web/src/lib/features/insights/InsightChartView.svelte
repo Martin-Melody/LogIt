@@ -74,10 +74,10 @@
       x,
       drawn,
       times,
-      xTicks: (x.ticks(compact ? 0 : 5) as Date[]).map((d) => ({
-        x: x(d),
-        label: d.toLocaleDateString(undefined, x1 - x0 > 300 * 86_400_000 ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" }),
-      })),
+      // Four or fewer points: ticks on them, not hours apart all reading "30 Nov" (round 27, J6).
+      xTicks: (!compact && times.length <= 4 ? times.map((t) => new Date(t)) : (x.ticks(compact ? 0 : 5) as Date[]))
+        .map((d) => ({ x: x(d), label: d.toLocaleDateString(undefined, x1 - x0 > 300 * 86_400_000 ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" }) }))
+        .filter((t, i, all) => i === 0 || t.label !== all[i - 1]!.label),
       leftTicks: yl ? yl.ticks(4).map((v: number) => ({ y: yl(v), label: fmtTick(v) })) : [],
       rightTicks: yr ? yr.ticks(4).map((v: number) => ({ y: yr(v), label: fmtTick(v) })) : [],
     };

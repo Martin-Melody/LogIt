@@ -693,7 +693,9 @@ test.describe("bodyweight loads", () => {
     await expect(ask).toHaveCount(0);
     await page.getByRole("button", { name: "Mark complete" }).first().click();
     await expect(ask).toBeVisible();
-    await ask.getByRole("button", { name: "1 left" }).click();
+    await page.waitForTimeout(450); // the question ignores taps in its first 400 ms
+    await page.waitForTimeout(450); // the question ignores taps in its first 400 ms
+  await ask.getByRole("button", { name: "1 left" }).click();
     await expect(ask).toHaveCount(0);
     await expect(page.getByTestId("set-number").nth(2)).toContainText("1 left");
     await expect(page.getByTestId("set-reps").nth(2)).toHaveValue("7");

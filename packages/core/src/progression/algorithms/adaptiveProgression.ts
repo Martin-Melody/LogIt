@@ -332,8 +332,11 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const sets: SuggestedSet[] = [];
   let dropped = false;
   const startWeight = fatigued;
+  // Until this lifter's own drop is known the sets don't plan one at all (below): planned with the usual drop, a
+  // set under the range came out lighter first, so 185 × 5 planned 155 × 4, 155 × 3, 150 × 3 (round 27, J4).
+  const perSet = drop.learned ? drop.drop : 0;
   for (let i = 0; i < setCount; i++) {
-    const reps = Math.round(aimReps - drop.drop * i);
+    const reps = Math.round(aimReps - perSet * i);
     if (reps >= lo) {
       sets.push({ reps, weight: i === 0 && pushGoal ? startWeight + step : startWeight, setType: "normal" });
     } else {
