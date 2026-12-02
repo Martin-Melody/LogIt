@@ -24,7 +24,9 @@ public static partial class SandboxEndpoints
     /// The claim a sample client's token carries; SampleTokenGuard limits what it can reach.
     public const string SampleClaim = "sample";
 
-    public record SampleClientSpec(string Key, string DisplayName, bool Active, SharingDto? Sharing);
+    /// <param name="SinceDaysAgo">How long they've been a client (round 28: "client since December" for someone
+    /// with four weeks of history). Clamped to 0–365.</param>
+    public record SampleClientSpec(string Key, string DisplayName, bool Active, SharingDto? Sharing, int? SinceDaysAgo = null);
     public record CreateSandboxRequest(List<SampleClientSpec> Clients);
 
     public static void MapSandboxEndpoints(this IEndpointRouteBuilder app)
@@ -120,8 +122,9 @@ public static partial class SandboxEndpoints
                     CoachId = me,
                     ClientId = user.Id,
                     Status = CoachClientStatus.Active,
-                    CreatedAt = now,
-                    UpdatedAt = now,
+                    CreatedAt = now.AddDays(-Math.Clamp(spec.SinceDaysAgo ?? 0, 0, 365)),
+                    // "Client since" reads UpdatedAt (when they became a client).
+                    UpdatedAt = now.AddDays(-Math.Clamp(spec.SinceDaysAgo ?? 0, 0, 365)),
                 };
                 rel.ApplySharing(spec.Sharing ?? SharingDto.All);
                 db.CoachClientRelationships.Add(rel);

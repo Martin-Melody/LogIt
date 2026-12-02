@@ -4,7 +4,7 @@ import { createCoachProgram, setProgramStart, type CoachProgram } from "../domai
 import { coreExerciseById } from "../domain/coreExercises";
 import { dayTotals } from "../domain/nutrition";
 import { getExercises } from "../domain/workout";
-import { planSampleActions, sampleHistory, answerCheckin, sampleSpec, REPLY_AFTER_MS, type SampleState } from "./sandbox";
+import { planSampleActions, sampleHistory, sampleStory, answerCheckin, sampleSpec, FIRST_WORKOUT_AFTER_MS, REPLY_AFTER_MS, type SampleState } from "./sandbox";
 
 const NOW = new Date(2026, 10, 16, 12, 0, 0).getTime(); // a Monday
 
@@ -28,14 +28,11 @@ function state(patch: Partial<SampleState>): SampleState {
 }
 
 describe("sample history", () => {
-  it("gives Conor four weeks of workouts, food and weight that read back like the app's own", () => {
-    const h = sampleHistory("conor", NOW);
-    expect(h.sessions.length).toBeGreaterThanOrEqual(10);
-    expect(h.days.length).toBe(27);
-    expect(h.weights.length).toBeGreaterThan(10);
-    for (const s of h.sessions) {
-      const back = JSON.parse(JSON.stringify(s));
-      const exercises = getExercises(back);
+  it("gives Conor his story: a block in week 3, workouts against it, food, a falling weight, check-ins and a thread", () => {
+    const st = sampleStory("conor", NOW);
+    expect(st.sessions.length).toBeGreaterThanOrEqual(9);
+    for (const s of st.sessions) {
+      const exercises = getExercises(s);
       expect(exercises.length).toBeGreaterThan(0);
       for (const e of exercises) {
         expect(coreExerciseById(e.exerciseId!), e.exerciseName).toBeTruthy();
@@ -43,17 +40,39 @@ describe("sample history", () => {
       }
       expect(s.startedAtMs).toBeLessThan(NOW);
     }
-    for (const d of h.days) expect(dayTotals(d).kcal).toBeGreaterThan(1500);
-    // Lifts go up over the four weeks.
-    const bench = h.sessions.flatMap((s) => getExercises(s)).filter((e) => e.exerciseId === "core_bench_press");
-    expect(bench.at(-1)!.sets[0].weight).toBeGreaterThan(bench[0].sets[0].weight);
+    // Most workouts are the program's days, against his copy.
+    const fromProgram = st.sessions.filter((s) => s.source?.kind === "program");
+    expect(fromProgram.length).toBeGreaterThanOrEqual(5);
+    expect(fromProgram.every((s) => s.source?.parentId === st.program!.copy.id)).toBe(true);
+    expect(st.program!.copy.startDateMs).toBeLessThan(NOW - 14 * 86_400_000);
+    // The knee: the last squat set came up short in week 2 (from a Thursday on, the latest Lower has no squats).
+    const squats = fromProgram.filter((s) => s.name === "Lower").flatMap(getExercises).filter((e) => e.exerciseName === "Squat");
+    expect(squats.some((e) => e.sets.at(-1)!.reps < e.sets[0]!.reps)).toBe(true);
+    // Varied food, each day over 1,500 kcal, a falling weight.
+    expect(new Set(st.days.map((d) => dayTotals(d).kcal)).size).toBeGreaterThan(4);
+    for (const d of st.days) expect(dayTotals(d).kcal).toBeGreaterThan(1500);
+    expect(st.weights.at(0)!.weightKg).toBeGreaterThan(st.weights.at(-1)!.weightKg);
+    // Three check-ins: two reviewed with a reply, the latest waiting; and a question waiting in the thread.
+    expect(st.checkins.map((c) => !!c.review)).toEqual([true, true, false]);
+    expect(st.checkins.every((c) => c.submission.submittedAtMs! < NOW)).toBe(true);
+    expect(st.thread.at(-1)!.from).toBe("client");
+    expect(st.thread.filter((m) => m.checkinReplyTo)).toHaveLength(2);
   });
 
-  it("gives Dara workouts only, and Niamh nothing until she joins", () => {
-    const dara = sampleHistory("dara", NOW);
-    expect(dara.sessions.length).toBeGreaterThan(5);
+  it("gives Dara a block ending this week, workouts only, a missed check-in and a question; Niamh her own three weeks", () => {
+    const dara = sampleStory("dara", NOW);
+    expect(dara.sessions.length).toBeGreaterThanOrEqual(5);
     expect(dara.days).toEqual([]);
-    expect(sampleHistory("niamh", NOW)).toEqual({ sessions: [], days: [], weights: [] });
+    expect(dara.weights).toEqual([]);
+    expect(dara.checkins).toHaveLength(2); // period 2 missed
+    expect(dara.thread.at(-1)!.from).toBe("client");
+    const niamh = sampleStory("niamh", NOW);
+    expect(niamh.sessions.length).toBeGreaterThanOrEqual(6);
+    expect(niamh.sessions.every((s) => !s.source)).toBe(true);
+    expect(niamh.days.length).toBeGreaterThan(5);
+    expect(niamh.program).toBeNull();
+    expect(niamh.thread).toEqual([]);
+    expect(sampleHistory("niamh", NOW).sessions.length).toBe(niamh.sessions.length);
   });
 });
 
@@ -72,9 +91,11 @@ describe("what a sample client does", () => {
 
   it("starts a program they're given and logs its first day once", () => {
     const program = programWithOneDay();
-    const actions = planSampleActions(state({ programs: [program] }), NOW);
-    expect(actions.map((a) => a.kind)).toEqual(["start", "log"]);
-    const log = actions[1] as Extract<(typeof actions)[number], { kind: "log" }>;
+    // Started now, the first day is logged a minute later, not the same second (round 28).
+    expect(planSampleActions(state({ programs: [program] }), NOW).map((a) => a.kind)).toEqual(["start"]);
+    const actions = planSampleActions(state({ programs: [{ ...program, startedAtMs: NOW - FIRST_WORKOUT_AFTER_MS }] }), NOW);
+    expect(actions.map((a) => a.kind)).toEqual(["log"]);
+    const log = actions[0] as Extract<(typeof actions)[number], { kind: "log" }>;
     expect(log.session.source).toMatchObject({ kind: "program", parentId: program.id, dayId: "day1", coachId: "coach-1" });
     expect(getExercises(log.session)[0].sets.map((s) => [s.reps, s.weight, s.completed])).toEqual([[5, 40, true], [5, 40, true], [5, 40, true]]);
 
@@ -102,15 +123,28 @@ describe("what a sample client does", () => {
     expect(planSampleActions(state({ schedules: [schedule], submissions: [done] }), NOW)).toEqual([]);
   });
 
-  it("replies to the coach's latest message after a few seconds, with the next set reply", () => {
-    const coachMsg = (at: number) => ({ messageId: `c${at}`, body: "How's the knee?", createdAtMs: at, readAtMs: null, mine: false });
+  it("replies after a few seconds, to what the coach asked, else with the next usual reply", () => {
+    const coachMsg = (at: number, body = "Thanks for the update.") => ({ messageId: `c${at}`, body, createdAtMs: at, readAtMs: null, mine: false });
     const mine = (at: number) => ({ messageId: `m${at}`, body: "ok", createdAtMs: at, readAtMs: null, mine: true });
+    const conor = sampleSpec("conor")!;
     expect(planSampleActions(state({ thread: [coachMsg(NOW - 1000)] }), NOW)).toEqual([]);
-    expect(planSampleActions(state({ thread: [coachMsg(NOW - REPLY_AFTER_MS)] }), NOW))
-      .toEqual([{ kind: "reply", body: sampleSpec("conor")!.replies[0] }]);
+    expect(planSampleActions(state({ thread: [coachMsg(NOW - REPLY_AFTER_MS)] }), NOW)).toEqual([{ kind: "reply", body: conor.replies[0] }]);
     expect(planSampleActions(state({ thread: [coachMsg(NOW - 60_000), mine(NOW - 50_000), coachMsg(NOW - 40_000)] }), NOW))
-      .toEqual([{ kind: "reply", body: sampleSpec("conor")!.replies[1] }]);
+      .toEqual([{ kind: "reply", body: conor.replies[1] }]);
+    // Asked about the knee: he answers that, and doesn't claim a workout he hasn't done (round 28).
+    const [knee] = planSampleActions(state({ thread: [coachMsg(NOW - 10_000, "How's the knee on the stairs?")] }), NOW);
+    expect(knee).toEqual({ kind: "reply", body: expect.stringContaining("Stairs are fine") });
     expect(planSampleActions(state({ thread: [coachMsg(NOW - 60_000), mine(NOW - 50_000)] }), NOW)).toEqual([]);
+  });
+
+  it("files a running week's check-in near its due date, not the moment it opens, and a missed one after a nudge", () => {
+    const schedule = { ...createCheckinSchedule(), anchorMs: NOW - 15 * 86_400_000 }; // period 2 due in 6 days
+    const prev = answerCheckin(sampleSpec("dara")!, schedule, 0, NOW);
+    // Period 1 (due yesterday) missed, period 2 just opened: nothing until the coach writes.
+    expect(planSampleActions(state({ key: "dara", schedules: [schedule], submissions: [prev] }), NOW)).toEqual([]);
+    const nudge = { messageId: "n", body: "Hey, missed your check-in?", createdAtMs: NOW - 10_000, readAtMs: null, mine: false };
+    const acts = planSampleActions(state({ key: "dara", schedules: [schedule], submissions: [prev], thread: [nudge] }), NOW);
+    expect(acts.find((a) => a.kind === "submit")).toMatchObject({ submission: { periodIndex: 1 } });
   });
 });
 
@@ -122,6 +156,6 @@ describe("sampleAnswers", () => {
       { id: "days", label: "Days", kind: "choice", options: ["2", "3", "4"] },
       { id: "health", label: "Injuries", kind: "text", options: null },
     ]);
-    expect(a).toEqual({ goal: expect.any(String), days: "3", health: "Nothing to mention." });
+    expect(a).toEqual({ goal: expect.stringContaining("pull-up"), days: "3", health: expect.stringContaining("shoulder") });
   });
 });
