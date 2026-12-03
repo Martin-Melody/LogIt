@@ -35,7 +35,7 @@ const sheet = (page: Page) => page.getByRole("dialog", { name: /Wednesday/ });
 test("Home's exercises open every set; changes for this workout undo, and the plan can change too", async ({ page }) => {
   await seed(page);
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "See every set of Back" })).toContainText("+2");
+  await expect(page.getByRole("button", { name: "See every set of Back" })).toContainText("82.5 kg × 6 / 6 / 6");
   await page.screenshot({ path: "test-results/home-card.png" });
   await page.getByRole("button", { name: "See every set of Back" }).click();
 

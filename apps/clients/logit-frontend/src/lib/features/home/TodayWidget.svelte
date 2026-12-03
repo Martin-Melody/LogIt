@@ -213,8 +213,8 @@
           const s = plan.suggestions[b.id];
           // The first set, worded as Today's plan and the workout word it (concept audit #5), and how many
           // more: every set ran off the card (weighted dips, 3 Dec); the preview shows them all.
-          // No weight yet ("3 sets × 8–12 reps") is already short, so it stays whole.
-          const short = !!s?.sets[0] && (s.sets[0].weight > 0 || !!s.bodyweightLoad);
+          // One weight ("40 kg × 6 / 6 / 6") or none yet ("3 sets × 8–12 reps") is already short, so it stays whole.
+          const short = !!s && new Set(s.sets.map((x) => x.weight)).size > 1;
           const target = !s?.sets.length ? null : formatPrescription(short ? s.sets.slice(0, 1) : s.sets, unit, !!s.bodyweightLoad);
           return { name: (b.data as StrengthBlockData).exerciseName, target, extra: short ? s!.sets.length - 1 : 0 };
         });
