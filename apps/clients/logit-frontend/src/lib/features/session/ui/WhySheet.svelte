@@ -63,7 +63,11 @@
     ].filter((t): t is { value: string; label: string } => !!t),
   );
   const steps = $derived(reasoning.summary?.filter(Boolean) ?? []);
-  const fatigue = $derived(Math.round((reasoning.computed.fatigueDiscountPct as number | undefined) ?? 0));
+  // Adaptive already says it in its steps; Simple doesn't.
+  const fatigue = $derived.by(() => {
+    const pct = Math.round((reasoning.computed.fatigueDiscountPct as number | undefined) ?? 0);
+    return steps.some((l) => l.includes(`${pct}% lighter`)) ? 0 : pct;
+  });
 
   function formatKey(key: string): string {
     const spaced = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();

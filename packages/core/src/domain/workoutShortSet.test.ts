@@ -118,6 +118,14 @@ describe("a set that beat its aim re-plans the sets after it up", () => {
     expect(sets(replanAfterSet(m, "b", "s1", machine))[1]).toMatchObject({ weight: 50, target: { reps: 12, weight: 50, replanned: { why: "over" } } });
   });
 
+  it("never rounds up past what the set was worth (Martin's lb stack, 3 Dec)", () => {
+    // 155 lb × 14 of 11 is worth ~166 lb; the nearest stack weight is 175 (+13%), so it stays at 155 with 2 more reps.
+    const stack = [70.31, 79.38, 88.45];
+    const lb = { round: (kg: number) => stack.reduce((a, b) => (Math.abs(b - kg) < Math.abs(a - kg) ? b : a)), down: (kg: number) => [...stack].reverse().find((w) => w < kg - 0.01) ?? kg };
+    const m = session([{ reps: 14, weight: 70.31, completed: true, target: { reps: 11, weight: 70.31 } }, plan(8, 70.31)]);
+    expect(sets(replanAfterSet(m, "b", "s1", lb))[1]).toMatchObject({ weight: 70.31, target: { reps: 10, weight: 70.31, replanned: { why: "over" } } });
+  });
+
   it("does nothing for one rep over", () => {
     const oneOver = session([{ reps: 11, weight: 17.5, completed: true, target: { reps: 10, weight: 17.5 } }, plan(8, 17.5)]);
     expect(replanAfterSet(oneOver, "b", "s1", loads)).toEqual(oneOver);
