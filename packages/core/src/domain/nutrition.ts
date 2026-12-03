@@ -150,6 +150,8 @@ export type LoggedItem = {
    * correlation (adaptive-progression-engine.md §9) that needs real clock time; the
    * day-level correlation only needs dateIso and works regardless. */
   loggedAtMs?: number;
+  /** A recipe logged with some of its ingredients left out ("without peanut butter", 3 Dec). */
+  leftOut?: LeftOut[];
   /** Logged from a coach's meal plan (canvas MP7, SW2, Q7): which food, and whether as planned,
    * as a swap or with a changed amount. Items without it on a day with a plan are off plan. */
   plan?: { planId: string; mealId: string; foodId: string; how: "planned" | "swapped" | "changed" };
@@ -330,7 +332,18 @@ export function mealTotals(day: DiaryDay, meal: MealSlot): MacroTotals {
 // ── Meal templates (a saved set of foods, logged in one tap) ──────────────────
 
 /** One food inside a meal template — a LoggedItem without the per-log fields. */
+/** An ingredient left out of a recipe when it was logged: its id in the recipe, and its name for the diary. */
+export type LeftOut = { id: string; name: string };
+
+/** "without Smooth Peanut Butter", "without Honey and Milk", "" for none. */
+export function leftOutLabel(leftOut: readonly LeftOut[] | undefined): string {
+  const names = (leftOut ?? []).map((x) => x.name);
+  if (!names.length) return "";
+  return `without ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`}`;
+}
+
 export type MealTemplateItem = {
+  leftOut?: LeftOut[];
   name: string;
   brand?: string;
   sourceId?: string;
@@ -426,14 +439,17 @@ export type RecentFood = {
   nutrients?: Nutrients;
   sourceId?: string;
   sourceKind?: "food" | "recipe";
+  leftOut?: LeftOut[];
   /** ISO date of the most recent time it was logged. */
   lastLoggedIso: string;
   /** How many times it appears across the scanned window. */
   count: number;
 };
 
-export function recentKey(it: Pick<LoggedItem, "sourceId" | "name" | "brand">): string {
-  return it.sourceId ?? `${it.name} ${it.brand ?? ""}`;
+export function recentKey(it: Pick<LoggedItem, "sourceId" | "name" | "brand" | "leftOut">): string {
+  // The recipe without an ingredient is its own recent: both are one tap away.
+  const without = it.leftOut?.length ? `~${it.leftOut.map((x) => x.id).sort().join(",")}` : "";
+  return (it.sourceId ?? `${it.name} ${it.brand ?? ""}`) + without;
 }
 
 /**
@@ -473,6 +489,7 @@ export function recentFoodsFromDays(days: DiaryDay[], limit = 40): RecentFood[] 
         ...(it.nutrients ? { nutrients: it.nutrients } : {}),
         sourceId: it.sourceId,
         sourceKind: it.sourceKind,
+        ...(it.leftOut?.length ? { leftOut: it.leftOut } : {}),
         lastLoggedIso: day.dateIso,
         count: (existing?.count ?? 0) + 1,
       });
@@ -497,6 +514,7 @@ export function loggedItemFromRecent(r: RecentFood, meal: MealSlot): Omit<Logged
     ...(r.amount != null && r.portionId ? { amount: r.amount, portionId: r.portionId } : {}),
     computed: r.computed,
     ...(r.nutrients ? { nutrients: r.nutrients } : {}),
+    ...(r.leftOut?.length ? { leftOut: r.leftOut } : {}),
   };
 }
 
@@ -717,6 +735,44 @@ export function recipeAsFood(recipe: Recipe): FoodRef {
       { id: "whole", label: `whole recipe (${recipe.servings})`, grams: 100 * recipe.servings },
     ],
   };
+}
+
+/**
+ * Ingredients can be left out when logging a recipe portioned in servings (Martin's oats without the
+ * peanut butter, 3 Dec). Not a weighed pot: what's cooked in can't come out.
+ */
+export function canLeaveOut(recipe: Recipe): boolean {
+  return !isWeightRecipe(recipe) && recipe.ingredients.length > 1;
+}
+
+/** The recipe as made without these ingredients (by id): its servings, and a weighed serving lighter by them. */
+export function recipeWithout(recipe: Recipe, leftOutIds: readonly string[]): Recipe {
+  if (!leftOutIds.length) return recipe;
+  const out = recipe.ingredients.filter((i) => leftOutIds.includes(i.id));
+  const ingredients = recipe.ingredients.filter((i) => !leftOutIds.includes(i.id));
+  const lighter = out.reduce((n, i) => n + i.grams, 0);
+  const { cookedWeightG, ...rest } = recipe;
+  const weighed = cookedWeightG && cookedWeightG - lighter > 0 ? { cookedWeightG: cookedWeightG - lighter } : {};
+  return recomputeRecipe({ ...rest, ingredients, ...weighed });
+}
+
+/** A copy of a recipe to change: a new id, "(copy)" on the name, no pot cooked yet. The original stays. */
+export function copyRecipe(recipe: Recipe): Recipe {
+  const fresh = createRecipe(`${recipe.name} (copy)`, recipe.servings);
+  const { cookedOn: _, ...rest } = recipe;
+  return {
+    ...rest,
+    id: fresh.id,
+    name: fresh.name,
+    createdAtMs: fresh.createdAtMs,
+    updatedAtMs: fresh.updatedAtMs,
+    ingredients: recipe.ingredients.map((i) => ({ ...i })),
+  };
+}
+
+/** A copy of a saved meal to change. */
+export function copyMealTemplate(t: MealTemplate): MealTemplate {
+  return createMealTemplate(`${t.name} (copy)`, t.items.map((i) => ({ ...i })));
 }
 
 /** Whether amounts logged from this recipe are real grams (so plain g/oz units make sense). */

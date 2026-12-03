@@ -51,6 +51,11 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
     type LoggedItem,
     type MacroTotals,
     type MealSlot,
+    leftOutLabel,
+    canLeaveOut,
+    recipeAsFood,
+    recipeWithout,
+    type Recipe,
   } from "@logit/core/domain/nutrition";
   import { getNutritionRepo, getMessagesRepo } from "$lib/data/repoProvider";
   import type { CoachMessage } from "@logit/core/domain/CoachMessage";
@@ -73,6 +78,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
   import { basisForItem } from "$lib/features/nutrition/resolveFood";
   import { addItems, saveDay } from "$lib/features/nutrition/diary";
   import AmountSheet, { type AmountResult } from "$lib/features/nutrition/ui/AmountSheet.svelte";
+  import LeaveOutList from "$lib/features/nutrition/ui/LeaveOutList.svelte";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import QuickAddSheet from "$lib/features/nutrition/ui/QuickAddSheet.svelte";
   import WeekStrip from "$lib/features/nutrition/ui/WeekStrip.svelte";
@@ -168,8 +174,15 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
 
   // ── Editing an entry ──
   let editing = $state<null | { item: LoggedItem; food: FoodRef; realGrams: boolean }>(null);
+  // A recipe entry: its ingredients can be ticked again. Until they change, the entry's own numbers stand.
+  let editRecipe = $state<Recipe | null>(null);
+  let editLeftOut = $state<string[] | null>(null);
+  const editFood = $derived(editing && editRecipe && editLeftOut ? recipeAsFood(recipeWithout(editRecipe, editLeftOut)) : editing?.food);
 
   async function openItem(it: LoggedItem) {
+    editLeftOut = null;
+    const recipe = it.sourceKind === "recipe" && it.sourceId ? await getNutritionRepo().getRecipe(it.sourceId) : null;
+    editRecipe = recipe && !recipe.deletedAtMs && canLeaveOut(recipe) ? recipe : null;
     const basis = await basisForItem(it);
     if (!basis) {
       quickEdit = it;
@@ -201,6 +214,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
       nutrients: r.nutrients,
       meal: r.meal ?? editing.item.meal,
       ...(r.loggedAtMs !== undefined ? { loggedAtMs: r.loggedAtMs } : {}),
+      ...(editRecipe && editLeftOut ? { leftOut: editRecipe.ingredients.filter((i) => editLeftOut!.includes(i.id)).map((i) => ({ id: i.id, name: i.name })) } : {}),
     });
     editing = null;
     await commit(next);
@@ -603,7 +617,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
                       {it.name}
                       {#if it.sourceKind === "recipe"}<span class="ml-1 rounded-md border border-border px-1.5 text-[11px] text-muted-foreground">Recipe</span>{/if}
                     </span>
-                    <span class="block truncate text-xs text-muted-foreground">{[it.servingLabel ?? (it.grams > 0 ? `${Math.round(it.grams)} g` : it.name === "Quick add" ? "" : "Quick add"), it.loggedAtMs !== undefined ? timeOfDay(it.loggedAtMs) : ""].filter(Boolean).join(" · ")}</span>
+                    <span class="block truncate text-xs text-muted-foreground">{[it.servingLabel ?? (it.grams > 0 ? `${Math.round(it.grams)} g` : it.name === "Quick add" ? "" : "Quick add"), leftOutLabel(it.leftOut), it.loggedAtMs !== undefined ? timeOfDay(it.loggedAtMs) : ""].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span class="font-medium tabular-nums">{fmtNum(it.computed.kcal)}</span>
                 </button>
@@ -651,7 +665,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
 {#if editing}
   {@const ed = editing}
   <AmountSheet
-    food={ed.food}
+    food={editFood ?? ed.food}
     subtitle={ed.item.brand}
     rawUnits={ed.realGrams}
     initial={{ amount: ed.item.amount, portionId: ed.item.portionId, grams: ed.item.grams }}
@@ -665,6 +679,9 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
     onclose={() => (editing = null)}
   >
     {#snippet extra()}
+      {#if editRecipe}
+        <LeaveOutList recipe={editRecipe} leftOut={editLeftOut ?? (ed.item.leftOut ?? []).map((x) => x.id)} onchange={(ids) => (editLeftOut = ids)} />
+      {/if}
       <button type="button" class="flex items-center gap-2 text-xs font-medium" onclick={() => void addPhoto(ed.item)}>
         <Camera class="size-4" />{ed.item.photoDataUrl ? "Change photo" : "Add a photo"}
       </button>

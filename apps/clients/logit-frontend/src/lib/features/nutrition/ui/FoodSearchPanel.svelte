@@ -16,6 +16,7 @@
     type MealSlot,
     type MealTemplate,
     type RecentFood,
+    leftOutLabel,
   } from "@logit/core/domain/nutrition";
   import { getNutritionRepo, getFoodDbRepo } from "$lib/data/repoProvider";
   import { toast } from "$lib/components/ui/sonner";
@@ -53,6 +54,8 @@
     realGrams?: boolean;
     /** Where the amount should start (a recent's last portion). */
     initial?: { amount?: number; portionId?: string; grams?: number };
+    /** A recipe's ingredients left out last time (a recent "without peanut butter"). */
+    leftOut?: string[];
   };
 
   interface Props {
@@ -226,7 +229,7 @@
   }
 
   function recentDetail(r: RecentFood): string {
-    return `${r.servingLabel ?? `${Math.round(r.grams)} g`} · ${fmtNum(r.computed.kcal)} kcal · P ${Math.round(r.computed.proteinG)}`;
+    return [r.servingLabel ?? `${Math.round(r.grams)} g`, leftOutLabel(r.leftOut), `${fmtNum(r.computed.kcal)} kcal`, `P ${Math.round(r.computed.proteinG)}`].filter(Boolean).join(" · ");
   }
 
   async function openRecent(r: RecentFood) {
@@ -253,6 +256,7 @@
       kind: recipe ? "recipe" : food.source === "custom" ? "custom" : food.source === "off" ? "packaged" : "generic",
       realGrams: recipe ? recipeFound(recipe).realGrams : true,
       initial: { amount: r.amount, portionId: r.portionId, grams: r.grams },
+      ...(recipe && r.leftOut?.length ? { leftOut: r.leftOut.map((x) => x.id).filter((id) => recipe.ingredients.some((i) => i.id === id)) } : {}),
     });
   }
 
