@@ -121,6 +121,9 @@ export type SetEntry = {
   /** Phase 6.15: done without kit the plan counted on ("pin"): estimates and progressions don't
    * read it as a step back. */
   withoutKit?: string[];
+  /** Planned lighter on purpose (domain/lighter.ts): Today's effort, or a lighter block when
+   * `tagId` is set. Kept out of estimates and progressions, like `withoutKit`. */
+  lighter?: { pct: number; fromKg: number; tagId?: string };
   /**
    * What the progression plan asked for on this set. A planned set starts with
    * reps 0 and is logged by ticking it (reps/weight copied from here) or by

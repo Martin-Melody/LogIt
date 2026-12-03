@@ -270,6 +270,12 @@
   // when it started, and the live suggestion can round or rebase differently.
   const cardSuggestion = $derived.by(() => {
     const base = firstEver && suggestion?.change?.kind === "first" ? { ...suggestion, change: undefined, label: undefined } : suggestion;
+    // Lighter on purpose (Today's effort): say so, not "−7.5 kg, beat these reps".
+    const light = data.sets.find((x) => !x.completed && x.setType !== "warmup" && x.lighter)?.lighter;
+    if (base && light) {
+      return { ...base, progressGoal: undefined, change: { kind: "deload" as const, text: `${light.pct}% today`,
+        detail: `Planned ${formatWeight(light.fromKg, $profile.weightUnit)}. A lighter day won't lower your next plan.` } };
+    }
     const ch = base?.change;
     if (!base || !ch || !["increase", "reps", "deload"].includes(ch.kind)) return base;
     const planned = data.sets.filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType)).map((x) => x.target?.weight ?? x.weight).filter((w) => w > 0);
@@ -302,7 +308,9 @@
   /** A set 2+ reps short of its aim re-plans the untouched sets after it lighter, 2+ over
    * heavier. Weights on top of bodyweight aren't a load the 1RM maths can scale, so those are left. */
   function withSetReplan(s: WorkoutSession, setId: string): WorkoutSession {
-    return bodyweight ? s : replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit));
+    // A set planned lighter on purpose (Today's effort) isn't a sign the plan was off.
+    if (bodyweight || data.sets.find((x) => x.id === setId)?.lighter) return s;
+    return replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit));
   }
 
   // The exercises before this one: when they change (dragged, one removed), an exercise not
@@ -327,7 +335,7 @@
     // A coach's numbers aren't the app's to re-plan: Goblet Squat 3 × 10 became 22.5 × 5 when the exercise
     // before it was removed (agent round 23, T5).
     if (fromCoach) return;
-    if (bodyweight || working.length === 0 || !working.every(isUntouchedPlannedSet)) return;
+    if (bodyweight || working.length === 0 || !working.every(isUntouchedPlannedSet) || working.some((x) => x.lighter)) return;
     await loadSuggestion(data.exerciseName, data.exerciseId);
     if (!suggestion || suggestion.sets.length === 0) return;
     const plan = suggestionToPlan(suggestion, exerciseData?.defaultMachineId);
@@ -812,7 +820,8 @@
     if (effortTimer) clearTimeout(effortTimer);
     effortSetId = null;
     const ask = ++effortAsk;
-    if (set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null) return;
+    // A lighter set's answer would say nothing about the plan (its sets don't count, domain/lighter.ts).
+    if (set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null || set.lighter) return;
     const lastSet = !data.sets.some((s) => s.id !== set.id && !s.completed && s.setType !== "warmup" && !isContinuationSet(s.setType));
     // Read each time: the exercise's own setting can change from its sheet mid-workout.
     const own = await getExerciseProgressionSettings({ id: data.exerciseId, name: data.exerciseName }, getProgressionDeps()).catch(() => null);

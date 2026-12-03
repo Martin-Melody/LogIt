@@ -19,6 +19,7 @@
   } from "@logit/core/domain/WorkoutSplit";
   import {
     addedBlock, applyDayChanges, describeBlockChange, removedBlocks, withDayChange, withoutBlockChanges, type DayChange,
+    dayEffort,
   } from "@logit/core/domain/dayChanges";
   import type { ProgressionOutput } from "@logit/core/domain/progression";
   import type { SetEntry, StrengthBlockData } from "@logit/core/domain/workout";
@@ -67,7 +68,7 @@
 
   type Item = {
     block: PlannedBlock;
-    sets: { n: number; last: string; plan: string }[];
+    sets: { n: number; last: string; plan: string; was?: string }[];
     suggestion: ProgressionOutput | null;
     bodyweight: boolean;
     lastTime: string;
@@ -109,7 +110,7 @@
         const w = working[j]!;
         const t = w.target ?? { reps: w.reps, weight: w.weight };
         const load = t.weight || bodyweight ? `${formatLoad(t.weight ?? 0, unit, bodyweight)} × ` : "× ";
-        return { n: j + 1, last: last[j] ?? "", plan: t.reps ? `${load}${formatTargetReps(t)}` : "" };
+        return { n: j + 1, last: last[j] ?? "", plan: t.reps ? `${load}${formatTargetReps(t)}` : "", ...(w.lighter ? { was: formatLoad(w.lighter.fromKg, unit, bodyweight) } : {}) };
       });
       return { block, sets, suggestion, bodyweight, lastTime: last.length ? `Last time ${last.join(" · ")}` : "" };
     });
@@ -227,6 +228,14 @@
     } else forWorkout({ kind: "add", block: addedBlock(sel.name, sel.exerciseId) });
   }
 
+  // Today's effort (mock-up "How hard was that?", board 3): this workout's weights at a share of the plan.
+  const EFFORTS = [100, 90, 80, 70];
+  const effort = $derived(dayEffort(changes));
+  function setEffort(pct: number) {
+    if (!day) return;
+    setDayChanges(day.id, pct >= 100 ? changes.filter((c) => c.kind !== "effort") : withDayChange(changes, { kind: "effort", pct }));
+  }
+
   function undo(blockId: string) {
     if (day) setDayChanges(day.id, withoutBlockChanges(changes, blockId));
   }
@@ -261,6 +270,22 @@
         <button type="button" class="h-11 rounded-lg border border-border text-sm font-medium" onclick={() => { onClose(); void goto(`/sessions/${sessionId}`); }}>Open the workout</button>
       {/if}
     {:else}
+      {#if day}
+        <div class="flex flex-col gap-2 rounded-[14px] border border-border bg-background/40 p-3">
+          <div class="flex items-baseline justify-between gap-2">
+            <span class="text-[15px] font-medium">Today's effort</span>
+            <span class="text-[13px] text-muted-foreground">{effort < 100 ? `${effort}% of planned weights` : "As planned"}</span>
+          </div>
+          <div class={segmentTrack} role="radiogroup" aria-label="Today's effort">
+            {#each EFFORTS as p (p)}
+              <button type="button" role="radio" aria-checked={effort === p} class={segment(effort === p)} onclick={() => setEffort(p)}>{p}%</button>
+            {/each}
+          </div>
+          {#if effort < 100}
+            <p class="text-xs text-muted-foreground" transition:slide={{ duration: 160 }}>Same sets and reps, lighter weights, rounded down. A lighter day won't lower your next plan. Only this workout.</p>
+          {/if}
+        </div>
+      {/if}
       <div class="-mx-4 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-4" data-sheet-scroll>
         {#if !items.length && loading}
           {#each sortPlannedBlocks(shown?.blocks ?? []) as b (b.id)}
@@ -298,7 +323,7 @@
                 {#each item.sets as s (s.n)}
                   <span class="text-muted-foreground">{s.n}</span>
                   <span class="truncate text-muted-foreground">{s.last || "–"}</span>
-                  <span class="truncate font-semibold text-sky-700 dark:text-sky-300">{s.plan || "–"}</span>
+                  <span class="truncate font-semibold text-sky-700 dark:text-sky-300">{s.plan || "–"}{#if s.was}<span class="ml-1.5 text-xs font-normal text-muted-foreground line-through">{s.was}</span>{/if}</span>
                 {/each}
               </div>
             {/if}

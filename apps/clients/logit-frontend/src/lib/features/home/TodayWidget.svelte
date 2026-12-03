@@ -210,7 +210,10 @@
         .slice(0, SHOWN)
         .map((b) => {
           if (b.type !== "strength") return { name: blockName(b), target: null };
-          const s = plan.suggestions[b.id];
+          const planned = plan.suggestions[b.id];
+          // Today's effort from the preview: the lighter weights the workout will start with.
+          const lighter = (b.data as StrengthBlockData).sets.filter((x) => x.setType !== "warmup" && x.lighter && x.target);
+          const s = planned && lighter.length ? { ...planned, sets: lighter.map((x) => ({ ...x.target!, setType: x.setType })) } : planned;
           // The first set, worded as Today's plan and the workout word it (concept audit #5), and how many
           // more: every set ran off the card (weighted dips, 3 Dec); the preview shows them all.
           // One weight ("40 kg × 6 / 6 / 6") or none yet ("3 sets × 8–12 reps") is already short, so it stays whole.
