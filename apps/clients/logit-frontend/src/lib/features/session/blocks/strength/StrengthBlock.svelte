@@ -1699,6 +1699,7 @@
     {doneCount}
     totalCount={workingSetCount}
     canChangePlan={$currentSession?.source?.kind === "split"}
+    splitId={$currentSession?.source?.kind === "split" ? $currentSession.source.parentId : undefined}
     onPick={(sel, changePlan) => handleSwap(sel, changePlan)}
   />
 {/if}

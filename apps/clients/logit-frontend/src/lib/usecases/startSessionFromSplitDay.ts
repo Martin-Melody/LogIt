@@ -7,14 +7,18 @@ import { planSession, type SessionPlan } from "@logit/core/usecases/progression/
 import { getProgressionDeps } from "$lib/usecases/progressionDeps";
 import { get } from "svelte/store";
 import { profile } from "$lib/stores/profile.store";
+import { applyDayChanges } from "@logit/core/domain/dayChanges";
+import { changesFor, clearDayChanges } from "$lib/stores/dayChanges.store";
 
 /**
  * The session a split day turns into, with every strength block's sets planned
  * by the user's progression algorithm (weights and rep targets filled in), drills
  * with their sets and targets, and the day's supersets and circuits as groups. Not
- * saved — the "Today's plan" screen shows this before anything starts.
+ * saved — the "Today's plan" screen shows this before anything starts. Changes made for this workout
+ * only in the preview (dayChanges) are made on top of the day.
  */
-export async function planSplitDay(day: SplitDay, opts: { leadSide?: MobilitySide } = {}): Promise<SessionPlan> {
+export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: MobilitySide } = {}): Promise<SessionPlan> {
+  const day = applyDayChanges(splitDay, changesFor(splitDay.id));
   // Drills lead with the side the user picked in Settings, like drills added by hand.
   const built = splitDaySession(day, { leadSide: opts.leadSide ?? get(profile).mobilityLeadSide });
   let plan: SessionPlan;
@@ -33,10 +37,14 @@ export async function planSplitDay(day: SplitDay, opts: { leadSide?: MobilitySid
 export async function startPlannedSession(session: WorkoutSession): Promise<WorkoutSession> {
   const started = withStartingPlace({ ...session, startedAtMs: Date.now() });
   await getWorkoutRepo().saveDraftSession(started);
+  // This workout's changes from the preview were used.
+  if (session.source?.kind === "split") clearDayChanges(session.source.dayId);
   return started;
 }
 
 export async function startSessionFromSplitDay(day: SplitDay): Promise<WorkoutSession> {
   const { session } = await planSplitDay(day);
-  return startPlannedSession(session);
+  const started = await startPlannedSession(session);
+  clearDayChanges(day.id);
+  return started;
 }
