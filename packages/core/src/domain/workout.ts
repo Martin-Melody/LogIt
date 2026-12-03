@@ -676,7 +676,10 @@ export function replanAfterSet(
     for (const set of sorted) {
       if (set.orderIndex <= done.orderIndex || !isUntouchedPlannedSet(set) || !(set.target!.weight > 0)) continue;
       const current = set.target!;
-      let weight = loads.round(current.weight * ratio);
+      const worth = current.weight * ratio;
+      let weight = loads.round(worth);
+      // Up never rounds past what the set was worth (unless it was lifted): 155 lb × 14 (11 planned) is ~166 lb, and the stack's 175 was too far (3 Dec).
+      if (over && weight > worth + 0.01 && weight > done.weight) weight = loads.down(weight);
       let reps = current.reps;
       if (over ? weight <= current.weight : weight >= current.weight) {
         weight = current.weight;

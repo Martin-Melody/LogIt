@@ -463,9 +463,10 @@
   {#if lines.length}
     <ul class="flex flex-col gap-2.5 text-[15px]">
       {#each lines as line, i (i)}
-        <li class="flex items-baseline justify-between gap-3">
+        <!-- A plan too long to share the row (weighted dips: BW+17.5 kg × 5 · …) wraps under the name. -->
+        <li class="flex flex-wrap items-baseline justify-between gap-x-3">
           <span class="min-w-0 truncate">{line.name}</span>
-          {#if line.target}<span class="shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}</span>{/if}
+          {#if line.target}<span class="ml-auto min-w-0 truncate font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}</span>{/if}
         </li>
       {/each}
       {#if more > 0}<li><button type="button" class="-my-2 min-h-11 text-[13px] text-muted-foreground" onclick={() => (SHOWN = 99)}>and {more} more</button></li>{/if}
