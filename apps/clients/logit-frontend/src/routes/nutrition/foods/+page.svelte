@@ -3,7 +3,8 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { ChevronRight, Plus, Search } from "lucide-svelte";
+  import { ChevronRight, Copy, Plus, Search, X } from "lucide-svelte";
+  import { slide } from "svelte/transition";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { back } from "$lib/navigation";
@@ -11,6 +12,8 @@
   import {
     isWeightRecipe,
     mealTemplateTotals,
+    copyMealTemplate,
+    leftOutLabel,
     recipePer100gCooked,
     tombstoneCustomFood,
     tombstoneMealTemplate,
@@ -95,19 +98,38 @@
     if (!mealSheet) return;
     const name = mealSheet.name.trim();
     const t = mealSheet.t;
+    const original = meals.find((m) => m.id === t.id);
     mealSheet = null;
-    if (!name || name === t.name) return;
+    if (!name || (name === t.name && t.items.length === original?.items.length)) return;
     const next = { ...t, name, updatedAtMs: Date.now() };
     await getNutritionRepo().saveMealTemplate(next);
     pushMealTemplate(next);
     await load();
   }
 
-  async function deleteMeal(t: MealTemplate) {
+  // A copy to change (mock-up "Leave an ingredient out", board 3): it opens with its name selected.
+  let mealName = $state<HTMLInputElement | null>(null);
+  async function copyMeal(t: MealTemplate) {
+    const copy = copyMealTemplate(t);
+    await getNutritionRepo().saveMealTemplate(copy);
+    pushMealTemplate(copy);
+    await load();
+    mealSheet = { t: copy, name: copy.name };
+    queueMicrotask(() => { mealName?.focus(); mealName?.select(); });
+    toast(`Copied ${t.name}`, { action: { label: "Undo", onClick: () => void deleteMeal(copy, false) } });
+  }
+
+  /** Out of the saved meal; kept when it's saved. A meal keeps at least one item. */
+  function dropItem(i: number) {
+    if (!mealSheet || mealSheet.t.items.length < 2) return;
+    mealSheet = { ...mealSheet, t: { ...mealSheet.t, items: mealSheet.t.items.filter((_, j) => j !== i) } };
+  }
+
+  async function deleteMeal(t: MealTemplate, say = true) {
     mealSheet = null;
     await getNutritionRepo().deleteMealTemplate(t.id);
     pushMealTemplate(tombstoneMealTemplate(t));
-    toast(`Deleted ${t.name}`);
+    if (say) toast(`Deleted ${t.name}`);
     await load();
   }
 </script>
@@ -245,18 +267,24 @@
     <div class="flex flex-col gap-3 px-5 pt-1">
       <label class="flex flex-col gap-1.5">
         <span class="text-xs font-medium text-muted-foreground">Name</span>
-        <input class="h-12 rounded-xl bg-muted px-3 font-semibold outline-none focus:ring-2 focus:ring-ring" bind:value={ms.name} />
+        <input bind:this={mealName} class="h-12 rounded-xl bg-muted px-3 font-semibold outline-none focus:ring-2 focus:ring-ring" bind:value={ms.name} />
       </label>
       <p class="text-xs text-muted-foreground tabular-nums">{fmtNum(tot.kcal)} kcal · P {Math.round(tot.proteinG)} · C {Math.round(tot.carbsG)} · F {Math.round(tot.fatG)}</p>
       <ul class="overflow-hidden rounded-xl bg-muted/50">
         {#each ms.t.items as it, i (i)}
-          <li class="flex items-center gap-3 border-t border-border px-3.5 py-2.5 text-sm first:border-t-0">
-            <span class="min-w-0 flex-1 truncate">{it.name} <span class="text-muted-foreground">· {it.servingLabel ?? `${Math.round(it.grams)} g`}</span></span>
+          <li class="flex items-center gap-3 border-t border-border py-1 pl-3.5 pr-1 text-sm first:border-t-0" transition:slide={{ duration: 160 }}>
+            <span class="min-w-0 flex-1 truncate">{it.name} <span class="text-muted-foreground">· {[it.servingLabel ?? `${Math.round(it.grams)} g`, leftOutLabel(it.leftOut)].filter(Boolean).join(" · ")}</span></span>
             <span class="tabular-nums text-muted-foreground">{fmtNum(it.computed.kcal)}</span>
+            <button type="button" class="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-30" aria-label="Take {it.name} out of this meal" disabled={ms.t.items.length < 2} onclick={() => dropItem(i)}>
+              <X class="size-4" />
+            </button>
           </li>
         {/each}
       </ul>
-      <button type="button" class="h-11 self-start text-sm font-medium text-destructive" onclick={() => void deleteMeal(ms.t)}>Delete this meal</button>
+      <div class="flex gap-2">
+        <button type="button" class="flex h-11 items-center gap-2 rounded-xl border border-border px-3.5 text-sm font-medium" onclick={() => void copyMeal(ms.t)}><Copy class="size-4" /> Make a copy</button>
+        <button type="button" class="h-11 rounded-xl px-3.5 text-sm font-medium text-destructive" onclick={() => void deleteMeal(ms.t)}>Delete this meal</button>
+      </div>
     </div>
     {#snippet footer()}
       <button type="button" class="h-12 w-full rounded-xl bg-primary font-semibold text-primary-foreground" onclick={() => void saveMeal()}>Save</button>

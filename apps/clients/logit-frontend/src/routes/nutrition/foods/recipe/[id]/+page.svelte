@@ -3,13 +3,15 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { ClipboardPaste, CookingPot, Plus, Trash2 } from "lucide-svelte";
+  import { ClipboardPaste, CookingPot, Copy, Ellipsis, Plus, Trash2 } from "lucide-svelte";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { back } from "$lib/navigation";
   import { toast } from "$lib/components/ui/sonner";
   import { createId } from "@logit/core/domain/ids";
   import {
+    copyRecipe,
     createRecipe,
     localDateIso,
     loggedItemPer100g,
@@ -193,6 +195,42 @@
     back("/nutrition/foods?tab=recipes");
   }
 
+  // ⋯ › Make a copy (mock-up "Leave an ingredient out", board 3): the copy opens with its name selected to change.
+  let nameInput = $state<HTMLInputElement | null>(null);
+  function show(r: Recipe) {
+    recipe = r;
+    potText = r.cookedWeightG ? String(Math.round(r.cookedWeightG)) : "";
+    servingsText = String(r.servings);
+    stored = true;
+    status = "saved";
+  }
+
+  async function makeCopy() {
+    if (!recipe) return;
+    clearTimeout(timer);
+    await persist();
+    const original = recipe;
+    const copy = copyRecipe(original);
+    await getNutritionRepo().saveRecipe(copy);
+    pushRecipe(copy);
+    show(copy);
+    await goto(`/nutrition/foods/recipe/${copy.id}`, { keepFocus: true, noScroll: true });
+    nameInput?.focus();
+    nameInput?.select();
+    toast(`Copied ${original.name}`, {
+      action: {
+        label: "Undo",
+        onClick: async () => {
+          const now = Date.now();
+          await getNutritionRepo().deleteRecipe(copy.id);
+          pushRecipe({ ...copy, deletedAtMs: now, updatedAtMs: now });
+          show(original);
+          await goto(`/nutrition/foods/recipe/${original.id}`, { replaceState: true, noScroll: true });
+        },
+      },
+    });
+  }
+
   function amountPill(ing: RecipeIngredient): string {
     const l = ing.servingLabel ?? `${Math.round(ing.grams)} g`;
     return l.replace(/\s*\((\d+(\.\d+)?)\s*g\)$/, "");
@@ -207,9 +245,15 @@
     {#if status === "saving"}Saving…{:else if status === "saved"}Recipe · saved{:else}New recipe{/if}
   </span>
   {#if recipe}
-    <button type="button" class="-mr-1 flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:text-destructive" aria-label="Delete recipe" onclick={() => void deleteRecipe()}>
-      <Trash2 class="size-5" />
-    </button>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger class="-mr-1 flex size-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" aria-label="More for this recipe">
+        <Ellipsis class="size-5" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="end" class="w-56">
+        <DropdownMenu.Item disabled={!stored} onSelect={() => void makeCopy()}><Copy /> Make a copy</DropdownMenu.Item>
+        <DropdownMenu.Item class="text-destructive" onSelect={() => void deleteRecipe()}><Trash2 /> Delete recipe</DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
   {/if}
 </PageHeader>
 
@@ -221,6 +265,7 @@
   {@const r = recipe}
   <div class="flex flex-col gap-3.5 px-4 pb-32">
     <input
+      bind:this={nameInput}
       aria-label="Recipe name"
       placeholder="Recipe name"
       class="w-full bg-transparent py-1 text-[26px] font-bold tracking-tight outline-none placeholder:text-muted-foreground/60"

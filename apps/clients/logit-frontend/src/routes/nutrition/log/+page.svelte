@@ -10,6 +10,10 @@
     createFavoriteFood,
     isRecipeId,
     isWeightRecipe,
+    canLeaveOut,
+    leftOutLabel,
+    recipeAsFood,
+    recipeWithout,
     localDateIso,
     loggedItemFromFood,
     loggedItemFromRecent,
@@ -28,6 +32,7 @@
   import FoodSearchPanel, { type Picked } from "$lib/features/nutrition/ui/FoodSearchPanel.svelte";
   import { SNAPSHOT_PREFIX } from "$lib/features/nutrition/foodFinder";
   import AmountSheet, { type AmountResult } from "$lib/features/nutrition/ui/AmountSheet.svelte";
+  import LeaveOutList from "$lib/features/nutrition/ui/LeaveOutList.svelte";
   import QuickAddSheet from "$lib/features/nutrition/ui/QuickAddSheet.svelte";
   import { MEAL_LABELS, fmtNum, mealForNow } from "$lib/features/nutrition/ui/meals";
   import { addItems, dayContext, potLeft, removeItems } from "$lib/features/nutrition/diary";
@@ -53,6 +58,9 @@
   const addedProtein = $derived(batches.reduce((n, b) => n + b.protein, 0));
 
   let sheet = $state<null | { picked: Picked; recipe: Recipe | null; pot: Awaited<ReturnType<typeof potLeft>> }>(null);
+  // Ingredients left out of the recipe being logged (by id), and the recipe as made without them.
+  let leftOut = $state<string[]>([]);
+  const sheetFood = $derived(sheet?.recipe && leftOut.length ? recipeAsFood(recipeWithout(sheet.recipe, leftOut)) : sheet?.picked.food);
   let quick = $state(false);
 
   onMount(() => {
@@ -124,14 +132,20 @@
         p = { ...p, initial: { amount: Math.round(box), portionId: "g" } };
       }
     }
+    leftOut = recipe ? (p.leftOut ?? []) : [];
     sheet = { picked: p, recipe, pot };
   }
 
   async function confirmAmount(r: AmountResult) {
     if (!sheet) return;
-    const food = sheet.picked.food;
+    const food = sheetFood ?? sheet.picked.food;
     const toMeal = r.meal ?? meal;
-    const item = { ...loggedItemFromFood(food, toMeal, r.grams, r.label, { amount: r.amount, portionId: r.portionId }), loggedAtMs: r.loggedAtMs };
+    const without = sheet.recipe ? sheet.recipe.ingredients.filter((i) => leftOut.includes(i.id)).map((i) => ({ id: i.id, name: i.name })) : [];
+    const item = {
+      ...loggedItemFromFood(food, toMeal, r.grams, r.label, { amount: r.amount, portionId: r.portionId }),
+      loggedAtMs: r.loggedAtMs,
+      ...(without.length ? { leftOut: without } : {}),
+    };
     if (food.id.startsWith(SNAPSHOT_PREFIX)) {
       delete item.sourceId;
       delete item.sourceKind;
@@ -226,8 +240,8 @@
   {@const p = sheet.picked}
   {@const pot = sheet.pot}
   <AmountSheet
-    food={p.food}
-    subtitle={p.food.id.startsWith(SNAPSHOT_PREFIX) ? "As you logged it before" : p.kind === "recipe" ? "Your recipe" : p.kind === "custom" ? (p.food.brand ? `${p.food.brand} · your food` : "Your food") : p.food.brand}
+    food={sheetFood ?? p.food}
+    subtitle={p.food.id.startsWith(SNAPSHOT_PREFIX) ? "As you logged it before" : p.kind === "recipe" ? (leftOut.length && sheet.recipe ? `Your recipe, ${leftOutLabel(sheet.recipe.ingredients.filter((i) => leftOut.includes(i.id)))}` : "Your recipe") : p.kind === "custom" ? (p.food.brand ? `${p.food.brand} · your food` : "Your food") : p.food.brand}
     rawUnits={p.realGrams !== false}
     initial={p.initial}
     day={ctx}
@@ -238,6 +252,9 @@
     onclose={() => (sheet = null)}
   >
     {#snippet extra({ grams })}
+      {#if sheet?.recipe && canLeaveOut(sheet.recipe)}
+        <LeaveOutList recipe={sheet.recipe} {leftOut} onchange={(ids) => (leftOut = ids)} />
+      {/if}
       {#if pot}
         <p class="text-xs">
           Pot from {pot.cookedOn.slice(5).split("-").reverse().join("/")}:
