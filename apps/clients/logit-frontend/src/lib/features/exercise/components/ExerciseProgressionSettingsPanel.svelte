@@ -18,6 +18,7 @@
   import { bumpProgression } from "$lib/progression/store";
   import { activeGoals, goalsStore } from "$lib/features/goals/goalsStore";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
+  import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
 
   // Exercise › How it progresses: this exercise's rep range, which algorithm plans it, and
   // what to do when a lift goal on it falls behind. Everything defaults to "same as every
@@ -40,6 +41,7 @@
   let customLo = $state("");
   let customHi = $state("");
   let saving = $state(false);
+  let lighterOpen = $state(false);
 
   onMount(() => void load());
 
@@ -220,6 +222,14 @@
       <a href="/progress/goals/new" class="text-sm font-medium underline underline-offset-2">Set a lift goal for {exercise.name}</a>
     {/if}
   </div>
+
+  <!-- Mock-up "How hard was that?", board 5: this lift lighter for a while (an injury). -->
+  <div class="flex flex-col gap-2">
+    <span class="text-xs font-medium text-muted-foreground">Lighter for a while</span>
+    <button type="button" class="h-11 rounded-xl border border-input text-sm font-medium" onclick={() => (lighterOpen = true)}>Plan {exercise.name} lighter…</button>
+    <p class="text-xs text-muted-foreground">For an injury or a change in technique: a % of your plan until a date, building back up if you like.</p>
+  </div>
+  <LighterBlockSheet open={lighterOpen} onOpenChange={(v) => (lighterOpen = v)} seed={{ lifts: [{ id: exercise.id, name: exercise.name }] }} />
 
   <a href="/progress/weekly-sets" class="text-sm font-medium underline underline-offset-2">Sets this week for each muscle</a>
 </section>

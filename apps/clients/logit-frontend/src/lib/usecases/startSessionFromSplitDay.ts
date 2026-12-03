@@ -9,6 +9,7 @@ import { get } from "svelte/store";
 import { profile } from "$lib/stores/profile.store";
 import { applyDayChanges, dayEffort } from "@logit/core/domain/dayChanges";
 import { lightenSession } from "@logit/core/domain/lighter";
+import { lighterPick, loadLighterTags } from "$lib/features/lighter/lighterBlocks";
 import { changesFor, clearDayChanges } from "$lib/stores/dayChanges.store";
 
 /**
@@ -33,9 +34,9 @@ export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: Mobili
   // A group's rounds are its exercises' sets, and the split's own set targets stand in
   // where the algorithm planned nothing.
   const padded = padPlannedSets(plan.session, built);
-  // Today's effort from the preview (mock-up "How hard was that?", board 3).
-  const pct = dayEffort(changes);
-  return { ...plan, session: pct < 100 ? lightenSession(padded, () => ({ pct }), get(profile).weightUnit) : padded };
+  // Today's effort from the preview and any lighter block (mock-up "How hard was that?", boards 3 and 5).
+  const tags = await loadLighterTags();
+  return { ...plan, session: lightenSession(padded, lighterPick(tags, Date.now(), dayEffort(changes)), get(profile).weightUnit) };
 }
 
 /** Save a planned session as the in-progress workout, timed from now. */

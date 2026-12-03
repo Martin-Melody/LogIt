@@ -10,7 +10,7 @@ export type CreateTrainingBlockTagInput = {
   endMs?: number;
   reason: TrainingBlockTagReason;
   note?: string;
-};
+} & Partial<Pick<TrainingBlockTag, "loadPct" | "rampToFull" | "allLifts" | "groupId">>;
 
 /**
  * Creates a training-block tag (adaptive-progression-engine.md §10.3.3) from
@@ -38,6 +38,9 @@ export async function createTrainingBlockTag(
     reason: input.reason,
     note: input.note?.trim() || undefined,
     createdAtMs: nowMs(),
+    ...(input.loadPct ? { loadPct: input.loadPct, ...(input.rampToFull && input.endMs !== undefined ? { rampToFull: true } : {}) } : {}),
+    ...(input.allLifts ? { allLifts: true } : {}),
+    ...(input.groupId ? { groupId: input.groupId } : {}),
   };
 
   await deps.trainingBlockTagRepo.create(tag);

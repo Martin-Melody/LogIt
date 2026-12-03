@@ -8,6 +8,7 @@
   import { ArrowDown, ArrowUp, ChevronRight, Ellipsis, Minus, Plus } from "lucide-svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
+  import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
   import { toast } from "$lib/components/ui/sonner/index";
   import { sheetUp } from "$lib/transitions";
   import { backDismiss, sheetDrag } from "$lib/components/sheet/sheet";
@@ -230,6 +231,7 @@
 
   // Today's effort (mock-up "How hard was that?", board 3): this workout's weights at a share of the plan.
   const EFFORTS = [100, 90, 80, 70];
+  let lighterOpen = $state(false);
   const effort = $derived(dayEffort(changes));
   function setEffort(pct: number) {
     if (!day) return;
@@ -284,6 +286,7 @@
           {#if effort < 100}
             <p class="text-xs text-muted-foreground" transition:slide={{ duration: 160 }}>Same sets and reps, lighter weights, rounded down. A lighter day won't lower your next plan. Only this workout.</p>
           {/if}
+          <button type="button" class="h-10 rounded-[10px] border border-input text-[13px] font-medium" onclick={() => (lighterOpen = true)}>Keep it lighter for a while…</button>
         </div>
       {/if}
       <div class="-mx-4 flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-contain px-4" data-sheet-scroll>
@@ -447,3 +450,5 @@
 {/if}
 
 <ExerciseDetailSheet exerciseId={detail?.id ?? null} tab={detail?.tab ?? "auto"} onClose={() => { detail = null; if (day && shown) void load(day, shown); }} />
+
+<LighterBlockSheet open={lighterOpen} onOpenChange={(v) => (lighterOpen = v)} seed={{ allLifts: true, pct: effort < 100 ? effort : 70 }} />

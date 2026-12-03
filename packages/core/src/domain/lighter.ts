@@ -21,10 +21,10 @@ function untouched(s: SetEntry): boolean {
   return !!s.target && !s.completed && s.reps === 0 && s.weight === s.target.weight;
 }
 
-/** Each strength block's unlogged sets at the share `pick` gives it (null: as planned). */
+/** Each strength block's unlogged sets at the share `pick` gives it (null: as planned; undefined: leave it). */
 export function lightenSession(
   session: WorkoutSession,
-  pick: (data: StrengthBlockData) => LighterPick | null,
+  pick: (data: StrengthBlockData) => LighterPick | null | undefined,
   unit: WeightUnit,
 ): WorkoutSession {
   let changed = false;
@@ -32,6 +32,7 @@ export function lightenSession(
     if (b.type !== "strength") return b;
     const data = b.data as StrengthBlockData;
     const want = pick(data);
+    if (want === undefined) return b;
     const sets = data.sets.map((s) => {
       if (!untouched(s)) return s;
       const base = s.lighter?.fromKg ?? s.target!.weight;

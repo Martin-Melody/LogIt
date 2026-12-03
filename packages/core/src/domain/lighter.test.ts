@@ -41,6 +41,11 @@ describe("lighter", () => {
     expect(todaysEffort(s)).toBe(100);
   });
 
+  it("undefined leaves a block as it is", () => {
+    const s = lightenSession(session([planned("b", 100)]), () => ({ pct: 70, tagId: "t1" }), "kg");
+    expect(lightenSession(s, () => undefined, "kg")).toBe(s);
+  });
+
   it("nothing to change keeps the same session", () => {
     const s = session([planned("b", 100)]);
     expect(lightenSession(s, () => null, "kg")).toBe(s);

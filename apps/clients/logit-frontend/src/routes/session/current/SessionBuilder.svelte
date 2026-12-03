@@ -58,6 +58,7 @@
   import WorkoutMenuSheet from "$lib/features/session/ui/WorkoutMenuSheet.svelte";
   import TodaysEffortSheet from "$lib/features/session/ui/TodaysEffortSheet.svelte";
   import { lightenSession, todaysEffort } from "@logit/core/domain/lighter";
+  import { lighterPick, loadLighterTags } from "$lib/features/lighter/lighterBlocks";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
   import ReorderSheet from "$lib/features/session/ui/ReorderSheet.svelte";
   import { blockStages, blockProgress, type BlockStage } from "$lib/features/session/stage";
@@ -960,7 +961,7 @@
 
 {#if $currentSession}
   <TodaysEffortSheet open={effortOpen} onOpenChange={(v) => (effortOpen = v)} session={$currentSession}
-    onPick={(pct) => void onMutate((s) => lightenSession(s, () => (pct < 100 ? { pct } : null), get(profile).weightUnit))} />
+    onPick={(pct) => void loadLighterTags().then((tags) => onMutate((s) => lightenSession(s, lighterPick(tags, s.startedAtMs, pct), get(profile).weightUnit)))} />
 {/if}
 
 <ConfirmDialog

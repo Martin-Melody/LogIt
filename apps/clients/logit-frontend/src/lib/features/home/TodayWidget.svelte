@@ -8,12 +8,15 @@
   // or done / rest with what's next. Replaces This week, Quick start and Today's plan, which each
   // worked it out their own way and could offer different workouts at once.
   import { goto } from "$app/navigation";
-  import { Check, ChevronRight } from "lucide-svelte";
+  import { Check, ChevronRight, Tag } from "lucide-svelte";
+  import { slide } from "svelte/transition";
   import { applyDayChanges } from "@logit/core/domain/dayChanges";
   import { changesFor, dayChanges } from "$lib/stores/dayChanges.store";
   import * as Card from "$lib/components/ui/card";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import WeekDaySheet from "./WeekDaySheet.svelte";
+  import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
+  import { groupLabel, lighterGroups, lighterTags, loadLighterTags, type LighterGroup } from "$lib/features/lighter/lighterBlocks";
   import { activeSplit } from "$lib/stores/activeSplit.store";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { recentSessions } from "$lib/stores/recentSessions.store";
@@ -59,7 +62,24 @@
   let SHOWN = $state(6);
 
   /** `extra`: sets after the first, shown as "+3" (the preview has them all). */
-  type Line = { name: string; target: string | null; extra?: number };
+  type Line = { name: string; target: string | null; extra?: number; pct?: number };
+
+  // Lighter blocks on now (mock-up "How hard was that?", board 6).
+  void loadLighterTags();
+  const activeBlocks = $derived(lighterGroups($lighterTags, Date.now()).filter((g) => g.pctNow != null));
+  let editBlock = $state<LighterGroup | null>(null);
+  function lighterLine(g: LighterGroup): string {
+    const lifts = g.allLifts ? "every lift" : `${g.lifts.length} ${g.lifts.length === 1 ? "lift" : "lifts"}`;
+    return `${groupLabel(g)} · ${lifts} at ${g.pctNow}%`;
+  }
+  function blockWhen(g: LighterGroup): string {
+    if (g.endMs === undefined) return "Until you say you're back";
+    const until = new Date(g.endMs).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    if (!g.rampToFull) return `Until ${until}`;
+    const weeks = Math.max(1, Math.ceil((g.endMs - g.startMs) / (7 * 86_400_000)));
+    const week = Math.min(weeks, Math.floor((Date.now() - g.startMs) / (7 * 86_400_000)) + 1);
+    return `Week ${week} of ${weeks}, building back to 100% by ${until}`;
+  }
   const todayIso = localDateIso();
   const firstWeek = inFirstWeek(todayIso);
   // A plan started Friday to Sunday: those days are a head start, and week one is the first full Monday to
@@ -195,6 +215,7 @@
     const unit = $profile.weightUnit;
     void SHOWN;
     void $dayChanges;
+    void $lighterTags;
     lines = [];
     more = 0;
     if (!day) return;
@@ -219,7 +240,8 @@
           // One weight ("40 kg × 6 / 6 / 6") or none yet ("3 sets × 8–12 reps") is already short, so it stays whole.
           const short = !!s && new Set(s.sets.map((x) => x.weight)).size > 1;
           const target = !s?.sets.length ? null : formatPrescription(short ? s.sets.slice(0, 1) : s.sets, unit, !!s.bodyweightLoad);
-          return { name: (b.data as StrengthBlockData).exerciseName, target, extra: short ? s!.sets.length - 1 : 0 };
+          const pct = lighter.find((x) => x.lighter?.tagId)?.lighter?.pct;
+          return { name: (b.data as StrengthBlockData).exerciseName, target, extra: short ? s!.sets.length - 1 : 0, ...(pct ? { pct } : {}) };
         });
     }).catch(() => {});
   });
@@ -470,10 +492,22 @@
   </Card.Content>
 </Card.Root>
 
+<LighterBlockSheet open={!!editBlock} onOpenChange={(v) => { if (!v) editBlock = null; }} group={editBlock} />
+
 <WeekDaySheet slot={openSlot} day={openDay} dayName={openDay ? name(openDay) : (openSlot?.dayName ?? null)} sessionId={openSessionId}
   isToday={openSlot?.dateIso === todayIso} onStart={(d) => void start(d)} onClose={() => (openSlot = null)} />
 
 {#snippet exercises()}
+  {#each activeBlocks as g (g.id)}
+    <div class="flex items-center gap-2.5 rounded-xl border border-sky-300/60 bg-sky-50 px-3 py-2 dark:border-sky-800 dark:bg-sky-950/40" transition:slide={{ duration: 180 }}>
+      <Tag class="size-4 shrink-0 text-sky-700 dark:text-sky-300" aria-hidden="true" />
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="truncate text-sm font-medium">{lighterLine(g)}</span>
+        <span class="truncate text-xs text-muted-foreground">{blockWhen(g)}</span>
+      </span>
+      <button type="button" class="h-9 shrink-0 rounded-[10px] border border-input px-3 text-[13px] font-medium" onclick={() => (editBlock = g)}>Edit</button>
+    </div>
+  {/each}
   {#if shownDay && lines.length}
     <!-- The whole list opens the day's preview: every set, Why?, and changes before it starts (3 Dec). -->
     <button type="button" class="flex flex-col gap-2.5 rounded-[14px] border border-border bg-muted/30 p-3.5 text-left transition-colors active:bg-muted/70"
@@ -491,6 +525,7 @@
     {#each lines as line, i (i)}
       <li class="flex items-baseline justify-between gap-3">
         <span class="min-w-0 truncate">{line.name}</span>
+        {#if line.pct}<span class="ml-auto shrink-0 rounded-md border border-sky-300/70 px-1.5 text-xs text-sky-700 dark:border-sky-800 dark:text-sky-300">{line.pct}%</span>{/if}
         {#if line.target}<span class="shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}{#if line.extra}<span class="ml-1 font-medium text-muted-foreground">+{line.extra}</span>{/if}</span>{/if}
       </li>
     {/each}

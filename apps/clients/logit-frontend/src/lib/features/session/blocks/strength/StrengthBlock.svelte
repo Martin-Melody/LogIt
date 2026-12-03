@@ -56,7 +56,10 @@
   import { acceptRepRangeExperiment } from "@logit/core/usecases/progression/acceptRepRangeExperiment";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
   import { getExerciseProgressionSettings } from "@logit/core/usecases/progression/exerciseProgressionSettings";
-  import { asksEffort } from "@logit/core/domain/effortQuestion";
+  import { asksEffort, type ExerciseAskEffort } from "@logit/core/domain/effortQuestion";
+  import { progressionRevision } from "$lib/progression/store";
+  import { lightenSession, todaysEffort } from "@logit/core/domain/lighter";
+  import { groupLabel, lighterGroups, lighterPick, lighterTags, loadLighterTags } from "$lib/features/lighter/lighterBlocks";
   import { playSound } from "$lib/features/sound/sounds";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -268,12 +271,27 @@
   // "First time" line would only repeat it, before and after that set.
   // The chip says what the sets on screen do against last time (bug hunt 21.40): the workout was planned
   // when it started, and the live suggestion can round or rebase differently.
+  // A lighter block on this lift, or Today's effort (mock-up "How hard was that?", boards 6 and 8): sets
+  // planned after the workout started (a coach's day, an exercise added) go lighter too.
+  const unlightened = $derived(data.sets.filter((x) => x.target && !x.completed && x.reps === 0 && !x.lighter && x.weight > 0).length);
+  $effect(() => {
+    if (!unlightened) return;
+    void loadLighterTags().then((tags) => untrack(() => {
+      const s = get(currentSession);
+      if (!s) return;
+      const all = lighterPick(tags, s.startedAtMs, todaysEffort(s));
+      const mine = (d: StrengthBlockData) => (d.exerciseName === data.exerciseName && d.exerciseId === data.exerciseId ? all(d) : undefined);
+      if (lightenSession(s, mine, get(profile).weightUnit) !== s) void onMutate((cur: WorkoutSession) => lightenSession(cur, mine, get(profile).weightUnit), { auto: true });
+    }));
+  });
+
   const cardSuggestion = $derived.by(() => {
     const base = firstEver && suggestion?.change?.kind === "first" ? { ...suggestion, change: undefined, label: undefined } : suggestion;
     // Lighter on purpose (Today's effort): say so, not "−7.5 kg, beat these reps".
     const light = data.sets.find((x) => !x.completed && x.setType !== "warmup" && x.lighter)?.lighter;
     if (base && light) {
-      return { ...base, progressGoal: undefined, change: { kind: "deload" as const, text: `${light.pct}% today`,
+      const group = light.tagId ? lighterGroups($lighterTags, Date.now()).find((g) => g.tags.some((t) => t.id === light.tagId)) : null;
+      return { ...base, progressGoal: undefined, change: { kind: "deload" as const, text: group ? `${light.pct}% · ${groupLabel(group)}` : `${light.pct}% today`,
         detail: `Planned ${formatWeight(light.fromKg, $profile.weightUnit)}. A lighter day won't lower your next plan.` } };
     }
     const ch = base?.change;
@@ -815,17 +833,20 @@
   /** "How many more could you have done?" after a tick (S-D), until answered, the next set, or the rest ends.
    * Once per exercise, after its last set (decision 7); every set the first time on a lift, where the answer
    * moves the next set (decision 2). A set short of its aim already re-plans without asking. */
-  let effortAsk = 0;
-  async function askEffort(set: SetEntry) {
+  // This exercise's own setting, read ahead so the question shows with the tick (the block folds after its last set).
+  let ownAsk = $state<ExerciseAskEffort | undefined>(undefined);
+  $effect(() => {
+    void $progressionRevision;
+    const ex = { id: data.exerciseId, name: data.exerciseName };
+    void getExerciseProgressionSettings(ex, getProgressionDeps()).then((r) => (ownAsk = r?.askEffort)).catch(() => {});
+  });
+  function askEffort(set: SetEntry) {
     if (effortTimer) clearTimeout(effortTimer);
     effortSetId = null;
-    const ask = ++effortAsk;
     // A lighter set's answer would say nothing about the plan (its sets don't count, domain/lighter.ts).
     if (set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null || set.lighter) return;
     const lastSet = !data.sets.some((s) => s.id !== set.id && !s.completed && s.setType !== "warmup" && !isContinuationSet(s.setType));
-    // Read each time: the exercise's own setting can change from its sheet mid-workout.
-    const own = await getExerciseProgressionSettings({ id: data.exerciseId, name: data.exerciseName }, getProgressionDeps()).catch(() => null);
-    if (ask !== effortAsk || !asksEffort({ setting: get(profile).askEffort, exercise: own?.askEffort, firstTime: firstTimeFlow, lastSet })) return;
+    if (!asksEffort({ setting: get(profile).askEffort, exercise: ownAsk, firstTime: firstTimeFlow, lastSet })) return;
     effortSetId = set.id;
     effortOpenIn.set(blockId);
     effortTimer = setTimeout(() => { if (effortSetId === set.id) effortSetId = null; }, restFor(set) ?? 90_000);
@@ -912,7 +933,7 @@
       b.type === "strength" ? (b.data as StrengthBlockData).sets.every((x) => x.completed || x.id === setId) : b.type === "note");
     const startsRest = groupRestMs !== 0 && effectiveRest !== undefined && !lastOfAll;
     // Before the save: ticking the last set makes the exercise "done", and it stays open for this.
-    if (!wasCompleted) void askEffort(set);
+    if (!wasCompleted) askEffort(set);
 
     await onMutate((s: WorkoutSession) => {
       const next = updateSet(s, blockId, setId, {
