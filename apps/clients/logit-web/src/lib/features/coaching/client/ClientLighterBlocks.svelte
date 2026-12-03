@@ -148,7 +148,7 @@
         {/if}
       </div>
     {:else}
-      <p class="text-[13px] text-muted-foreground">None. For an injury or a technique change, plan some of {name}'s lifts, or all of them, lighter for a while.</p>
+      <p class="text-[13px] text-muted-foreground">None.</p>
     {/each}
     <Button class="self-start" onclick={() => openForm(null)}>Tag a lighter block</Button>
   {/if}
