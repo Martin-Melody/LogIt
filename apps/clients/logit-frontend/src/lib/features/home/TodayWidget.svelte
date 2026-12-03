@@ -8,7 +8,9 @@
   // or done / rest with what's next. Replaces This week, Quick start and Today's plan, which each
   // worked it out their own way and could offer different workouts at once.
   import { goto } from "$app/navigation";
-  import { Check } from "lucide-svelte";
+  import { Check, ChevronRight } from "lucide-svelte";
+  import { applyDayChanges } from "@logit/core/domain/dayChanges";
+  import { changesFor, dayChanges } from "$lib/stores/dayChanges.store";
   import * as Card from "$lib/components/ui/card";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import WeekDaySheet from "./WeekDaySheet.svelte";
@@ -54,9 +56,10 @@
   const LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
   const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   // Three lines, or all of them after "and N more" (it looked tappable and did nothing: agent round 22).
-  let SHOWN = $state(3);
+  let SHOWN = $state(6);
 
-  type Line = { name: string; target: string | null };
+  /** `extra`: sets after the first, shown as "+3" (the preview has them all). */
+  type Line = { name: string; target: string | null; extra?: number };
   const todayIso = localDateIso();
   const firstWeek = inFirstWeek(todayIso);
   // A plan started Friday to Sunday: those days are a head start, and week one is the first full Monday to
@@ -191,10 +194,12 @@
     const day = shownDay;
     const unit = $profile.weightUnit;
     void SHOWN;
+    void $dayChanges;
     lines = [];
     more = 0;
     if (!day) return;
-    const blocks = [...day.blocks].sort((a, b) => a.orderIndex - b.orderIndex);
+    // With this workout's changes from the preview.
+    const blocks = [...applyDayChanges(day, changesFor(day.id)).blocks].sort((a, b) => a.orderIndex - b.orderIndex);
     more = Math.max(0, blocks.length - SHOWN);
     // Names straight away; the next weights once the plan is worked out.
     lines = blocks.slice(0, SHOWN).map((b) => ({ name: blockName(b), target: null }));
@@ -206,9 +211,12 @@
         .map((b) => {
           if (b.type !== "strength") return { name: blockName(b), target: null };
           const s = plan.suggestions[b.id];
-          // Every set, worded as Today's plan and the workout word it (concept audit #5).
-          const target = !s?.sets.length ? null : formatPrescription(s.sets, unit, !!s.bodyweightLoad);
-          return { name: (b.data as StrengthBlockData).exerciseName, target };
+          // The first set, worded as Today's plan and the workout word it (concept audit #5), and how many
+          // more: every set ran off the card (weighted dips, 3 Dec); the preview shows them all.
+          // One weight ("40 kg × 6 / 6 / 6") or none yet ("3 sets × 8–12 reps") is already short, so it stays whole.
+          const short = !!s && new Set(s.sets.map((x) => x.weight)).size > 1;
+          const target = !s?.sets.length ? null : formatPrescription(short ? s.sets.slice(0, 1) : s.sets, unit, !!s.bodyweightLoad);
+          return { name: (b.data as StrengthBlockData).exerciseName, target, extra: short ? s!.sets.length - 1 : 0 };
         });
     }).catch(() => {});
   });
@@ -231,8 +239,15 @@
     return diff === 1 ? "tomorrow" : diff < 7 ? WEEKDAYS[dayOfWeek(iso)]! : new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   }
 
-  // A day tapped on the week strip (mock-up A2).
+  // A day tapped on the week strip (mock-up A2), or the card's exercises (the preview, 3 Dec).
   let openSlot = $state<WeekPlan["slots"][number] | null>(null);
+  function openPreview() {
+    const day = shownDay;
+    if (!day) return;
+    const dateIso = startDay ? todayIso : card.kind === "done" || card.kind === "rest" ? (card.next?.dateIso ?? todayIso) : todayIso;
+    openSlot = week?.slots.find((x) => x.dateIso === dateIso && x.dayId === day.id)
+      ?? { dateIso, weekday: dayOfWeek(dateIso), dayId: day.id, dayName: name(day), state: dateIso === todayIso ? "today" : "planned" };
+  }
   const openDay = $derived(openSlot?.dayId && split ? (split.days.find((d) => d.id === openSlot!.dayId) ?? null) : null);
   const openSessionId = $derived(
     openSlot?.state === "done" ? ($recentSessions.find((x) => x.endedAtMs && localDateIso(new Date(x.startedAtMs)) === openSlot!.dateIso)?.id ?? null) : null,
@@ -456,7 +471,27 @@
   isToday={openSlot?.dateIso === todayIso} onStart={(d) => void start(d)} onClose={() => (openSlot = null)} />
 
 {#snippet exercises()}
-  {@render exerciseList(lines, more)}
+  {#if shownDay && lines.length}
+    <!-- The whole list opens the day's preview: every set, Why?, and changes before it starts (3 Dec). -->
+    <button type="button" class="flex flex-col gap-2.5 rounded-[14px] border border-border bg-muted/30 p-3.5 text-left transition-colors active:bg-muted/70"
+      aria-label="See every set of {name(shownDay)}" onclick={openPreview}>
+      {@render exerciseRows(lines)}
+      <span class="flex items-center gap-1 text-[13px] text-muted-foreground">See every set <ChevronRight class="size-3.5" aria-hidden="true" /></span>
+    </button>
+  {:else}
+    {@render exerciseList(lines, more)}
+  {/if}
+{/snippet}
+
+{#snippet exerciseRows(lines: Line[])}
+  <ul class="flex w-full flex-col gap-2.5 text-[15px]">
+    {#each lines as line, i (i)}
+      <li class="flex items-baseline justify-between gap-3">
+        <span class="min-w-0 truncate">{line.name}</span>
+        {#if line.target}<span class="shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}{#if line.extra}<span class="ml-1 font-medium text-muted-foreground">+{line.extra}</span>{/if}</span>{/if}
+      </li>
+    {/each}
+  </ul>
 {/snippet}
 
 {#snippet exerciseList(lines: Line[], more: number)}
