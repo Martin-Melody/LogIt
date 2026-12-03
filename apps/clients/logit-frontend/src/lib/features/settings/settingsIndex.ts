@@ -64,7 +64,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { page: "Account", href: "/settings/account#delete", title: "Delete account", detail: "Your account and everything on the server", keywords: "remove close" },
 
   { page: "Workout", href: "/settings/workout#collapse-blocks", title: "Collapse blocks by default", detail: "Exercise blocks start collapsed" },
-  { page: "Workout", href: "/settings/workout#ask-effort", title: "Ask how hard each set was", detail: "One tap after each set, saved as RPE", keywords: "rpe rir effort" },
+  { page: "Workout", href: "/settings/workout#ask-effort", title: "Ask how hard a set was", detail: "Every set, the last set of each exercise, or off", keywords: "rpe rir effort every last off" },
   { page: "Workout", href: "/settings/workout#rest-timer", title: "Rest timer", detail: "Default rest for each kind of set", keywords: "rest timer auto warm-up drop set amrap" },
   { page: "Workout", href: "/settings/workout#exact-alarms", title: "Rest alerts on time", detail: "Android alarms and reminders", keywords: "notification late" },
   { page: "Workout", href: "/settings/workout#circuits", title: "Circuits", detail: "Get ready and rest between exercises", keywords: "circuit countdown" },

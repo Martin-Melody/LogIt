@@ -32,7 +32,7 @@ export async function getExerciseProgressionSettings(exercise: Exercise, deps: D
   return row && !row.deletedAtMs ? row : null;
 }
 
-export type ExerciseSettingsPatch = Partial<Pick<ExerciseProgressionSettings, "algorithmId" | "repRange" | "behindPace" | "setTarget" | "startingLift">>;
+export type ExerciseSettingsPatch = Partial<Pick<ExerciseProgressionSettings, "algorithmId" | "repRange" | "behindPace" | "setTarget" | "startingLift" | "askEffort">>;
 
 /**
  * Change an exercise's settings. A field set to undefined goes back to "same as every
@@ -59,6 +59,7 @@ export async function saveExerciseProgressionSettings(
     behindPace: existing && !existing.deletedAtMs ? existing.behindPace : undefined,
     setTarget: existing && !existing.deletedAtMs ? existing.setTarget : undefined,
     startingLift: existing && !existing.deletedAtMs ? existing.startingLift : undefined,
+    askEffort: existing && !existing.deletedAtMs ? existing.askEffort : undefined,
     ...patch,
     updatedAtMs: Math.max(now, (existing?.updatedAtMs ?? 0) + 1),
   };

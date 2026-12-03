@@ -28,6 +28,7 @@
   const { exercise }: Props = $props();
 
   const PRESETS: [number, number][] = [[3, 6], [5, 8], [8, 12], [12, 20]];
+  const ASK_LABEL = { every: "every set", last: "last set", off: "off" } as const;
 
   let settings = $state<ExerciseProgressionSettings | null>(null);
   let algorithms = $state<ProgressionAlgorithmMeta[]>([]);
@@ -185,6 +186,17 @@
         <span class="flex-1"><span class="block text-sm font-medium">No suggestions</span><span class="block text-xs text-muted-foreground">No planned sets; you add them yourself</span></span>
       </button>
     </div>
+  </div>
+
+  <!-- Mock-up "How hard was that?" board 2: this exercise's own answer. -->
+  <div class="flex flex-col gap-2">
+    <span class="text-xs font-medium text-muted-foreground">Ask how hard a set was</span>
+    <div class={segmentTrack} role="radiogroup" aria-label="Ask how hard a set was, for {exercise.name}">
+      {#each [[undefined, "Your setting"], ["every", "Every set"], ["never", "Never"]] as const as [id, label] (label)}
+        <button type="button" role="radio" aria-checked={settings?.askEffort === id} class={segment(settings?.askEffort === id)} onclick={() => void save({ askEffort: id })}>{label}</button>
+      {/each}
+    </div>
+    <p class="text-xs text-muted-foreground">{settings?.askEffort === "every" ? `Asks after each set of ${exercise.name}.` : settings?.askEffort === "never" ? `Never asks on ${exercise.name}.` : `Follows Settings › Workout (${ASK_LABEL[$profile.askEffort]}).`}</p>
   </div>
 
   <div class="flex flex-col gap-2">

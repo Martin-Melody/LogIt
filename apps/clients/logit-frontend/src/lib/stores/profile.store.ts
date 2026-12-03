@@ -4,6 +4,7 @@ import { get, writable } from "svelte/store";
 import { isNativePlatform } from "$lib/platform/isNative";
 import { pushProfile, setProfileUpdatedAtMs, buildRemoteProfile } from "$lib/sync/syncService";
 import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
+import { parseAskEffort, type AskEffort } from "@logit/core/domain/effortQuestion";
 
 /** On the phone the profile lives in the local account row; this device setting rides beside it. */
 const ASK_EFFORT_KEY = "logit:ask-effort:v1";
@@ -22,7 +23,8 @@ export type UserProfile = {
   /** Which side leads for unilateral mobility drills. */
   mobilityLeadSide: "left" | "right";
   /** After a set is ticked, ask "how many more could you have done?" (design canvas S-D). */
-  askEffortAfterSet: boolean;
+  /** When to ask how hard a set was (domain/effortQuestion.ts). */
+  askEffort: AskEffort;
 };
 
 const STORAGE_KEY = "logit:profile:v1";
@@ -75,7 +77,7 @@ export const defaultProfile: UserProfile = {
   blocksCollapsedByDefault: true,
   restDefaults: defaultRestDefaults,
   mobilityLeadSide: "left",
-  askEffortAfterSet: true,
+  askEffort: "last",
 };
 
 function loadFromStorage(): UserProfile {
@@ -83,10 +85,12 @@ function loadFromStorage(): UserProfile {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...defaultProfile, ...regionUnits() };
-    const parsed = JSON.parse(raw) as Partial<UserProfile>;
+    const parsed = JSON.parse(raw) as Partial<UserProfile> & { askEffortAfterSet?: boolean };
+    const { askEffortAfterSet, ...rest } = parsed;
     return {
       ...defaultProfile,
-      ...parsed,
+      ...rest,
+      askEffort: parseAskEffort(parsed.askEffort ?? (askEffortAfterSet === undefined ? null : String(askEffortAfterSet))),
       restDefaults: { ...defaultRestDefaults, ...(parsed.restDefaults ?? {}) },
       mobilityLeadSide: parsed.mobilityLeadSide === "right" ? "right" : "left",
     };
@@ -137,7 +141,7 @@ function createProfileStore() {
         blocksCollapsedByDefault: account.blocksCollapsedByDefault,
         restDefaults,
         mobilityLeadSide: account.mobilityLeadSide ?? "left",
-        askEffortAfterSet: getAccountItem(ASK_EFFORT_KEY) !== "false",
+        askEffort: parseAskEffort(getAccountItem(ASK_EFFORT_KEY)),
       });
     },
 
@@ -196,7 +200,7 @@ function createProfileStore() {
             if (patch.blocksCollapsedByDefault !== undefined) accountPatch.blocksCollapsedByDefault = patch.blocksCollapsedByDefault;
             if (patch.restDefaults !== undefined)            accountPatch.restDefaultsJson = JSON.stringify(patch.restDefaults);
             if (patch.mobilityLeadSide !== undefined)        accountPatch.mobilityLeadSide = patch.mobilityLeadSide;
-            if (patch.askEffortAfterSet !== undefined)       setAccountItem(ASK_EFFORT_KEY, String(patch.askEffortAfterSet));
+            if (patch.askEffort !== undefined)               setAccountItem(ASK_EFFORT_KEY, patch.askEffort);
 
             _nativeRepo.updateLocalAccount(ownerId, accountPatch as Parameters<typeof _nativeRepo.updateLocalAccount>[1]).catch((e) => log.error("profile", "Could not update the local account", e));
           }

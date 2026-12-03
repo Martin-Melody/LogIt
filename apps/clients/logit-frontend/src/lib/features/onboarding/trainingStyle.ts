@@ -4,6 +4,7 @@ import { getProgressionDeps } from "$lib/usecases/progressionDeps";
 import { pushProgressionRecipe } from "$lib/sync/syncService";
 import { bumpProgression } from "$lib/progression/store";
 import { profile } from "$lib/stores/profile.store";
+import { get } from "svelte/store";
 import { setProgressionAlgorithm } from "@logit/core/usecases/progression/getProgressionConfig";
 import { saveProgressionRecipe } from "@logit/core/usecases/progression/progressionRecipes";
 import { createProgressionRecipe, recipeAlgorithmId } from "@logit/core/domain/progressionRecipe";
@@ -27,6 +28,6 @@ export async function applyTrainingStyle(style: TrainingStyle): Promise<void> {
     pushProgressionRecipe(row);
     await setProgressionAlgorithm(recipeAlgorithmId(row.id), deps);
   }
-  profile.save({ askEffortAfterSet: true });
+  if (get(profile).askEffort === "off") profile.save({ askEffort: "last" });
   bumpProgression();
 }

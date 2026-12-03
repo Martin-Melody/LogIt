@@ -56,6 +56,7 @@
   import { acceptRepRangeExperiment } from "@logit/core/usecases/progression/acceptRepRangeExperiment";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
   import { getExerciseProgressionSettings } from "@logit/core/usecases/progression/exerciseProgressionSettings";
+  import { asksEffort } from "@logit/core/domain/effortQuestion";
   import { playSound } from "$lib/features/sound/sounds";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -806,12 +807,16 @@
   /** "How many more could you have done?" after a tick (S-D), until answered, the next set, or the rest ends.
    * Once per exercise, after its last set (decision 7); every set the first time on a lift, where the answer
    * moves the next set (decision 2). A set short of its aim already re-plans without asking. */
-  function askEffort(set: SetEntry) {
+  let effortAsk = 0;
+  async function askEffort(set: SetEntry) {
     if (effortTimer) clearTimeout(effortTimer);
     effortSetId = null;
-    if (!get(profile).askEffortAfterSet || set.setType === "warmup" || set.rpe != null) return;
+    const ask = ++effortAsk;
+    if (set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null) return;
     const lastSet = !data.sets.some((s) => s.id !== set.id && !s.completed && s.setType !== "warmup" && !isContinuationSet(s.setType));
-    if (!firstTimeFlow && !lastSet) return;
+    // Read each time: the exercise's own setting can change from its sheet mid-workout.
+    const own = await getExerciseProgressionSettings({ id: data.exerciseId, name: data.exerciseName }, getProgressionDeps()).catch(() => null);
+    if (ask !== effortAsk || !asksEffort({ setting: get(profile).askEffort, exercise: own?.askEffort, firstTime: firstTimeFlow, lastSet })) return;
     effortSetId = set.id;
     effortOpenIn.set(blockId);
     effortTimer = setTimeout(() => { if (effortSetId === set.id) effortSetId = null; }, restFor(set) ?? 90_000);
@@ -826,7 +831,7 @@
   function loggedAsPlanned(setId: string, kg: number, reps: number) {
     const shown = Number(getAccountItem(AS_PLANNED_KEY) ?? 0) || 0;
     // The effort question after the tick already asks this (decision: one question per set).
-    if (shown >= 3 || get(profile).askEffortAfterSet) return;
+    if (shown >= 3 || get(profile).askEffort !== "off") return;
     setAccountItem(AS_PLANNED_KEY, String(shown + 1));
     const load = bodyweight ? formatLoad(kg, get(profile).weightUnit, true) : formatWeight(kg, get(profile).weightUnit);
     toast(`Logged ${load} × ${reps}. Did more?`, { id: "logged-as-planned", action: { label: "Change", onClick: () => focusReps(setId) } });
@@ -898,7 +903,7 @@
       b.type === "strength" ? (b.data as StrengthBlockData).sets.every((x) => x.completed || x.id === setId) : b.type === "note");
     const startsRest = groupRestMs !== 0 && effectiveRest !== undefined && !lastOfAll;
     // Before the save: ticking the last set makes the exercise "done", and it stays open for this.
-    if (!wasCompleted) askEffort(set);
+    if (!wasCompleted) void askEffort(set);
 
     await onMutate((s: WorkoutSession) => {
       const next = updateSet(s, blockId, setId, {
