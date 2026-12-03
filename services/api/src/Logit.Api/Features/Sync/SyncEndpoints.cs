@@ -37,6 +37,11 @@ public static class SyncEndpoints
         group.MapPost("/exercise-settings", PushExerciseSettings).RequireTier(UserTier.Pro);
         group.MapGet("/exercise-settings", PullExerciseSettings).RequireTier(UserTier.Pro);
 
+        // Training blocks (lighter for a while): the lifter's own, and those a coach set for them.
+        // A coached Free client gets them too, since their coach can set one.
+        group.MapPost("/training-blocks", PushTrainingBlocks).RequireTier(UserTier.Pro, orActivelyCoached: true);
+        group.MapGet("/training-blocks", PullTrainingBlocks).RequireTier(UserTier.Pro, orActivelyCoached: true);
+
         // Progression algorithms built from blocks.
         group.MapPost("/progression-recipes", PushProgressionRecipes).RequireTier(UserTier.Pro);
         group.MapGet("/progression-recipes", PullProgressionRecipes).RequireTier(UserTier.Pro);
@@ -717,6 +722,61 @@ public static class SyncEndpoints
         [FromBody] PushExerciseSettingsRequest req, ClaimsPrincipal caller, AppDbContext db)
         => PushSyncRows(caller.GetUserId(), req.Settings, db.SyncedExerciseSettings, db);
 
+    /// The coach who set a training block, from its DataJson ("setBy": { "coachId": … }), or null.
+    internal static Guid? BlockSetBy(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty("setBy", out var by) && by.ValueKind == System.Text.Json.JsonValueKind.Object
+                && by.TryGetProperty("coachId", out var id) && Guid.TryParse(id.GetString(), out var g) ? g : null;
+        }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    /// The lifter's own blocks, or (?clientId=) a coach's blocks for an Active client. A coach writes only
+    /// rows that say they set them, and changes only their own; the client can't change a coach's rows.
+    private static async Task<IResult> PushTrainingBlocks(
+        [FromBody] PushTrainingBlocksRequest req, [FromQuery] Guid? clientId, ClaimsPrincipal caller, AppDbContext db)
+    {
+        var me = caller.GetUserId();
+        var target = me;
+        if (clientId is { } cid)
+        {
+            if (await CoachAccess.ActiveRelationship(db, me, cid) is null) return Results.Forbid();
+            target = cid;
+        }
+        var ids = req.Blocks.Select(r => r.Id).ToList();
+        var stored = await db.SyncedTrainingBlockTags.AsNoTracking()
+            .Where(s => s.UserId == target && ids.Contains(s.ClientId))
+            .Select(s => new { s.ClientId, s.DataJson })
+            .ToDictionaryAsync(s => s.ClientId, s => BlockSetBy(s.DataJson));
+        var allowed = req.Blocks.Where(r =>
+        {
+            var owner = stored.TryGetValue(r.Id, out var by) ? by : null;
+            if (clientId is not null)
+                // A coach: only rows they set, new or already theirs (a deletion carries no data).
+                return (r.DeletedAtMs.HasValue || BlockSetBy(r.DataJson) == me) && (!stored.ContainsKey(r.Id) || owner == me);
+            // The lifter: anything but a coach's row.
+            return owner is null;
+        }).ToList();
+        return await PushSyncRows(target, allowed, db.SyncedTrainingBlockTags, db);
+    }
+
+    private static async Task<IResult> PullTrainingBlocks(
+        [FromQuery] long since, [FromQuery] Guid? clientId, ClaimsPrincipal caller, AppDbContext db)
+    {
+        var me = caller.GetUserId();
+        var (userId, forbidden) = await ResolveTargetUserId(me, clientId, db, null);
+        if (forbidden is not null) return forbidden;
+        var rows = await PullSyncRows(userId, since, db.SyncedTrainingBlockTags);
+        // A coach sees the client's own blocks only when the client shares their workouts; their own always.
+        if (clientId is { } cid && !(await CoachAccess.ActiveRelationship(db, me, cid))!.Shares(ShareArea.Workouts))
+            rows = rows.Where(r => r.DataJson is null || BlockSetBy(r.DataJson) == me).ToList();
+        return Results.Ok(new { blocks = rows });
+    }
+
     private static async Task<IResult> PullExerciseSettings(
         [FromQuery] long since, ClaimsPrincipal caller, AppDbContext db)
         => Results.Ok(new { settings = await PullSyncRows(caller.GetUserId(), since, db.SyncedExerciseSettings) });
@@ -909,6 +969,7 @@ public record PushRecipesRequest(List<SyncRowDto> Recipes);
 public record PushFavoritesRequest(List<SyncRowDto> Favorites);
 public record PushMealTemplatesRequest(List<SyncRowDto> Templates);
 public record PushExerciseSettingsRequest(List<SyncRowDto> Settings);
+public record PushTrainingBlocksRequest(List<SyncRowDto> Blocks);
 public record PushProgressionRecipesRequest(List<SyncRowDto> Recipes);
 public record PushWeightEntriesRequest(List<SyncRowDto> Entries);
 public record PushHabitsRequest(List<SyncRowDto> Habits);

@@ -65,3 +65,17 @@ export function todaysEffort(session: WorkoutSession): number {
   }
   return 100;
 }
+
+/** How a done exercise was lighter: its first done set's share and plan, or null. */
+export function blockLighter(data: StrengthBlockData): NonNullable<SetEntry["lighter"]> | null {
+  return data.sets.find((s) => s.completed && s.lighter)?.lighter ?? null;
+}
+
+/** A done workout's Today's effort, and the exercise it started from ("Done at 90% from Lat Pulldown on"). */
+export function sessionEffort(session: WorkoutSession): { pct: number; fromBlockId: string; fromStart: boolean } | null {
+  const strength = [...session.blocks].filter((b) => b.type === "strength").sort((a, b) => a.orderIndex - b.orderIndex);
+  const i = strength.findIndex((b) => (b.data as StrengthBlockData).sets.some((s) => s.completed && s.lighter && !s.lighter.tagId));
+  if (i < 0) return null;
+  const set = (strength[i]!.data as StrengthBlockData).sets.find((s) => s.completed && s.lighter && !s.lighter.tagId)!;
+  return { pct: set.lighter!.pct, fromBlockId: strength[i]!.id, fromStart: i === 0 };
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lightenSession, lighterKg, todaysEffort } from "./lighter";
+import { blockLighter, lightenSession, lighterKg, sessionEffort, todaysEffort } from "./lighter";
 import type { SetEntry, WorkoutSession } from "./workout";
 
 const planned = (id: string, weight: number, extra: Partial<SetEntry> = {}): SetEntry =>
@@ -49,5 +49,16 @@ describe("lighter", () => {
   it("nothing to change keeps the same session", () => {
     const s = session([planned("b", 100)]);
     expect(lightenSession(s, () => null, "kg")).toBe(s);
+  });
+
+  it("says how a done workout was lighter, and from where", () => {
+    const done = (id: string, extra: Partial<SetEntry> = {}): SetEntry => ({ id, setType: "normal", reps: 8, weight: 60, orderIndex: 0, completed: true, ...extra });
+    const s: WorkoutSession = { id: "s", startedAtMs: 0, blocks: [
+      { id: "row", type: "strength", orderIndex: 0, data: { exerciseName: "T-Bar Row", orderIndex: 0, sets: [done("a")] } },
+      { id: "pull", type: "strength", orderIndex: 1, data: { exerciseName: "Lat Pulldown", orderIndex: 1, sets: [done("b", { weight: 62.5, lighter: { pct: 90, fromKg: 70 } })] } },
+    ] };
+    expect(sessionEffort(s)).toEqual({ pct: 90, fromBlockId: "pull", fromStart: false });
+    expect(blockLighter(s.blocks[1]!.data as never)).toEqual({ pct: 90, fromKg: 70 });
+    expect(blockLighter(s.blocks[0]!.data as never)).toBeNull();
   });
 });

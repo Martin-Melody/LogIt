@@ -55,7 +55,9 @@
   const what = $derived(allLifts ? "Every lift" : lifts.length ? lifts.map((l) => l.name).join(", ") : "No lifts yet");
   const fmt = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const rampText = $derived(ramp && hasEnd ? `${pct}% to start, up a little each week, 100% by ${fmt(endIso)}.` : `${pct}% the whole time.`);
-  const canSave = $derived((allLifts || lifts.length > 0) && (reason !== "other" || !!note.trim()) && (!hasEnd || endIso > startIso));
+  // A coach's block: shown, not changed here (board 7).
+  const fromCoach = $derived(group?.setBy ?? null);
+  const canSave = $derived(!fromCoach && (allLifts || lifts.length > 0) && (reason !== "other" || !!note.trim()) && (!hasEnd || endIso > startIso));
 
   function addLift(sel: { name: string; exerciseId?: string }) {
     if (lifts.some((l) => (sel.exerciseId && l.id === sel.exerciseId) || l.name.toLowerCase() === sel.name.toLowerCase())) return;
@@ -97,8 +99,9 @@
   <Dialog.Content sheet showCloseButton={false} class="max-h-[92dvh] gap-4 overflow-y-auto bg-card px-4" aria-describedby={undefined}>
     <div class="flex flex-col gap-0.5">
       <Dialog.Title class="text-lg font-semibold">{group ? groupLabel(group) : "Lighter for a while"}</Dialog.Title>
-      <span class="text-[13px] text-muted-foreground">A training block that plans lighter weights.</span>
+      <span class="text-[13px] text-muted-foreground">{fromCoach ? `From your coach, ${fromCoach.name}. Ask them to change or end it.` : "A training block that plans lighter weights."}</span>
     </div>
+    <fieldset class="contents" disabled={!!fromCoach}>
 
     <div class="flex flex-col gap-2">
       <span class="text-[13px] text-muted-foreground">Why</span>
@@ -160,10 +163,15 @@
     {/if}
 
     <p class="text-[13px] text-muted-foreground">{what} planned at {pct}% of where you were. Nothing you lift while it's on lowers your plans afterwards.</p>
+    </fieldset>
 
     <div class="flex flex-col gap-2 pb-1">
-      <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={!canSave || saving} onclick={save}>{saving ? "Saving…" : "Save"}</button>
-      {#if group}
+      {#if fromCoach}
+        <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium" onclick={() => onOpenChange(false)}>Close</button>
+      {:else}
+        <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={!canSave || saving} onclick={save}>{saving ? "Saving…" : "Save"}</button>
+      {/if}
+      {#if group && !fromCoach}
         <div class="grid grid-cols-2 gap-2">
           <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium" onclick={imBack}>I'm back</button>
           <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium text-destructive" onclick={remove}>Delete</button>

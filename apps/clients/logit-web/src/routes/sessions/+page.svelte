@@ -33,11 +33,24 @@
   import { weekStartIso } from "@logit/core/domain/dateIso";
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { sessionVolumeKg } from "$lib/features/overview/overviewData";
+  import { blockLighter, sessionEffort } from "@logit/core/domain/lighter";
+  import { groupLabel } from "@logit/core/domain/lighterGroups";
+  import { syncApi } from "@logit/core/api/syncApi";
+  import type { TrainingBlockTag } from "@logit/core/domain/trainingBlockTag";
 
   // Every workout, readable on a big screen: a list by week on the left, the chosen one on
   // the right. Read-only: workouts are logged on the phone.
 
   let sessions = $state<WorkoutSession[]>([]);
+  let blockTags = $state<Map<string, TrainingBlockTag>>(new Map());
+  /** "90% today · planned 70 kg", or "70% · Left shoulder · planned 85 kg", for a done exercise planned lighter. */
+  function lighterLine(b: WorkoutSession["blocks"][number]): string | null {
+    if (b.type !== "strength") return null;
+    const l = blockLighter(b.data as StrengthBlockData);
+    if (!l) return null;
+    const tag = l.tagId ? blockTags.get(l.tagId) : null;
+    return `${l.pct}% ${l.tagId ? `· ${tag ? groupLabel(tag) : "lighter block"}` : "today"} · planned ${formatWeight(l.fromKg, weightUnit())}`;
+  }
   let loading = $state(true);
   let error = $state<string | null>(null);
   let query = $state("");
@@ -52,6 +65,12 @@
     try {
       const all = await getWebDeps(clientId ?? undefined).workoutRepo.listAllSessions();
       sessions = all.filter((s) => s.endedAtMs != null).sort((a, b) => b.startedAtMs - a.startedAtMs);
+      // Lighter blocks, to say which one a lighter exercise was in (mock-up "How hard was that?", board 9).
+      void syncApi.pullTrainingBlocks(0, clientId ?? undefined).then(({ blocks }) => {
+        blockTags = new Map(blocks.flatMap((r) => {
+          try { const t = r.dataJson ? (JSON.parse(r.dataJson) as TrainingBlockTag) : null; return t ? [[t.id, t] as const] : []; } catch { return []; }
+        }));
+      }, () => {});
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't load your sessions.";
     } finally {
@@ -184,6 +203,13 @@
               · {new Date(selected.startedAtMs).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}–{new Date(selected.endedAtMs ?? selected.startedAtMs).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
               {#if selected.source}· {selected.source.parentName}{/if}
             </p>
+            {#if sessionEffort(selected)}
+              {@const eff = sessionEffort(selected)!}
+              {@const from = selected.blocks.find((b) => b.id === eff.fromBlockId)}
+              <span class="mt-2 inline-flex rounded-full border border-sky-300 bg-sky-50 px-2.5 py-0.5 text-xs text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+                Done at {eff.pct}%{!eff.fromStart && from ? ` from ${blockDisplayName(from)} on` : ""}
+              </span>
+            {/if}
           </div>
 
           <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -215,6 +241,7 @@
                         <ExerciseHoverCard exerciseId={(b.data as StrengthBlockData).exerciseId!} name={blockDisplayName(b)} {sessions} class="hover:underline">{blockDisplayName(b)}</ExerciseHoverCard>
                       {:else}{blockDisplayName(b)}{/if}
                       {#if isPr}<span class="ml-1.5 rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold text-warning">PR</span>{/if}
+                      {#if lighterLine(b)}<div class="mt-0.5 text-xs font-normal text-sky-700 dark:text-sky-300">{lighterLine(b)}</div>{/if}
                     </Table.Cell>
                     <Table.Cell class="px-2.5 py-2.5 text-muted-foreground">{b.type === "strength" ? setsText(b) : b.type === "cardio" ? "Cardio" : b.type === "mobility" ? "Mobility" : ((b.data as { summary?: string }).summary ?? "")}</Table.Cell>
                     <Table.Cell class="px-2.5 py-2.5">{best ? (best.weight > 0 ? `${formatWeight(best.weight, weightUnit())} × ${best.reps}` : `${best.reps} reps`) : "—"}</Table.Cell>

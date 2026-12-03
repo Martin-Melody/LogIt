@@ -796,5 +796,19 @@
     "plan": "Pro",
     "orActivelyCoached": false,
     "orSampleCoach": false
+  },
+  {
+    "method": "GET",
+    "route": "/sync/training-blocks",
+    "plan": "Pro",
+    "orActivelyCoached": true,
+    "orSampleCoach": false
+  },
+  {
+    "method": "POST",
+    "route": "/sync/training-blocks",
+    "plan": "Pro",
+    "orActivelyCoached": true,
+    "orSampleCoach": false
   }
 ]

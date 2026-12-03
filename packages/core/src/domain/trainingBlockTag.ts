@@ -39,6 +39,10 @@ export type TrainingBlockTag = {
   allLifts?: boolean;
   /** Tags saved together for several lifts share this, so they're shown and changed as one. */
   groupId?: string;
+  /** Set by the lifter's coach: only that coach changes or ends it (the server checks too). */
+  setBy?: { coachId: string; name: string };
+  /** Last change, for sync (newest wins). Older tags have only createdAtMs. */
+  updatedAtMs?: number;
 };
 
 export const ALL_LIFTS_KEY = "*";

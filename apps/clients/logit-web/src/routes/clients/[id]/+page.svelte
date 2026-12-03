@@ -25,6 +25,7 @@
   import ClientCheckins from "$lib/features/coaching/client/ClientCheckins.svelte";
   import ClientPrograms from "$lib/features/coaching/client/ClientPrograms.svelte";
   import ClientInsights from "$lib/features/coaching/client/ClientInsights.svelte";
+  import ClientLighterBlocks from "$lib/features/coaching/client/ClientLighterBlocks.svelte";
   import { coachBadges } from "$lib/features/coaching/badges.svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { Button } from "$lib/components/ui/button";
@@ -271,6 +272,11 @@
           <section id="client-programs" aria-label="Programs" class="flex scroll-mt-4 flex-col gap-3">
             <h2 class="text-base font-semibold">Programs</h2>
             <ClientPrograms bind:this={programsTab} openAssign={assignOnOpen} onassigned={() => { trainingKey++; void load(); }} clientId={c.id} relationshipId={c.relationshipId} username={c.username} name={c.name} sharing={c.sharing} />
+          </section>
+          <!-- Mock-up "How hard was that?", board 7: in Training, beside Programs (the five tabs stay). -->
+          <section id="client-lighter" aria-label="Lighter blocks" class="flex scroll-mt-4 flex-col gap-3">
+            <h2 class="text-base font-semibold">Lighter blocks</h2>
+            <ClientLighterBlocks clientId={c.id} name={c.name} />
           </section>
           <section id="client-insights" aria-label="Insights" class="flex scroll-mt-4 flex-col gap-3">
             <h2 class="text-base font-semibold">Insights</h2>
