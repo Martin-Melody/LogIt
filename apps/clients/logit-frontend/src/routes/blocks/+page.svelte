@@ -12,6 +12,8 @@
   import { activeSplit } from "$lib/stores/activeSplit.store";
   import { formatWeight } from "@logit/core/domain/units";
   import BlockSetupSheet from "$lib/features/blocks/BlockSetupSheet.svelte";
+  import SeasonSetupSheet from "$lib/features/blocks/SeasonSetupSheet.svelte";
+  import { seasonIds, seasonView } from "@logit/core/domain/season";
   import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { listSplits } from "$lib/usecases/Splits/listSplits";
@@ -55,6 +57,7 @@
   });
   const name = (r: { b: Mesocycle }) => blockTitle(r.b, splitName(r.b));
   const pairs = $derived(past.flatMap((a, i) => past.slice(i + 1).map((b) => [a, b] as const)).slice(0, 8));
+  let planningSeason = $state(false);
 </script>
 
 <div class="flex min-h-dvh flex-col pb-24">
@@ -75,6 +78,23 @@
         <span class="text-[13px] text-muted-foreground">A few weeks with an easier one at the end{$activeSplit ? `, on ${$activeSplit.name}` : ". You don't need a split for it"}.</span>
         <button type="button" class="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground" onclick={() => (starting = true)} data-testid="start-block">Start a block</button>
       </div>
+    {/if}
+
+    <!-- Seasons (B34, B35): blocks in a row to a date. -->
+    {#each seasonIds($blocks) as id (id)}
+      {@const sv = seasonView($blocks, id, Date.now())}
+      {#if sv && sv.parts.some((p) => p.status !== "done")}
+        <button type="button" class="flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-left" onclick={() => goto(`/blocks/season/${id}`)}>
+          <span class="flex min-w-0 flex-1 flex-col"><b class="text-[15px] font-semibold">{sv.name}</b><span class="text-[13px] text-muted-foreground">Week {sv.week} of {sv.of} · {sv.weeksToGo} {sv.weeksToGo === 1 ? "week" : "weeks"} to go</span></span>
+          <ChevronRight class="size-4 text-muted-foreground" />
+        </button>
+      {/if}
+    {/each}
+    {#if $activeSplit && !seasonIds($blocks).some((id) => seasonView($blocks, id, Date.now())?.parts.some((p) => p.status !== "done"))}
+      <button type="button" class="flex items-center gap-3 rounded-xl border border-dashed border-input p-3 text-left" onclick={() => (planningSeason = true)} data-testid="plan-season">
+        <span class="flex flex-1 flex-col"><b class="text-[15px] font-semibold">Plan a season</b><span class="text-[13px] text-muted-foreground">Blocks in a row to a meet, a goal or a date</span></span>
+        <ChevronRight class="size-4 text-muted-foreground" />
+      </button>
     {/if}
 
     {#if past.length}
@@ -122,4 +142,5 @@
   </div>
 </div>
 
+{#if planningSeason}<SeasonSetupSheet bind:open={planningSeason} />{/if}
 <BlockSetupSheet open={starting} onOpenChange={(v) => (starting = v)} plan={$activeSplit ? { kind: "split", splitId: $activeSplit.id } : { kind: "none" }} planName={$activeSplit?.name} />

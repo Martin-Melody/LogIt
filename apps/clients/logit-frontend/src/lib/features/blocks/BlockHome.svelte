@@ -17,7 +17,11 @@
   import { blockSoFar } from "@logit/core/domain/blockReview";
   import { isEasierWeek } from "@logit/core/domain/weekTypes";
   import { workoutWeek } from "@logit/core/domain/workout";
-  import { deloadProposal } from "@logit/core/domain/mesocycle";
+  import { deloadProposal, type Mesocycle } from "@logit/core/domain/mesocycle";
+  import { attempts } from "@logit/core/domain/season";
+  import { estimatesFrom } from "@logit/core/domain/programPlan";
+  import { formatWeight } from "@logit/core/domain/units";
+  import { profile } from "$lib/stores/profile.store";
   import { loadReview, nextRound } from "./review";
   import { getSetsSettings } from "./trainingPrefs";
   import { blockNow, blocks, loadBlocks, refreshBlockNow, saveBlock, deleteBlock } from "./blocksStore";
@@ -128,12 +132,39 @@
   let offerHidden = $state(false);
   async function undoEasier() { if (set) { await deleteBlock(set.block); toast("No easier week, then"); } }
   const fiveWeek = $derived(set ? everyNthWeek(set.block, 5, now) : null);
+  // Seasons (B36, B37).
+  function seasonLine(se: NonNullable<Mesocycle["season"]>): string {
+    const weeks = Math.round((mondayOf(se.dateMs) - mondayOf(Date.now())) / WEEK);
+    const what = se.aim.kind === "event" ? se.aim.title : se.aim.kind === "goal" ? se.aim.text : "Your date";
+    return weeks <= 0 ? `${what} ${new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "long" }) === new Date().toLocaleDateString(undefined, { weekday: "long" }) ? "today" : `on ${new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "long" })}`}${se.aim.kind === "event" && se.aim.group ? ` · ${se.aim.group}` : ""}` : `${what} in ${weeks} ${weeks === 1 ? "week" : "weeks"}`;
+  }
+  const openers = $derived.by(() => {
+    if (t?.block.season?.part !== "meet") return [];
+    const est = estimatesFrom(sessions, Date.now());
+    return [["Squat", /\bsquat\b/i], ["Bench Press", /bench press/i], ["Deadlift", /^deadlift|conventional deadlift|sumo deadlift/i]].flatMap(([label, re]) => {
+      const hit = [...est.entries()].find(([n]) => (re as RegExp).test(n) && !/split|goblet|romanian|front/i.test(n));
+      return hit ? [{ name: label as string, text: attempts(hit[1]).map((kg) => formatWeight(kg, $profile.weightUnit, { withUnit: false })).join(" / ") + ` ${$profile.weightUnit}` }] : [];
+    });
+  });
 </script>
 
+{#if part === "cards" && t?.block.season && t.status !== "paused" && !coached}
+  <!-- B36: the season this block is part of. -->
+  <a href="/blocks/season/{t.block.season.id}" class="flex flex-col text-left" data-testid="season-line">
+    <span class="text-[13px] font-semibold">{seasonLine(t.block.season)} ›</span>
+  </a>
+{/if}
 {#if part === "tag"}
   {#if t && t.status === "running" && !coached && t.block.plan.kind === "split"}
     {@render weekTag(t)}
   {/if}
+{:else if t && t.status === "running" && t.block.season?.part === "meet" && !coached}
+  <!-- B37: meet week, openers and rest. -->
+  <div class="flex flex-col gap-1.5 rounded-xl bg-muted/60 px-3.5 py-3" data-testid="meet-week">
+    <p class="text-[13px]"><span class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold">Meet week</span> A single at each of your openers, then rest until {new Date(t.block.season.dateMs).toLocaleDateString(undefined, { weekday: "long" })}.</p>
+    {#each openers as o (o.name)}<p class="flex justify-between text-[13px]"><span>{o.name}</span><span class="tabular-nums text-muted-foreground">{o.text}</span></p>{/each}
+    {#if openers.length}<p class="text-xs text-muted-foreground">Openers, second and third attempts from your expected max on the day.</p>{/if}
+  </div>
 {:else if t && proposal}
   <DeloadProposal {t} {proposal} />
 {:else if t && (t.status === "running" || t.status === "upcoming") && !coached && t.block.setsNote && !t.block.setsNote.dismissed && t.block.setsNote.rows.length}
