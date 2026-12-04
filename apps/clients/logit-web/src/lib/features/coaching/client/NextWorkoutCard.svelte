@@ -47,7 +47,7 @@
               <Table.Row class="border-t border-border align-top">
                 <Table.Cell class="px-2 py-2.5 font-medium">{r.name}</Table.Cell>
                 <Table.Cell class="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">{r.plan}</Table.Cell>
-                <Table.Cell class="px-2 py-2.5 text-xs text-muted-foreground">
+                <Table.Cell class="whitespace-normal px-2 py-2.5 text-xs text-muted-foreground">
                   {#if r.pct}<span class="mr-1 rounded-full bg-info/12 px-1.5 py-0.5 text-[11px] font-semibold text-info">{r.pct}%</span>{/if}{r.why}
                 </Table.Cell>
               </Table.Row>
