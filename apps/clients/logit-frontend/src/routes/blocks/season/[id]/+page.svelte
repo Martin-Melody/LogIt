@@ -69,7 +69,7 @@
           <span class="flex min-w-9 items-center justify-center rounded-lg py-3 text-[13px] font-semibold {p.status === 'done' ? 'bg-success/15 text-success' : p.status === 'now' ? 'border-2 border-foreground' : 'bg-muted'}" style="flex: {p.weeks}">{p.part === "meet" ? "M" : PART_LABEL[p.part]}{p.status === "done" ? " ✓" : ""}</span>
         {/each}
       </div>
-      <div class="flex justify-between text-[11px] text-muted-foreground"><span>{short(v.parts[0]!.from)}</span><span>you are here: week {v.week} of {v.of}</span><span>{short(v.dateMs)}</span></div>
+      <div class="flex justify-between text-[11px] text-muted-foreground"><span>{short(v.parts[0]!.from)}</span><span>{v.week ? `you are here: week ${v.week} of ${v.of}` : `starts ${fmt(v.parts[0]!.from)}`}</span><span>{short(v.dateMs)}</span></div>
     </div>
     <ul class="flex flex-col">
       {#each v.parts as p (p.block.id)}

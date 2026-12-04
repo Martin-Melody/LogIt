@@ -73,7 +73,7 @@
         <a href="/blocks/season/{id}" class="flex min-h-14 items-center gap-2.5 border-t border-border py-2.5">
           <span class="flex min-w-0 flex-1 flex-col gap-0.5">
             <span class="text-xs text-muted-foreground">Am I on track for {sv.aim.kind === "event" ? `the ${sv.aim.title.toLowerCase().replace(/^the /, "")}` : sv.aim.kind === "goal" ? sv.aim.text : "my date"}?</span>
-            <span class="text-sm font-semibold">Week {sv.week} of {sv.of}{sv.now ? `, ${PART_LABEL[sv.now].toLowerCase()}` : ""} · {sv.weeksToGo} to go</span>
+            <span class="text-sm font-semibold">{sv.week ? `Week ${sv.week} of ${sv.of}` : "Not started"}{sv.now ? `, ${PART_LABEL[sv.now].toLowerCase()}` : ""} · {sv.weeksToGo} to go</span>
           </span>
           <ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </a>

@@ -87,7 +87,8 @@ export function seasonView(blocks: readonly Mesocycle[], id: string, atMs: numbe
     return { part: b.season!.part, block: b, from, weeks: b.weeks.length, status: (atMs >= end || b.endedAtMs != null ? "done" : atMs >= from ? "now" : "next") as "done" | "now" | "next" };
   });
   const of = parts.reduce((n, p) => n + p.weeks, 0);
-  const week = Math.min(of, Math.max(1, Math.round((mondayOf(atMs) - mondayOf(first.startedAtMs!)) / WEEK) + 1));
+  // 0 before the season starts.
+  const week = Math.min(of, Math.max(0, Math.round((mondayOf(atMs) - mondayOf(first.startedAtMs!)) / WEEK) + 1));
   const s = first.season;
   return { id, name: s.name, dateMs: s.dateMs, aim: s.aim, parts, week, of, weeksToGo: Math.max(0, Math.round((mondayOf(s.dateMs) - mondayOf(atMs)) / WEEK)), now: parts.find((p) => p.status === "now")?.part ?? null };
 }

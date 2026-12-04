@@ -36,6 +36,11 @@ describe("seasons (B34, B35)", () => {
     expect(r[3]!.startedAtMs).toBe(blocks[3]!.startedAtMs);
     expect(refitSeason(v, { build: 5, strength: 6, peak: 3, meet: 1 }, at)).toBeNull();
   });
+  it("never pauses a season's block for a break", async () => {
+    const { shouldPauseForBreak } = await import("./mesocycle");
+    const blocks = planSeason({ splitId: "s", dateMs: apr17, fromMs: jan4, nowMs: jan4, aim: { kind: "date" }, name: "S", id: "se" })!;
+    expect(shouldPauseForBreak(blocks[1]!, jan4, mondayOf(jan4) + 9 * WEEK)).toBe(false);
+  });
   it("puts attempts at about 91, 96 and 100% of the expected max", () => {
     expect(attempts(138)).toEqual([125, 132.5, 137.5]);
   });

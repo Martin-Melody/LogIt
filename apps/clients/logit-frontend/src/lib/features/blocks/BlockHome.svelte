@@ -135,7 +135,7 @@
   // Seasons (B36, B37).
   function seasonLine(se: NonNullable<Mesocycle["season"]>): string {
     const weeks = Math.round((mondayOf(se.dateMs) - mondayOf(Date.now())) / WEEK);
-    const what = se.aim.kind === "event" ? se.aim.title : se.aim.kind === "goal" ? se.aim.text : "Your date";
+    const what = se.aim.kind === "event" ? se.aim.title : se.aim.kind === "goal" ? se.aim.text : new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
     return weeks <= 0 ? `${what} ${new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "long" }) === new Date().toLocaleDateString(undefined, { weekday: "long" }) ? "today" : `on ${new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "long" })}`}${se.aim.kind === "event" && se.aim.group ? ` · ${se.aim.group}` : ""}` : `${what} in ${weeks} ${weeks === 1 ? "week" : "weeks"}`;
   }
   const openers = $derived.by(() => {
@@ -163,7 +163,8 @@
   <div class="flex flex-col gap-1.5 rounded-xl bg-muted/60 px-3.5 py-3" data-testid="meet-week">
     <p class="text-[13px]"><span class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold">Meet week</span> A single at each of your openers, then rest until {new Date(t.block.season.dateMs).toLocaleDateString(undefined, { weekday: "long" })}.</p>
     {#each openers as o (o.name)}<p class="flex justify-between text-[13px]"><span>{o.name}</span><span class="tabular-nums text-muted-foreground">{o.text}</span></p>{/each}
-    {#if openers.length}<p class="text-xs text-muted-foreground">Openers, second and third attempts from your expected max on the day.</p>{/if}
+    {#if openers.length}<p class="text-xs text-muted-foreground">Openers, second and third attempts from your expected max on the day.</p>
+    {:else}<p class="text-xs text-muted-foreground">No heavy sets in the last 12 weeks to work openers out from. Open with a weight you'd get on a bad day.</p>{/if}
   </div>
 {:else if t && proposal}
   <DeloadProposal {t} {proposal} />

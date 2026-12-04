@@ -609,7 +609,7 @@ public static class SyncEndpoints
     // last-write-wins by UpdatedAtMs, tombstone via DeletedAtMs, pull cursor on SyncedAt.
 
     private static async Task<IResult> PushSyncRows<T>(
-        Guid userId, List<SyncRowDto> rows, DbSet<T> set, AppDbContext db)
+        Guid userId, List<SyncRowDto> rows, DbSet<T> set, AppDbContext db, bool retried = false)
         where T : class, ISyncedClientRow, new()
     {
         if (rows.Count == 0) return Results.NoContent();
@@ -655,7 +655,16 @@ public static class SyncEndpoints
         }
 
         if (toInsert.Count > 0) set.AddRange(toInsert);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException) when (!retried && toInsert.Count > 0)
+        {
+            // Two pushes inserting the same new row at once: the other got there first. Once more, as updates.
+            db.ChangeTracker.Clear();
+            return await PushSyncRows(userId, rows, set, db, retried: true);
+        }
         return Results.NoContent();
     }
 

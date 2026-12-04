@@ -93,7 +93,7 @@
       {@const sv = seasonView($blocks, id, Date.now())}
       {#if sv && sv.parts.some((p) => p.status !== "done")}
         <button type="button" class="flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-left" onclick={() => goto(`/blocks/season/${id}`)}>
-          <span class="flex min-w-0 flex-1 flex-col"><b class="text-[15px] font-semibold">{sv.name}</b><span class="text-[13px] text-muted-foreground">Week {sv.week} of {sv.of} · {sv.weeksToGo} {sv.weeksToGo === 1 ? "week" : "weeks"} to go</span></span>
+          <span class="flex min-w-0 flex-1 flex-col"><b class="text-[15px] font-semibold">{sv.name}</b><span class="text-[13px] text-muted-foreground">{sv.week ? `Week ${sv.week} of ${sv.of}` : `Starts ${fmt(sv.parts[0]!.from)}`} · {sv.weeksToGo} {sv.weeksToGo === 1 ? "week" : "weeks"} to go</span></span>
           <ChevronRight class="size-4 text-muted-foreground" />
         </button>
       {/if}

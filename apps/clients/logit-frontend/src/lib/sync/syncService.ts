@@ -462,7 +462,15 @@ export async function pullAndMergeTrainingBlocks(): Promise<boolean> {
 // ── Blocks (the lifter's own, Mesocycle) ─────────────────────────────────────
 
 /** Every local block; a deleted one goes as a tombstone (deletedAtMs). */
-export async function pushBlocks(): Promise<void> {
+// One push at a time: saves in a row (a season's four blocks) each push, and two pushes inserting the same new
+// block at once made the server refuse the second, losing the blocks only it carried.
+let blocksPush: Promise<void> = Promise.resolve();
+export function pushBlocks(): Promise<void> {
+  blocksPush = blocksPush.then(pushBlocksNow, pushBlocksNow);
+  return blocksPush;
+}
+
+async function pushBlocksNow(): Promise<void> {
   if (!apiClient.isAuthenticated()) return;
   try {
     const blocks = await getMesocycleRepo().listAll();

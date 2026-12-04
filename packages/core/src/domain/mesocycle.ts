@@ -292,7 +292,8 @@ export function blockTitle(m: Pick<Mesocycle, "name" | "round">, splitName?: str
 
 /** A block that should wait for a break (B8): running on a split, and nothing done for BREAK_DAYS. */
 export function shouldPauseForBreak(m: Mesocycle, lastWorkoutMs: number | null, atMs: number): boolean {
-  if (blockStatus(m, atMs) !== "running" || m.plan.kind === "none") return false;
+  // A season's blocks keep to the date: missed weeks just pass (B35), so they never wait.
+  if (blockStatus(m, atMs) !== "running" || m.plan.kind === "none" || m.season) return false;
   const since = Math.max(lastWorkoutMs ?? 0, m.startedAtMs ?? 0);
   return atMs - since > BREAK_DAYS * DAY;
 }
