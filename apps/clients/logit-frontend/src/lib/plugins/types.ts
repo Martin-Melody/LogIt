@@ -8,7 +8,8 @@ export type PluginFamily =
   | "nutrition-algorithm"
   | "nutrition-analytics"
   | "muscle-group-insight"
-  | "workout-block";
+  | "workout-block"
+  | "block-planner";
 
 export type PluginOrigin = "builtin" | "manual" | "url" | "activitypub" | "inline";
 

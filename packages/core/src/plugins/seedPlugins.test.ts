@@ -82,3 +82,10 @@ describe("roster adherence", () => {
     expect(view.subtitle).toBe("1 of 2 on plan this week");
   });
 });
+
+describe("Volume ramp (block planner)", () => {
+  it("adds a set a week, then a deload", async () => {
+    const out = await call("app.getlogit.volume-ramp", "planner", "planWeeks", { length: 6, deload: "planned", preferences: { step: 1 } });
+    expect(out.weeks.map((w: { kind: string; setsDelta?: number } | null) => (w ? `${w.kind}${w.setsDelta ?? ""}` : "normal"))).toEqual(["normal", "own1", "own2", "own3", "own4", "deload"]);
+  });
+});

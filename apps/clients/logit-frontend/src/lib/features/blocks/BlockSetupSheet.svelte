@@ -6,6 +6,8 @@
   import { toast } from "svelte-sonner";
   import BlockWeekTiles from "./BlockWeekTiles.svelte";
   import WeekTypeSheet from "./WeekTypeSheet.svelte";
+  import PlannersSheet from "./PlannersSheet.svelte";
+  import { planWeeksWith, type PlannerOption } from "./planners";
   import { blocks, saveBlock } from "./blocksStore";
   import {
     BLOCK_TEMPLATES, blockTitle, currentBlock, endBlock, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, setBlockWeek, templateLabel,
@@ -50,6 +52,19 @@
   const deload = $derived<BlockDeload>(draft?.planner.prefs?.deload ?? "planned");
   const doneWeeks = $derived(block?.startedAtMs && block.startedAtMs <= now ? Math.max(0, Math.floor((mondayOf(now) - block.startedAtMs) / WEEK)) : 0);
 
+  let planners = $state(false);
+  // B28: any planner, LogIt's or a plugin's; a plugin plans the weeks now.
+  async function usePlanner(p: PlannerOption, prefs: Record<string, unknown>) {
+    if (!draft) return;
+    const d = p.id === "when-needed" ? "when-needed" : deload === "when-needed" ? "planned" : deload;
+    if (!p.plugin) { draft = replanWeeks({ ...draft, planner: { id: p.id, prefs: { deload: d } }, pinnedWeeks: [] }, p.id === "531" ? Math.max(4, Math.round(draft.weeks.length / 4) * 4) : draft.weeks.length, d); return; }
+    try {
+      const r = await planWeeksWith(p, draft.weeks.length, d, prefs);
+      draft = { ...draft, planner: { id: p.id, prefs: { ...prefs, deload: d } }, weeks: r.weeks, pinnedWeeks: [] };
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : `${p.label} couldn't plan the weeks`);
+    }
+  }
   function shape(id: string) { if (draft) draft = replanWeeks({ ...draft, planner: { ...draft.planner, id }, pinnedWeeks: [] }, draft.weeks.length, deload); }
   function length(d: number) { if (draft) draft = replanWeeks(draft, Math.max(Math.max(1, doneWeeks + 1), Math.min(16, draft.weeks.length + d)), deload); }
   function setDeload(v: BlockDeload) { if (draft) draft = replanWeeks(draft, draft.weeks.length, v); }
@@ -97,6 +112,9 @@
         </div>
       </div>
 
+      <button type="button" class="-mt-1 h-10 self-start rounded-lg border border-border px-3 text-[13px] font-medium" onclick={() => (planners = true)}>
+        {BLOCK_TEMPLATES.some((t) => t.id === draft!.planner.id) ? "More planners ›" : `Weeks: ${templateLabel(draft.planner.id)} ›`}
+      </button>
       <div class="flex items-center justify-between">
         <span class="flex flex-col"><span class="text-[15px] font-medium">Weeks</span><span class="text-[13px] text-muted-foreground">Ends {fmt(endsMs)}</span></span>
         <div class="flex h-11 items-center rounded-lg border border-input">
@@ -154,4 +172,8 @@
 {#if draft && picking}
   <WeekTypeSheet open={picking !== null} onOpenChange={(v) => { if (!v) picking = null; }} week={picking} value={draft.weeks[picking - 1] ?? null}
     subtitle="{templateLabel(draft.planner.id)} · {fmt(startMs + (picking - 1) * WEEK)} to {fmt(startMs + picking * WEEK - 86_400_000)}" onpick={(t) => setWeek(picking!, t)} />
+{/if}
+
+{#if draft}
+  <PlannersSheet bind:open={planners} current={draft.planner.id} blockName={blockTitle(draft, planName)} onpick={(p, prefs) => void usePlanner(p, prefs)} onownweek={() => (picking = 1)} />
 {/if}
