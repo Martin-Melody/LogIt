@@ -1,7 +1,6 @@
 <script lang="ts">
   import { formatWeightChange } from "@logit/core/domain/units";
   import { weightUnit } from "$lib/weightUnit.svelte";
-  import { weightUnit } from "$lib/weightUnit.svelte";
   import { toast } from "$lib/components/ui/sonner";
   import {
     cadenceText,
