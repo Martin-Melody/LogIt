@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { loadBlocks } from "$lib/features/blocks/blocks";
+  import { blockTitle, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { curveMonotoneX } from "d3-shape";
@@ -15,6 +17,19 @@
   import { RANGE_OPTIONS, filterByRangeMonths, type RangeMonths } from "../rangeFilter";
 
   const { exercise, clientId }: { exercise: { id?: string; name: string }; clientId?: string } = $props();
+  // Your blocks behind the chart (B51): their names, deload weeks shaded (left out of the trend).
+  let myBlocks = $state<Mesocycle[]>([]);
+  $effect(() => { void loadBlocks(clientId).then((b) => (myBlocks = b)).catch(() => {}); });
+  const WEEK_MS = 7 * 86_400_000;
+  const bands = $derived.by(() => {
+    if (chartData.length < 2) return [];
+    const lo = chartData[0]!.date.getTime(), hi = chartData.at(-1)!.date.getTime(), span = Math.max(1, hi - lo);
+    const pct = (t: number) => Math.max(0, Math.min(100, ((t - lo) / span) * 100));
+    return myBlocks.filter((b) => b.startedAtMs && b.startedAtMs < hi && (b.endedAtMs ?? b.startedAtMs + b.weeks.length * WEEK_MS) > lo).map((b) => ({
+      id: b.id, name: blockTitle(b), from: pct(b.startedAtMs!), to: pct(b.endedAtMs ?? b.startedAtMs! + b.weeks.length * WEEK_MS),
+      easy: b.weeks.flatMap((w, i) => (w?.progression === "pauses" && w.kind !== "find" ? [{ from: pct(b.startedAtMs! + i * WEEK_MS), to: pct(b.startedAtMs! + (i + 1) * WEEK_MS) }] : [])),
+    }));
+  });
 
 
   let loading = $state(true);
@@ -127,6 +142,16 @@
       </div>
     {/if}
     {#if chartData.length >= 2}
+      <div class="relative">
+      {#if bands.length}
+        <div class="pointer-events-none absolute inset-0" style="padding: 8px 16px 24px 56px" aria-hidden="true"><div class="relative h-full w-full">
+          {#each bands as b (b.id)}
+            <span class="absolute top-0 truncate text-[10px] font-semibold text-muted-foreground" style="left: {b.from}%; max-width: {b.to - b.from}%">{b.name}</span>
+            {#each b.easy as e, i (i)}<span class="absolute inset-y-0 bg-warning/12" style="left: {e.from}%; width: {Math.max(0.5, e.to - e.from)}%"></span>{/each}
+            <span class="absolute inset-y-0 border-l border-dashed border-border" style="left: {b.from}%"></span>
+          {/each}
+        </div></div>
+      {/if}
       <Chart.Container config={chartConfig} class="h-56 w-full">
         <AreaChart
           data={chartData}
@@ -168,6 +193,7 @@
           {/snippet}
         </AreaChart>
       </Chart.Container>
+      </div>
     {:else}
       <p class="text-xs text-muted-foreground text-center py-4">Not enough data to chart yet.</p>
     {/if}

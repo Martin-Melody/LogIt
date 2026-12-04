@@ -30,12 +30,14 @@ public static partial class PluginRules
         "phase-pack",
         // Canvas HT5: how-tos coaches show their clients (data only).
         "howto-pack",
+        // Training blocks B28/B29: plans a block's weeks (each week's type).
+        "block-planner",
     ];
 
     public static readonly HashSet<string> CodeFamilies =
     [
         "widget", "progression-algorithm", "mobility-progression", "analytics",
-        "nutrition-algorithm", "nutrition-analytics", "card-pack",
+        "nutrition-algorithm", "nutrition-analytics", "card-pack", "block-planner",
     ];
 
     /// What a widget can ask for (core plugins/widgetView WidgetDataNeed).

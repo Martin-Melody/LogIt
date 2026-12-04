@@ -82,6 +82,12 @@ export type Mesocycle = {
   /** Numbers typed into the plan for one week (B14 desk): key `${week}|${dayId}|${plannedBlockId}`. They
    * stay put; the progression plans the rest. */
   cells?: Record<string, BlockCell>;
+  /** Sets added or taken per exercise for this block (next block's sets from what worked, B43, B56): key
+   * `${dayId}|${plannedBlockId}` → change. The split stays as it is. */
+  setChanges?: Record<string, number>;
+  /** Why this block's sets changed, when they changed on their own (Adjust automatically, B56): shown on Home
+   * with Undo per muscle until dismissed. */
+  setsNote?: { rows: { muscle: string; from: number; to: number; why: string }[]; blocks: number; dismissed?: boolean };
   /** Waiting: a break, or a coach's program took over. */
   pausedAtMs?: number;
   /** Why it waits, for what Home says. */
@@ -90,6 +96,8 @@ export type Mesocycle = {
   endsWith: "ask" | "repeat";
   /** Which time round this is (Run it again): 2, 3… */
   round?: number;
+  /** "Not yet" on a proposed deload (B12): asks again after this. */
+  deloadSnoozedUntil?: number;
   /** A queued block (seasons, later). */
   next?: string;
   createdAtMs: number;
@@ -129,14 +137,37 @@ export const BLOCK_TEMPLATES: { id: BlockTemplateId; label: string; text: string
   { id: "own", label: "Your own", text: "Choose each week", length: 5 },
 ];
 
+/** Every planner LogIt has (B28): the four shapes setup offers, plus Deload when needed and the 5/3/1 wave. */
+export const BLOCK_PLANNERS: { id: string; label: string; text: string }[] = [
+  ...BLOCK_TEMPLATES.filter((t) => t.id !== "own"),
+  { id: "when-needed", label: "Deload when needed", text: "No set length; asks when lifts stall" },
+  { id: "531", label: "5/3/1 waves", text: "5s, 3s, 5/3/1, then a light week, from a training max" },
+  { id: "own", label: "Your own", text: "Choose each week" },
+];
+
 export function templateLabel(id: string): string {
-  return BLOCK_TEMPLATES.find((t) => t.id === id)?.label ?? id;
+  if (id.startsWith("plugin:")) return id.slice("plugin:".length).split(".").at(-1)!.replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
+  return BLOCK_PLANNERS.find((t) => t.id === id)?.label ?? id;
+}
+
+/** The 5/3/1 wave (B28): 5s, 3s, 5/3/1 on a training max (90% of your max), each last set as many as you
+ * can, then a light week; repeats for longer blocks. */
+function wave531(n: number): (WeekType | null)[] {
+  const W: WeekType[] = [
+    { kind: "own", name: "5s", reps: 5, pctOfMax: 76, lastSetAmrap: true, progression: "moves" },
+    { kind: "own", name: "3s", reps: 3, pctOfMax: 81, lastSetAmrap: true, progression: "moves" },
+    { kind: "own", name: "5/3/1", reps: 1, pctOfMax: 85, lastSetAmrap: true, progression: "moves" },
+    type("deload"),
+  ];
+  return Array.from({ length: n }, (_, i) => W[i % 4]!);
 }
 
 /** What a template plans for `length` weeks. "When I need it" and "Off" plan no deload; a when-needed
  * block asks for one when lifts stall (phase 3). */
 export function templateWeeks(id: string, length: number, deload: BlockDeload = "planned"): (WeekType | null)[] {
   const n = Math.max(1, Math.min(16, Math.round(length)));
+  if (id === "531") return wave531(n);
+  if (id === "when-needed") return Array.from({ length: n }, () => null);
   const weeks: (WeekType | null)[] = Array.from({ length: n }, () => null);
   const last = deload === "planned" && n >= 2;
   if (last) weeks[n - 1] = type("deload");
@@ -147,7 +178,8 @@ export function templateWeeks(id: string, length: number, deload: BlockDeload = 
 
 /** The planner's weeks again for a new length or deload choice; weeks changed by hand stay. */
 export function replanWeeks(m: Mesocycle, length = m.weeks.length, deload = m.planner.prefs?.deload ?? "planned"): Mesocycle {
-  const planned = m.planner.id === "own"
+  // Your own weeks and a plugin's (planned when picked) stay; a longer block adds normal weeks.
+  const planned = m.planner.id === "own" || m.planner.id.startsWith("plugin:")
     ? Array.from({ length }, (_, i) => (i < m.weeks.length ? m.weeks[i]! : null))
     : templateWeeks(m.planner.id, length, deload);
   const pinned = (m.pinnedWeeks ?? []).filter((w) => w <= length);
@@ -359,4 +391,36 @@ export function applyBlockCell(session: WorkoutSession, blockId: string, cell: B
       return { ...b, data: { ...data, sets: [...warm, ...sets] } };
     }),
   };
+}
+
+/** "Deload when needed" (B12): with no planned deload, Home proposes one when two or more of the block's main
+ * lifts have stopped (plateaued or regressing), or six weeks went by without an easier week. Null when not due,
+ * when next week is already easier, or while a "Not yet" lasts (a week). */
+export function deloadProposal(
+  t: { block: Mesocycle; status: string; number: number; type: WeekType | null },
+  lifts: { exerciseName: string; status: string; statusDetail: string }[],
+  mainLifts: string[],
+  lastEasierMs: number | null,
+  atMs: number,
+): { reason: string; lifts: { name: string; status: "Flat" | "Down"; detail: string }[] } | null {
+  const b = t.block;
+  if (t.status !== "running" || (b.planner.prefs?.deload !== "when-needed" && b.planner.id !== "when-needed")) return null;
+  const next = b.weeks[t.number] ?? null;
+  if ((t.type && t.type.progression === "pauses") || (next && next.progression === "pauses")) return null;
+  if (b.deloadSnoozedUntil && b.deloadSnoozedUntil > atMs) return null;
+  const main = new Set(mainLifts.map((n) => n.trim().toLowerCase()));
+  const stuck = lifts.filter((l) => main.has(l.exerciseName.trim().toLowerCase()) && (l.status === "plateaued" || l.status === "regressing"))
+    .map((l) => ({ name: l.exerciseName, status: l.status === "regressing" ? "Down" as const : "Flat" as const, detail: l.statusDetail }));
+  const weeksSince = lastEasierMs != null ? Math.floor((atMs - lastEasierMs) / WEEK) : b.startedAtMs ? Math.floor((atMs - b.startedAtMs) / WEEK) : 0;
+  if (stuck.length >= 2) return { reason: `${stuck.length === 2 ? "Two" : stuck.length} main lifts have stopped moving${weeksSince >= 3 ? `, and your last deload was ${weeksSince} weeks ago` : ""}.`, lifts: stuck };
+  if (weeksSince >= 6) return { reason: `It's been ${weeksSince} weeks without an easier week.`, lifts: stuck };
+  return null;
+}
+
+/** "Make next week a deload" (B12, B27): the week after this one becomes a deload; the block grows by one if
+ * this is its last week. */
+export function deloadNextWeek(m: Mesocycle, thisWeek: number, atMs: number): Mesocycle {
+  const deload = type("deload");
+  const grown = thisWeek >= m.weeks.length ? { ...m, weeks: [...m.weeks, null].slice(0, 16) } : m;
+  return setBlockWeek(grown, Math.min(thisWeek + 1, grown.weeks.length), deload, atMs);
 }

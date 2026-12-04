@@ -9,6 +9,17 @@
   import BlockSetupSheet from "./BlockSetupSheet.svelte";
   import PausedBlockSheet from "./PausedBlockSheet.svelte";
   import { remindBlock } from "./blockReminders";
+  import AutoSetsCard from "./AutoSetsCard.svelte";
+  import DeloadProposal from "./DeloadProposal.svelte";
+  import { localInbox } from "$lib/features/inbox/localInbox";
+  import { getProgressionDeps } from "$lib/usecases/progressionDeps";
+  import { getAllExerciseProgressStories } from "@logit/core/usecases/progression/getAllExerciseProgressStories";
+  import { blockSoFar } from "@logit/core/domain/blockReview";
+  import { isEasierWeek } from "@logit/core/domain/weekTypes";
+  import { workoutWeek } from "@logit/core/domain/workout";
+  import { deloadProposal } from "@logit/core/domain/mesocycle";
+  import { loadReview, nextRound } from "./review";
+  import { getSetsSettings } from "./trainingPrefs";
   import { blockNow, blocks, loadBlocks, refreshBlockNow, saveBlock, deleteBlock } from "./blocksStore";
   import {
     blockTitle, easeBackIn, easierWeek, easierWeekDue, endBlock, everyNthWeek, mondayOf, pauseBlock, repeatIfDue, resumeBlock, shouldPauseForBreak,
@@ -36,6 +47,25 @@
   let busy = $state(false);
 
   $effect(() => { void loadBlocks(); });
+  // Deload when needed (B12): asks when the block's main lifts stop, or after six weeks; also in the inbox (B27).
+  let stories = $state<{ exerciseName: string; status: string; statusDetail: string }[]>([]);
+  $effect(() => {
+    if (part !== "cards" || t?.block.planner.prefs?.deload !== "when-needed") return;
+    void getAllExerciseProgressStories(getProgressionDeps()).then((s) => (stories = s)).catch(() => {});
+  });
+  const proposal = $derived.by(() => {
+    if (!t || coached || part !== "cards") return null;
+    const main = blockSoFar(t.block, sessions).lifts.map((l) => l.name);
+    const lastEasy = sessions.filter((s) => isEasierWeek(workoutWeek(s))).map((s) => s.startedAtMs).sort((a, b) => b - a)[0] ?? null;
+    return deloadProposal(t, stories, main, lastEasy, Date.now());
+  });
+  $effect(() => {
+    const p = proposal, cur = t;
+    if (!p || !cur) return;
+    localInbox.addOnce({ id: `block:${cur.block.id}:deload-ask:${cur.number}`, kind: "block", blockId: cur.block.id, action: "deload", week: cur.number,
+      exerciseName: "Time for an easier week?", text: `${p.reason} Make next week a deload?`, createdAtMs: Date.now(), read: false });
+  });
+
   // Deload week starts Monday, Block done (B27): inbox entries and phone reminders.
   $effect(() => { if (part !== "cards") return; const cur = t; void remindBlock(cur, cur ? blockTitle(cur.block, splitName) : ""); });
 
@@ -59,7 +89,12 @@
     else if (!coached && shouldPauseForBreak(b, lastWorkoutMs, Date.now())) change = saveBlock(pauseBlock(b, (lastWorkoutMs ?? Date.now()) + 86_400_000, "break"));
     else {
       const r = repeatIfDue(b, Date.now());
-      if (r) change = saveBlock(r.ended).then(() => saveBlock(r.next));
+      // A block set to repeat starts its next round; with "Adjust automatically", next block's sets come too (B56).
+      if (r) change = (async () => {
+        await saveBlock(r.ended);
+        const rev = getSetsSettings().mode === "auto" ? await loadReview(b.id).catch(() => null) : null;
+        await saveBlock(rev ? { ...nextRound(rev, Date.now(), true), startedAtMs: r.next.startedAtMs } : r.next);
+      })();
     }
     if (change) { busy = true; void change.finally(() => { busy = false; void refreshBlockNow(); }); }
   });
@@ -99,6 +134,10 @@
   {#if t && t.status === "running" && !coached && t.block.plan.kind === "split"}
     {@render weekTag(t)}
   {/if}
+{:else if t && proposal}
+  <DeloadProposal {t} {proposal} />
+{:else if t && (t.status === "running" || t.status === "upcoming") && !coached && t.block.setsNote && !t.block.setsNote.dismissed && t.block.setsNote.rows.length}
+  <AutoSetsCard block={t.block} {splitName} />
 {:else if t && t.status === "paused" && t.block.pausedFor === "coach" && coached}
   <!-- B9: the lifter's own block waits while the coach's program runs. -->
   <div class="flex items-center gap-3 rounded-xl bg-muted/60 px-3.5 py-3" transition:slide={{ duration: 160 }}>

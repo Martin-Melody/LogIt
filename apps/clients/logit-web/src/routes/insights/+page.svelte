@@ -94,6 +94,14 @@
     {/if}
   </section>
 
+  <!-- B54: questions about your blocks (their own page; nothing shows for someone without blocks until they run one). -->
+  <section class="flex flex-wrap items-center gap-2 rounded-[10px] border border-border bg-card px-[18px] py-3" aria-label="Questions about your blocks">
+    <span class="mr-2 text-sm font-semibold">Your blocks</span>
+    <a href="/insights/blocks?q=best" class="h-8 rounded-[9px] border border-border px-3 text-[13px] font-medium leading-8 hover:bg-muted">Which block worked best?</a>
+    <a href="/insights/blocks?q=deloads" class="h-8 rounded-[9px] border border-border px-3 text-[13px] font-medium leading-8 hover:bg-muted">What did my deloads do?</a>
+    <a href="/progress?view=blocks" class="h-8 rounded-[9px] border border-border px-3 text-[13px] font-medium leading-8 hover:bg-muted">Where did more sets pay off?</a>
+  </section>
+
   <section class="mt-1.5 flex flex-col gap-3">
     <div class="flex items-center justify-between gap-3">
       <div>

@@ -30,6 +30,16 @@ export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: Mobili
   // The lifter's block week on this split (B2): the progression is told, and a deload halves the sets.
   const bw = opts.splitId ? await blockWeekFor(opts.splitId, opts.atMs).catch(() => null) : null;
   const wt = bw?.type ?? null;
+  // Next block's sets from what worked (B43, B56): this block's change on each exercise, the split unchanged.
+  if (bw?.block.setChanges) {
+    for (const [planned, blockId] of Object.entries(built.blockIdByPlannedId)) {
+      const d = bw.block.setChanges[`${splitDay.id}|${planned}`];
+      if (!d) continue;
+      const t = built.targetsByBlockId[blockId];
+      if (t?.sets) built.targetsByBlockId[blockId] = { ...t, sets: Math.max(1, t.sets + d) };
+      if (built.ownSetsByBlockId[blockId]) built.ownSetsByBlockId[blockId] = Math.max(1, built.ownSetsByBlockId[blockId]! + d);
+    }
+  }
   let plan: SessionPlan;
   try {
     plan = await planSession(built.session, getProgressionDeps(), built.targetsByBlockId, bw ? { week: bw.week, weekType: wt } : {});

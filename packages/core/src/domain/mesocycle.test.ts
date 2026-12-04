@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellKey, copyWeek, fillCellToEnd, insertWeek, setBlockCell, startDraft, easierWeekDue, repeatIfDue, blockToday, blockWeekNumber, currentBlock, easierWeek, everyNthWeek, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, resumeBlock, runAgain, setBlockWeek, shouldPauseForBreak, templateWeeks } from "./mesocycle";
+import { deloadNextWeek, deloadProposal, cellKey, copyWeek, fillCellToEnd, insertWeek, setBlockCell, startDraft, easierWeekDue, repeatIfDue, blockToday, blockWeekNumber, currentBlock, easierWeek, everyNthWeek, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, resumeBlock, runAgain, setBlockWeek, shouldPauseForBreak, templateWeeks } from "./mesocycle";
 import type { WorkoutSplit } from "./WorkoutSplit";
 
 const DAY = 86_400_000;
@@ -107,5 +107,20 @@ describe("the web desk's edits (B14, B61)", () => {
     const draft = { ...newMesocycle({ plan: { kind: "none" }, startAtMs: null, nowMs: MON }), plannedStartMs: MON + 35 * DAY };
     expect(currentBlock([draft], MON)).toBeNull();
     expect(startDraft(draft, MON).startedAtMs).toBe(MON + 35 * DAY);
+  });
+});
+
+describe("deload when needed (B12)", () => {
+  const b = newMesocycle({ plan: { kind: "split", splitId: "s" }, startAtMs: MON, deload: "when-needed", length: 8, nowMs: MON });
+  const t = blockToday(b, MON + 15 * DAY);
+  it("proposes one when two main lifts stop, and makes next week a deload", () => {
+    const lifts = [{ exerciseName: "Squat", status: "regressing", statusDetail: "−2.5" }, { exerciseName: "Bench Press", status: "plateaued", statusDetail: "same 3 weeks" }];
+    expect(deloadProposal(t, lifts, ["Squat", "Bench Press"], null, MON + 15 * DAY)?.lifts.map((l) => l.status)).toEqual(["Down", "Flat"]);
+    expect(deloadProposal(t, lifts.slice(0, 1), ["Squat"], null, MON + 15 * DAY)).toBeNull();
+    expect(deloadNextWeek(b, 3, MON).weeks[3]?.kind).toBe("deload");
+    expect(deloadProposal({ ...t, block: { ...b, deloadSnoozedUntil: MON + 20 * DAY } }, lifts, ["Squat", "Bench Press"], null, MON + 15 * DAY)).toBeNull();
+  });
+  it("after six weeks without an easier week", () => {
+    expect(deloadProposal(blockToday(b, MON + 43 * DAY), [], [], null, MON + 43 * DAY)?.reason).toMatch(/6 weeks/);
   });
 });

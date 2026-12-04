@@ -89,7 +89,9 @@
     if (!nextDraft) {
       const cur = nowBlock;
       const at = cur?.startedAtMs ? cur.startedAtMs + cur.weeks.length * 7 * 86_400_000 : nextMonday(Date.now());
-      const d: Mesocycle = { ...newMesocycle({ plan: { kind: "split", splitId: base.id }, template: cur?.planner.id, length: cur?.weeks.length, deload: cur?.planner.prefs?.deload, endsWith: cur?.endsWith, startAtMs: null, nowMs: Date.now() }), plannedStartMs: at };
+      // "Use for my next block" on Plugins (B55) brings its planner.
+      const wanted = page.url.searchParams.get("planner");
+      const d: Mesocycle = { ...newMesocycle({ plan: { kind: "split", splitId: base.id }, template: wanted ?? cur?.planner.id, length: wanted === "531" ? 4 : cur?.weeks.length, deload: cur?.planner.prefs?.deload, endsWith: cur?.endsWith, startAtMs: null, nowMs: Date.now() }), plannedStartMs: at };
       const saved = await saveBlock(d);
       blocks = [...blocks, saved];
     }
