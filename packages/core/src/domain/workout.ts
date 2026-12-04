@@ -345,6 +345,8 @@ export type SessionSource = {
    * days of the program start with `to` instead of `from`, until the coach keeps it or puts
    * it back. */
   lastingSwaps?: LastingSwap[];
+  /** The program (or block) week this workout was in. Older workouts don't have it. */
+  week?: import("./weekTypes").SessionWeek;
 };
 
 export type LastingSwap = { from: string; to: string; toId?: string; reason?: string; atMs: number };

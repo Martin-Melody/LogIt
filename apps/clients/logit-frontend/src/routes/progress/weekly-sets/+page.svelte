@@ -7,6 +7,7 @@
   import { getSplitRepo } from "$lib/data/repoProvider";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { goalsStore } from "$lib/features/goals/goalsStore";
+  import { coachedToday } from "$lib/features/coaching/coachedToday";
   import { getWeeklySets, type WeeklySetsView } from "@logit/core/usecases/progression/getWeeklySets";
   import { MUSCLE_LABELS } from "@logit/core/domain/weeklySets";
   import type { WeeklySetsRow } from "@logit/core/usecases/progression/getWeeklySets";
@@ -30,7 +31,10 @@
     try {
       splitId = await getSplitRepo().getActiveSplitId().catch(() => null);
       const split = splitId ? await getSplitRepo().getSplit(splitId) : null;
-      view = await getWeeklySets(getProgressionDeps(), { split, workoutsPerWeek: get(goalsStore).streak.weeklyTarget });
+      // A coach's deload week halves the aims (mock-up B20), so it doesn't read as behind.
+      const coached = await coachedToday().catch(() => null);
+      const week = coached?.weekType ? { type: coached.weekType.type, label: coached.weekType.label, number: coached.weekNumber, of: coached.totalWeeks } : null;
+      view = await getWeeklySets(getProgressionDeps(), { split, workoutsPerWeek: get(goalsStore).streak.weeklyTarget, week });
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't load your sets";
     } finally {
@@ -40,8 +44,10 @@
 
   // The bar runs to 20 sets, or further when a target or this week goes past it.
   const scale = $derived(
-    Math.max(20, ...(view?.rows.map((r) => Math.max(r.target.hi, r.done)) ?? []), ...(view?.split?.rows.map((r) => r.planned) ?? [])),
+    Math.max(20, ...(view?.rows.map((r) => Math.max(aim(r).hi, r.done)) ?? []), ...(view?.split?.rows.map((r) => r.planned) ?? [])),
   );
+  /** What this week asks for: the week's own aim (a deload's half), else the usual target. */
+  const aim = (r: WeeklySetsRow) => r.thisWeek ?? r.target;
   const pct = (n: number) => `${Math.min(100, (n / scale) * 100)}%`;
 
   // ── Editing a muscle's target ──
@@ -100,6 +106,12 @@
   {:else if error}
     <p class="px-1 py-6 text-sm text-destructive">{error}</p>
   {:else if view}
+    {#if view.week}
+      <p class="flex items-start gap-2 px-1 text-[13px]">
+        <span class="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">{view.week.label}</span>
+        <span>Week {view.week.number} of {view.week.of}. The aims are {view.week.setsTimes === 0.5 ? "halved" : `at ${Math.round(view.week.setsTimes * 100)}%`} this week, so fewer sets is on plan.</span>
+      </p>
+    {/if}
     <div class="flex gap-4 px-1 text-xs text-muted-foreground" aria-hidden="true">
       <span class="flex items-center gap-1.5"><span class="h-2 w-3.5 rounded-full bg-foreground"></span>Done</span>
       <span class="flex items-center gap-1.5"><span class="h-2 w-3.5 rounded-full bg-primary/35"></span>Target</span>
@@ -108,15 +120,15 @@
     <ul class="overflow-hidden rounded-2xl bg-card" data-testid="weekly-sets">
       {#each view.rows as r, i (r.muscle)}
         <li class={i > 0 ? "border-t border-border" : ""}>
-          <button type="button" class="flex w-full flex-col gap-1.5 px-4 py-3 text-left" onclick={() => edit(r)} aria-label="{r.label}: {fmt(r.done)} sets of {r.target.lo} to {r.target.hi}. Change the target">
+          <button type="button" class="flex w-full flex-col gap-1.5 px-4 py-3 text-left" onclick={() => edit(r)} aria-label="{r.label}: {fmt(r.done)} sets of {aim(r).lo} to {aim(r).hi}. Change the target">
           <div class="flex items-baseline gap-2">
             <span class="flex-1 font-medium">{r.label}</span>
             {#if r.target.custom}<span class="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Yours</span>
             {:else if r.target.learned}<span class="rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary">Learned</span>{/if}
-            <span class="text-[13px] tabular-nums">{fmt(r.done)} of {r.target.lo}–{r.target.hi}</span>
+            <span class="text-[13px] tabular-nums">{fmt(r.done)} of {aim(r).lo}–{aim(r).hi}</span>
           </div>
-          <div class="relative h-2 rounded-full bg-muted" role="img" aria-label="{fmt(r.done)} sets done; target {r.target.lo} to {r.target.hi}">
-            <div class="absolute inset-y-0 rounded-full bg-primary/35" style="left: {pct(r.target.lo)}; width: calc({pct(r.target.hi)} - {pct(r.target.lo)})"></div>
+          <div class="relative h-2 rounded-full bg-muted" role="img" aria-label="{fmt(r.done)} sets done; target {aim(r).lo} to {aim(r).hi}">
+            <div class="absolute inset-y-0 rounded-full bg-primary/35" style="left: {pct(aim(r).lo)}; width: calc({pct(aim(r).hi)} - {pct(aim(r).lo)})"></div>
             <div class="absolute inset-y-0 left-0 rounded-full bg-foreground" style="width: {pct(r.done)}"></div>
           </div>
           {#if r.note && !r.target.custom}<p class="text-xs leading-relaxed text-muted-foreground">{r.note}</p>{/if}

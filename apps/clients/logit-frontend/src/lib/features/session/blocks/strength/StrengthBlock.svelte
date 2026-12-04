@@ -667,7 +667,9 @@
     try {
       const session = get(currentSession) ?? undefined;
       const machine = place ? exerciseData?.machines.find((m) => m.id === exerciseData?.defaultMachineId) : undefined;
-      suggestion = await getSuggestion({ id: exerciseId, name }, getProgressionDeps(), undefined, session, undefined, undefined, { machine });
+      // The program week it's in (a deload plans half the sets), as when the workout started.
+      const week = session?.source?.week;
+      suggestion = await getSuggestion({ id: exerciseId, name }, getProgressionDeps(), undefined, session, undefined, undefined, { machine, ...(week ? { week } : {}) });
     } catch {
       suggestion = null;
     }
