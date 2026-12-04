@@ -82,6 +82,12 @@ export type Mesocycle = {
   /** Numbers typed into the plan for one week (B14 desk): key `${week}|${dayId}|${plannedBlockId}`. They
    * stay put; the progression plans the rest. */
   cells?: Record<string, BlockCell>;
+  /** Sets added or taken per exercise for this block (next block's sets from what worked, B43, B56): key
+   * `${dayId}|${plannedBlockId}` → change. The split stays as it is. */
+  setChanges?: Record<string, number>;
+  /** Why this block's sets changed, when they changed on their own (Adjust automatically, B56): shown on Home
+   * with Undo per muscle until dismissed. */
+  setsNote?: { rows: { muscle: string; from: number; to: number; why: string }[]; blocks: number; dismissed?: boolean };
   /** Waiting: a break, or a coach's program took over. */
   pausedAtMs?: number;
   /** Why it waits, for what Home says. */

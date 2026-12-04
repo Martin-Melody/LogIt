@@ -9,6 +9,9 @@
   import BlockSetupSheet from "./BlockSetupSheet.svelte";
   import PausedBlockSheet from "./PausedBlockSheet.svelte";
   import { remindBlock } from "./blockReminders";
+  import AutoSetsCard from "./AutoSetsCard.svelte";
+  import { loadReview, nextRound } from "./review";
+  import { getSetsSettings } from "./trainingPrefs";
   import { blockNow, blocks, loadBlocks, refreshBlockNow, saveBlock, deleteBlock } from "./blocksStore";
   import {
     blockTitle, easeBackIn, easierWeek, easierWeekDue, endBlock, everyNthWeek, mondayOf, pauseBlock, repeatIfDue, resumeBlock, shouldPauseForBreak,
@@ -59,7 +62,12 @@
     else if (!coached && shouldPauseForBreak(b, lastWorkoutMs, Date.now())) change = saveBlock(pauseBlock(b, (lastWorkoutMs ?? Date.now()) + 86_400_000, "break"));
     else {
       const r = repeatIfDue(b, Date.now());
-      if (r) change = saveBlock(r.ended).then(() => saveBlock(r.next));
+      // A block set to repeat starts its next round; with "Adjust automatically", next block's sets come too (B56).
+      if (r) change = (async () => {
+        await saveBlock(r.ended);
+        const rev = getSetsSettings().mode === "auto" ? await loadReview(b.id).catch(() => null) : null;
+        await saveBlock(rev ? { ...nextRound(rev, Date.now(), true), startedAtMs: r.next.startedAtMs } : r.next);
+      })();
     }
     if (change) { busy = true; void change.finally(() => { busy = false; void refreshBlockNow(); }); }
   });
@@ -99,6 +107,8 @@
   {#if t && t.status === "running" && !coached && t.block.plan.kind === "split"}
     {@render weekTag(t)}
   {/if}
+{:else if t && (t.status === "running" || t.status === "upcoming") && !coached && t.block.setsNote && !t.block.setsNote.dismissed && t.block.setsNote.rows.length}
+  <AutoSetsCard block={t.block} {splitName} />
 {:else if t && t.status === "paused" && t.block.pausedFor === "coach" && coached}
   <!-- B9: the lifter's own block waits while the coach's program runs. -->
   <div class="flex items-center gap-3 rounded-xl bg-muted/60 px-3.5 py-3" transition:slide={{ duration: 160 }}>

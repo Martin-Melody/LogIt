@@ -55,7 +55,7 @@ export function blockGrid(
     if (day.rest) continue;
     for (const b of sortPlannedBlocks(day.blocks)) {
       if (b.type !== "strength") continue;
-      const baseSets = plannedSetCount(day, b) ?? b.targets?.sets ?? 3;
+      const baseSets = Math.max(1, (plannedSetCount(day, b) ?? b.targets?.sets ?? 3) + (block.setChanges?.[`${day.id}|${b.id}`] ?? 0));
       const reps = targetReps(b) ?? lastReps.get(b.exerciseName.trim().toLowerCase());
       const e = est.get(b.exerciseName.trim().toLowerCase()) ?? null;
       let k = 0; // normal weeks planned so far, for the creep
