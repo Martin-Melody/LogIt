@@ -47,7 +47,9 @@
     return { b, so, st, end, planned, head: blockHeadline(so), sets: hardSetsPerWeek(b, sessions) };
   }));
   const past = $derived(rows.filter((r) => r.st === "ended" || r.st === "done"));
-  const current = $derived(rows.find((r) => r.st === "running" || r.st === "paused" || r.st === "upcoming") ?? null);
+  // A season's blocks show under the season; a running block wins over a paused or upcoming one.
+  const own = $derived(rows.filter((r) => !r.b.season));
+  const current = $derived(own.find((r) => r.st === "running") ?? own.find((r) => r.st === "paused" || r.st === "upcoming") ?? null);
   const compare = $derived.by(() => {
     if (past.length < 2) return null;
     const [aId, bId] = pair ?? [past[0]!.b.id, past[1]!.b.id];
@@ -77,7 +79,7 @@
   <div class="flex flex-col gap-4 px-4 pt-2">
     {#if current}
       <button type="button" class="flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-left" onclick={() => goto(`/blocks/${current.b.id}`)}>
-        <span class="flex min-w-0 flex-1 flex-col"><b class="text-[15px] font-semibold">{name(current)}</b><span class="text-[13px] text-muted-foreground">{current.st === "upcoming" ? `Starts ${fmt(current.b.startedAtMs!)}` : current.st === "paused" ? "Paused" : "On now"} · {current.b.weeks.length} weeks</span></span>
+        <span class="flex min-w-0 flex-1 flex-col"><b class="text-[15px] font-semibold">{name(current)}</b><span class="text-[13px] text-muted-foreground">{current.st === "upcoming" ? `Starts ${fmt(current.b.startedAtMs!)}` : current.st === "paused" ? "Paused" : "On now"} · {current.b.weeks.length} {current.b.weeks.length === 1 ? "week" : "weeks"}</span></span>
         <ChevronRight class="size-4 text-muted-foreground" />
       </button>
     {:else}

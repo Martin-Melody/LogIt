@@ -91,14 +91,18 @@
     if (b.type === "strength") {
       const d = b.data as StrengthBlockData;
       const s = plan!.suggestions[b.id];
+      // The sets as planned: a block's set change (the week plan, next block's sets) adds or takes sets after the
+      // suggestion, so the line follows the planned count, repeating the suggestion's last set.
+      const n = d.sets.filter((x) => x.setType !== "warmup").length;
+      const sets = s && n && n !== s.sets.length ? (n > s.sets.length ? [...s.sets, ...Array.from({ length: n - s.sets.length }, () => s.sets.at(-1)!)] : s.sets.slice(0, n)) : s?.sets;
       return [{
         kind: "strength",
         id: b.id,
         name: d.exerciseName,
         // A grouped exercise has its rounds as sets even with no plan behind them.
-        prescription: s ? formatPrescription(s.sets, unit, !!s.bodyweightLoad) : grouped && d.sets.length ? `${d.sets.length} sets` : null,
+        prescription: s && sets ? formatPrescription(sets, unit, !!s.bodyweightLoad) : grouped && d.sets.length ? `${d.sets.length} sets` : null,
         tag: s?.change ? { text: s.change.text, cls: changeTagClass(s.change.kind) } : undefined,
-        detail: [s?.change?.detail, fatigueNote(s?.reasoning?.computed?.fatigueDiscountPct)].filter(Boolean).join(" "),
+        detail: [s?.change?.detail, fatigueNote(s?.reasoning?.computed?.fatigueDiscountPct), d.weekPlan ? `Week plan: ${d.weekPlan.delta > 0 ? "+" : "−"}${Math.abs(d.weekPlan.delta)} set (${d.weekPlan.why}).` : null].filter(Boolean).join(" "),
         grouped,
       }];
     }
