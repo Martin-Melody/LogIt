@@ -99,9 +99,9 @@
   /** "3 × 8 · 80", "3x8 80", "8 · 80" (reps · weight), "80" (weight). */
   function parse(t: string, c: GridCell): BlockCell | null {
     const s = t.trim().replace(",", ".");
-    let m = s.match(/^(\d+)\s*[x×]\s*(\d+)\s*(?:[·@ ]\s*([\d.]+))?/i);
+    let m = s.match(/^(\d+)\s*[x×]\s*(\d+)(?:\s*[·@]?\s*([\d.]+))?\s*(?:kg|lb)?$/i);
     if (m) return { sets: Number(m[1]), reps: Number(m[2]), ...(m[3] ? { weight: Number(m[3]) } : c.weight != null ? { weight: c.weight } : {}) };
-    m = s.match(/^(\d+)\s*[·@ ]\s*([\d.]+)$/);
+    m = s.match(/^(\d+)\s*[·@ ]\s*([\d.]+)\s*(?:kg|lb)?$/);
     if (m) return { sets: c.sets, reps: Number(m[1]), weight: Number(m[2]) };
     m = s.match(/^([\d.]+)$/);
     if (m) return { sets: c.sets, reps: c.reps, weight: Number(m[1]) };
