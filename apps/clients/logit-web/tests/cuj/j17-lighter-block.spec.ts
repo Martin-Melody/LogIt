@@ -24,7 +24,7 @@ test("J17 a lighter block from the coach", async ({ journey }) => {
   await expect(blocks).toContainText("None.");
   await step("training tab");
 
-  await tap(blocks.getByRole("button", { name: "Keep lifts lighter for a while" }));
+  await tap(blocks.getByRole("button", { name: "Lighten some lifts" }));
   const form = page.getByRole("dialog", { name: "Lighter for a while" });
   await tap(form.getByRole("textbox", { name: "Note" }));
   await form.getByRole("textbox", { name: "Note" }).fill("Left shoulder");

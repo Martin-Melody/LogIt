@@ -150,7 +150,7 @@
     {:else}
       <p class="text-[13px] text-muted-foreground">None.</p>
     {/each}
-    <Button class="self-start" onclick={() => openForm(null)}>Keep lifts lighter for a while</Button>
+    <Button class="self-start" onclick={() => openForm(null)}>Lighten some lifts</Button>
   {/if}
 </div>
 
