@@ -5,6 +5,7 @@
 </script>
 
 <script lang="ts">
+  import { ChevronRight } from "lucide-svelte";
   import { workoutWeek } from "@logit/core/domain/workout";
   import { sessionWeekType } from "@logit/core/domain/weekTypes";
   import { planText } from "@logit/core/domain/planText";
@@ -1484,6 +1485,13 @@
   {/snippet}
   {#snippet notice()}
     <CoachWords words={data.coach} coachName={sessionCoach?.name} rpe={coachRpe} />
+    {#if data.weekPlan}
+      <!-- B31: the week planner changed this lift's sets this week. -->
+      <a href="/progress/weekly-sets" class="mx-3 my-1.5 flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px]">
+        <span class="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold">{data.weekPlan.delta > 0 ? "+" : "−"}{Math.abs(data.weekPlan.delta)} set{Math.abs(data.weekPlan.delta) === 1 ? "" : "s"}</span>
+        <span class="flex-1">Week plan: {data.weekPlan.why}</span><ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+      </a>
+    {/if}
     {#if unknownTop}
       <!-- Canvas EQ2: a prompt, not a new screen; the machine editor they already have. -->
       <div transition:reveal class="mx-3 my-2 flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5">

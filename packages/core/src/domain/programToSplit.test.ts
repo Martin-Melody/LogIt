@@ -70,3 +70,19 @@ describe("programWeekToSplit", () => {
     expect(day.blocks[2]).toMatchObject({ targets: { sets: 1 } });
   });
 });
+
+describe("a program followed as a block (B33)", () => {
+  it("keeps each week's sets and reps as typed numbers, without weights", async () => {
+    const { programAsBlock, programWeeksDiffer } = await import("./programToSplit");
+    const set = (reps: number, i: number) => ({ id: `s${i}`, orderIndex: i, setType: "working", reps, weight: 70 });
+    const wk = (n: number, sets: number, reps: number, lighter = false) => ({ id: `w${n}`, weekNumber: n, ...(lighter ? { lighter: true } : {}),
+      days: [{ id: `d${n}`, orderIndex: 0, name: "Upper", blocks: [{ id: `b${n}`, type: "strength", orderIndex: 0, exerciseName: "Bench", sets: Array.from({ length: sets }, (_, i) => set(reps, i)) }] }] });
+    const program = { id: "p", name: "Hypertrophy 6", weeks: [wk(1, 4, 10), wk(2, 5, 10), wk(3, 2, 10, true)] } as never;
+    const r = programAsBlock(program);
+    const day = r.split.days[0]!, b = day.blocks[0]!;
+    expect((b as { targets?: { weight?: number } }).targets?.weight).toBeUndefined();
+    expect(r.cells[`2|${day.id}|${b.id}`]).toEqual({ sets: 5, reps: 10 });
+    expect(r.weeks[2]?.kind).toBe("deload");
+    expect(programWeeksDiffer(program)).toBe(true);
+  });
+});

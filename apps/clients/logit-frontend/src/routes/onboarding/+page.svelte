@@ -34,6 +34,8 @@
   import { saveSplit } from "$lib/usecases/Splits/saveSplit";
   import { getSplitPlan } from "$lib/usecases/Splits/splitRotation";
   import { saveStarterPlan } from "$lib/features/onboarding/saveStarterPlan";
+  import { saveBlock } from "$lib/features/blocks/blocksStore";
+  import { newMesocycle } from "@logit/core/domain/mesocycle";
   import { setMovesMissed } from "$lib/features/onboarding/weekSessions";
   import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
   import { createSplit } from "@logit/core/domain/WorkoutSplit";
@@ -82,6 +84,8 @@
     /** "Your best lifts" rows as typed, in the display unit. */
     lifts: LiftRow[];
     style: TrainingStyle;
+    /** B32 "Train in blocks?": null until asked; Skip is "no". */
+    blocks?: "deload" | "when-needed" | "no" | null;
   };
   type LiftRow = { exerciseId?: string; name: string; weight: string; reps: string };
   const DEFAULT_LIFTS: LiftRow[] = ["Squat", "Bench Press", "Deadlift", "Overhead Press"].map((name) => ({ name, weight: "", reps: "" }));
@@ -120,7 +124,7 @@
   const bringsHistory = $derived(experienced || answers.experience === "under2");
   const choosesStyle = $derived(experienced || !!answers.historySplitId);
   onMount(() => {
-    const broken = step > 9 || (step >= 2 && !answers.goal) || (step >= 3 && !answers.experience)
+    const broken = step > 10 || (step === 10 && !experienced) || (step >= 2 && !answers.goal) || (step >= 3 && !answers.experience)
       || (step === 4 && !answers.days) || (step === 7 && !answers.days && !answers.historySplitId)
       || (step >= 5 && !bringsHistory) || (step === 7 && !experienced && !answers.historySplitId);
     if (broken) onboarding.setStep(answers.goal ? 2 : 1);
@@ -131,7 +135,8 @@
   /** Where Back goes: the path taken, not the step number. */
   function prevStep(s: number): number {
     if (s === 3) return bringsHistory ? (answers.imported ? 9 : answers.fresh ? 5 : 6) : 2;
-    if (s === 7) return answers.historySplitId ? 9 : 4;
+    if (s === 7) return experienced ? 10 : answers.historySplitId ? 9 : 4;
+    if (s === 10) return answers.historySplitId ? 9 : 4;
     return ({ 1: 0, 2: 1, 4: 3, 5: 2, 6: 5, 8: 5, 9: 5 } as Record<number, number>)[s] ?? 0;
   }
   /** [this step, of how many] for the progress bar. */
@@ -141,6 +146,7 @@
       ? answers.historySplitId ? [1, 2, 5, 8, 9, 7] : [1, 2, 5, 8, 9, 3, 4]
       : answers.fresh ? [1, 2, 5, 3, 4] : [1, 2, 5, 6, 3, 4];
     if (choosesStyle && !order.includes(7)) order.push(7);
+    if (experienced) order.splice(order.indexOf(7), 0, 10);
     return [order.indexOf(step) + 1, order.length];
   });
 
@@ -301,7 +307,7 @@
   async function keepSplit() {
     if (!detected) return;
     // Back here and Keep it again: it's already saved.
-    if (answers.historySplitId && historySplit) return go(7);
+    if (answers.historySplitId && historySplit) return go(experienced ? 10 : 7);
     const names = detected.days.map((d) => d.name);
     const split = splitFromDetected($state.snapshot(detected) as DetectedSplit, names.length <= 3 ? names.join(" / ") : "My split");
     await saveSplit(split);
@@ -309,7 +315,7 @@
     goalsStore.setWeeklyTarget(detected.daysPerWeek);
     historySplit = split;
     save({ historySplitId: split.id });
-    go(7);
+    go(experienced ? 10 : 7);
   }
   async function changeSplit() {
     // Kept, then changed their mind: the found split goes; days and plan make the new one.
@@ -341,15 +347,28 @@
       // Like a starter plan, the week moves on from what's done, so Legs done on Tuesday isn't also Wednesday's
       // (agent round A2: Home said "Legs next" straight after Legs). Not a first week: the split's date is its start.
       setMovesMissed(historySplit.id);
+      await startBlockFromAnswer(historySplit.id);
       resetTours();
       onboarding.complete();
       return historySplit;
     }
     if (!plan) throw new Error("No plan yet");
     const split = await saveStarterPlan(plan, answers.goal ?? undefined);
+    await startBlockFromAnswer(split.id);
     resetTours();
     onboarding.complete();
     return split;
+  }
+
+  /** B32: "Yes" runs the plan as a block from this week (four weeks, an easier fifth); "When I need it" has no set
+   * length and asks when lifts stall. */
+  async function startBlockFromAnswer(splitId: string) {
+    if (!answers.blocks || answers.blocks === "no") return;
+    const now = Date.now();
+    const m = answers.blocks === "deload"
+      ? newMesocycle({ plan: { kind: "split", splitId }, template: "build-deload", length: 5, endsWith: "repeat", startAtMs: now, nowMs: now })
+      : newMesocycle({ plan: { kind: "split", splitId }, template: "when-needed", deload: "when-needed", length: 6, endsWith: "repeat", startAtMs: now, nowMs: now });
+    await saveBlock(m).catch(() => {});
   }
 
   async function startNow() {
@@ -684,6 +703,27 @@
       {/if}
     </div>
 
+  {:else if step === 10}
+    <!-- B32: nothing picked for them; Skip is Not now. -->
+    <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
+      {#snippet skip()}<button type="button" class="min-h-11 text-sm font-medium" onclick={() => { save({ blocks: "no" }); go(7); }}>Skip</button>{/snippet}
+      {@render header(skip)}
+      <h2 class="text-2xl font-bold leading-tight mb-1.5">Train in blocks?</h2>
+      <p class="text-sm text-muted-foreground mb-5">Many lifters past their first couple of years run a few weeks, then an easier week. You can turn this on or off any time.</p>
+      <div class="flex flex-col gap-2" role="radiogroup" aria-label="Train in blocks?">
+        {#each [["deload", "Yes, 4 weeks then a deload", `Your ${historySplit?.name ?? plan?.name ?? ""} plan, with an easier 5th week`], ["when-needed", "Deload when I need it", "LogIt asks when your lifts stop moving"], ["no", "Not now", "Your plan repeats week to week"]] as [id, title, blurb] (id)}
+          <button type="button" role="radio" aria-checked={answers.blocks === id}
+            class="flex items-start gap-3 min-h-[60px] rounded-xl px-3.5 py-3 text-left {answers.blocks === id ? 'border-2 border-primary bg-muted/50' : 'border border-border'}"
+            onclick={() => save({ blocks: id as "deload" | "when-needed" | "no" })}>
+            <span class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border-2 {answers.blocks === id ? 'border-primary' : 'border-input'}">{#if answers.blocks === id}<span class="size-2.5 rounded-full bg-primary"></span>{/if}</span>
+            <span class="flex flex-col"><span class="text-[15px] font-semibold">{title}</span><span class="text-[13px] text-muted-foreground">{blurb}</span></span>
+          </button>
+        {/each}
+      </div>
+      <p class="mt-4 text-[13px] text-muted-foreground">Nothing is picked for you. Skip is the same as Not now.</p>
+      <div class="flex-1 min-h-6"></div>
+      <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold disabled:opacity-50" disabled={!answers.blocks} onclick={() => go(7)}>Continue</button>
+    </div>
   {:else if step === 7 && (historySplit || (plan && firstDay))}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
@@ -793,7 +833,7 @@
       {#if error}<p class="mb-2 text-sm text-destructive" role="alert">{error}</p>{/if}
       {#if experienced}
         <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold disabled:opacity-60"
-          disabled={building} onclick={() => go(7)}>Continue</button>
+          disabled={building} onclick={() => go(10)}>Continue</button>
       {:else}
         <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
           disabled={busy !== null || building} onclick={() => void startNow()}>

@@ -1,3 +1,5 @@
+import { ensureWeekPlan } from "$lib/features/blocks/weekPlan";
+import type { StrengthBlockData } from "@logit/core/domain/workout";
 import { applyBlockCell, cellKey } from "@logit/core/domain/mesocycle";
 import { blockWeekFor } from "$lib/features/blocks/blocksStore";
 import { weekSets, type SessionWeek } from "@logit/core/domain/weekTypes";
@@ -30,10 +32,18 @@ export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: Mobili
   // The lifter's block week on this split (B2): the progression is told, and a deload halves the sets.
   const bw = opts.splitId ? await blockWeekFor(opts.splitId, opts.atMs).catch(() => null) : null;
   const wt = bw?.type ?? null;
-  // Next block's sets from what worked (B43, B56): this block's change on each exercise, the split unchanged.
-  if (bw?.block.setChanges) {
+  // Next block's sets from what worked (B43, B56), and this week's from the week planner (B30, B31): a change
+  // on each exercise, the split unchanged.
+  const weekPlan = bw ? await ensureWeekPlan(bw).catch(() => null) : null;
+  const planNote = new Map<string, { delta: number; why: string }>();
+  if (bw?.block.setChanges || weekPlan) {
     for (const [planned, blockId] of Object.entries(built.blockIdByPlannedId)) {
-      const d = bw.block.setChanges[`${splitDay.id}|${planned}`];
+      const key = `${splitDay.id}|${planned}`;
+      const w = weekPlan?.byKey[key] ?? 0;
+      if (w) planNote.set(blockId, { delta: w, why: weekPlan!.changes.find((c) => c.at.some((a) => a.key === key))?.why ?? "" });
+      // A set moved off a stalled lift for the rest of the block (B44).
+      const moved = (bw?.block.movedSets ?? []).filter((m) => bw && bw.number >= m.fromWeek).reduce((n, m) => n + (m.to === key ? 1 : m.from === key ? -1 : 0), 0);
+      const d = (bw?.block.setChanges?.[key] ?? 0) + w + moved;
       if (!d) continue;
       const t = built.targetsByBlockId[blockId];
       if (t?.sets) built.targetsByBlockId[blockId] = { ...t, sets: Math.max(1, t.sets + d) };
@@ -60,6 +70,8 @@ export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: Mobili
   }
   // Today's effort from the preview and any lighter block (mock-up "How hard was that?", boards 3 and 5).
   const tags = await loadLighterTags();
+  // B31: the lift says the week plan changed it.
+  if (planNote.size) padded = { ...padded, blocks: padded.blocks.map((b) => (planNote.has(b.id) && b.type === "strength" ? { ...b, data: { ...(b.data as StrengthBlockData), weekPlan: planNote.get(b.id)! } } : b)) };
   return { ...plan, session: lightenSession(padded, lighterPick(tags, Date.now(), dayEffort(changes)), get(profile).weightUnit), ...(bw ? { week: bw.week } : {}) };
 }
 

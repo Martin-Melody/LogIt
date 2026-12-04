@@ -96,6 +96,13 @@ export type Mesocycle = {
   endsWith: "ask" | "repeat";
   /** Which time round this is (Run it again): 2, 3… */
   round?: number;
+  /** The week planner's changes, per block week (B30): worked out once at the week's start, so they stay
+   * put and can be undone. */
+  weekPlans?: Record<number, { changes: import("./weekPlanner").WeekChange[]; byKey: Record<string, number>; undone?: boolean }>;
+  /** A set moved off a stalled lift for the rest of the block (B44), once per lift per block. */
+  movedSets?: { from: string; to: string; fromWeek: number }[];
+  /** Lifts asked about and kept as they are (B44): not asked again this block. */
+  keptLifts?: string[];
   /** "Not yet" on a proposed deload (B12): asks again after this. */
   deloadSnoozedUntil?: number;
   /** A queued block (seasons, later). */
