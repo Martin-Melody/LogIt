@@ -22,13 +22,13 @@ import { changesFor, clearDayChanges } from "$lib/stores/dayChanges.store";
  * saved — the "Today's plan" screen shows this before anything starts. Changes made for this workout
  * only in the preview (dayChanges) are made on top of the day.
  */
-export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: MobilitySide; splitId?: string } = {}): Promise<SessionPlan & { week?: SessionWeek }> {
+export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: MobilitySide; splitId?: string; /** A preview for another day (Home's "Next"): that day's block week. */ atMs?: number } = {}): Promise<SessionPlan & { week?: SessionWeek }> {
   const changes = changesFor(splitDay.id);
   const day = applyDayChanges(splitDay, changes);
   // Drills lead with the side the user picked in Settings, like drills added by hand.
   const built = splitDaySession(day, { leadSide: opts.leadSide ?? get(profile).mobilityLeadSide });
   // The lifter's block week on this split (B2): the progression is told, and a deload halves the sets.
-  const bw = opts.splitId ? await blockWeekFor(opts.splitId).catch(() => null) : null;
+  const bw = opts.splitId ? await blockWeekFor(opts.splitId, opts.atMs).catch(() => null) : null;
   const wt = bw?.type ?? null;
   let plan: SessionPlan;
   try {

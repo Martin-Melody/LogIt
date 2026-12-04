@@ -72,7 +72,7 @@
   <div class="flex min-w-0 flex-1 flex-col">
     <h1 class="truncate text-base font-semibold leading-tight">{title}</h1>
     <span class="truncate text-xs text-muted-foreground tabular-nums">
-      {#if saving}Saving…{:else if elapsedLabel}<span aria-label="Elapsed workout time">{elapsedLabel}</span>{/if}{#if setsLabel}{saving || elapsedLabel ? " · " : ""}{setsLabel}{/if}{#if weekLabel} · {weekLabel}{/if}
+      {#if saving}Saving…{:else if elapsedLabel}<span aria-label="Elapsed workout time">{elapsedLabel}</span>{/if}{#if setsLabel}{saving || elapsedLabel ? " · " : ""}{setsLabel}{/if}{#if weekLabel}{" · "}{weekLabel}{/if}
     </span>
   </div>
 

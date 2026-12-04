@@ -45,13 +45,18 @@ export function blockGrid(
   const start = block.startedAtMs ?? block.plannedStartMs ?? mondayOf(nowMs);
   const thisWeek = fromWeek ?? (block.startedAtMs ? Math.max(1, Math.floor((mondayOf(nowMs) - block.startedAtMs) / WEEK) + 1) : 1);
   const est = estimatesFrom([...sessions], nowMs);
+  // The reps last done on each exercise (the split often leaves reps to the progression's range).
+  const lastReps = new Map<string, number>();
+  for (const s of [...sessions].filter((x) => x.endedAtMs != null).sort((a, b) => a.startedAtMs - b.startedAtMs)) {
+    for (const ex of loggedExercises(s)) { const top = bestWorkingSet(ex.sets); if (top) lastReps.set(ex.exerciseName.trim().toLowerCase(), top.reps); }
+  }
   const rows: GridRow[] = [];
   for (const day of sortedDays(split)) {
     if (day.rest) continue;
     for (const b of sortPlannedBlocks(day.blocks)) {
       if (b.type !== "strength") continue;
       const baseSets = plannedSetCount(day, b) ?? b.targets?.sets ?? 3;
-      const reps = targetReps(b);
+      const reps = targetReps(b) ?? lastReps.get(b.exerciseName.trim().toLowerCase());
       const e = est.get(b.exerciseName.trim().toLowerCase()) ?? null;
       let k = 0; // normal weeks planned so far, for the creep
       const cells = block.weeks.map((t: WeekType | null, i): GridCell => {

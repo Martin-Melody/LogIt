@@ -143,7 +143,7 @@
         {#each runs as r, i (r.from)}
           {@const on = sel[0] <= r.from && r.to <= sel[1]}
           <button type="button" style="flex: {r.to - r.from + 1} 1 0" class="flex min-w-0 items-center justify-start gap-1 truncate border px-3 text-[13px] font-medium {i === 0 ? 'rounded-l-lg' : ''} {i === runs.length - 1 ? 'rounded-r-lg' : ''} {r.easy ? 'border-transparent bg-warning/14 text-warning' : 'border-border bg-muted/60'} {on ? 'ring-2 ring-inset ring-foreground' : ''}" onclick={(e) => pickRun(r, e)}>
-            {r.from === r.to ? r.from : `Weeks ${r.from}–${r.to}`} · {r.label}{#if i === 0}<span class="truncate font-normal text-muted-foreground">· Weeks: {templateLabel(block.planner.id)}</span>{/if}
+            <span class="truncate">{r.from === r.to ? r.from : `Weeks ${r.from}–${r.to}`} · {r.label}</span>
           </button>
           {#if i < runs.length - 1}
             <span role="slider" tabindex="0" aria-label="Drag to move where week {r.to} ends" aria-valuenow={r.to} aria-valuemin={1} aria-valuemax={n - 1}
@@ -153,7 +153,7 @@
         {/each}
         {#if dragging}<span class="pointer-events-none absolute inset-y-0 w-0.5 bg-info" style="left: {(dragging.at / n) * 100}%"></span>{/if}
       </div>
-      <span class="text-xs text-muted-foreground">Drag an edge to move it. Shift-click weeks to pick several.</span>
+      <span class="text-xs text-muted-foreground">Weeks: {templateLabel(block.planner.id)}. Drag an edge to move it. Shift-click weeks to pick several.</span>
     </div>
 
     <div class="flex flex-wrap items-center gap-2 rounded-lg bg-muted p-2">
@@ -210,7 +210,7 @@
         </tbody>
       </table>
     </div>
-    <p class="text-xs text-muted-foreground">{draft ? "Blue: planned from where this block ends. Nothing here has happened yet." : "Blue: planned from your numbers. White: done."} Click a number to type your own; it gets a blue edge and stays put. Right-click for more.</p>
+    <p class="text-xs text-muted-foreground">{draft ? "Blue: a forecast from where this block ends. Nothing here has happened yet." : "White: done. Blue: a forecast from your numbers; your phone works out each workout on the day."} Click a number to type your own; it gets a blue edge and stays put. Right-click for more.</p>
   </section>
 
   <aside class="flex flex-[1_1_240px] flex-col gap-2.5 rounded-[10px] border border-border bg-card p-4">

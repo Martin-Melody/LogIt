@@ -17,7 +17,10 @@
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 
-  const { coached = false, coachName = "your coach", split = null, sessions = [] }: {
+  const { coached = false, coachName = "your coach", split = null, sessions = [], part = "cards" }: {
+    /** "cards": the top of the Today card (a break, a coach, done, an offer; the no-split week). "tag": the
+     * week's type under the day's name (B1, B2). */
+    part?: "cards" | "tag";
     /** A coach's program leads Home: the lifter's own block waits (B9). */
     coached?: boolean;
     coachName?: string;
@@ -34,7 +37,7 @@
 
   $effect(() => { void loadBlocks(); });
   // Deload week starts Monday, Block done (B27): inbox entries and phone reminders.
-  $effect(() => { const cur = t; void remindBlock(cur, cur ? blockTitle(cur.block, splitName) : ""); });
+  $effect(() => { if (part !== "cards") return; const cur = t; void remindBlock(cur, cur ? blockTitle(cur.block, splitName) : ""); });
 
   const now = Date.now();
   const t = $derived($blockNow);
@@ -49,7 +52,7 @@
   // starts its next round when it's done.
   $effect(() => {
     const cur = t;
-    if (!cur || busy) return;
+    if (!cur || busy || part !== "cards") return;
     const b = cur.block;
     let change = null as null | Promise<void>;
     if (coached && cur.status === "running" && b.plan.kind === "split") change = saveBlock(pauseBlock(b, Date.now(), "coach"));
@@ -92,7 +95,11 @@
   const fiveWeek = $derived(set ? everyNthWeek(set.block, 5, now) : null);
 </script>
 
-{#if t && t.status === "paused" && t.block.pausedFor === "coach" && coached}
+{#if part === "tag"}
+  {#if t && t.status === "running" && !coached && t.block.plan.kind === "split"}
+    {@render weekTag(t)}
+  {/if}
+{:else if t && t.status === "paused" && t.block.pausedFor === "coach" && coached}
   <!-- B9: the lifter's own block waits while the coach's program runs. -->
   <div class="flex items-center gap-3 rounded-xl bg-muted/60 px-3.5 py-3" transition:slide={{ duration: 160 }}>
     <div class="flex min-w-0 flex-1 flex-col">
@@ -119,20 +126,11 @@
       <span class="text-[13px] text-muted-foreground">See how it went, then train {split ? "your split" : "your way"} without weeks.</span>
     </button>
   </div>
-{:else if t && t.status === "running" && !coached}
+{:else if t && t.status === "running" && !coached && t.block.plan.kind === "none"}
   <div class="flex flex-col gap-1.5" data-testid="block-week">
-    {#if t.block.plan.kind === "none"}
-      <!-- B47: no split; the week applies to whatever's logged. -->
-      <span class="text-[13px] text-muted-foreground">{title} · week {t.number} of {t.of} · {doneThisWeek} {doneThisWeek === 1 ? "workout" : "workouts"} this week</span>
-    {/if}
-    {#if t.type}
-      <button type="button" class="flex items-start gap-2 text-left text-[13px]" onclick={() => (why = true)} aria-label="Why is this a {weekTypeLabel(t.type)} week?">
-        <span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {t.type.progression === 'pauses' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{weekTypeLabel(t.type)}</span>
-        <span>{weekTypeText(t.type).replace(/^./, (c) => c.toUpperCase())}{t.block.plan.kind === "none" ? ", on whatever you do this week" : ""}. <span class="font-medium underline-offset-2">Why?</span></span>
-      </button>
-    {:else if nextType}
-      <p class="flex items-start gap-2 text-[13px]"><span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {nextType.progression === 'pauses' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{weekTypeLabel(nextType)}</span><span>Next week: {weekTypeText(nextType).replace(/^./, (c) => c.toLowerCase())}.</span></p>
-    {/if}
+    <!-- B47: no split; the week applies to whatever's logged. -->
+    <span class="text-[13px] text-muted-foreground">{title} · week {t.number} of {t.of} · {doneThisWeek} {doneThisWeek === 1 ? "workout" : "workouts"} this week</span>
+    {@render weekTag(t)}
   </div>
 {:else if t && t.status === "upcoming" && !set && !coached}
   <p class="text-[13px] text-muted-foreground">{title} starts {fmt(t.block.startedAtMs!)} · {t.of} weeks</p>
@@ -163,11 +161,22 @@
   </div>
 {/if}
 
-{#if t}
-  <WhyWeekSheet bind:open={why} today={t} {splitName} />
+{#snippet weekTag(cur: NonNullable<typeof t>)}
+  {#if cur.type}
+    <button type="button" class="flex items-start gap-2 text-left text-[13px]" onclick={() => (why = true)} aria-label="Why is this a {weekTypeLabel(cur.type)} week?" data-testid="block-week-type">
+      <span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {cur.type.progression === 'pauses' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{weekTypeLabel(cur.type)}</span>
+      <span>{weekTypeText(cur.type).replace(/^./, (c) => c.toUpperCase())}{cur.block.plan.kind === "none" ? ", on whatever you do this week" : ""}. <span class="font-medium">Why?</span></span>
+    </button>
+  {:else if nextType}
+    <p class="flex items-start gap-2 text-[13px]"><span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {nextType.progression === 'pauses' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{weekTypeLabel(nextType)}</span><span>Next week: {weekTypeText(nextType).replace(/^./, (c) => c.toLowerCase())}.</span></p>
+  {/if}
+{/snippet}
+
+{#if t}<WhyWeekSheet bind:open={why} today={t} {splitName} />{/if}
+{#if t && part === "cards"}
   <PausedBlockSheet bind:open={manage} block={t.block} week={t.number} {coachName} {title} />
 {/if}
-{#if set && fiveWeek}
+{#if set && fiveWeek && part === "cards"}
   <BlockSetupSheet open={every} onOpenChange={(v) => (every = v)} plan={{ kind: "none" }} block={fiveWeek}
     title="An easier week every 5th week" intro="Four normal weeks, then an easier one, round and round. No plan needed. The easier week you just set is week 5." />
 {/if}

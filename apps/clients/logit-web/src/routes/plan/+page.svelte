@@ -23,6 +23,7 @@
   import PlanTabs from "$lib/features/plan/PlanTabs.svelte";
   import BlockDesk from "$lib/features/blocks/BlockDesk.svelte";
   import BlockSetupDialog from "$lib/features/blocks/BlockSetupDialog.svelte";
+
   import { loadBlocks, saveBlock } from "$lib/features/blocks/blocks";
   import { toast } from "$lib/components/ui/sonner";
   import type { WorkoutSession } from "@logit/core/domain/workout";
@@ -55,6 +56,7 @@
   let tab = $state<"now" | "next" | "days">((page.url.searchParams.get("tab") as "now" | "next" | "days") ?? "now");
   let setupOpen = $state(false);
   let undo = $state<Mesocycle[]>([]);
+
   const onSplit = $derived(base ? blocks.filter((b) => b.plan.kind === "split" && b.plan.splitId === base!.id && !b.deletedAtMs) : []);
   const nowBlock = $derived(onSplit.filter((b) => b.startedAtMs && b.endedAtMs == null && blockStatus(b, Date.now()) !== "done").sort((a, b) => (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0))[0] ?? null);
   const nextDraft = $derived(onSplit.find((b) => !b.startedAtMs && b.plannedStartMs) ?? null);

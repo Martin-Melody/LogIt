@@ -58,12 +58,14 @@
   async function save() {
     if (!draft || saving) return;
     saving = true;
+    // The block prop turns into the new block once it's saved; what this was is decided now.
+    const changing = !!block;
     try {
       const at = Date.now();
       if (clash) await saveBlock(other === "end" ? endBlock(clash, at) : pauseBlock(clash, at, "break"));
       const b: Mesocycle = { ...draft, startedAtMs: startMs, updatedAtMs: at };
       await saveBlock(b);
-      toast.success(block ? "Block changed" : `${blockTitle(b, planName)} starts ${startMs <= at ? "this week" : fmt(startMs)}`);
+      toast.success(changing ? "Block changed" : `${blockTitle(b, planName)} starts ${startMs <= at ? "this week" : fmt(startMs)}`);
       onsaved?.(b);
       onOpenChange(false);
     } catch (e) {

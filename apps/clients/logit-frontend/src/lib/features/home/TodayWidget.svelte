@@ -232,7 +232,8 @@
     more = Math.max(0, blocks.length - SHOWN);
     // Names straight away; the next weights once the plan is worked out.
     lines = blocks.slice(0, SHOWN).map((b) => ({ name: blockName(b), target: null }));
-    void planSplitDay(day, { splitId: $activeSplit?.id }).then((plan) => {
+    const nextIso = card.kind === "done" || card.kind === "rest" ? card.next?.dateIso : undefined;
+    void planSplitDay(day, { splitId: $activeSplit?.id, ...(nextIso ? { atMs: new Date(`${nextIso}T12:00:00`).getTime() } : {}) }).then((plan) => {
       if (shownDay !== day) return;
       lines = [...plan.session.blocks]
         .sort((a, b) => a.orderIndex - b.orderIndex)
@@ -455,6 +456,7 @@
         {:else if split && split.schedule !== "weekdays"}
           <p class="text-[13px] text-muted-foreground">Next in your rotation</p>
         {/if}
+        <BlockHome part="tag" split={split ?? null} sessions={$recentSessions} />
       </div>
       {@render exercises()}
       <button type="button" class="h-[52px] rounded-xl bg-primary text-base font-semibold text-primary-foreground" onclick={() => startDay && void start(startDay)}>
@@ -476,6 +478,7 @@
         {:else}
           <h2 class="text-xl font-bold tracking-tight">Rest day</h2>
         {/if}
+        <BlockHome part="tag" split={split ?? null} sessions={$recentSessions} />
       </div>
       {#if card.next}
         <div class="flex flex-col gap-2.5 border-t border-border pt-3.5">
