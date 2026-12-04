@@ -1,0 +1,55 @@
+---
+title: Blocks and deloads
+---
+
+<script>
+  import FeatureFacts from "$lib/docs/using/FeatureFacts.svelte";
+</script>
+
+<FeatureFacts id="blocks" />
+
+A block is a few weeks of training with a shape: usually some weeks that build, then an easier week
+(a **deload**) so the hard weeks keep working. Your split stays exactly as it is; the block only adds
+weeks around it. It's optional: you can train without one.
+
+## Run your split as a block
+
+Open your split and tap **Run as a block**. Pick a shape:
+
+- **Build and deload**: weeks that build, then a deload. The default.
+- **Strength**: weeks that build, a heavy week (load +5%, 2 fewer reps), then a deload.
+- **Find weights first**: a week to work up to the weights that fit, then weeks that build and a deload.
+- **Your own**: choose each week.
+
+Choose how many weeks, whether the deload is planned, comes when you need it, or is off, and what happens
+when the block ends: ask you, or start again. Tap a week to change what it does.
+
+## What a week changes
+
+The week's type changes what's planned for every exercise that week. A deload is half the sets at the
+same weights; the progression pauses, so the week after plans from the week before, and deload workouts
+never count as a step back in your charts, goals or Sets this week. **Your own** week lets you set the
+sets, load (% of the plan, % of your max, or RPE), exact reps, back-off sets and which lifts it's for.
+
+## With no split
+
+Train however you like and still take an easier week: Home offers one after five busy weeks, or start a
+block from Progress › Blocks. With no split, the week's type applies to whatever you log.
+
+## Breaks and coaches
+
+After 10 days without a workout the block waits for you. When you're back, pick up where you were, ease
+back in with an Intro week first, or end it. While a coach's program runs, your own block waits and is
+offered back when the program ends.
+
+## How a block went
+
+Progress › Blocks lists your blocks with each one's main lift change, and compares two side by side.
+Open one to see the workouts each week and your main lifts from the first weeks to the last (deload
+weeks left out).
+
+## On the web (Pro)
+
+**Plan** shows the block week by week: drag where stretches of weeks end, pick several weeks and set
+their type at once, type your own number into any week (it stays put, and your phone's workout uses it),
+and draft the next block before this one ends. The Overview has a Block widget.

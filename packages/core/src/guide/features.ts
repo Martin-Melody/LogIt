@@ -91,6 +91,28 @@ export const FEATURES: Feature[] = [
     ],
   },
   {
+    id: "blocks",
+    title: "Blocks and deloads",
+    section: "Training",
+    plan: "Free",
+    summary: "A few weeks of your split with an easier week at the end, each week with a type, and how each block went.",
+    web: [],
+    phone: ["/blocks", "/blocks/[id]"],
+    whereWeb: "Training › Plan (Pro)",
+    wherePhone: "Split › Run as a block, or Progress › Blocks",
+    docs: "/docs/blocks",
+    can: [
+      "Run your split as a block: build and deload, strength, find your weights first, or your own weeks",
+      "Take an easier week every 5th week with no split at all",
+      "Change any week's type, or make one your own (heavy singles on the lifts you pick)",
+      "Pick up where you left off after a break; nothing counts as missed",
+      "Plan the block week by week and draft the next one on the web (Pro)",
+    ],
+    cant: [
+      "Run your own block while a coach's program runs; it waits and is offered back after",
+    ],
+  },
+  {
     id: "programs",
     title: "Programs",
     section: "Training",
