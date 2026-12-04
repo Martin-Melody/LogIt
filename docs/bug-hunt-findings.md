@@ -975,16 +975,16 @@ training-blocks mock-ups as app screens (results in the plan doc's "Agent tester
 | 29.8 | Aoife | Start in the "See every set" sheet only closed the sheet | The day was read after closing cleared it | fixed |
 | 29.9 | Aoife | Back on an exercise's ⋯ menu left the whole workout | Dropdown menus register with the back stack | fixed |
 | 29.10 | (me) | Setting an active split never reached the server until something else changed the profile | `setActiveSplit` pushes the profile | fixed |
-| 29.11 | Aoife, Niamh | "Lighter for a while" is hard to find: on the phone only in one exercise's settings and the "See every set" sheet (Settings search for "lighter"/"injury" finds nothing; Progress's "Injured or away?" doesn't lead there); on the web at the bottom of the client's Training tab, not on the program or exercise ⋯ menus | – | for Martin |
+| 29.11 | Aoife, Niamh | "Lighter for a while" is hard to find: on the phone only in one exercise's settings and the "See every set" sheet (Settings search for "lighter"/"injury" finds nothing; Progress's "Injured or away?" doesn't lead there); on the web at the bottom of the client's Training tab, not on the program or exercise ⋯ menus | Settings › Workout › Lighter for a while (and Settings search: lighter, injury, sore…), a Lighter button by "Injured or away?", and "Lighten some lifts…" on the web program's ⋯ menu | fixed |
 | 29.12 | Niamh | No preview of the client's next workout on the web; "See every week" doesn't show a lighter block's share | – | for Martin |
-| 29.13 | Tom | The "Why?" sheet in a program workout explains the progression's own plan ("Why 60 × 6?") while the set is the coach's (45 × 8) | – | open |
-| 29.14 | Tom, Niamh | Streak and "this week" use 3 days for a coached client whose program has 2: no streak after 4 full weeks | – | for Martin |
+| 29.13 | Tom | The "Why?" sheet in a program workout explains the progression's own plan ("Why 60 × 6?") while the set is the coach's (45 × 8) | In a coach's workout the card says "Niamh's plan" instead of the app's own Why | fixed |
+| 29.14 | Tom, Niamh | Streak and "this week" use 3 days for a coached client whose program has 2: no streak after 4 full weeks | The weekly target follows a coach's program days, once per program (as onboarding does for a starter plan) | fixed |
 | 29.15 | Tom | Sets this week showed Triceps 0 after a week with bench press (Bench lists triceps) | – | to investigate |
-| 29.16 | Aoife | On a lighter day the effort question never comes (by design: lighter sets don't count), but nothing says so | – | open (wording) |
-| 29.17 | Tom | A coach's lighter block opens in a sheet that looks editable ("Ask them to change or end it" above live-looking fields) | – | open |
+| 29.16 | Aoife | On a lighter day the effort question never comes (by design: lighter sets don't count), but nothing says so | The Today's effort note says a lighter day won't ask how hard its sets were | fixed |
+| 29.17 | Tom | A coach's lighter block opens in a sheet that looks editable ("Ask them to change or end it" above live-looking fields) | A coach's block shows dimmed, not as live fields | fixed |
 | 29.18 | Niamh | A week-6 number she typed in "See every week" came back reverted | – | to reproduce |
-| 29.19 | Tom, Aoife | An "Invite a friend" sheet right after saving a workout | – | for Martin |
-| 29.20 | Aoife | Default end of a lighter block is 4 weeks out | – | open |
+| 29.19 | Tom, Aoife | An "Invite a friend" sheet right after saving a workout | As designed (canvas T3): offered once, after the first workout; each test visit was a fresh phone | kept |
+| 29.20 | Aoife | Default end of a lighter block is 4 weeks out | Two weeks by default, phone and web | fixed |
 
 Artefacts, not logged: Aoife's 35 kg overhead press history and the 40 × 5 plans (my seed, no rep ranges); "since
 4 Dec" / "19h ago" (server real time); Tom's goal vanishing (he's Free, profile sync is Pro, and restarting the

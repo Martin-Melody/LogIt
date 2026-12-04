@@ -284,7 +284,7 @@
             {/each}
           </div>
           {#if effort < 100}
-            <p class="text-xs text-muted-foreground" transition:slide={{ duration: 160 }}>Same sets and reps, lighter weights, rounded down. A lighter day won't lower your next plan. Only this workout.</p>
+            <p class="text-xs text-muted-foreground" transition:slide={{ duration: 160 }}>Same sets and reps, lighter weights, rounded down. A lighter day won't lower your next plan, and it won't ask how hard its sets were. Only this workout.</p>
           {/if}
           <button type="button" class="h-10 rounded-[10px] border border-input text-[13px] font-medium" onclick={() => (lighterOpen = true)}>Keep it lighter for a while…</button>
         </div>
