@@ -1,5 +1,6 @@
 <script lang="ts">
   import { isEasierWeek } from "@logit/core/domain/weekTypes";
+  import { workoutWeek } from "@logit/core/domain/workout";
   import { Separator } from "$lib/components/ui/separator/index.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -105,7 +106,7 @@
   const vsLast = $derived.by(() => {
     if (!entry || !previous || !session?.endedAtMs || !previous.session.endedAtMs) return null;
     // A deload week is lighter on purpose: not "−1,078 kg" in warning colour (round 29).
-    if (isEasierWeek(session.source?.week)) return { volume: null, up: false, time: null, what: "", easier: `${session.source!.week!.name} week: lighter on purpose.` };
+    if (isEasierWeek(workoutWeek(session))) return { volume: null, up: false, time: null, what: "", easier: `${session.source!.week!.name} week: lighter on purpose.` };
     const dv = entry.volumeKg - previous.volumeKg;
     const dt = (session.endedAtMs - session.startedAtMs) - (previous.session.endedAtMs - previous.session.startedAtMs);
     // An imported workout with no duration ends when it starts: no time comparison.

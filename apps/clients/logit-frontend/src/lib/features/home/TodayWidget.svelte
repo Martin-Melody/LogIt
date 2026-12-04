@@ -1,4 +1,7 @@
 <script lang="ts">
+  import BlockHome from "$lib/features/blocks/BlockHome.svelte";
+  import { blockNow } from "$lib/features/blocks/blocksStore";
+  import { blockTitle } from "@logit/core/domain/mesocycle";
   import { get } from "svelte/store";
   import { blockLine, canRunBlock, PROGRAM_BLOCKS_THIS_APP_RUNS, UPDATE_LINE } from "@logit/core/domain/CoachProgram";
   import { authStore } from "$lib/api/authStore.svelte";
@@ -229,7 +232,7 @@
     more = Math.max(0, blocks.length - SHOWN);
     // Names straight away; the next weights once the plan is worked out.
     lines = blocks.slice(0, SHOWN).map((b) => ({ name: blockName(b), target: null }));
-    void planSplitDay(day).then((plan) => {
+    void planSplitDay(day, { splitId: $activeSplit?.id }).then((plan) => {
       if (shownDay !== day) return;
       lines = [...plan.session.blocks]
         .sort((a, b) => a.orderIndex - b.orderIndex)
@@ -257,6 +260,9 @@
   }
 
   const split = $derived($activeSplit);
+  // B1: the block's name and week lead the week strip's line.
+  const blockPrefix = $derived($blockNow && $blockNow.status === "running" && $blockNow.block.plan.kind === "split" && split && $blockNow.block.plan.splitId === split.id
+    ? `${blockTitle($blockNow.block, split.name)} · week ${$blockNow.number} of ${$blockNow.of} · ` : "");
   const name = (day: SplitDay) => (split ? splitDayName(split, day) : day.name ?? "Workout");
   const target = $derived(targetForWeek(weekStartIso(todayIso), $goalsStore.streak.targetHistory, $goalsStore.streak.weeklyTarget));
   const todaySlot = $derived(week?.slots.find((s) => s.dateIso === todayIso) ?? null);
@@ -304,7 +310,9 @@
 
 <Card.Root class="w-full">
   <Card.Content class="flex flex-col gap-4 pt-1">
-    {#if awayDays != null && !coached}
+    <!-- The lifter's own block: this week's type, a break, a coach's program, an easier week (B1, B2, B8, B9, B47, B58, B60). -->
+    <BlockHome coached={!!coached || !!ended} coachName={coachName || "your coach"} split={split ?? null} sessions={$recentSessions} />
+    {#if awayDays != null && !coached && !($blockNow && $blockNow.status === "paused")}
       <!-- Back after a break (call 3): said here as well as on each exercise, before they start. -->
       <p class="rounded-lg bg-muted px-3 py-2 text-[13px]">Welcome back. It's been {awayDays >= 14 ? `${Math.round(awayDays / 7)} weeks` : `${awayDays} days`}, so today starts about 10% lighter.</p>
     {/if}
@@ -313,11 +321,11 @@
       <div class="flex flex-col gap-2.5">
         <div class="flex items-center justify-between gap-3">
           {#if streakWeeks > 0}
-            <span class="text-[13px] text-muted-foreground tabular-nums">This week · {week.done} of {goal}</span>
+            <span class="text-[13px] text-muted-foreground tabular-nums">{blockPrefix ? `${blockPrefix}${week.done} of ${goal} done` : `This week · ${week.done} of ${goal}`}</span>
             <StreakLine weeks={streakWeeks} />
           {:else}
             <!-- Never "0-week streak" (bug hunt 3.14): the week so far instead. -->
-            <span class="text-[13px] text-muted-foreground tabular-nums">{headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
+            <span class="text-[13px] text-muted-foreground tabular-nums">{blockPrefix && !headStart ? `${blockPrefix}${week.done} of ${goal} done` : headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
           {/if}
         </div>
         <div class="-mx-1 flex justify-between" role="group" aria-label="This week">

@@ -87,6 +87,7 @@ export function sourceFromSplitDay(
   split: Pick<WorkoutSplit, "id" | "name" | "days">,
   day: SplitDay,
   planned?: WorkoutSession,
+  week?: SessionWeek,
 ): SessionSource {
   const n = splitDayNumber(split, day.id);
   return {
@@ -97,6 +98,7 @@ export function sourceFromSplitDay(
     dayName: splitDayName(split, day),
     ...(n != null ? { dayNumber: n } : {}),
     ...(planned ? { plan: planSnapshot(planned) } : {}),
+    ...(week ? { week } : {}),
   };
 }
 

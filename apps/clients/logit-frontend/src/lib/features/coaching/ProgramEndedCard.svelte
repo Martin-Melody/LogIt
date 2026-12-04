@@ -15,9 +15,27 @@
   import { coachFor, coachPayment } from "./coachCache.svelte";
   import { formatWeight } from "@logit/core/domain/units";
   import { keepProgramAsPlan } from "./keepProgram";
+  import { blockNow, saveBlock } from "$lib/features/blocks/blocksStore";
+  import { blockTitle, resumeBlock } from "@logit/core/domain/mesocycle";
   import type { ProgramEnd } from "@logit/core/domain/programEnd";
 
   let { end, onchosen }: { end: ProgramEnd; onchosen: () => void } = $props();
+
+  // The lifter's own block that waited while the program ran (B9).
+  const waitingBlock = $derived.by(() => {
+    const t = $blockNow;
+    if (!t || t.status !== "paused" || t.block.pausedFor !== "coach") return null;
+    return { t, title: blockTitle(t.block), week: t.number, of: t.of };
+  });
+  async function backToBlock() {
+    const w = waitingBlock;
+    if (!w) return;
+    const b = w.t.block;
+    if (b.plan.kind === "split" && b.plan.splitId !== $activeSplit?.id) await splits.setActive(b.plan.splitId);
+    await saveBlock(resumeBlock(b, Date.now()));
+    toast(`Back to your ${w.title}: week ${w.week}`);
+    chosen();
+  }
 
   const coach = $derived(coachFor(end.program.coachId));
   const pay = $derived(coachPayment(end.program.coachId));
@@ -95,6 +113,13 @@
 
   <div class="flex flex-col gap-2.5 rounded-[14px] border border-border p-3.5">
     <h3 class="text-[15px] font-semibold">{packageEnded ? "Keep training" : "Until then"}</h3>
+    {#if waitingBlock}
+      <!-- B9: the lifter's own block, paused while the program ran, offered back first. -->
+      <button type="button" onclick={() => void backToBlock()} class="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-xl bg-primary px-3.5 py-2.5 text-left text-[15px] font-semibold text-primary-foreground">
+        Back to your {waitingBlock.title}
+        <span class="text-[13px] font-normal text-primary-foreground/75">Week {waitingBlock.week} of {waitingBlock.of}, planned from your numbers now</span>
+      </button>
+    {/if}
     <button type="button" onclick={() => void keepAsPlan()}
       class="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-xl px-3.5 py-2.5 text-left text-[15px] font-semibold {packageEnded ? 'bg-primary text-primary-foreground' : 'border border-border'}">
       {packageEnded ? `Keep ${end.program.name} as your plan` : `Carry on with ${end.program.name}`}

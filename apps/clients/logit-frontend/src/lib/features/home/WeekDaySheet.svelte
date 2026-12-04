@@ -93,7 +93,7 @@
     // One read of the history for every exercise.
     const historyDeps = { workoutRepo: { listAllSessions: () => all }, exerciseRepo: deps.exerciseRepo } as Parameters<typeof getExerciseHistory>[1];
     const [plan, lasts] = await Promise.all([
-      planSplitDay(d),
+      planSplitDay(d, { splitId: get(activeSplit)?.id }),
       Promise.all(blocks.map((b) => b.type === "strength"
         ? getExerciseHistory({ id: b.exerciseId, name: b.exerciseName }, historyDeps).then((h) => h.history.at(-1)?.sets ?? []).catch(() => [] as SetEntry[])
         : Promise.resolve([] as SetEntry[]))),

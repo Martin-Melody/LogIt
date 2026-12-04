@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { SessionWeek } from "@logit/core/domain/weekTypes";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
@@ -36,7 +37,7 @@
 
   let day = $state<SplitDay | null>(null);
   let split: WorkoutSplit | null = null;
-  let plan = $state<SessionPlan | null>(null);
+  let plan = $state<(SessionPlan & { week?: SessionWeek }) | null>(null);
   let error = $state<string | null>(null);
   let starting = $state(false);
 
@@ -130,7 +131,7 @@
       split = await getSplit(splitId);
       day = split?.days.find((d) => d.id === dayId) ?? null;
       if (!day) throw new Error("That split day no longer exists.");
-      plan = await planSplitDay(day);
+      plan = await planSplitDay(day, { splitId: splitId ?? undefined });
       // No progression algorithm picked: nothing to preview, just start.
       if (going || Object.keys(plan.suggestions).length === 0) await start();
     } catch (e) {
@@ -153,7 +154,7 @@
         await repo.deleteSession(previous.id);
       }
       // Keeps where it came from and the plan as shown, for the history.
-      const source = split && day ? sourceFromSplitDay(split, day, plan.session) : null;
+      const source = split && day ? sourceFromSplitDay(split, day, plan.session, plan.week) : null;
       await currentSession.startPlanned(source ? { ...plan.session, source } : plan.session);
       await goto("/session/current", { replaceState: true });
     } catch (e) {
