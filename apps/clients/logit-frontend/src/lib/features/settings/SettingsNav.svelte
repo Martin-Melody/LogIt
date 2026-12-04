@@ -86,7 +86,7 @@
   const values = $derived<Partial<Record<SettingsPageId, string>>>({
     workout: [
       normalRest ? `Rest timer ${Math.floor(normalRest / 60_000)}:${String(Math.round((normalRest % 60_000) / 1000)).padStart(2, "0")}` : "Rest timer off",
-      $profile.askEffortAfterSet ? "Ask how hard" : "",
+      $profile.askEffort === "every" ? "Ask how hard: every set" : $profile.askEffort === "last" ? "Ask how hard: last set" : "",
     ].filter(Boolean).join(" · "),
     progression: progressionValue,
     mobility: [mobilityValue, $profile.mobilityLeadSide === "right" ? "Right side first" : "Left side first"].filter(Boolean).join(" · "),

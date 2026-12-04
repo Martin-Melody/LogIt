@@ -266,14 +266,16 @@ export type ExerciseProgressionSettings = {
   /** A best lift typed in at onboarding: plans the exercise until it's first logged
    * (domain/startingLift.ts). Synced with the rest of the row. */
   startingLift?: { weightKg: number; reps: number; enteredAtMs: number };
+  /** Ask how hard a set was on this exercise regardless of Settings › Workout (domain/effortQuestion.ts). */
+  askEffort?: import("./effortQuestion").ExerciseAskEffort;
   createdAtMs: number;
   updatedAtMs: number;
   deletedAtMs?: number;
 };
 
 /** True when the settings change nothing (so the row can be dropped). */
-export function isDefaultExerciseSettings(s: Pick<ExerciseProgressionSettings, "algorithmId" | "repRange" | "behindPace" | "setTarget" | "startingLift">): boolean {
-  return !s.algorithmId && !s.repRange && (!s.behindPace || s.behindPace === "show") && !s.setTarget && !s.startingLift;
+export function isDefaultExerciseSettings(s: Pick<ExerciseProgressionSettings, "algorithmId" | "repRange" | "behindPace" | "setTarget" | "startingLift" | "askEffort">): boolean {
+  return !s.algorithmId && !s.repRange && (!s.behindPace || s.behindPace === "show") && !s.setTarget && !s.startingLift && !s.askEffort;
 }
 
 /** Key prefix for the rows holding a muscle's weekly set target. */

@@ -30,7 +30,9 @@ import {
   getAssignedHabitRepo,
   getLibraryRepo,
   getProgressionRepo,
+  getTrainingBlockTagRepo,
 } from "$lib/data/repoProvider";
+import type { TrainingBlockTag } from "@logit/core/domain/trainingBlockTag";
 import type { ExerciseProgressionSettings } from "@logit/core/domain/progression";
 import { normalizeRecipe, type ProgressionRecipe } from "@logit/core/domain/progressionRecipe";
 import { isNativePlatform } from "$lib/platform/isNative";
@@ -84,6 +86,7 @@ const RECIPES_LAST_PULLED_KEY = "logit:sync:recipesLastPulledAt";
 const FAVORITES_LAST_PULLED_KEY = "logit:sync:favoritesLastPulledAt";
 const MEAL_TEMPLATES_LAST_PULLED_KEY = "logit:sync:mealTemplatesLastPulledAt";
 const EXERCISE_SETTINGS_LAST_PULLED_KEY = "logit:sync:exerciseSettingsLastPulledAt";
+const TRAINING_BLOCKS_LAST_PULLED_KEY = "logit:sync:trainingBlocksLastPulledAt";
 const PROGRESSION_RECIPES_LAST_PULLED_KEY = "logit:sync:progressionRecipesLastPulledAt";
 const WEIGHT_ENTRIES_LAST_PULLED_KEY = "logit:sync:weightEntriesLastPulledAt";
 const HABITS_LAST_PULLED_KEY = "logit:sync:habitsLastPulledAt";
@@ -402,6 +405,54 @@ export async function pullAndMergeExerciseSettings(): Promise<boolean> {
     return true;
   } catch (e) {
     syncWarn("pullAndMergeExerciseSettings", e);
+    return false;
+  }
+}
+
+// ── Training blocks (lighter for a while) ────────────────────────────────────
+
+function blockDto(t: TrainingBlockTag) {
+  return { id: t.id, createdAtMs: t.createdAtMs, updatedAtMs: t.updatedAtMs ?? t.createdAtMs, dataJson: JSON.stringify(t), deletedAtMs: null };
+}
+
+/** Every local block, and tombstones for `deletedIds`. A coach's blocks go too; the server leaves them as the coach set them.
+ * shortcut: a delete that fails to push isn't retried (the block comes back on the next pull); add an outbox entry if that bites. */
+export async function pushTrainingBlocks(deletedIds: string[] = []): Promise<void> {
+  if (!apiClient.isAuthenticated()) return;
+  try {
+    const tags = (await getTrainingBlockTagRepo().listAll?.()) ?? [];
+    const now = Date.now();
+    const rows = [...tags.map(blockDto), ...deletedIds.map((id) => ({ id, createdAtMs: now, updatedAtMs: now, dataJson: null, deletedAtMs: now }))];
+    if (rows.length) await syncApi.pushTrainingBlocks(rows as Parameters<typeof syncApi.pushTrainingBlocks>[0]);
+  } catch (e) { syncWarn("pushTrainingBlocks", e); }
+}
+
+/** Blocks from the server (another phone's, or a coach's), newest wins. */
+export async function pullAndMergeTrainingBlocks(): Promise<boolean> {
+  if (!apiClient.isAuthenticated()) return true;
+  const repo = getTrainingBlockTagRepo();
+  if (!repo.listAll) return true;
+  try {
+    const since = getTimestamp(TRAINING_BLOCKS_LAST_PULLED_KEY);
+    const startedAt = Date.now();
+    const { blocks } = await syncApi.pullTrainingBlocks(since);
+    if (blocks.length) {
+      const local = new Map((await repo.listAll()).map((t) => [t.id, t]));
+      for (const r of blocks) {
+        try {
+          if (r.deletedAtMs || !r.dataJson) { if (local.has(r.id)) await repo.delete(r.id); continue; }
+          const tag = JSON.parse(r.dataJson) as TrainingBlockTag;
+          const mine = local.get(r.id);
+          if (mine && (mine.updatedAtMs ?? mine.createdAtMs) >= r.updatedAtMs) continue;
+          await (mine ? repo.update(tag) : repo.create(tag));
+        } catch (e) { syncWarn("pullAndMergeTrainingBlocks", e); }
+      }
+      void import("$lib/features/lighter/lighterBlocks").then((m) => m.loadLighterTags(true));
+    }
+    setTimestamp(TRAINING_BLOCKS_LAST_PULLED_KEY, startedAt);
+    return true;
+  } catch (e) {
+    syncWarn("pullAndMergeTrainingBlocks", e);
     return false;
   }
 }
@@ -1339,6 +1390,7 @@ export async function pushAllLocalData(): Promise<void> {
     pushAllSplits(),
     pushAllExercises(),
     pushAllExerciseSettings(),
+    pushTrainingBlocks(),
     pushAllProgressionRecipes(),
     pushAllAuthoredPrograms(),
     pushAllCheckinSubmissions(),
@@ -1452,6 +1504,7 @@ async function syncOnce(): Promise<boolean> {
     ["splits", pullAndMergeSplits()],
     ["exercises", pullAndMergeExercises()],
     ["exercise settings", pullAndMergeExerciseSettings()],
+    ["training blocks", pullAndMergeTrainingBlocks()],
     ["progression recipes", pullAndMergeProgressionRecipes()],
     ["coach programs", pullAndMergeCoachPrograms()],
     ["coaches", refreshCoaches()],

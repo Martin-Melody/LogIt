@@ -1,6 +1,6 @@
 import { browser } from "$app/environment";
 import type { TrainingBlockTagRepo } from "@logit/core/data/trainingBlockTagRepo";
-import type { TrainingBlockTag } from "@logit/core/domain/trainingBlockTag";
+import { ALL_LIFTS_KEY, type TrainingBlockTag } from "@logit/core/domain/trainingBlockTag";
 
 const STORAGE_KEY = "logit:progression:trainingBlockTags:v1"; // Record<id, TrainingBlockTag>
 
@@ -22,16 +22,20 @@ function writeAll(map: Record<string, TrainingBlockTag>): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
 }
 
-function keyOf(tag: Pick<TrainingBlockTag, "exerciseId" | "exerciseName">): string {
-  return tag.exerciseId ?? tag.exerciseName.toLowerCase().trim();
+function keyOf(tag: Pick<TrainingBlockTag, "exerciseId" | "exerciseName" | "allLifts">): string {
+  return tag.allLifts ? ALL_LIFTS_KEY : tag.exerciseId ?? tag.exerciseName.toLowerCase().trim();
 }
 
 export function createLocalTrainingBlockTagRepo(): TrainingBlockTagRepo {
   return {
     async listForExercise(key: string): Promise<TrainingBlockTag[]> {
       return Object.values(readAll())
-        .filter((t) => keyOf(t) === key)
+        .filter((t) => keyOf(t) === key || t.allLifts)
         .sort((a, b) => a.createdAtMs - b.createdAtMs);
+    },
+
+    async listAll(): Promise<TrainingBlockTag[]> {
+      return Object.values(readAll()).sort((a, b) => a.createdAtMs - b.createdAtMs);
     },
 
     async create(tag: TrainingBlockTag): Promise<void> {

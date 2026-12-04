@@ -16,5 +16,5 @@ export async function closeTrainingBlockTag(
   const tags = await deps.trainingBlockTagRepo.listForExercise(key);
   const tag = tags.find((t) => t.id === tagId);
   if (!tag || tag.endMs !== undefined) return;
-  await deps.trainingBlockTagRepo.update({ ...tag, endMs });
+  await deps.trainingBlockTagRepo.update({ ...tag, endMs, updatedAtMs: nowMs() });
 }

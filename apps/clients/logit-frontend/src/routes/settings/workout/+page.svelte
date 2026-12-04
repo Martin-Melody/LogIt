@@ -7,6 +7,14 @@
   import SettingsSection, { settingRow } from "$lib/features/settings/SettingsSection.svelte";
   import Switch from "$lib/components/ui/switch/Switch.svelte";
   import { reveal } from "$lib/transitions";
+  import { segment, segmentTrack } from "$lib/components/ui/choice";
+  import type { AskEffort } from "@logit/core/domain/effortQuestion";
+
+  const ASK: { id: AskEffort; label: string; text: string }[] = [
+    { id: "every", label: "Every set", text: "Asks after every working set. The most accurate plans, and the most taps." },
+    { id: "last", label: "Last set", text: "Asks once per exercise, after its last set." },
+    { id: "off", label: "Off", text: "Never asks. A set done as planned counts as about 1 rep left." },
+  ];
   import { profile } from "$lib/stores/profile.store";
   import { isNativePlatform } from "$lib/platform/isNative";
   import { SET_TYPE_META } from "@logit/core/domain/workout";
@@ -63,14 +71,21 @@
       <Switch checked={$profile.blocksCollapsedByDefault} label="Collapse blocks by default"
         onchange={() => profile.save({ blocksCollapsedByDefault: !$profile.blocksCollapsedByDefault })} />
     </label>
-    <label id="ask-effort" class="{settingRow} cursor-pointer">
-      <span class="flex flex-1 flex-col gap-0.5">
-        <span class="text-[15px] font-medium">Ask how hard each set was</span>
-        <span class="text-[13px] text-muted-foreground">After you tick a set, one tap says how many more reps you had in you. Saved as RPE.</span>
+    <!-- Mock-up "How hard was that?" (3 Dec): the switch became three choices. -->
+    <div id="ask-effort" class="flex scroll-mt-4 flex-col gap-3 px-3 py-2.5">
+      <span class="flex flex-col gap-0.5">
+        <span class="text-[15px] font-medium">Ask how hard a set was</span>
+        <span class="text-[13px] text-muted-foreground">After you tick a set, one tap says how many more reps you had in you. Your answers make the next plan more accurate.</span>
       </span>
-      <Switch checked={$profile.askEffortAfterSet} label="Ask how hard each set was"
-        onchange={() => profile.save({ askEffortAfterSet: !$profile.askEffortAfterSet })} />
-    </label>
+      <div class={segmentTrack} role="radiogroup" aria-label="Ask how hard a set was">
+        {#each ASK as a (a.id)}
+          <button type="button" role="radio" aria-checked={$profile.askEffort === a.id} class={segment($profile.askEffort === a.id)} onclick={() => profile.save({ askEffort: a.id })}>{a.label}</button>
+        {/each}
+      </div>
+      <p class="text-[13px] text-muted-foreground">
+        {ASK.find((a) => a.id === $profile.askEffort)?.text} Never on warm-ups or drop sets. The first time on a lift, it asks every set. An exercise can have its own setting.
+      </p>
+    </div>
   </SettingsSection>
 
   <!-- Canvas EQ4: the kit that goes in your bag. -->

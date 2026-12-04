@@ -70,5 +70,14 @@
     "sheets": 2,
     "scrolls": 3,
     "maxWords": 427
+  },
+  "J17": {
+    "taps": 6,
+    "fields": 4,
+    "chars": 54,
+    "screens": 3,
+    "sheets": 1,
+    "scrolls": 4,
+    "maxWords": 551
   }
 }

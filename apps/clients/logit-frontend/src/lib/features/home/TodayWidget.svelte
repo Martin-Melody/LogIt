@@ -8,12 +8,16 @@
   // or done / rest with what's next. Replaces This week, Quick start and Today's plan, which each
   // worked it out their own way and could offer different workouts at once.
   import { goto } from "$app/navigation";
-  import { Check, ChevronRight } from "lucide-svelte";
+  import { Check, ChevronRight, Tag } from "lucide-svelte";
+  import { slide } from "svelte/transition";
   import { applyDayChanges } from "@logit/core/domain/dayChanges";
   import { changesFor, dayChanges } from "$lib/stores/dayChanges.store";
   import * as Card from "$lib/components/ui/card";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import WeekDaySheet from "./WeekDaySheet.svelte";
+  import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
+  import { groupLabel, lighterGroups, lighterTags, loadLighterTags, type LighterGroup } from "$lib/features/lighter/lighterBlocks";
+  import { lighterBlockFor } from "@logit/core/domain/trainingBlockTag";
   import { activeSplit } from "$lib/stores/activeSplit.store";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { recentSessions } from "$lib/stores/recentSessions.store";
@@ -59,7 +63,24 @@
   let SHOWN = $state(6);
 
   /** `extra`: sets after the first, shown as "+3" (the preview has them all). */
-  type Line = { name: string; target: string | null; extra?: number };
+  type Line = { name: string; target: string | null; extra?: number; pct?: number };
+
+  // Lighter blocks on now (mock-up "How hard was that?", board 6).
+  void loadLighterTags();
+  const activeBlocks = $derived(lighterGroups($lighterTags, Date.now()).filter((g) => g.pctNow != null));
+  let editBlock = $state<LighterGroup | null>(null);
+  function lighterLine(g: LighterGroup): string {
+    const lifts = g.allLifts ? "every lift" : `${g.lifts.length} ${g.lifts.length === 1 ? "lift" : "lifts"}`;
+    return `${groupLabel(g)} · ${lifts} at ${g.pctNow}%`;
+  }
+  function blockWhen(g: LighterGroup): string {
+    if (g.endMs === undefined) return "Until you say you're back";
+    const until = new Date(g.endMs).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    if (!g.rampToFull) return `Until ${until}`;
+    const weeks = Math.max(1, Math.ceil((g.endMs - g.startMs) / (7 * 86_400_000)));
+    const week = Math.min(weeks, Math.floor((Date.now() - g.startMs) / (7 * 86_400_000)) + 1);
+    return `Week ${week} of ${weeks}, building back to 100% by ${until}`;
+  }
   const todayIso = localDateIso();
   const firstWeek = inFirstWeek(todayIso);
   // A plan started Friday to Sunday: those days are a head start, and week one is the first full Monday to
@@ -167,7 +188,11 @@
   const programDayName = (day: ProgramDay) => day.name?.trim() || `Day ${day.orderIndex + 1}`;
   function programLines(day: ProgramDay): Line[] {
     return [...day.blocks].sort((a, b) => a.orderIndex - b.orderIndex).slice(0, SHOWN)
-      .map((b) => ({ name: canRunBlock(b, PROGRAM_BLOCKS_THIS_APP_RUNS) ? blockLine(b) : UPDATE_LINE, target: b.type === "strength" ? (programTarget?.(b) ?? null) : null }));
+      .map((b) => {
+        // A lighter block on the lift: the coach's number, at that share (the workout plans it lighter).
+        const pct = b.type === "strength" ? lighterBlockFor($lighterTags, { id: b.exerciseId, name: b.exerciseName }, Date.now())?.pct : undefined;
+        return { name: canRunBlock(b, PROGRAM_BLOCKS_THIS_APP_RUNS) ? blockLine(b) : UPDATE_LINE, target: b.type === "strength" ? (programTarget?.(b) ?? null) : null, ...(pct ? { pct } : {}) };
+      });
   }
 
   async function startProgramDay(day: ProgramDay) {
@@ -195,6 +220,7 @@
     const unit = $profile.weightUnit;
     void SHOWN;
     void $dayChanges;
+    void $lighterTags;
     lines = [];
     more = 0;
     if (!day) return;
@@ -210,13 +236,17 @@
         .slice(0, SHOWN)
         .map((b) => {
           if (b.type !== "strength") return { name: blockName(b), target: null };
-          const s = plan.suggestions[b.id];
+          const planned = plan.suggestions[b.id];
+          // Today's effort from the preview: the lighter weights the workout will start with.
+          const lighter = (b.data as StrengthBlockData).sets.filter((x) => x.setType !== "warmup" && x.lighter && x.target);
+          const s = planned && lighter.length ? { ...planned, sets: lighter.map((x) => ({ ...x.target!, setType: x.setType })) } : planned;
           // The first set, worded as Today's plan and the workout word it (concept audit #5), and how many
           // more: every set ran off the card (weighted dips, 3 Dec); the preview shows them all.
           // One weight ("40 kg × 6 / 6 / 6") or none yet ("3 sets × 8–12 reps") is already short, so it stays whole.
           const short = !!s && new Set(s.sets.map((x) => x.weight)).size > 1;
           const target = !s?.sets.length ? null : formatPrescription(short ? s.sets.slice(0, 1) : s.sets, unit, !!s.bodyweightLoad);
-          return { name: (b.data as StrengthBlockData).exerciseName, target, extra: short ? s!.sets.length - 1 : 0 };
+          const pct = lighter.find((x) => x.lighter?.tagId)?.lighter?.pct;
+          return { name: (b.data as StrengthBlockData).exerciseName, target, extra: short ? s!.sets.length - 1 : 0, ...(pct ? { pct } : {}) };
         });
     }).catch(() => {});
   });
@@ -328,6 +358,8 @@
         <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(`/programs/${waiting!.program.id}`)}>See it</button>
       </div>
     {/if}
+    <!-- Lighter blocks on now (mock-up "How hard was that?", boards 6–7), whatever the card says. -->
+    {#if card.kind !== "continue"}{@render lighterBanner()}{/if}
     {#if ended && card.kind !== "continue"}
       <ProgramEndedCard end={ended} onchosen={() => { ended = null; void loadCoached(); }} />
     {:else if coached && card.kind !== "continue" && (coached.next || coached.doneToday.length)}
@@ -467,8 +499,23 @@
   </Card.Content>
 </Card.Root>
 
+<LighterBlockSheet open={!!editBlock} onOpenChange={(v) => { if (!v) editBlock = null; }} group={editBlock} />
+
 <WeekDaySheet slot={openSlot} day={openDay} dayName={openDay ? name(openDay) : (openSlot?.dayName ?? null)} sessionId={openSessionId}
   isToday={openSlot?.dateIso === todayIso} onStart={(d) => void start(d)} onClose={() => (openSlot = null)} />
+
+{#snippet lighterBanner()}
+  {#each activeBlocks as g (g.id)}
+    <div class="flex items-center gap-2.5 rounded-xl border border-sky-300/60 bg-sky-50 px-3 py-2 dark:border-sky-800 dark:bg-sky-950/40" transition:slide={{ duration: 180 }}>
+      <Tag class="size-4 shrink-0 text-sky-700 dark:text-sky-300" aria-hidden="true" />
+      <span class="flex min-w-0 flex-1 flex-col">
+        <span class="truncate text-sm font-medium">{lighterLine(g)}</span>
+        <span class="truncate text-xs text-muted-foreground">{g.setBy ? `From your coach, ${g.setBy.name} · ` : ""}{blockWhen(g)}</span>
+      </span>
+      <button type="button" class="h-9 shrink-0 rounded-[10px] border border-input px-3 text-[13px] font-medium" onclick={() => (editBlock = g)}>{g.setBy ? "View" : "Edit"}</button>
+    </div>
+  {/each}
+{/snippet}
 
 {#snippet exercises()}
   {#if shownDay && lines.length}
@@ -488,6 +535,7 @@
     {#each lines as line, i (i)}
       <li class="flex items-baseline justify-between gap-3">
         <span class="min-w-0 truncate">{line.name}</span>
+        {#if line.pct}<span class="ml-auto shrink-0 rounded-md border border-sky-300/70 px-1.5 text-xs text-sky-700 dark:border-sky-800 dark:text-sky-300">{line.pct}%</span>{/if}
         {#if line.target}<span class="shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}{#if line.extra}<span class="ml-1 font-medium text-muted-foreground">+{line.extra}</span>{/if}</span>{/if}
       </li>
     {/each}
@@ -501,7 +549,7 @@
         <!-- A plan too long to share the row (weighted dips: BW+17.5 kg × 5 · …) wraps under the name. -->
         <li class="flex flex-wrap items-baseline justify-between gap-x-3">
           <span class="min-w-0 truncate">{line.name}</span>
-          {#if line.target}<span class="ml-auto min-w-0 truncate font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}</span>{/if}
+          {#if line.target}<span class="ml-auto min-w-0 truncate font-semibold tabular-nums text-sky-700 dark:text-sky-300">{#if line.pct}<span class="mr-1 font-medium">{line.pct}% of</span>{/if}{line.target}</span>{/if}
         </li>
       {/each}
       {#if more > 0}<li><button type="button" class="-my-2 min-h-11 text-[13px] text-muted-foreground" onclick={() => (SHOWN = 99)}>and {more} more</button></li>{/if}

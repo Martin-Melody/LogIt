@@ -20,6 +20,7 @@
   import type { TrainingBlockTag, TrainingBlockTagReason } from "@logit/core/domain/trainingBlockTag";
   import { exerciseKey } from "@logit/core/domain/progression";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
+  import { pushTrainingBlocks } from "$lib/sync/syncService";
 
   const {
     exercise,
@@ -99,6 +100,7 @@
       );
       note = "";
       await refresh();
+      void pushTrainingBlocks();
       onSaved?.();
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't save that tag.";
@@ -110,12 +112,14 @@
   async function handleClose(tag: TrainingBlockTag) {
     await closeTrainingBlockTag(exerciseKey(exercise), tag.id, getProgressionDeps());
     await refresh();
+    void pushTrainingBlocks();
     onSaved?.();
   }
 
   async function handleDelete(tag: TrainingBlockTag) {
     await deleteTrainingBlockTag(tag.id, getProgressionDeps());
     await refresh();
+    void pushTrainingBlocks([tag.id]);
     onSaved?.();
   }
 

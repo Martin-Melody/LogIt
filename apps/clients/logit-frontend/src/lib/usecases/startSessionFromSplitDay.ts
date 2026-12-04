@@ -7,7 +7,9 @@ import { planSession, type SessionPlan } from "@logit/core/usecases/progression/
 import { getProgressionDeps } from "$lib/usecases/progressionDeps";
 import { get } from "svelte/store";
 import { profile } from "$lib/stores/profile.store";
-import { applyDayChanges } from "@logit/core/domain/dayChanges";
+import { applyDayChanges, dayEffort } from "@logit/core/domain/dayChanges";
+import { lightenSession } from "@logit/core/domain/lighter";
+import { lighterPick, loadLighterTags } from "$lib/features/lighter/lighterBlocks";
 import { changesFor, clearDayChanges } from "$lib/stores/dayChanges.store";
 
 /**
@@ -18,7 +20,8 @@ import { changesFor, clearDayChanges } from "$lib/stores/dayChanges.store";
  * only in the preview (dayChanges) are made on top of the day.
  */
 export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: MobilitySide } = {}): Promise<SessionPlan> {
-  const day = applyDayChanges(splitDay, changesFor(splitDay.id));
+  const changes = changesFor(splitDay.id);
+  const day = applyDayChanges(splitDay, changes);
   // Drills lead with the side the user picked in Settings, like drills added by hand.
   const built = splitDaySession(day, { leadSide: opts.leadSide ?? get(profile).mobilityLeadSide });
   let plan: SessionPlan;
@@ -30,7 +33,10 @@ export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: Mobili
   }
   // A group's rounds are its exercises' sets, and the split's own set targets stand in
   // where the algorithm planned nothing.
-  return { ...plan, session: padPlannedSets(plan.session, built) };
+  const padded = padPlannedSets(plan.session, built);
+  // Today's effort from the preview and any lighter block (mock-up "How hard was that?", boards 3 and 5).
+  const tags = await loadLighterTags();
+  return { ...plan, session: lightenSession(padded, lighterPick(tags, Date.now(), dayEffort(changes)), get(profile).weightUnit) };
 }
 
 /** Save a planned session as the in-progress workout, timed from now. */

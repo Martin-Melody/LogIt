@@ -56,6 +56,10 @@
   import { acceptRepRangeExperiment } from "@logit/core/usecases/progression/acceptRepRangeExperiment";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
   import { getExerciseProgressionSettings } from "@logit/core/usecases/progression/exerciseProgressionSettings";
+  import { asksEffort, type ExerciseAskEffort } from "@logit/core/domain/effortQuestion";
+  import { progressionRevision } from "$lib/progression/store";
+  import { lightenSession, todaysEffort } from "@logit/core/domain/lighter";
+  import { groupLabel, lighterGroups, lighterPick, lighterTags, loadLighterTags } from "$lib/features/lighter/lighterBlocks";
   import { playSound } from "$lib/features/sound/sounds";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -267,8 +271,29 @@
   // "First time" line would only repeat it, before and after that set.
   // The chip says what the sets on screen do against last time (bug hunt 21.40): the workout was planned
   // when it started, and the live suggestion can round or rebase differently.
+  // A lighter block on this lift, or Today's effort (mock-up "How hard was that?", boards 6 and 8): sets
+  // planned after the workout started (a coach's day, an exercise added) go lighter too.
+  const unlightened = $derived(data.sets.filter((x) => x.target && !x.completed && x.reps === 0 && !x.lighter && x.weight > 0).length);
+  $effect(() => {
+    if (!unlightened) return;
+    void loadLighterTags().then((tags) => untrack(() => {
+      const s = get(currentSession);
+      if (!s) return;
+      const all = lighterPick(tags, s.startedAtMs, todaysEffort(s));
+      const mine = (d: StrengthBlockData) => (d.exerciseName === data.exerciseName && d.exerciseId === data.exerciseId ? all(d) : undefined);
+      if (lightenSession(s, mine, get(profile).weightUnit) !== s) void onMutate((cur: WorkoutSession) => lightenSession(cur, mine, get(profile).weightUnit), { auto: true });
+    }));
+  });
+
   const cardSuggestion = $derived.by(() => {
     const base = firstEver && suggestion?.change?.kind === "first" ? { ...suggestion, change: undefined, label: undefined } : suggestion;
+    // Lighter on purpose (Today's effort): say so, not "−7.5 kg, beat these reps".
+    const light = data.sets.find((x) => !x.completed && x.setType !== "warmup" && x.lighter)?.lighter;
+    if (base && light) {
+      const group = light.tagId ? lighterGroups($lighterTags, Date.now()).find((g) => g.tags.some((t) => t.id === light.tagId)) : null;
+      return { ...base, progressGoal: undefined, change: { kind: "deload" as const, text: group ? `${light.pct}% · ${groupLabel(group)}` : `${light.pct}% today`,
+        detail: `Planned ${formatWeight(light.fromKg, $profile.weightUnit)}. A lighter day won't lower your next plan.` } };
+    }
     const ch = base?.change;
     if (!base || !ch || !["increase", "reps", "deload"].includes(ch.kind)) return base;
     const planned = data.sets.filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType)).map((x) => x.target?.weight ?? x.weight).filter((w) => w > 0);
@@ -301,7 +326,9 @@
   /** A set 2+ reps short of its aim re-plans the untouched sets after it lighter, 2+ over
    * heavier. Weights on top of bodyweight aren't a load the 1RM maths can scale, so those are left. */
   function withSetReplan(s: WorkoutSession, setId: string): WorkoutSession {
-    return bodyweight ? s : replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit));
+    // A set planned lighter on purpose (Today's effort) isn't a sign the plan was off.
+    if (bodyweight || data.sets.find((x) => x.id === setId)?.lighter) return s;
+    return replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit));
   }
 
   // The exercises before this one: when they change (dragged, one removed), an exercise not
@@ -326,7 +353,7 @@
     // A coach's numbers aren't the app's to re-plan: Goblet Squat 3 × 10 became 22.5 × 5 when the exercise
     // before it was removed (agent round 23, T5).
     if (fromCoach) return;
-    if (bodyweight || working.length === 0 || !working.every(isUntouchedPlannedSet)) return;
+    if (bodyweight || working.length === 0 || !working.every(isUntouchedPlannedSet) || working.some((x) => x.lighter)) return;
     await loadSuggestion(data.exerciseName, data.exerciseId);
     if (!suggestion || suggestion.sets.length === 0) return;
     const plan = suggestionToPlan(suggestion, exerciseData?.defaultMachineId);
@@ -806,12 +833,20 @@
   /** "How many more could you have done?" after a tick (S-D), until answered, the next set, or the rest ends.
    * Once per exercise, after its last set (decision 7); every set the first time on a lift, where the answer
    * moves the next set (decision 2). A set short of its aim already re-plans without asking. */
+  // This exercise's own setting, read ahead so the question shows with the tick (the block folds after its last set).
+  let ownAsk = $state<ExerciseAskEffort | undefined>(undefined);
+  $effect(() => {
+    void $progressionRevision;
+    const ex = { id: data.exerciseId, name: data.exerciseName };
+    void getExerciseProgressionSettings(ex, getProgressionDeps()).then((r) => (ownAsk = r?.askEffort)).catch(() => {});
+  });
   function askEffort(set: SetEntry) {
     if (effortTimer) clearTimeout(effortTimer);
     effortSetId = null;
-    if (!get(profile).askEffortAfterSet || set.setType === "warmup" || set.rpe != null) return;
+    // A lighter set's answer would say nothing about the plan (its sets don't count, domain/lighter.ts).
+    if (set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null || set.lighter) return;
     const lastSet = !data.sets.some((s) => s.id !== set.id && !s.completed && s.setType !== "warmup" && !isContinuationSet(s.setType));
-    if (!firstTimeFlow && !lastSet) return;
+    if (!asksEffort({ setting: get(profile).askEffort, exercise: ownAsk, firstTime: firstTimeFlow, lastSet })) return;
     effortSetId = set.id;
     effortOpenIn.set(blockId);
     effortTimer = setTimeout(() => { if (effortSetId === set.id) effortSetId = null; }, restFor(set) ?? 90_000);
@@ -826,7 +861,7 @@
   function loggedAsPlanned(setId: string, kg: number, reps: number) {
     const shown = Number(getAccountItem(AS_PLANNED_KEY) ?? 0) || 0;
     // The effort question after the tick already asks this (decision: one question per set).
-    if (shown >= 3 || get(profile).askEffortAfterSet) return;
+    if (shown >= 3 || get(profile).askEffort !== "off") return;
     setAccountItem(AS_PLANNED_KEY, String(shown + 1));
     const load = bodyweight ? formatLoad(kg, get(profile).weightUnit, true) : formatWeight(kg, get(profile).weightUnit);
     toast(`Logged ${load} × ${reps}. Did more?`, { id: "logged-as-planned", action: { label: "Change", onClick: () => focusReps(setId) } });

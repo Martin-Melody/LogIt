@@ -45,4 +45,18 @@ describe("getExerciseHistory", () => {
     const { history } = await getExerciseHistory({ name: "Bench" }, deps([s]));
     expect(history).toHaveLength(0);
   });
+
+  it("leaves out sets planned lighter on purpose, unless every set counts", async () => {
+    let s = createSession(1000);
+    s = addExercise(s, { exerciseName: "Bench" });
+    s = addSet(s, s.blocks[0]!.id, { weight: 100, reps: 5 });
+    s = addSet(s, s.blocks[0]!.id, { weight: 70, reps: 8 });
+    s = { ...s, blocks: s.blocks.map((b) => ({ ...b, data: { ...(b.data as object), sets: (b.data as { sets: { weight: number }[] }).sets.map((x) => (x.weight === 70 ? { ...x, lighter: { pct: 70, fromKg: 100 } } : x)) } })) };
+    s = finishSession(s, 2000);
+
+    const { history } = await getExerciseHistory({ name: "Bench" }, deps([s]));
+    expect(history[0]!.sets.map((x) => x.weight)).toEqual([100]);
+    const all = await getExerciseHistory({ name: "Bench" }, deps([s]), { includeExcluded: true });
+    expect(all.history[0]!.sets).toHaveLength(2);
+  });
 });

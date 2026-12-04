@@ -10,7 +10,15 @@ export type DayChange =
   | { kind: "remove"; blockId: string }
   | { kind: "add"; block: PlannedStrength }
   /** The whole order, by block id (ids not listed keep their place after these). */
-  | { kind: "order"; ids: string[] };
+  | { kind: "order"; ids: string[] }
+  /** Today's effort: the workout's weights at this share of the plan (domain/lighter.ts). */
+  | { kind: "effort"; pct: number };
+
+/** Today's effort chosen in the preview, 100 when none. */
+export function dayEffort(changes: DayChange[]): number {
+  const c = changes.find((x) => x.kind === "effort");
+  return c?.kind === "effort" ? c.pct : 100;
+}
 
 /** A new exercise for this workout only, at the end. */
 export function addedBlock(exerciseName: string, exerciseId?: string): PlannedStrength {
@@ -22,6 +30,7 @@ export function applyDayChanges(day: SplitDay, changes: DayChange[]): SplitDay {
   if (!changes.length) return day;
   let blocks = sortPlannedBlocks(day.blocks);
   for (const c of changes) {
+    if (c.kind === "effort") continue;
     if (c.kind === "add") blocks = [...blocks, c.block];
     else if (c.kind === "remove") blocks = blocks.filter((b) => b.id !== c.blockId);
     else if (c.kind === "order") {
@@ -41,13 +50,13 @@ export function applyDayChanges(day: SplitDay, changes: DayChange[]): SplitDay {
 /** One more change: a second swap or set count on the same exercise replaces the first. */
 export function withDayChange(changes: DayChange[], change: DayChange): DayChange[] {
   const same = (c: DayChange) =>
-    c.kind === change.kind && (c.kind === "order" || ("blockId" in c && "blockId" in change && c.blockId === change.blockId));
+    c.kind === change.kind && (c.kind === "order" || c.kind === "effort" || ("blockId" in c && "blockId" in change && c.blockId === change.blockId));
   return [...changes.filter((c) => !same(c)), change];
 }
 
 /** Undo every change to one exercise (an added one goes away; a removed one comes back). */
 export function withoutBlockChanges(changes: DayChange[], blockId: string): DayChange[] {
-  return changes.filter((c) => (c.kind === "add" ? c.block.id !== blockId : c.kind === "order" ? true : c.blockId !== blockId));
+  return changes.filter((c) => (c.kind === "add" ? c.block.id !== blockId : c.kind === "order" || c.kind === "effort" ? true : c.blockId !== blockId));
 }
 
 /** What changed for one exercise, in words, or null: "Swapped from High Row", "3 sets (the plan has 1)", "Added". */

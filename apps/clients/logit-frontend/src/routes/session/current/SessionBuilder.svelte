@@ -56,6 +56,9 @@
   import CurrentSessionHeader from "./Components/CurrentSessionHeader.svelte";
   import WorkoutDock from "$lib/features/session/ui/WorkoutDock.svelte";
   import WorkoutMenuSheet from "$lib/features/session/ui/WorkoutMenuSheet.svelte";
+  import TodaysEffortSheet from "$lib/features/session/ui/TodaysEffortSheet.svelte";
+  import { lightenSession, todaysEffort } from "@logit/core/domain/lighter";
+  import { lighterPick, loadLighterTags } from "$lib/features/lighter/lighterBlocks";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
   import ReorderSheet from "$lib/features/session/ui/ReorderSheet.svelte";
   import { blockStages, blockProgress, type BlockStage } from "$lib/features/session/stage";
@@ -115,6 +118,8 @@
   let shareSession = $state<WorkoutSession | null>(null);
   let hasPreviousSession = $state(false);
   let noteOpen = $state(false);
+  let effortOpen = $state(false);
+  const effortNow = $derived($currentSession ? todaysEffort($currentSession) : 100);
   let reorderOpen = $state(false);
   // Set to the exercise's name while asking for bodyweight (see addExerciseWithName).
   let bodyweightPromptFor = $state<string | null>(null);
@@ -949,8 +954,15 @@
   {restLabel}
   onRest={() => void goto("/settings/workout")}
   onMusic={music.supported ? () => void goto("/settings/music") : undefined}
+  effortLabel={effortNow < 100 ? `${effortNow}%` : null}
+  onEffort={$currentSession?.blocks.some((b) => b.type === "strength") ? () => (effortOpen = true) : undefined}
   onDiscard={() => (confirmDiscard = true)}
 />
+
+{#if $currentSession}
+  <TodaysEffortSheet open={effortOpen} onOpenChange={(v) => (effortOpen = v)} session={$currentSession}
+    onPick={(pct) => void loadLighterTags().then((tags) => onMutate((s) => lightenSession(s, lighterPick(tags, s.startedAtMs, pct), get(profile).weightUnit)))} />
+{/if}
 
 <ConfirmDialog
   open={confirmDiscard}

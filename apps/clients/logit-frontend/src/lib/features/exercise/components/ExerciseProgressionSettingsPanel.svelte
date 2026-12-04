@@ -18,6 +18,7 @@
   import { bumpProgression } from "$lib/progression/store";
   import { activeGoals, goalsStore } from "$lib/features/goals/goalsStore";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
+  import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
 
   // Exercise › How it progresses: this exercise's rep range, which algorithm plans it, and
   // what to do when a lift goal on it falls behind. Everything defaults to "same as every
@@ -28,6 +29,7 @@
   const { exercise }: Props = $props();
 
   const PRESETS: [number, number][] = [[3, 6], [5, 8], [8, 12], [12, 20]];
+  const ASK_LABEL = { every: "every set", last: "last set", off: "off" } as const;
 
   let settings = $state<ExerciseProgressionSettings | null>(null);
   let algorithms = $state<ProgressionAlgorithmMeta[]>([]);
@@ -39,6 +41,7 @@
   let customLo = $state("");
   let customHi = $state("");
   let saving = $state(false);
+  let lighterOpen = $state(false);
 
   onMount(() => void load());
 
@@ -187,6 +190,17 @@
     </div>
   </div>
 
+  <!-- Mock-up "How hard was that?" board 2: this exercise's own answer. -->
+  <div class="flex flex-col gap-2">
+    <span class="text-xs font-medium text-muted-foreground">Ask how hard a set was</span>
+    <div class={segmentTrack} role="radiogroup" aria-label="Ask how hard a set was, for {exercise.name}">
+      {#each [[undefined, "Your setting"], ["every", "Every set"], ["never", "Never"]] as const as [id, label] (label)}
+        <button type="button" role="radio" aria-checked={settings?.askEffort === id} class={segment(settings?.askEffort === id)} onclick={() => void save({ askEffort: id })}>{label}</button>
+      {/each}
+    </div>
+    <p class="text-xs text-muted-foreground">{settings?.askEffort === "every" ? `Asks after each set of ${exercise.name}.` : settings?.askEffort === "never" ? `Never asks on ${exercise.name}.` : `Follows Settings › Workout (${ASK_LABEL[$profile.askEffort]}).`}</p>
+  </div>
+
   <div class="flex flex-col gap-2">
     <span class="text-xs font-medium text-muted-foreground">Goal</span>
     {#if goal && goal.target.type === "lift"}
@@ -208,6 +222,14 @@
       <a href="/progress/goals/new" class="text-sm font-medium underline underline-offset-2">Set a lift goal for {exercise.name}</a>
     {/if}
   </div>
+
+  <!-- Mock-up "How hard was that?", board 5: this lift lighter for a while (an injury). -->
+  <div class="flex flex-col gap-2">
+    <span class="text-xs font-medium text-muted-foreground">Lighter for a while</span>
+    <button type="button" class="h-11 rounded-xl border border-input text-sm font-medium" onclick={() => (lighterOpen = true)}>Plan {exercise.name} lighter…</button>
+    <p class="text-xs text-muted-foreground">For an injury or a change in technique: a % of your plan until a date, building back up if you like.</p>
+  </div>
+  <LighterBlockSheet open={lighterOpen} onOpenChange={(v) => (lighterOpen = v)} seed={{ lifts: [{ id: exercise.id, name: exercise.name }] }} />
 
   <a href="/progress/weekly-sets" class="text-sm font-medium underline underline-offset-2">Sets this week for each muscle</a>
 </section>

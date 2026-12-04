@@ -1,6 +1,6 @@
 <script lang="ts">
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import { ArrowDownUp, ChevronsUpDown, FileText, MapPin, Music, Redo2, Timer, Trash2, Undo2 } from "lucide-svelte";
+  import { ArrowDownUp, ChevronsUpDown, FileText, Gauge, MapPin, Music, Redo2, Timer, Trash2, Undo2 } from "lucide-svelte";
   import type { WorkoutHistory } from "$lib/stores/currentSession.store";
   import { menuRow } from "$lib/components/ui/choice";
 
@@ -21,6 +21,8 @@
     restLabel = null,
     onRest,
     onMusic,
+    effortLabel = null,
+    onEffort,
     onDiscard,
   }: {
     open: boolean;
@@ -39,6 +41,9 @@
     onRest: () => void;
     /** Music settings, on phones that can control music. */
     onMusic?: () => void;
+    /** Today's effort (TodaysEffortSheet): "90%" when the workout is lighter. */
+    effortLabel?: string | null;
+    onEffort?: () => void;
     onDiscard: () => void;
   } = $props();
 
@@ -68,6 +73,12 @@
     <button type="button" class={menuRow} onclick={() => run(onReorder)}><ArrowDownUp /> Change the order</button>
     <button type="button" class={menuRow} onclick={() => run(onOpenAll)}><ChevronsUpDown /> Open every exercise</button>
     <button type="button" class={menuRow} onclick={() => run(onNote)}><FileText /> Workout note</button>
+    {#if onEffort}
+      <button type="button" class={menuRow} onclick={() => run(onEffort)}>
+        <Gauge /> Today's effort
+        <span class="ml-auto pl-2 text-[13px] text-muted-foreground tabular-nums">{effortLabel ?? "100%"}</span>
+      </button>
+    {/if}
     {#if onPlace}
       <button type="button" class={menuRow} onclick={() => run(onPlace)}>
         <MapPin /> Where you're training
