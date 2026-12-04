@@ -15,6 +15,8 @@
   import { coachFor, coachPayment } from "./coachCache.svelte";
   import { formatWeight } from "@logit/core/domain/units";
   import { keepProgramAsPlan } from "./keepProgram";
+  import { programWeeksDiffer } from "@logit/core/domain/programToSplit";
+  import FollowProgramSheet from "$lib/features/blocks/FollowProgramSheet.svelte";
   import { blockNow, saveBlock } from "$lib/features/blocks/blocksStore";
   import { blockTitle, resumeBlock } from "@logit/core/domain/mesocycle";
   import type { ProgramEnd } from "@logit/core/domain/programEnd";
@@ -56,6 +58,8 @@
     onchosen();
   }
 
+  let following = $state(false);
+  const differ = $derived(end.program.weeks.length > 1 && programWeeksDiffer(end.program));
   async function keepAsPlan() {
     const last = Math.max(...end.program.weeks.map((w) => w.weekNumber));
     toast(`${await keepProgramAsPlan(end.program, last)} is your plan now`);
@@ -120,6 +124,13 @@
         <span class="text-[13px] font-normal text-primary-foreground/75">Week {waitingBlock.week} of {waitingBlock.of}, planned from your numbers now</span>
       </button>
     {/if}
+    {#if differ}
+      <!-- B33: weeks that differ run as written, as a block. -->
+      <button type="button" onclick={() => (following = true)} class="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-xl border border-border px-3.5 py-2.5 text-left text-[15px] font-semibold">
+        Follow {end.program.name} as your block
+        <span class="text-[13px] font-normal text-muted-foreground">All {end.program.weeks.length} weeks as written, weights from your numbers now</span>
+      </button>
+    {/if}
     <button type="button" onclick={() => void keepAsPlan()}
       class="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-xl px-3.5 py-2.5 text-left text-[15px] font-semibold {packageEnded ? 'bg-primary text-primary-foreground' : 'border border-border'}">
       {packageEnded ? `Keep ${end.program.name} as your plan` : `Carry on with ${end.program.name}`}
@@ -141,3 +152,5 @@
     </div>
   </div>
 </section>
+
+{#if following}<FollowProgramSheet bind:open={following} program={end.program} from="From {name}" onchosen={chosen} />{/if}

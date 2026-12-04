@@ -62,6 +62,18 @@ with why and Undo.
 Pick **Deload when needed** (or "When I need it" for the deload) and no week is set aside: Home asks when two
 of the block's main lifts stop moving, or after six weeks. Make next week a deload, or Not yet.
 
+## Week by week
+
+During a block, LogIt looks at last week's sets at the start of each week. A muscle under the bottom of its aim gets a set or two on its lifts; one well over the top gives one back from an accessory. Only on days you already train, never in an easier week. The lift says so in the workout, and Sets this week (in Progress) shows the changes with Undo this week.
+
+If a lift hasn't moved in a while and another lift for the same muscle has, Sets this week offers to move one set across. It asks once per lift per block.
+
+Both can be turned off in Settings › Sets.
+
+## Following a program
+
+A coach's program whose weeks differ can be followed as your own block when it ends: every week's sets and reps as written, with weights from your numbers now. Or copy one week into a split instead.
+
 ## Planners
 
 A planner fills a block's weeks. LogIt's: Build and deload, Strength, Find weights first, Deload when needed,

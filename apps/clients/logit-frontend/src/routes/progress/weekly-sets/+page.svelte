@@ -15,6 +15,9 @@
   import { pushExerciseSetting } from "$lib/sync/syncService";
   import { bumpProgression } from "$lib/progression/store";
   import { Minus, Plus } from "lucide-svelte";
+  import WeekPlanCard from "$lib/features/blocks/WeekPlanCard.svelte";
+  import { refreshBlockNow } from "$lib/features/blocks/blocksStore";
+  import { weekTypeLabel } from "@logit/core/domain/weekTypes";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
 
   // Sets this week: hard sets per muscle against each muscle's target, then the active
@@ -33,7 +36,10 @@
       const split = splitId ? await getSplitRepo().getSplit(splitId) : null;
       // A coach's deload week halves the aims (mock-up B20), so it doesn't read as behind.
       const coached = await coachedToday().catch(() => null);
-      const week = coached?.weekType ? { type: coached.weekType.type, label: coached.weekType.label, number: coached.weekNumber, of: coached.totalWeeks } : null;
+      // ...and so does the lifter's own block week.
+      const bn = await refreshBlockNow().catch(() => null);
+      const week = coached?.weekType ? { type: coached.weekType.type, label: coached.weekType.label, number: coached.weekNumber, of: coached.totalWeeks }
+        : bn?.status === "running" && bn.type ? { type: bn.type, label: weekTypeLabel(bn.type), number: bn.number, of: bn.of } : null;
       view = await getWeeklySets(getProgressionDeps(), { split, workoutsPerWeek: get(goalsStore).streak.weeklyTarget, week });
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't load your sets";
@@ -106,6 +112,7 @@
   {:else if error}
     <p class="px-1 py-6 text-sm text-destructive">{error}</p>
   {:else if view}
+    <WeekPlanCard />
     {#if view.week}
       <p class="flex items-start gap-2 px-1 text-[13px]">
         <span class="shrink-0 rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-600 dark:text-amber-400">{view.week.label}</span>

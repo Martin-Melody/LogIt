@@ -199,6 +199,8 @@ export type StrengthBlockData = {
   sets: SetEntry[];
   superset?: SupersetInfo;
   coach?: CoachWords;
+  /** The week planner added (or took) sets on this lift this week (B31): how many, and why. */
+  weekPlan?: { delta: number; why: string };
 };
 
 export type CardioInterval = {
