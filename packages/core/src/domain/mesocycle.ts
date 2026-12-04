@@ -99,6 +99,8 @@ export type Mesocycle = {
   /** The week planner's changes, per block week (B30): worked out once at the week's start, so they stay
    * put and can be undone. */
   weekPlans?: Record<number, { changes: import("./weekPlanner").WeekChange[]; byKey: Record<string, number>; undone?: boolean }>;
+  /** Part of a season (B34): blocks in a row to a date, sharing this tag. */
+  season?: import("./season").SeasonTag;
   /** A set moved off a stalled lift for the rest of the block (B44), once per lift per block. */
   movedSets?: { from: string; to: string; fromWeek: number }[];
   /** Lifts asked about and kept as they are (B44): not asked again this block. */
@@ -290,7 +292,8 @@ export function blockTitle(m: Pick<Mesocycle, "name" | "round">, splitName?: str
 
 /** A block that should wait for a break (B8): running on a split, and nothing done for BREAK_DAYS. */
 export function shouldPauseForBreak(m: Mesocycle, lastWorkoutMs: number | null, atMs: number): boolean {
-  if (blockStatus(m, atMs) !== "running" || m.plan.kind === "none") return false;
+  // A season's blocks keep to the date: missed weeks just pass (B35), so they never wait.
+  if (blockStatus(m, atMs) !== "running" || m.plan.kind === "none" || m.season) return false;
   const since = Math.max(lastWorkoutMs ?? 0, m.startedAtMs ?? 0);
   return atMs - since > BREAK_DAYS * DAY;
 }
@@ -355,6 +358,8 @@ export function currentBlock(blocks: Mesocycle[], atMs: number): Mesocycle | nul
   return blocks
     .filter((b) => !b.deletedAtMs && b.startedAtMs && b.endedAtMs == null)
     .sort((a, b) => (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0))
+    // A running block first (a season's next block starts the Monday after), then one starting within a week.
+    .sort((a, b) => Number(blockStatus(b, atMs) === "running") - Number(blockStatus(a, atMs) === "running"))
     .find((b) => blockStatus(b, atMs) !== "upcoming" || b.startedAtMs! - atMs <= WEEK) ?? null;
 }
 

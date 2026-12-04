@@ -74,6 +74,12 @@ Both can be turned off in Settings › Sets.
 
 A coach's program whose weeks differ can be followed as your own block when it ends: every week's sets and reps as written, with weights from your numbers now. Or copy one week into a split instead.
 
+## Seasons
+
+A season is blocks in a row, ending on the day that matters: a meet in one of your groups, a lift goal with a date, or any date. In Blocks, tap Plan a season (or Train for it on an event you're going to). LogIt plans back from the date: Peak last (heavy work, a heavy single two weeks out, then a taper), Strength before it, Build before that if there's room, and meet week at the end with a single at each opener. The block you're in now ends first.
+
+Home says how far away the day is; the season's page shows where you are and, for a lift goal, where the lift is heading. Easier weeks don't count against the pace. In meet week, Home suggests openers, second and third attempts from your expected max. On the web (Pro), Plan shows the season on a timeline, where you can make a block longer or shorter and the others re-fit to the date.
+
 ## Planners
 
 A planner fills a block's weeks. LogIt's: Build and deload, Strength, Find weights first, Deload when needed,

@@ -58,7 +58,9 @@
   let undo = $state<Mesocycle[]>([]);
 
   const onSplit = $derived(base ? blocks.filter((b) => b.plan.kind === "split" && b.plan.splitId === base!.id && !b.deletedAtMs) : []);
-  const nowBlock = $derived(onSplit.filter((b) => b.startedAtMs && b.endedAtMs == null && blockStatus(b, Date.now()) !== "done").sort((a, b) => (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0))[0] ?? null);
+  // A running block first: a season's next blocks are already planned, starting later.
+  const nowBlock = $derived(onSplit.filter((b) => b.startedAtMs && b.endedAtMs == null && blockStatus(b, Date.now()) !== "done").sort((a, b) => Number(blockStatus(b, Date.now()) === "running") - Number(blockStatus(a, Date.now()) === "running") || (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0))[0] ?? null);
+  const seasonHere = $derived(onSplit.find((b) => b.season && !b.deletedAtMs && b.season.dateMs > Date.now() - 7 * 86_400_000)?.season?.id ?? null);
   const nextDraft = $derived(onSplit.find((b) => !b.startedAtMs && b.plannedStartMs) ?? null);
   const shownTab = $derived(tab === "now" && !nowBlock ? (nextDraft ? "next" : "days") : tab === "next" && !nextDraft ? (nowBlock ? "now" : "days") : tab);
   const musclesOf = (name: string) => index?.get(name)?.primaryMuscles;
@@ -327,6 +329,7 @@
               {#if nextDraft}<button type="button" role="tab" aria-selected={shownTab === "next"} class="-mb-px border-b-2 px-3 py-2 text-[13px] {shownTab === 'next' ? 'border-foreground font-semibold' : 'border-transparent text-muted-foreground'}" onclick={() => (tab = "next")}>Next block · draft · starts {fmtDay(nextDraft.plannedStartMs ?? Date.now())}</button>{/if}
               {#if nowBlock || nextDraft}<button type="button" role="tab" aria-selected={shownTab === "days"} class="-mb-px border-b-2 px-3 py-2 text-[13px] {shownTab === 'days' ? 'border-foreground font-semibold' : 'border-transparent text-muted-foreground'}" onclick={() => (tab = "days")}>Days</button>{/if}
               <span class="ml-auto flex gap-2 pb-1.5">
+                {#if seasonHere}<Button variant="outline" size="sm" onclick={() => goto(`/plan/season/${seasonHere}`)}>{blocks.find((b) => b.season?.id === seasonHere)?.season?.name} ›</Button>{/if}
                 {#if nowBlock}<Button variant="outline" size="sm" onclick={() => (setupOpen = true)}>Change the block…</Button>{#if !nextDraft}<Button variant="outline" size="sm" onclick={() => void planNext()}>Plan the next block</Button>{/if}
                 {:else}<Button variant="outline" size="sm" onclick={() => (setupOpen = true)} data-testid="web-run-as-block">Run as a block…</Button>{/if}
               </span>

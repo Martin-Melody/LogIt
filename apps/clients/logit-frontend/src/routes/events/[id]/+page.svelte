@@ -3,6 +3,12 @@
      both pushed to everyone going, and for a repeating event, this one or all after it (V4).
      Opened from search before you're in its group (V2): the group, and Join and go / Ask to join. -->
 <script lang="ts">
+  import SeasonSetupSheet from "$lib/features/blocks/SeasonSetupSheet.svelte";
+  import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
+  import { activeSplit } from "$lib/stores/activeSplit.store";
+  let planningSeason = $state(false);
+  void loadBlocks();
+  void activeSplit.load();
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
@@ -233,6 +239,23 @@
           <button type="button" class="flex h-11 items-center justify-center gap-2 rounded-lg border border-border text-[14px] font-medium" onclick={chat}><MessageCircle class="size-[18px]" />Ask in the chat</button>
         </div>
         {#if ev.answer === true}<p class="text-[12px] leading-snug text-muted-foreground">You'll get a reminder the evening before.</p>{/if}
+        {#if ev.answer === true && ev.sport && $activeSplit && ev.startsAtMs > Date.now() + 21 * 86_400_000}
+          <!-- B38: train for it. Private: the group doesn't see your season. -->
+          {@const evId = ev.id}
+          {@const planned = $blocks.some((b) => b.season?.aim.kind === "event" && b.season.aim.eventId === evId && !b.deletedAtMs)}
+          <section class="mt-2 flex flex-col gap-2 rounded-2xl border border-border p-3.5" data-testid="train-for-it">
+            <b class="text-[15px] font-semibold">Train for it</b>
+            {#if planned}
+              {@const sid = $blocks.find((b) => b.season?.aim.kind === "event" && b.season.aim.eventId === evId)!.season!.id}
+              <p class="text-[13px] text-muted-foreground">Your season for this is planned.</p>
+              <button type="button" class="h-11 rounded-xl border border-border text-sm font-medium" onclick={() => goto(`/blocks/season/${sid}`)}>See your season</button>
+            {:else}
+              <p class="text-[13px] text-muted-foreground">Blocks from now to {ev.title.toLowerCase().startsWith("the ") ? ev.title : `the ${ev.title.toLowerCase()}`}, ending with meet week. {Math.round((ev.startsAtMs - Date.now()) / (7 * 86_400_000))} weeks away.</p>
+              <button type="button" class="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground" onclick={() => (planningSeason = true)}>Plan my season for this</button>
+            {/if}
+            <p class="text-xs text-muted-foreground">Your season is private; the group doesn't see it.</p>
+          </section>
+        {/if}
       </div>
     {/if}
   {/if}
@@ -250,3 +273,5 @@
     items={choosing ? scopeItems(choosing) : []}
   />
 {/if}
+
+{#if planningSeason && ev}<SeasonSetupSheet bind:open={planningSeason} event={ev} />{/if}

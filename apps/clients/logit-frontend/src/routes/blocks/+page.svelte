@@ -10,8 +10,11 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { profile } from "$lib/stores/profile.store";
   import { activeSplit } from "$lib/stores/activeSplit.store";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatWeight, formatWeightChange } from "@logit/core/domain/units";
+  import { loadBodyweightLookup } from "$lib/features/bodyweight/bodyweight";
   import BlockSetupSheet from "$lib/features/blocks/BlockSetupSheet.svelte";
+  import SeasonSetupSheet from "$lib/features/blocks/SeasonSetupSheet.svelte";
+  import { seasonIds, seasonView } from "@logit/core/domain/season";
   import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { listSplits } from "$lib/usecases/Splits/listSplits";
@@ -44,7 +47,9 @@
     return { b, so, st, end, planned, head: blockHeadline(so), sets: hardSetsPerWeek(b, sessions) };
   }));
   const past = $derived(rows.filter((r) => r.st === "ended" || r.st === "done"));
-  const current = $derived(rows.find((r) => r.st === "running" || r.st === "paused" || r.st === "upcoming") ?? null);
+  // A season's blocks show under the season; a running block wins over a paused or upcoming one.
+  const own = $derived(rows.filter((r) => !r.b.season));
+  const current = $derived(own.find((r) => r.st === "running") ?? own.find((r) => r.st === "paused" || r.st === "upcoming") ?? null);
   const compare = $derived.by(() => {
     if (past.length < 2) return null;
     const [aId, bId] = pair ?? [past[0]!.b.id, past[1]!.b.id];
@@ -55,6 +60,14 @@
   });
   const name = (r: { b: Mesocycle }) => blockTitle(r.b, splitName(r.b));
   const pairs = $derived(past.flatMap((a, i) => past.slice(i + 1).map((b) => [a, b] as const)).slice(0, 8));
+  let planningSeason = $state(false);
+  // B15: bodyweight from a block's start to its end (only with weigh-ins near both).
+  let bw = $state<((at: number) => number | null) | null>(null);
+  void loadBodyweightLookup().then((f) => (bw = f)).catch(() => {});
+  const bwChange = (r: { b: Mesocycle; end: number }) => {
+    const a = bw?.(r.b.startedAtMs!), z = bw?.(Math.min(r.end, Date.now()));
+    return a != null && z != null ? Math.round((z - a) * 10) / 10 : null;
+  };
 </script>
 
 <div class="flex min-h-dvh flex-col pb-24">
@@ -66,7 +79,7 @@
   <div class="flex flex-col gap-4 px-4 pt-2">
     {#if current}
       <button type="button" class="flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-left" onclick={() => goto(`/blocks/${current.b.id}`)}>
-        <span class="flex min-w-0 flex-1 flex-col"><b class="text-[15px] font-semibold">{name(current)}</b><span class="text-[13px] text-muted-foreground">{current.st === "upcoming" ? `Starts ${fmt(current.b.startedAtMs!)}` : current.st === "paused" ? "Paused" : "On now"} · {current.b.weeks.length} weeks</span></span>
+        <span class="flex min-w-0 flex-1 flex-col"><b class="text-[15px] font-semibold">{name(current)}</b><span class="text-[13px] text-muted-foreground">{current.st === "upcoming" ? `Starts ${fmt(current.b.startedAtMs!)}` : current.st === "paused" ? "Paused" : "On now"} · {current.b.weeks.length} {current.b.weeks.length === 1 ? "week" : "weeks"}</span></span>
         <ChevronRight class="size-4 text-muted-foreground" />
       </button>
     {:else}
@@ -75,6 +88,23 @@
         <span class="text-[13px] text-muted-foreground">A few weeks with an easier one at the end{$activeSplit ? `, on ${$activeSplit.name}` : ". You don't need a split for it"}.</span>
         <button type="button" class="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground" onclick={() => (starting = true)} data-testid="start-block">Start a block</button>
       </div>
+    {/if}
+
+    <!-- Seasons (B34, B35): blocks in a row to a date. -->
+    {#each seasonIds($blocks) as id (id)}
+      {@const sv = seasonView($blocks, id, Date.now())}
+      {#if sv && sv.parts.some((p) => p.status !== "done")}
+        <button type="button" class="flex items-center gap-3 rounded-xl border border-border bg-card p-3 text-left" onclick={() => goto(`/blocks/season/${id}`)}>
+          <span class="flex min-w-0 flex-1 flex-col"><b class="text-[15px] font-semibold">{sv.name}</b><span class="text-[13px] text-muted-foreground">{sv.week ? `Week ${sv.week} of ${sv.of}` : `Starts ${fmt(sv.parts[0]!.from)}`} · {sv.weeksToGo} {sv.weeksToGo === 1 ? "week" : "weeks"} to go</span></span>
+          <ChevronRight class="size-4 text-muted-foreground" />
+        </button>
+      {/if}
+    {/each}
+    {#if $activeSplit && !seasonIds($blocks).some((id) => seasonView($blocks, id, Date.now())?.parts.some((p) => p.status !== "done"))}
+      <button type="button" class="flex items-center gap-3 rounded-xl border border-dashed border-input p-3 text-left" onclick={() => (planningSeason = true)} data-testid="plan-season">
+        <span class="flex flex-1 flex-col"><b class="text-[15px] font-semibold">Plan a season</b><span class="text-[13px] text-muted-foreground">Blocks in a row to a meet, a goal or a date</span></span>
+        <ChevronRight class="size-4 text-muted-foreground" />
+      </button>
     {/if}
 
     {#if past.length}
@@ -114,6 +144,9 @@
             <tr><td colspan="3" class="pt-3 text-[12px] text-muted-foreground">Training</td></tr>
             <tr class="border-t border-border"><td class="py-2.5">Workouts</td><td class="py-2.5 text-right tabular-nums">{compare.b.so.sessions}{compare.b.planned ? ` of ${compare.b.planned}` : ""}</td><td class="py-2.5 text-right font-semibold tabular-nums">{compare.a.so.sessions}{compare.a.planned ? ` of ${compare.a.planned}` : ""}</td></tr>
             <tr class="border-t border-border"><td class="py-2.5">Hard sets a week</td><td class="py-2.5 text-right tabular-nums">{compare.b.sets}</td><td class="py-2.5 text-right font-semibold tabular-nums">{compare.a.sets}</td></tr>
+            {#if bw && bwChange(compare.b) != null && bwChange(compare.a) != null}
+              <tr class="border-t border-border"><td class="py-2.5">Bodyweight</td><td class="py-2.5 text-right tabular-nums">{formatWeightChange(bwChange(compare.b)!, $profile.weightUnit)}</td><td class="py-2.5 text-right font-semibold tabular-nums">{formatWeightChange(bwChange(compare.a)!, $profile.weightUnit)}</td></tr>
+            {/if}
           </tbody>
         </table>
         <p class="text-[13px] text-muted-foreground">Each block from its own start. Deload weeks left out.</p>
@@ -122,4 +155,5 @@
   </div>
 </div>
 
+{#if planningSeason}<SeasonSetupSheet bind:open={planningSeason} />{/if}
 <BlockSetupSheet open={starting} onOpenChange={(v) => (starting = v)} plan={$activeSplit ? { kind: "split", splitId: $activeSplit.id } : { kind: "none" }} planName={$activeSplit?.name} />
