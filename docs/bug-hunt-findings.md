@@ -991,3 +991,29 @@ Artefacts, not logged: Aoife's 35 kg overhead press history and the 40 × 5 plan
 driver was a new phone); a frozen workout timer (my first clock); the coach's lighter tag not reaching Tom's phone
 until I cleared its pull mark (the phone asks "since" by its moved clock, the server stamps real time; a phone
 clock running fast could do the same for a few minutes in real life, worth a look).
+
+### Round 29 re-test (2026-12-04, #224 + #225 built together)
+
+Fresh agents, the same people and tasks, after the fixes and Martin's go-ahead on my suggestions.
+
+| Who, task | Before | After |
+|---|---|---|
+| Niamh: Tom's RDLs lighter | 3 | 6 (first re-test 1: the ⋯ menu landed on Overview; fixed) |
+| Niamh: what Tom gets Monday | 2 | 2 (needs the next-workout view, mock-up B62) |
+| Aoife: pressing lighter / workout | 3 · 5 | 5 · 5 |
+| Tom: deload week (what's different · workout · sets) | 4 · 4 · 3 | 5 · 6 · 4 |
+| Tom: after the deload (weights · finish early · goal) | 5 · 3 · 2 | 5 · 6 · 5 |
+
+Confirmed in the app: the active split reaches the server; a program day's deload halves a typed lift's sets;
+the lighter share reaches the workout (40 kg) and builds back (85% in week 6); unticked sets are left out on
+finishing early; the week after a deload plans from week 4 (70 kg); the goal says "Left out 1 deload week".
+
+Fixed during the re-test: "Lighten some lifts…" opens on the Training tab; its button says Lighten (was "Tag
+it"); the week picker doesn't repeat itself; Home's next-time numbers say "· week 6" when they're next week's;
+the streak follows a coach's days from the program's start; a coach's lighter block has no × on its lifts; a
+deload week's workout says "lighter on purpose" (was "−1,078 kg" in warning colour, on #224); exercise search
+puts the exact name first; the goal form's hint sits under the fields.
+
+Still open: a coach can't see the client's next workout (B62, needs approval); Sets this week scores a coached
+client against the general aims, not the coach's plan; the finish screen's estimate (82.5) and the goal's (85)
+differ; Back in the browser harness isn't Android's back, so 29.9 needs checking on a phone.
