@@ -20,7 +20,8 @@ export type BuiltinWidgetId =
   | "weekly-volume"
   | "records"
   | "recent-sessions"
-  | "habits";
+  | "habits"
+  | "block";
 
 export type WidgetDef = { id: WidgetId; title: string; description: string; defaultSize: WidgetSize; sizes: WidgetSize[] };
 
@@ -35,11 +36,13 @@ export const WIDGETS: WidgetDef[] = [
   { id: "records", title: "Recent records", description: "Your latest PRs, with dates", defaultSize: "s", sizes: ["s", "m"] },
   { id: "recent-sessions", title: "Recent sessions", description: "Your last few workouts", defaultSize: "l", sizes: ["m", "l", "xl"] },
   { id: "habits", title: "Habits this week", description: "Ticks for each day", defaultSize: "s", sizes: ["s", "m"] },
+  { id: "block", title: "Block", description: "Your block's weeks, this week's type and what's next", defaultSize: "l", sizes: ["m", "l", "xl"] },
 ];
 
 export type Slot = { id: WidgetId; size: WidgetSize };
 
-const DEFAULT_LAYOUT: Slot[] = WIDGETS.map((w) => ({ id: w.id, size: w.defaultSize }));
+// The Block widget is added, not given: nothing shows for someone without a block (it's put in once when one starts).
+const DEFAULT_LAYOUT: Slot[] = WIDGETS.filter((w) => w.id !== "block").map((w) => ({ id: w.id, size: w.defaultSize }));
 
 /**
  * The first Overview for each onboarding goal (web onboarding W4): what that person checks

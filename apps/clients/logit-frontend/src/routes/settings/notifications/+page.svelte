@@ -12,6 +12,8 @@
   import { isNativePlatform } from "$lib/platform/isNative";
   import { askForPush, openAndroidNotificationSettings, pushPermission, type PushPermission } from "$lib/platform/push";
   import { AUDIENCE_LABEL, changePushSettings, clock, loadPushSettings, pushSettings, quietSummary } from "$lib/features/settings/pushSettings.svelte";
+  import { blockRemindersOn, setBlockReminders } from "$lib/features/blocks/blockReminders";
+  let blockReminders = $state(blockRemindersOn());
   import { getWorkoutReminders, mondayFirst, setWorkoutReminders, type WorkoutReminders } from "$lib/features/onboarding/workoutReminders";
   import { restAlertsOn, setRestAlerts } from "$lib/services/restTimerService";
 
@@ -147,6 +149,13 @@
           <span class="text-[13px] text-muted-foreground">When a rest ends with LogIt in the background</span>
         </span>
         <Switch checked={restAlerts} label="Rest alerts" onchange={(on) => { setRestAlerts(on); restAlerts = on; }} />
+      </div>
+      <div class={settingRow}>
+        <span class="flex flex-1 flex-col gap-0.5">
+          <span class="text-[15px] font-medium">Your block</span>
+          <span class="text-[13px] text-muted-foreground">A deload week starting Monday, and a block done. Always in your inbox too.</span>
+        </span>
+        <Switch checked={blockReminders} label="Your block" onchange={(on) => { setBlockReminders(on); blockReminders = on; }} />
       </div>
     </SettingsSection>
   {/if}

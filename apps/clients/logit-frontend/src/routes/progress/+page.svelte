@@ -11,7 +11,7 @@
   import ReasoningDialog from "$lib/components/Dialogs/ReasoningDialog.svelte";
   import Sparkline from "$lib/features/exercise/components/Sparkline.svelte";
   import { goto } from "$app/navigation";
-  import { ChartColumn, ChevronRight, Lightbulb } from "lucide-svelte";
+  import { ChartColumn, CalendarRange, ChevronRight, Lightbulb } from "lucide-svelte";
   import GoalsPanel from "$lib/features/goals/GoalsPanel.svelte";
   import ProgressSummary from "$lib/features/progress/ProgressSummary.svelte";
   import { getAllExerciseProgressStories } from "@logit/core/usecases/progression/getAllExerciseProgressStories";
@@ -75,6 +75,11 @@
   <a href="/insights" class="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5">
     <Lightbulb class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
     <span class="flex min-w-0 flex-1 flex-col"><span class="text-sm font-semibold">Insights</span><span class="text-xs text-muted-foreground">Which lifts are moving, muscle balance, food and more</span></span>
+    <ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+  </a>
+  <a href="/blocks" class="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5" data-testid="progress-blocks">
+    <CalendarRange class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+    <span class="flex min-w-0 flex-1 flex-col"><span class="text-sm font-semibold">Blocks</span><span class="text-xs text-muted-foreground">A few weeks with an easier one at the end, and how each went</span></span>
     <ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
   </a>
   <a href="/progress/weekly-sets" class="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5">

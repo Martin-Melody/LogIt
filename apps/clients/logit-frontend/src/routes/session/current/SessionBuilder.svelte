@@ -1,5 +1,6 @@
 <script lang="ts">
   import { sendBoardWeek } from "$lib/features/groups/boardSync";
+  import { workoutWeek } from "@logit/core/domain/workout";
   import { goto } from "$app/navigation";
   import { get } from "svelte/store";
   import { toast } from "$lib/components/ui/sonner/index";
@@ -102,6 +103,11 @@
     }
   }
 
+  // B7, B48: a week that changes the plan says so in the header ("deload week").
+  const headerWeek = $derived.by(() => {
+    const w = $currentSession ? workoutWeek($currentSession) : undefined;
+    return w && w.kind !== "normal" ? `${w.name.toLowerCase()} week` : null;
+  });
   const ui = $state({
     saving: false,
     finishing: false,
@@ -783,6 +789,7 @@
     totalSetCount={setTotals.total}
     onFinish={showRecap}
     onMenu={() => (menuOpen = true)}
+    weekLabel={headerWeek}
   />
 
   {#if !ui.finishing}

@@ -1,3 +1,4 @@
+import type { SessionWeek, WeekType } from "../../domain/weekTypes";
 import type { ProgressionOutput } from "../../domain/progression";
 import { suggestionToPlan } from "../../domain/progression";
 import { applySetPlan, getExercises, type WorkoutSession } from "../../domain/workout";
@@ -22,6 +23,8 @@ export async function planSession(
   session: WorkoutSession,
   deps: Pick<ProgressionDeps, "workoutRepo" | "progressionRepo" | "algorithmRegistry" | "exerciseRepo">,
   targetsByBlockId: Record<string, PlannedTargets | undefined> = {},
+  /** The block week this workout is in (B2): the progression is told, and the week's change applied. */
+  opts: { week?: SessionWeek; weekType?: WeekType | null } = {},
 ): Promise<SessionPlan> {
   let planned = session;
   const suggestions: Record<string, ProgressionOutput> = {};
@@ -29,7 +32,7 @@ export async function planSession(
   const blocks = getExercises(session).sort((a, b) => a.orderIndex - b.orderIndex);
   for (const block of blocks) {
     const exercise = { id: block.exerciseId, name: block.exerciseName };
-    const output = await getSuggestion(exercise, deps, targetsByBlockId[block.id], planned);
+    const output = await getSuggestion(exercise, deps, targetsByBlockId[block.id], planned, undefined, undefined, opts.week ? { week: opts.week, weekType: opts.weekType } : undefined);
     if (!output || output.sets.length === 0) continue;
     const machineId = block.sets.find((s) => s.machineId)?.machineId;
     suggestions[block.id] = output;

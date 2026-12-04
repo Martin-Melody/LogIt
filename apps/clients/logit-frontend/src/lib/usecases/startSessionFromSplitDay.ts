@@ -1,3 +1,6 @@
+import { applyBlockCell, cellKey } from "@logit/core/domain/mesocycle";
+import { blockWeekFor } from "$lib/features/blocks/blocksStore";
+import { weekSets, type SessionWeek } from "@logit/core/domain/weekTypes";
 import { withStartingPlace } from "$lib/features/places/sessionPlace";
 import { getWorkoutRepo } from "$lib/data/repoProvider";
 import type { SplitDay } from "@logit/core/domain/WorkoutSplit";
@@ -19,24 +22,35 @@ import { changesFor, clearDayChanges } from "$lib/stores/dayChanges.store";
  * saved — the "Today's plan" screen shows this before anything starts. Changes made for this workout
  * only in the preview (dayChanges) are made on top of the day.
  */
-export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: MobilitySide } = {}): Promise<SessionPlan> {
+export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: MobilitySide; splitId?: string; /** A preview for another day (Home's "Next"): that day's block week. */ atMs?: number } = {}): Promise<SessionPlan & { week?: SessionWeek }> {
   const changes = changesFor(splitDay.id);
   const day = applyDayChanges(splitDay, changes);
   // Drills lead with the side the user picked in Settings, like drills added by hand.
   const built = splitDaySession(day, { leadSide: opts.leadSide ?? get(profile).mobilityLeadSide });
+  // The lifter's block week on this split (B2): the progression is told, and a deload halves the sets.
+  const bw = opts.splitId ? await blockWeekFor(opts.splitId, opts.atMs).catch(() => null) : null;
+  const wt = bw?.type ?? null;
   let plan: SessionPlan;
   try {
-    plan = await planSession(built.session, getProgressionDeps(), built.targetsByBlockId);
+    plan = await planSession(built.session, getProgressionDeps(), built.targetsByBlockId, bw ? { week: bw.week, weekType: wt } : {});
   } catch {
     // A plan is a convenience; never let it stop a workout from starting.
     plan = { session: built.session, suggestions: {} };
   }
   // A group's rounds are its exercises' sets, and the split's own set targets stand in
   // where the algorithm planned nothing.
-  const padded = padPlannedSets(plan.session, built);
+  const scaled = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).map(([k, n]) => [k, weekSets(wt, n)]));
+  let padded = padPlannedSets(plan.session, wt ? { ...built, ownSetsByBlockId: scaled(built.ownSetsByBlockId), roundsByBlockId: scaled(built.roundsByBlockId) } : built);
+  // Numbers the lifter typed into this week on the web desk (B14) stay put.
+  if (bw?.block.cells) {
+    for (const [planned, blockId] of Object.entries(built.blockIdByPlannedId)) {
+      const cell = bw.block.cells[cellKey(bw.number, splitDay.id, planned)];
+      if (cell) padded = applyBlockCell(padded, blockId, cell);
+    }
+  }
   // Today's effort from the preview and any lighter block (mock-up "How hard was that?", boards 3 and 5).
   const tags = await loadLighterTags();
-  return { ...plan, session: lightenSession(padded, lighterPick(tags, Date.now(), dayEffort(changes)), get(profile).weightUnit) };
+  return { ...plan, session: lightenSession(padded, lighterPick(tags, Date.now(), dayEffort(changes)), get(profile).weightUnit), ...(bw ? { week: bw.week } : {}) };
 }
 
 /** Save a planned session as the in-progress workout, timed from now. */

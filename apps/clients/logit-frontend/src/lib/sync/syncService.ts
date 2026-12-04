@@ -30,9 +30,10 @@ import {
   getAssignedHabitRepo,
   getLibraryRepo,
   getProgressionRepo,
-  getTrainingBlockTagRepo,
+  getTrainingBlockTagRepo, getMesocycleRepo,
 } from "$lib/data/repoProvider";
 import type { TrainingBlockTag } from "@logit/core/domain/trainingBlockTag";
+import type { Mesocycle } from "@logit/core/domain/mesocycle";
 import type { ExerciseProgressionSettings } from "@logit/core/domain/progression";
 import { normalizeRecipe, type ProgressionRecipe } from "@logit/core/domain/progressionRecipe";
 import { isNativePlatform } from "$lib/platform/isNative";
@@ -87,6 +88,7 @@ const FAVORITES_LAST_PULLED_KEY = "logit:sync:favoritesLastPulledAt";
 const MEAL_TEMPLATES_LAST_PULLED_KEY = "logit:sync:mealTemplatesLastPulledAt";
 const EXERCISE_SETTINGS_LAST_PULLED_KEY = "logit:sync:exerciseSettingsLastPulledAt";
 const TRAINING_BLOCKS_LAST_PULLED_KEY = "logit:sync:trainingBlocksLastPulledAt";
+const BLOCKS_LAST_PULLED_KEY = "logit:sync:blocksLastPulledAt";
 const PROGRESSION_RECIPES_LAST_PULLED_KEY = "logit:sync:progressionRecipesLastPulledAt";
 const WEIGHT_ENTRIES_LAST_PULLED_KEY = "logit:sync:weightEntriesLastPulledAt";
 const HABITS_LAST_PULLED_KEY = "logit:sync:habitsLastPulledAt";
@@ -453,6 +455,46 @@ export async function pullAndMergeTrainingBlocks(): Promise<boolean> {
     return true;
   } catch (e) {
     syncWarn("pullAndMergeTrainingBlocks", e);
+    return false;
+  }
+}
+
+// ── Blocks (the lifter's own, Mesocycle) ─────────────────────────────────────
+
+/** Every local block; a deleted one goes as a tombstone (deletedAtMs). */
+export async function pushBlocks(): Promise<void> {
+  if (!apiClient.isAuthenticated()) return;
+  try {
+    const blocks = await getMesocycleRepo().listAll();
+    if (blocks.length) await syncApi.pushBlocks(blocks.map((b) => ({ id: b.id, createdAtMs: b.createdAtMs, updatedAtMs: b.updatedAtMs, dataJson: b.deletedAtMs ? null : JSON.stringify(b), deletedAtMs: b.deletedAtMs ?? null })) as Parameters<typeof syncApi.pushBlocks>[0]);
+  } catch (e) { syncWarn("pushBlocks", e); }
+}
+
+/** Blocks from the server (another phone's, or the web), newest wins. */
+export async function pullAndMergeBlocks(): Promise<boolean> {
+  if (!apiClient.isAuthenticated()) return true;
+  const repo = getMesocycleRepo();
+  try {
+    const since = getTimestamp(BLOCKS_LAST_PULLED_KEY);
+    const startedAt = Date.now();
+    const { blocks } = await syncApi.pullBlocks(since);
+    if (blocks.length) {
+      const local = new Map((await repo.listAll()).map((b) => [b.id, b]));
+      for (const r of blocks) {
+        try {
+          if (r.deletedAtMs || !r.dataJson) { if (local.has(r.id)) await repo.remove(r.id); continue; }
+          const b = JSON.parse(r.dataJson) as Mesocycle;
+          const mine = local.get(r.id);
+          if (mine && mine.updatedAtMs >= r.updatedAtMs) continue;
+          await repo.save(b);
+        } catch (e) { syncWarn("pullAndMergeBlocks", e); }
+      }
+      void import("$lib/features/blocks/blocksStore").then((m) => m.loadBlocks(true));
+    }
+    setTimestamp(BLOCKS_LAST_PULLED_KEY, startedAt);
+    return true;
+  } catch (e) {
+    syncWarn("pullAndMergeBlocks", e);
     return false;
   }
 }
@@ -1391,6 +1433,7 @@ export async function pushAllLocalData(): Promise<void> {
     pushAllExercises(),
     pushAllExerciseSettings(),
     pushTrainingBlocks(),
+    pushBlocks(),
     pushAllProgressionRecipes(),
     pushAllAuthoredPrograms(),
     pushAllCheckinSubmissions(),
@@ -1505,6 +1548,7 @@ async function syncOnce(): Promise<boolean> {
     ["exercises", pullAndMergeExercises()],
     ["exercise settings", pullAndMergeExerciseSettings()],
     ["training blocks", pullAndMergeTrainingBlocks()],
+    ["blocks", pullAndMergeBlocks()],
     ["progression recipes", pullAndMergeProgressionRecipes()],
     ["coach programs", pullAndMergeCoachPrograms()],
     ["coaches", refreshCoaches()],

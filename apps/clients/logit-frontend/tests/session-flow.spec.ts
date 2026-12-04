@@ -600,7 +600,7 @@ test.describe("supersets", () => {
     await expect(page.getByText("Row", { exact: true })).toBeVisible();
   });
 
-  test("with 'Collapse blocks by default' on, a group starts collapsed", async ({ page }) => {
+  test("with 'Collapse exercises by default' on, a group starts collapsed", async ({ page }) => {
     await seedSession(page, {
       session: makeSession([
         // The exercise being worked on comes first, so the group waits under Up next, folded.

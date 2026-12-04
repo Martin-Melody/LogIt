@@ -309,6 +309,9 @@ export type WorkoutSession = {
   /** Last change (finished, edited): with two devices, sync keeps the newer copy. Older
    * sessions don't have it; their end time stands in (sessionChangedAtMs). */
   updatedAtMs?: number;
+  /** A free workout's week in the lifter's block with no plan (B48); split and program workouts keep theirs
+   * on source.week. Read either with workoutWeek(). */
+  week?: import("./weekTypes").SessionWeek;
   blocks: SessionBlock[];
   excludeFromProgression?: boolean;
   /** Free-text note for the whole session ("slept badly", "great energy"). */
@@ -1871,4 +1874,9 @@ export function clearOtherRests(session: WorkoutSession, keepSetId: string): Wor
     return { ...block, data: { ...data, sets } };
   });
   return changed ? { ...session, blocks } : session;
+}
+
+/** The block or program week a workout was in: source.week, or a free workout's own (B48). */
+export function workoutWeek(s: Pick<WorkoutSession, "source" | "week">): import("./weekTypes").SessionWeek | undefined {
+  return s.source?.week ?? s.week;
 }

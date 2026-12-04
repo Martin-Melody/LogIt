@@ -15,7 +15,7 @@ export const TRAINING_STYLES: { id: TrainingStyle; title: string; blurb: string 
   { id: "adaptive", title: "LogIt Adaptive", blurb: "Plans each set from your estimated max and how hard the last one felt" },
   { id: "wave", title: "5/3/1 waves", blurb: "Training max, four-week waves (5s, 3s, 5/3/1, light week)" },
   { id: "linear", title: "Linear", blurb: "One more rep each time; weight goes up when every set hits the top" },
-  { id: "own", title: "Build my own", blurb: "Your own rules from blocks, set up before your first workout" },
+  { id: "own", title: "Build my own", blurb: "Your own rules, step by step, set up before your first workout" },
 ];
 
 /** "own" sets nothing here: the builder saves the algorithm and selects it. */

@@ -1,0 +1,182 @@
+<!-- The lifter's own block on Home: the week's type and what it changes, with Why? (B1, B2, B24); back after a
+     break (B8); paused while a coach's program runs (B9, B26); no split: the block line (B47); no plan and no
+     block: an easier week offered after five busy weeks (B58), then set (B60). -->
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { toast } from "svelte-sonner";
+  import { slide } from "svelte/transition";
+  import WhyWeekSheet from "./WhyWeekSheet.svelte";
+  import BlockSetupSheet from "./BlockSetupSheet.svelte";
+  import PausedBlockSheet from "./PausedBlockSheet.svelte";
+  import { remindBlock } from "./blockReminders";
+  import { blockNow, blocks, loadBlocks, refreshBlockNow, saveBlock, deleteBlock } from "./blocksStore";
+  import {
+    blockTitle, easeBackIn, easierWeek, easierWeekDue, endBlock, everyNthWeek, mondayOf, pauseBlock, repeatIfDue, resumeBlock, shouldPauseForBreak,
+  } from "@logit/core/domain/mesocycle";
+  import { weekTypeLabel, weekTypeText } from "@logit/core/domain/weekTypes";
+  import type { WorkoutSession } from "@logit/core/domain/workout";
+  import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
+
+  const { coached = false, coachName = "your coach", split = null, sessions = [], part = "cards" }: {
+    /** "cards": the top of the Today card (a break, a coach, done, an offer; the no-split week). "tag": the
+     * week's type under the day's name (B1, B2). */
+    part?: "cards" | "tag";
+    /** A coach's program leads Home: the lifter's own block waits (B9). */
+    coached?: boolean;
+    coachName?: string;
+    split?: WorkoutSplit | null;
+    sessions?: WorkoutSession[];
+  } = $props();
+
+  const WEEK = 7 * 86_400_000;
+  const DISMISS = "logit:blocks:easierOfferDismissedAt";
+  let why = $state(false);
+  let manage = $state(false);
+  let every = $state(false);
+  let busy = $state(false);
+
+  $effect(() => { void loadBlocks(); });
+  // Deload week starts Monday, Block done (B27): inbox entries and phone reminders.
+  $effect(() => { if (part !== "cards") return; const cur = t; void remindBlock(cur, cur ? blockTitle(cur.block, splitName) : ""); });
+
+  const now = Date.now();
+  const t = $derived($blockNow);
+  const splitName = $derived(t?.block.plan.kind === "split" && split?.id === t.block.plan.splitId ? split.name : undefined);
+  const title = $derived(t ? blockTitle(t.block, splitName) : "");
+  const lastWorkoutMs = $derived(sessions.filter((s) => s.endedAtMs).map((s) => s.startedAtMs).sort((a, b) => b - a)[0] ?? null);
+  const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const nextType = $derived(t && t.status === "running" ? t.block.weeks[t.number] ?? null : null);
+  const doneThisWeek = $derived(sessions.filter((s) => s.endedAtMs && s.startedAtMs >= mondayOf(now)).length);
+
+  // The block waits on its own: for a break (B8), or while a coach's program runs (B9). A block set to repeat
+  // starts its next round when it's done.
+  $effect(() => {
+    const cur = t;
+    if (!cur || busy || part !== "cards") return;
+    const b = cur.block;
+    let change = null as null | Promise<void>;
+    if (coached && cur.status === "running" && b.plan.kind === "split") change = saveBlock(pauseBlock(b, Date.now(), "coach"));
+    else if (!coached && shouldPauseForBreak(b, lastWorkoutMs, Date.now())) change = saveBlock(pauseBlock(b, (lastWorkoutMs ?? Date.now()) + 86_400_000, "break"));
+    else {
+      const r = repeatIfDue(b, Date.now());
+      if (r) change = saveBlock(r.ended).then(() => saveBlock(r.next));
+    }
+    if (change) { busy = true; void change.finally(() => { busy = false; void refreshBlockNow(); }); }
+  });
+
+  async function pickUp() {
+    if (!t) return;
+    await saveBlock(resumeBlock(t.block, Date.now(), split, sessions));
+    toast(`${title}: week ${t.number}`);
+  }
+  async function easeIn() {
+    if (!t) return;
+    await saveBlock(easeBackIn(t.block, Date.now(), split, sessions));
+    toast("An Intro week first, load −10%. The block ends a week later.");
+  }
+  async function end() {
+    if (!t) return;
+    const b = t.block;
+    await saveBlock(endBlock(b, Date.now()));
+    void goto(`/blocks/${b.id}`);
+  }
+
+  // No plan, no block: an easier week after five busy weeks (B58), unless "Not now" in the last four weeks.
+  const offer = $derived(!t && !split && !coached && easierWeekDue(sessions, now)
+    && (typeof localStorage === "undefined" || now - Number(localStorage.getItem(DISMISS) ?? 0) > 4 * WEEK));
+  const set = $derived(t && t.block.plan.kind === "none" && t.status === "upcoming" && t.block.weeks.length === 1 ? t : null);
+  async function makeEasier() {
+    const b = easierWeek(Date.now());
+    await saveBlock(b);
+  }
+  function notNow() { localStorage.setItem(DISMISS, String(Date.now())); void refreshBlockNow(); offerHidden = true; }
+  let offerHidden = $state(false);
+  async function undoEasier() { if (set) { await deleteBlock(set.block); toast("No easier week, then"); } }
+  const fiveWeek = $derived(set ? everyNthWeek(set.block, 5, now) : null);
+</script>
+
+{#if part === "tag"}
+  {#if t && t.status === "running" && !coached && t.block.plan.kind === "split"}
+    {@render weekTag(t)}
+  {/if}
+{:else if t && t.status === "paused" && t.block.pausedFor === "coach" && coached}
+  <!-- B9: the lifter's own block waits while the coach's program runs. -->
+  <div class="flex items-center gap-3 rounded-xl bg-muted/60 px-3.5 py-3" transition:slide={{ duration: 160 }}>
+    <div class="flex min-w-0 flex-1 flex-col">
+      <span class="text-[15px] font-semibold">Your {title} is paused</span>
+      <span class="text-[13px] text-muted-foreground">At week {t.number} of {t.of}, while {coachName}'s program runs. It's offered back when the program ends.</span>
+    </div>
+    <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (manage = true)}>Manage</button>
+  </div>
+{:else if t && t.status === "paused" && !coached}
+  <!-- B8: back after a break. -->
+  <div class="flex flex-col gap-3" transition:slide={{ duration: 160 }} data-testid="block-break">
+    <span class="text-[13px] text-muted-foreground">{title} · waiting at week {t.number} of {t.of}</span>
+    <div class="flex flex-col gap-1">
+      <h2 class="text-2xl font-bold tracking-tight">{t.block.pausedFor === "coach" ? "Back to your block" : "Welcome back"}</h2>
+      <p class="text-[14px]">{t.block.pausedFor === "coach" ? "Your coach's program is over. " : lastWorkoutMs ? `Your last workout was ${Math.round((now - lastWorkoutMs) / 86_400_000)} days ago. ` : ""}The block waited for you: nothing counts as missed.</p>
+    </div>
+    <button type="button" class="h-[52px] rounded-xl bg-primary text-base font-semibold text-primary-foreground" onclick={pickUp}>Pick up at week {t.number}</button>
+    <button type="button" class="flex flex-col rounded-xl border border-border px-3.5 py-2.5 text-left" onclick={easeIn}>
+      <b class="text-[14px] font-semibold">Ease back in first</b>
+      <span class="text-[13px] text-muted-foreground">Adds one Intro week (load −10%) before week {t.number}. The block ends a week later.</span>
+    </button>
+    <button type="button" class="flex flex-col rounded-xl border border-border px-3.5 py-2.5 text-left" onclick={end}>
+      <b class="text-[14px] font-semibold">End the block</b>
+      <span class="text-[13px] text-muted-foreground">See how it went, then train {split ? "your split" : "your way"} without weeks.</span>
+    </button>
+  </div>
+{:else if t && t.status === "running" && !coached && t.block.plan.kind === "none"}
+  <div class="flex flex-col gap-1.5" data-testid="block-week">
+    <!-- B47: no split; the week applies to whatever's logged. -->
+    <span class="text-[13px] text-muted-foreground">{title} · week {t.number} of {t.of} · {doneThisWeek} {doneThisWeek === 1 ? "workout" : "workouts"} this week</span>
+    {@render weekTag(t)}
+  </div>
+{:else if t && t.status === "upcoming" && !set && !coached}
+  <p class="text-[13px] text-muted-foreground">{title} starts {fmt(t.block.startedAtMs!)} · {t.of} weeks</p>
+{:else if t && t.status === "done" && !coached}
+  <div class="flex items-center gap-3 rounded-xl bg-muted/60 px-3.5 py-3">
+    <span class="flex-1 text-[15px] font-semibold">{title} is done</span>
+    <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(`/blocks/${t!.block.id}`)}>How it went</button>
+  </div>
+{:else if set}
+  <!-- B60: an easier week, set. -->
+  <div class="flex flex-col gap-2 rounded-xl bg-muted/60 px-3.5 py-3" transition:slide={{ duration: 160 }}>
+    <div class="flex flex-col"><span class="text-[15px] font-semibold">Next week is an easier week</span><span class="text-[13px] text-muted-foreground">{fmt(set.block.startedAtMs!)} to {fmt(set.block.startedAtMs! + WEEK - 86_400_000)}</span></div>
+    <p class="text-[13px]">Half the sets, same weights, on whatever you log. That's a deload: an easy week every so often so the hard weeks keep working.</p>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="h-11 rounded-[10px] border border-border text-sm font-medium" onclick={undoEasier}>Undo</button>
+      <button type="button" class="h-11 rounded-[10px] border border-border text-sm font-medium" onclick={() => (every = true)}>Do this every 5th week</button>
+    </div>
+  </div>
+{:else if offer && !offerHidden}
+  <!-- B58: no plan; five weeks running. -->
+  <div class="flex flex-col gap-2 rounded-xl bg-muted/60 px-3.5 py-3" transition:slide={{ duration: 160 }} data-testid="easier-week-offer">
+    <span class="text-[15px] font-semibold">An easier week?</span>
+    <p class="text-[13px]">You've trained 5 weeks running, 3 or more times a week. Next week: half the sets, same weights, on whatever you log. Lifters who take one every few weeks tend to come back stronger.</p>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="h-11 rounded-[10px] bg-primary text-sm font-semibold text-primary-foreground" onclick={makeEasier}>Make it easier</button>
+      <button type="button" class="h-11 rounded-[10px] border border-border text-sm font-medium" onclick={notNow}>Not now</button>
+    </div>
+  </div>
+{/if}
+
+{#snippet weekTag(cur: NonNullable<typeof t>)}
+  {#if cur.type}
+    <button type="button" class="flex items-start gap-2 text-left text-[13px]" onclick={() => (why = true)} aria-label="Why is this a {weekTypeLabel(cur.type)} week?" data-testid="block-week-type">
+      <span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {cur.type.progression === 'pauses' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{weekTypeLabel(cur.type)}</span>
+      <span>{weekTypeText(cur.type).replace(/^./, (c) => c.toUpperCase())}{cur.block.plan.kind === "none" ? ", on whatever you do this week" : ""}. <span class="font-medium">Why?</span></span>
+    </button>
+  {:else if nextType}
+    <p class="flex items-start gap-2 text-[13px]"><span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {nextType.progression === 'pauses' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{weekTypeLabel(nextType)}</span><span>Next week: {weekTypeText(nextType).replace(/^./, (c) => c.toLowerCase())}.</span></p>
+  {/if}
+{/snippet}
+
+{#if t}<WhyWeekSheet bind:open={why} today={t} {splitName} />{/if}
+{#if t && part === "cards"}
+  <PausedBlockSheet bind:open={manage} block={t.block} week={t.number} {coachName} {title} />
+{/if}
+{#if set && fiveWeek && part === "cards"}
+  <BlockSetupSheet open={every} onOpenChange={(v) => (every = v)} plan={{ kind: "none" }} block={fiveWeek}
+    title="An easier week every 5th week" intro="Four normal weeks, then an easier one, round and round. No plan needed. The easier week you just set is week 5." />
+{/if}

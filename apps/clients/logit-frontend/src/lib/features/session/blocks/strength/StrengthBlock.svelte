@@ -5,6 +5,8 @@
 </script>
 
 <script lang="ts">
+  import { workoutWeek } from "@logit/core/domain/workout";
+  import { sessionWeekType } from "@logit/core/domain/weekTypes";
   import { planText } from "@logit/core/domain/planText";
   import WorkingWeight from "$lib/features/howto/WorkingWeight.svelte";
   import { showsHowTos } from "$lib/features/howto/howtos";
@@ -674,8 +676,10 @@
       const session = get(currentSession) ?? undefined;
       const machine = place ? exerciseData?.machines.find((m) => m.id === exerciseData?.defaultMachineId) : undefined;
       // The program week it's in (a deload plans half the sets), as when the workout started.
-      const week = session?.source?.week;
-      suggestion = await getSuggestion({ id: exerciseId, name }, getProgressionDeps(), undefined, session, undefined, undefined, { machine, ...(week ? { week } : {}) });
+      const week = session ? workoutWeek(session) : undefined;
+      // A block's week on a split or free workout changes what's planned (B2, B48); a coach's program plans its own.
+      const weekType = week && session?.source?.kind !== "program" ? sessionWeekType(week) : null;
+      suggestion = await getSuggestion({ id: exerciseId, name }, getProgressionDeps(), undefined, session, undefined, undefined, { machine, ...(week ? { week, weekType } : {}) });
     } catch {
       suggestion = null;
     }
