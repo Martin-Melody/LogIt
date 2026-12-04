@@ -39,7 +39,7 @@
     if (!open) return;
     const now = Date.now();
     draft = block ? structuredClone($state.snapshot(block) as Mesocycle) : newMesocycle({ plan, nowMs: now });
-    startsNext = block ? (block.startedAtMs ?? 0) > now : true;
+    startsNext = block?.startedAtMs ? block.startedAtMs > now : true;
   });
 
   const now = Date.now();
@@ -74,11 +74,12 @@
     if (!draft || saving) return;
     saving = true;
     // The block prop turns into the new block once it's saved; what this was is decided now.
-    const changing = !!block;
+    const changing = !!block?.startedAtMs;
     try {
       const at = Date.now();
       if (clash) await saveBlock(other === "end" ? endBlock(clash, at) : pauseBlock(clash, at, "break"));
-      const b: Mesocycle = { ...draft, startedAtMs: startMs, updatedAtMs: at };
+      const { plannedStartMs: _p, ...rest } = draft;
+      const b: Mesocycle = { ...rest, startedAtMs: startMs, updatedAtMs: at };
       await saveBlock(b);
       toast.success(changing ? "Block changed" : `${blockTitle(b, planName)} starts ${startMs <= at ? "this week" : fmt(startMs)}`);
       onsaved?.(b);
@@ -144,7 +145,7 @@
         </div>
       </div>
 
-      {#if !block || (block.startedAtMs ?? 0) > now}
+      {#if !block || !block.startedAtMs || block.startedAtMs > now}
         <div class="flex flex-col gap-2">
           <span class="text-[15px] font-medium">Starts</span>
           <div class={segmentTrack} role="radiogroup" aria-label="Starts">
@@ -164,7 +165,7 @@
         </div>
       {/if}
 
-      <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={saving} onclick={save}>{saving ? "Saving…" : block ? "Save" : "Start the block"}</button>
+      <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={saving} onclick={save}>{saving ? "Saving…" : block?.startedAtMs ? "Save" : "Start the block"}</button>
     {/if}
   </Dialog.Content>
 </Dialog.Root>

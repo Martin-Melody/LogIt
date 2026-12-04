@@ -1,3 +1,4 @@
+import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 // "Copy to mine" — P3 (cheap, id-reference tier: Algorithm/Widget) and P4 (full-fidelity
 // tier: Split/Exercise/Habit) of docs/architecture/profile-progress-redesign.md.
 import { get } from "svelte/store";
@@ -113,7 +114,7 @@ export async function copyLibraryItemToMine(payload: CopyableLibraryItem): Promi
  * copier's own id: a core exercise with that exact id (the same everywhere), an exercise of
  * theirs by name, or a copy made from the embedded `customExercises` entry. Otherwise the
  * block stays name-only. */
-export async function copySplitToMine(payload: CopyableSplit): Promise<void> {
+export async function copySplitToMine(payload: CopyableSplit): Promise<WorkoutSplit> {
   const repo = getExerciseRepo();
   const split = await splitFromShared(payload, async (name, sourceId, custom) => {
     if (sourceId) {
@@ -126,6 +127,7 @@ export async function copySplitToMine(payload: CopyableSplit): Promise<void> {
   });
   await getSplitRepo().saveSplit(split);
   pushSplit(split);
+  return split;
 }
 
 // ── Habit ─────────────────────────────────────────────────────────────────────
