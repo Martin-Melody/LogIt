@@ -47,4 +47,12 @@ describe("the client's next workout on the coach's web (B62)", () => {
     expect(nextWorkout(program, done as never, [], "kg", START + 2 * DAY)).toMatchObject({ weekNumber: 2, atMs: START + 7 * DAY });
     expect(nextWorkout({ ...program, clientStartedAtMs: undefined }, [], [], "kg", START)).toBeNull();
   });
+
+  it("shows what they lifted in a week gone by, and the deload alongside the lighter share", () => {
+    const rdl = { id: "x", type: "strength", orderIndex: 0, data: { exerciseName: "Romanian Deadlift", sets: [{ id: "s", orderIndex: 0, reps: 8, weight: 55, completed: true, setType: "normal" }] } };
+    const done = [{ id: "s1", startedAtMs: START + DAY, endedAtMs: START + DAY + 3600_000, source: { kind: "program", parentId: "p", dayId: "d1" }, blocks: [rdl] }];
+    const n = nextWorkout(program, done as never, [{ ...back, startMs: START }], "kg", START + 2 * DAY)!;
+    expect(n.weeks[0]!.cells[0]).toMatchObject({ weekNumber: 1, gets: "55 × 8" });
+    expect(n.rows[1]).toMatchObject({ pct: 80, tagId: "t1", why: expect.stringMatching(/Deload too$/) });
+  });
 });

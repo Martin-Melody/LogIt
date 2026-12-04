@@ -13,6 +13,8 @@ import { blockPctAt, combineLighter, lighterBlockFor, tagCovers, type TrainingBl
 import { weekReps, weekSets, weekTypeLabel, weekTypeOf, weekTypeText, weekWeight } from "./weekTypes";
 import { formatWeight, type WeightUnit } from "./units";
 import type { StrengthBlockData, WorkoutSession } from "./workout";
+import { loggedExercises } from "./loggedSets";
+import { bestWorkingSet } from "./sessionHistory";
 
 const WEEK_MS = 7 * 86_400_000;
 const fmtDate = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
@@ -23,8 +25,9 @@ export type NextWorkoutRow = {
   plan: string;
   /** Why it isn't the program's usual numbers: "Deload: half the sets, same weight", "of 57.5 kg · lower back tight, to 19 Dec". */
   why: string;
-  /** A lighter block's share, shown as a tag before `why`. */
+  /** A lighter block's share, shown as a tag before `why`, and which block (who set it, to change it). */
   pct?: number;
+  tagId?: string;
 };
 
 export type NextWorkout = {
@@ -77,9 +80,9 @@ export function nextWorkout(program: CoachProgram, sessions: WorkoutSession[], t
     let why = "As planned";
     if (light) {
       const words = tag?.note?.trim() || (tag?.reason === "injury" ? "injury" : "");
-      why = [`of ${formatWeight(light.fromKg, unit)}`, words, tag?.endMs !== undefined ? `to ${fmtDate(tag.endMs)}` : ""].filter(Boolean).join(" · ");
+      why = [`of ${formatWeight(light.fromKg, unit)}`, words, tag?.endMs !== undefined ? `to ${fmtDate(tag.endMs)}` : "", wt ? `${weekTypeLabel(wt)} too` : ""].filter(Boolean).join(" · ");
     } else if (wt) why = weekWhy;
-    return [{ name: d.exerciseName, plan: planText(d, unit), why, ...(light ? { pct: light.pct } : {}) }];
+    return [{ name: d.exerciseName, plan: planText(d, unit), why, ...(light ? { pct: light.pct, ...(light.tagId ? { tagId: light.tagId } : {}) } : {}) }];
   });
 
   // Every week for the lifts a lighter block touches (B62's second card).
@@ -87,6 +90,15 @@ export function nextWorkout(program: CoachProgram, sessions: WorkoutSession[], t
   const ordered = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber);
   const ctx = { e1rm, weightUnit: unit };
   const weeks: NextWorkout["weeks"] = [];
+  const liftedIn = (n: number, name: string): string | null => {
+    const from = start + (n - 1) * WEEK_MS;
+    const key = name.trim().toLowerCase();
+    const sets = sessions
+      .filter((s) => s.source?.kind === "program" && s.source.parentId === program.id && s.startedAtMs >= from && s.startedAtMs < from + WEEK_MS)
+      .flatMap((s) => loggedExercises(s).filter((e) => e.exerciseName.trim().toLowerCase() === key).flatMap((e) => e.sets));
+    const best = bestWorkingSet(sets);
+    return best ? `${best.weight > 0 ? best.weight : "BW"} × ${best.reps}` : null;
+  };
   for (const b of dayForWeek(day, weekNumber).blocks) {
     if (b.type !== "strength" || !tags.some((t) => t.loadPct && t.loadPct < 100 && tagCovers(t, { id: b.exerciseId, name: b.exerciseName }) && (t.endMs === undefined || t.endMs > nowMs))) continue;
     const plan = planExercise(program, b.id, ctx);
@@ -97,7 +109,8 @@ export function nextWorkout(program: CoachProgram, sessions: WorkoutSession[], t
       const c = plan[i];
       if (!c) return out.push({ weekNumber: w.weekNumber, planned: "–", gets: "–" });
       const planned = cellText(c, usual);
-      if (w.weekNumber < weekNumber) return out.push({ weekNumber: w.weekNumber, planned, gets: "done" });
+      // A week gone by: what they lifted (their best set of it that week), not the plan.
+      if (w.weekNumber < weekNumber) return out.push({ weekNumber: w.weekNumber, planned, gets: liftedIn(w.weekNumber, b.exerciseName) ?? "Not done" });
       const at = Math.max(start + (w.weekNumber - 1) * WEEK_MS, w.weekNumber === weekNumber ? atMs : 0);
       const pct = Math.min(100, ...tags.filter((t) => tagCovers(t, { id: b.exerciseId, name: b.exerciseName })).map((t) => blockPctAt(t, at) ?? 100));
       if (pct >= 100 || c.weight == null || c.weight <= 0) return out.push({ weekNumber: w.weekNumber, planned, gets: planned });

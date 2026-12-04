@@ -7,6 +7,7 @@
   import { Button } from "$lib/components/ui/button";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { syncApi } from "@logit/core/api/syncApi";
+  import { apiClient } from "@logit/core/api/client";
   import { nextWorkout } from "@logit/core/domain/nextWorkout";
   import type { CoachProgram } from "@logit/core/domain/CoachProgram";
   import type { TrainingBlockTag } from "@logit/core/domain/trainingBlockTag";
@@ -25,6 +26,14 @@
   });
 
   const first = $derived(name.split(" ")[0]);
+  const me = apiClient.getUser();
+  /** Who set a lighter block: the coach changes theirs (just below); the client's own is theirs to change. */
+  function owner(tagId?: string): { who: string; mine: boolean } | null {
+    const t = tagId ? tags.find((x) => x.id === tagId) : undefined;
+    if (!t) return null;
+    if (!t.setBy) return { who: `${first} set it`, mine: false };
+    return t.setBy.coachId === me?.id ? { who: "set by you", mine: true } : { who: `set by ${t.setBy.name}`, mine: false };
+  }
   const next = $derived(nextWorkout(program, sessions, tags, weightUnit(), Date.now()));
   const when = $derived(next ? new Date(next.atMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : "");
 </script>
@@ -48,7 +57,9 @@
                 <Table.Cell class="px-2 py-2.5 font-medium">{r.name}</Table.Cell>
                 <Table.Cell class="whitespace-nowrap px-2 py-2.5 text-right tabular-nums">{r.plan}</Table.Cell>
                 <Table.Cell class="whitespace-normal px-2 py-2.5 text-xs text-muted-foreground">
-                  {#if r.pct}<span class="mr-1 rounded-full bg-info/12 px-1.5 py-0.5 text-[11px] font-semibold text-info">{r.pct}%</span>{/if}{r.why}
+                  {@const o = owner(r.tagId)}
+                  {#if r.pct}<span class="mr-1 rounded-full bg-info/12 px-1.5 py-0.5 text-[11px] font-semibold text-info">{r.pct}%</span>{/if}{r.why}{o ? ` · ${o.who}` : ""}
+                  {#if o?.mine}<Button variant="outline" size="sm" class="ml-1 h-6 px-2 text-[11px]" href="#client-lighter">Change</Button>{/if}
                 </Table.Cell>
               </Table.Row>
             {:else}
