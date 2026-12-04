@@ -18,7 +18,7 @@ export type LocalNotification =
   /** A goal reached. `exerciseName` holds the goal's title. */
   | (Base & { kind: "goal"; goalId: string })
   /** The lifter's own block (B27): a deload week coming, or the block done. `exerciseName` holds the title. */
-  | (Base & { kind: "block"; blockId: string; text: string });
+  | (Base & { kind: "block"; blockId: string; text: string; /** "deload": Make it a deload / Not yet (B12). */ action?: "deload"; week?: number });
 
 export type LocalNotificationKind = LocalNotification["kind"];
 

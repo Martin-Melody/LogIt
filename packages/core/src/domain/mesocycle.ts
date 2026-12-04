@@ -96,6 +96,8 @@ export type Mesocycle = {
   endsWith: "ask" | "repeat";
   /** Which time round this is (Run it again): 2, 3… */
   round?: number;
+  /** "Not yet" on a proposed deload (B12): asks again after this. */
+  deloadSnoozedUntil?: number;
   /** A queued block (seasons, later). */
   next?: string;
   createdAtMs: number;
@@ -365,4 +367,36 @@ export function applyBlockCell(session: WorkoutSession, blockId: string, cell: B
       return { ...b, data: { ...data, sets: [...warm, ...sets] } };
     }),
   };
+}
+
+/** "Deload when needed" (B12): with no planned deload, Home proposes one when two or more of the block's main
+ * lifts have stopped (plateaued or regressing), or six weeks went by without an easier week. Null when not due,
+ * when next week is already easier, or while a "Not yet" lasts (a week). */
+export function deloadProposal(
+  t: { block: Mesocycle; status: string; number: number; type: WeekType | null },
+  lifts: { exerciseName: string; status: string; statusDetail: string }[],
+  mainLifts: string[],
+  lastEasierMs: number | null,
+  atMs: number,
+): { reason: string; lifts: { name: string; status: "Flat" | "Down"; detail: string }[] } | null {
+  const b = t.block;
+  if (t.status !== "running" || b.planner.prefs?.deload !== "when-needed") return null;
+  const next = b.weeks[t.number] ?? null;
+  if ((t.type && t.type.progression === "pauses") || (next && next.progression === "pauses")) return null;
+  if (b.deloadSnoozedUntil && b.deloadSnoozedUntil > atMs) return null;
+  const main = new Set(mainLifts.map((n) => n.trim().toLowerCase()));
+  const stuck = lifts.filter((l) => main.has(l.exerciseName.trim().toLowerCase()) && (l.status === "plateaued" || l.status === "regressing"))
+    .map((l) => ({ name: l.exerciseName, status: l.status === "regressing" ? "Down" as const : "Flat" as const, detail: l.statusDetail }));
+  const weeksSince = lastEasierMs != null ? Math.floor((atMs - lastEasierMs) / WEEK) : b.startedAtMs ? Math.floor((atMs - b.startedAtMs) / WEEK) : 0;
+  if (stuck.length >= 2) return { reason: `${stuck.length === 2 ? "Two" : stuck.length} main lifts have stopped moving${weeksSince >= 3 ? `, and your last deload was ${weeksSince} weeks ago` : ""}.`, lifts: stuck };
+  if (weeksSince >= 6) return { reason: `It's been ${weeksSince} weeks without an easier week.`, lifts: stuck };
+  return null;
+}
+
+/** "Make next week a deload" (B12, B27): the week after this one becomes a deload; the block grows by one if
+ * this is its last week. */
+export function deloadNextWeek(m: Mesocycle, thisWeek: number, atMs: number): Mesocycle {
+  const deload = type("deload");
+  const grown = thisWeek >= m.weeks.length ? { ...m, weeks: [...m.weeks, null].slice(0, 16) } : m;
+  return setBlockWeek(grown, Math.min(thisWeek + 1, grown.weeks.length), deload, atMs);
 }
