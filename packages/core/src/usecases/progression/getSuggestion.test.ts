@@ -493,3 +493,20 @@ describe("getSuggestion — the lifter's unit sets the weight step", () => {
     expect((await getSuggestion({ name: "Squat" }, d, { sets: 3, weight: 60 }))?.label).toBe("w:60");
   });
 });
+
+describe("getSuggestion — a week that pauses the progression", () => {
+  const withGoal: ProgressionAlgorithm = {
+    ...testAlgorithm,
+    suggest: () => ({ sets: [{ reps: 5, weight: 100 }], nextState: null, progressGoal: { reps: 6, plan: true } }),
+  };
+  const d = { ...deps(undefined), algorithmRegistry: { get: async () => withGoal } } as unknown as ProgressionDeps;
+
+  it("has nothing to beat in a deload week, and says the plan picks up after it", async () => {
+    const week = { number: 5, kind: "deload" as const, name: "Deload", progression: "pauses" as const };
+    const out = await getSuggestion({ name: "Bench" }, d, undefined, undefined, undefined, undefined, { week });
+    expect(out?.progressGoal).toBeUndefined();
+    expect(out?.change).toMatchObject({ kind: "deload", text: "Deload week" });
+    const normal = await getSuggestion({ name: "Bench" }, d);
+    expect(normal?.progressGoal).toBeTruthy();
+  });
+});

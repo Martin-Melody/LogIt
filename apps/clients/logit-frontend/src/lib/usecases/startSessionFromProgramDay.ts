@@ -11,6 +11,10 @@ import { getBlockDeclaration } from "$lib/plugins/blockPluginStore";
 import type { WorkoutSession } from "@logit/core/domain/workout";
 import { programDaySession, programWeekSession } from "@logit/core/domain/programDaySession";
 import { sourceFromProgramDay } from "@logit/core/domain/sessionHistory";
+import { lightenProgramDay } from "@logit/core/domain/lighter";
+import { lighterPick, loadLighterTags } from "$lib/features/lighter/lighterBlocks";
+import { profile } from "$lib/stores/profile.store";
+import { get } from "svelte/store";
 
 /** A plugin rule's numbers for this week (canvas PG8): it runs its plugin here; without it, the
  * same as last time. The rest of the plan is the program's own (programWeekSession). */
@@ -80,7 +84,9 @@ export async function startSessionFromProgramDay(
   const week = full && progress?.status === "running"
     ? sessionWeek(weekTypeOf(full.weeks.find((w) => w.weekNumber === weekNumber) ?? {}), weekNumber, full.weeks.length || undefined)
     : undefined;
-  const session = withStartingPlace(program ? { ...built, source: sourceFromProgramDay(program, day, built, week) } : built);
+  // A lift in a lighter block (the coach's or their own) at its share, as Home says (round 29).
+  const lightened = lightenProgramDay(built, lighterPick(await loadLighterTags(), Date.now(), 100), get(profile).weightUnit);
+  const session = withStartingPlace(program ? { ...lightened, source: sourceFromProgramDay(program, day, lightened, week) } : lightened);
   await repo.saveDraftSession(session);
   return session;
 }

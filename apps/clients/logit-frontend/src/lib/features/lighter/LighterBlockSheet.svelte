@@ -33,7 +33,7 @@
   let pct = $state(70);
   let startIso = $state(isoOf(Date.now()));
   let hasEnd = $state(true);
-  let endIso = $state(isoOf(Date.now() + 28 * 86_400_000));
+  let endIso = $state(isoOf(Date.now() + 14 * 86_400_000));
   let ramp = $state(true);
   let saving = $state(false);
 
@@ -48,7 +48,7 @@
     pct = g?.loadPct ?? seed.pct ?? 70;
     startIso = isoOf(g?.startMs ?? Date.now());
     hasEnd = g ? g.endMs !== undefined : true;
-    endIso = isoOf(g?.endMs ?? Date.now() + 28 * 86_400_000);
+    endIso = isoOf(g?.endMs ?? Date.now() + 14 * 86_400_000);
     ramp = g ? g.rampToFull : true;
   });
 
@@ -101,7 +101,7 @@
       <Dialog.Title class="text-lg font-semibold">{group ? groupLabel(group) : "Lighter for a while"}</Dialog.Title>
       <span class="text-[13px] text-muted-foreground">{fromCoach ? `From your coach, ${fromCoach.name}. Ask them to change or end it.` : "A training block that plans lighter weights."}</span>
     </div>
-    <fieldset class="contents" disabled={!!fromCoach}>
+    <fieldset class={fromCoach ? "pointer-events-none flex flex-col gap-4 opacity-60" : "contents"} disabled={!!fromCoach}>
 
     <div class="flex flex-col gap-2">
       <span class="text-[13px] text-muted-foreground">Why</span>
@@ -126,7 +126,7 @@
               {#each lifts as l (l.id ?? l.name)}
                 <span class="flex h-9 items-center gap-1 rounded-full bg-muted pl-3 pr-1 text-[13px]">
                   {l.name}
-                  <button type="button" class="flex size-8 items-center justify-center rounded-full" aria-label="Take {l.name} out" onclick={() => (lifts = lifts.filter((x) => x !== l))}><X class="size-3.5" /></button>
+                  {#if !fromCoach}<button type="button" class="flex size-8 items-center justify-center rounded-full" aria-label="Take {l.name} out" onclick={() => (lifts = lifts.filter((x) => x !== l))}><X class="size-3.5" /></button>{/if}
                 </span>
               {/each}
             </div>

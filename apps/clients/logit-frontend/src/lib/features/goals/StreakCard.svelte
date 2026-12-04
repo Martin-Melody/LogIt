@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Flame, Minus, Plus, Pause, Play } from "lucide-svelte";
+  import { goto } from "$app/navigation";
   import * as Card from "$lib/components/ui/card";
   import { chip } from "$lib/components/ui/choice";
   import { MAX_WEEKLY_TARGET, type WeeklyStreak } from "@logit/core/domain/weeklyStreak";
@@ -110,7 +111,9 @@
         </div>
         <button type="button" class="h-10 text-xs text-muted-foreground" onclick={() => (pausePicker = false)}>Cancel</button>
       {:else}
-        <p class="text-xs text-muted-foreground">Injured or away? Pausing keeps your streak.</p>
+        <p class="text-xs text-muted-foreground">Injured or away? Pausing keeps your streak; going lighter keeps you training.</p>
+        <!-- Round 29: people looked here for "go easier on my shoulder". -->
+        <button type="button" class="flex h-10 shrink-0 items-center text-xs font-medium text-muted-foreground hover:text-foreground" onclick={() => goto("/settings/workout#lighter")}>Lighter</button>
         <button type="button" class="flex h-10 shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground" onclick={() => (pausePicker = true)}>
           <Pause class="h-3.5 w-3.5" /> Pause
         </button>

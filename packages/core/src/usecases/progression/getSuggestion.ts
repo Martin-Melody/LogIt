@@ -279,6 +279,12 @@ export async function getSuggestion(
     ] } };
   }
 
+  // A week that pauses the progression (a deload) has nothing to beat: "Beat these reps and your plan goes up"
+  // read wrong next to "the progression pauses" (round 29).
+  if (options?.week?.progression === "pauses" && output.progressGoal) {
+    output = { ...output, progressGoal: undefined, change: { kind: "deload", text: `${options.week.name} week`, detail: "Easier on purpose; the plan picks up after it." } };
+  }
+
   // Every algorithm's "Why?" says how a goal on this exercise is going.
   if (goal && output.reasoning) {
     output = { ...output, reasoning: { ...output.reasoning, summary: [...(output.reasoning.summary ?? []), goalLine(goal, deps.weightUnit?.() ?? "kg")] } };

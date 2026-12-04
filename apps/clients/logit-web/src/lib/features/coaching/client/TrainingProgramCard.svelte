@@ -191,6 +191,7 @@
             <DropdownMenu.Item onSelect={() => (assigning = true)}>Change program…</DropdownMenu.Item>
             <DropdownMenu.Item onSelect={() => void goto(`/clients/${clientId}/next-block`)}>Plan the next block…</DropdownMenu.Item>
             <DropdownMenu.Item onSelect={() => (pickingRule = true)}>Change {first}'s rule…</DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => void goto(`/clients/${clientId}?tab=training&lighter=new#client-lighter`)}>Lighten some lifts…</DropdownMenu.Item>
             <DropdownMenu.Separator />
             <DropdownMenu.Item class="text-destructive" onSelect={() => (stopping = true)}>Stop the program…</DropdownMenu.Item>
           </DropdownMenu.Content>

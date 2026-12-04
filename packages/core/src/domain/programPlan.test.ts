@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDay, addSet, addStrengthBlock, createCoachProgram, type CoachProgram, type ProgramRule, type ProgramStrength } from "./CoachProgram";
-import { setLength, setLighterWeeks } from "./programBuilder";
+import { setLength, setLighterWeeks, setWeekType } from "./programBuilder";
+import { WEEK_TYPES } from "./weekTypes";
 import { cellText, loadFor, parseCell, pinWeek, planExercise, unpinWeek } from "./programPlan";
 
 /** Bench 4 × 6–8 (at `weight` if given), eight weeks, lighter weeks 4 and 8. */
@@ -51,6 +52,14 @@ describe("what the rules plan, week by week", () => {
     expect(texts(unpinWeek(pinned, 3, id), id)[2]).toBe("60 × 8");
     const b = unpinWeek(pinned, 3, id).weeks.find((w) => w.weekNumber === 3)!.days[0]!.blocks[0] as ProgramStrength;
     expect(b.sets.some((s) => s.pinned)).toBe(false);
+  });
+
+  it("a number typed into a deload week keeps the deload's half the sets", () => {
+    const { p, id } = program({ kind: "linear", stepKg: 2.5 }, 60);
+    const typed = pinWeek(setWeekType(p, 3, WEEK_TYPES.deload), 3, id, parseCell("45 × 8")!);
+    const cell = planExercise(typed, id)[2]!;
+    expect(cell).toMatchObject({ source: "pinned", weight: 45, reps: "8" });
+    expect(cell.sets).toBeLessThan(planExercise(typed, id)[0]!.sets);
   });
 
   it("reads what a coach types into a cell", () => {

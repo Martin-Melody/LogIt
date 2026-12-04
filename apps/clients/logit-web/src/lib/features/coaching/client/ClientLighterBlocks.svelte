@@ -3,6 +3,8 @@
      client tagged themselves show too (when they share their workouts), so the coach knows why numbers dropped. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { page } from "$app/state";
+  import { replaceState } from "$app/navigation";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import { Button } from "$lib/components/ui/button";
@@ -85,18 +87,26 @@
   let pct = $state("70");
   let startIso = $state(isoOf(Date.now()));
   let untilBack = $state(false);
-  let endIso = $state(isoOf(Date.now() + 28 * 86_400_000));
+  let endIso = $state(isoOf(Date.now() + 14 * 86_400_000));
   let ramp = $state(true);
   let busy = $state(false);
   let error = $state<string | null>(null);
   let index = $state<ExerciseIndex | null>(null);
+
+  // From the program's ⋯ menu (round 29: Niamh looked there first): ?lighter=new opens the form once.
+  $effect(() => {
+    if (page.url.searchParams.get("lighter") !== "new") return;
+    openForm(null);
+    const u = new URL(page.url); u.searchParams.delete("lighter");
+    replaceState(u, {});
+  });
 
   function openForm(g: LighterGroup | null) {
     editing = g;
     reason = g?.reason ?? "injury"; note = g?.note ?? ""; scope = g?.allLifts ? "all" : "some";
     lifts = g ? [...g.lifts] : []; pct = String(g?.loadPct ?? 70);
     startIso = isoOf(g?.startMs ?? Date.now()); untilBack = g ? g.endMs === undefined : false;
-    endIso = isoOf(g?.endMs ?? Date.now() + 28 * 86_400_000); ramp = g ? g.rampToFull : true; error = null;
+    endIso = isoOf(g?.endMs ?? Date.now() + 14 * 86_400_000); ramp = g ? g.rampToFull : true; error = null;
     open = true;
     if (!index) void loadExerciseIndex([]).then((i) => (index = i), () => {});
   }
@@ -210,7 +220,7 @@
     </div>
     <Dialog.Footer>
       <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
-      <Button disabled={busy} onclick={() => void save()}>{editing ? "Save" : "Tag it"}</Button>
+      <Button disabled={busy} onclick={() => void save()}>{editing ? "Save" : "Lighten"}</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

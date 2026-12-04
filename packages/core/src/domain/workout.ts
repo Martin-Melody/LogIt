@@ -837,15 +837,20 @@ export function applySetPlan(
 
 /** Planned sets left untouched at the end of a workout weren't done — drop them. */
 export function dropUnloggedPlannedSets(session: WorkoutSession): WorkoutSession {
+  // A coach's program day fills each set with the plan's numbers (no target, reps already in), so an
+  // unticked one looked logged: finishing early saved them as done, with a PR (round 29). There, a working
+  // set nobody ticked wasn't done.
+  const fromProgram = session.source?.kind === "program";
+  const unlogged = (s: SetEntry) => isUnloggedPlannedSet(s) || (fromProgram && !s.completed && s.setType !== "warmup");
   return {
     ...session,
     blocks: session.blocks.map((b) => {
       if (b.type !== "strength") return b;
       const data = b.data as StrengthBlockData;
-      if (!data.sets.some(isUnloggedPlannedSet)) return b;
+      if (!data.sets.some(unlogged)) return b;
       const sets = [...data.sets]
         .sort((x, y) => x.orderIndex - y.orderIndex)
-        .filter((s) => !isUnloggedPlannedSet(s))
+        .filter((s) => !unlogged(s))
         .map((s, i) => ({ ...s, orderIndex: i }));
       return { ...b, data: { ...data, sets } };
     }),

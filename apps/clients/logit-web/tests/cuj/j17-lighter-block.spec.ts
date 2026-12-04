@@ -33,7 +33,7 @@ test("J17 a lighter block from the coach", async ({ journey }) => {
   await tap(page.getByRole("option", { name: /^Bench Press/ }).first());
   await tap(form.getByRole("radio", { name: "70%" }));
   await step("the block");
-  await tap(form.getByRole("button", { name: "Tag it" }));
+  await tap(form.getByRole("button", { name: "Lighten" }));
   await expect(blocks).toContainText("Left shoulder");
   await expect(blocks).toContainText("Bench Press at 70%");
   await expect(blocks).toContainText("Set by you");
