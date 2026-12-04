@@ -26,7 +26,11 @@
 
   async function search(q: string) {
     if (!q.trim()) { results = []; return; }
-    results = await getExerciseRepo().list({ query: q, limit: 8 });
+    const found = await getExerciseRepo().list({ query: q, limit: 40 });
+    // The exact name first, then names that start with it: "Squat" came last, under Belt Squat (round 29).
+    const t = q.trim().toLowerCase();
+    const rank = (n: string) => (n.toLowerCase() === t ? 0 : n.toLowerCase().startsWith(t) ? 1 : 2);
+    results = [...found].sort((a, b) => rank(a.name) - rank(b.name)).slice(0, 8);
   }
 
   const showAddNew = $derived(

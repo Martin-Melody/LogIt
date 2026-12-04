@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockPctAt, combineLighter, lighterBlockFor, type TrainingBlockTag } from "./trainingBlockTag";
+import { blockPctAt, blockWeeks, combineLighter, lighterBlockFor, type TrainingBlockTag } from "./trainingBlockTag";
 
 const DAY = 86_400_000;
 const START = Date.parse("2026-12-03T00:00:00Z");
@@ -33,5 +33,15 @@ describe("lighter blocks", () => {
     expect(combineLighter(90, { pct: 70, tagId: "a" })).toEqual({ pct: 70, tagId: "a" });
     expect(combineLighter(60, { pct: 70, tagId: "a" })).toEqual({ pct: 60 });
     expect(combineLighter(100, null)).toBeNull();
+  });
+});
+
+describe("blockWeeks", () => {
+  it("counts the end day in: two weeks from a Monday to the Monday two weeks on", () => {
+    const start = Date.UTC(2026, 11, 7);
+    const endOfDay = (d: number) => Date.UTC(2026, 11, d) + 86_400_000 - 1;
+    expect(blockWeeks({ startMs: start, endMs: endOfDay(21) })).toBe(2);
+    expect(blockWeeks({ startMs: start, endMs: endOfDay(20) })).toBe(2);
+    expect(blockWeeks({ startMs: start, endMs: endOfDay(13) })).toBe(1);
   });
 });

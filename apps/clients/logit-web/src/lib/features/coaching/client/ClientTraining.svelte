@@ -18,6 +18,7 @@
   import NotShared from "./NotShared.svelte";
   import TrainingProgramCard from "./TrainingProgramCard.svelte";
   import StartingPoint from "./StartingPoint.svelte";
+  import NextWorkoutCard from "./NextWorkoutCard.svelte";
   import { page } from "$app/state";
   import { slide } from "svelte/transition";
   import { Button } from "$lib/components/ui/button";
@@ -163,6 +164,9 @@
 <div class="mb-4">
   <TrainingProgramCard status={program} {clientId} {relationshipId} {username} {name} {sessions} {swaps} {pluginConsent} shared={sharing.workouts} onchange={loadProgram} />
 </div>
+{#if sharing.workouts && !loading && !error && program?.state === "running"}
+  <div class="mb-4"><NextWorkoutCard {clientId} {relationshipId} {name} program={program.program} {sessions} /></div>
+{/if}
 {#if sharing.workouts && !loading && !error}
   {#if showStart}
     <div class="mb-4" transition:slide={{ duration: 180 }}>

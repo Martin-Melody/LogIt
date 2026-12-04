@@ -15,6 +15,7 @@ import { getSuggestion } from "../usecases/progression/getSuggestion";
 import { getNutritionTargets } from "../usecases/nutrition/getNutritionTargets";
 import { computeStreak, dueOn, isSatisfied, weekProgress } from "../domain/habit";
 import { addDays } from "../domain/dateIso";
+import { lighterBlockFor } from "../domain/trainingBlockTag";
 
 /**
  * Load exactly the data slices a widget declared it needs, from whichever repos the app has
@@ -209,9 +210,15 @@ export async function gatherWidgetInputFrom(
     const deps = src.progressionDeps;
     tasks.push(
       slice("progressionTargets", async () => {
+        // A lift on a lighter block plans at its % ("70% of 60 kg × 8"), as Home's Today card says (round 29).
+        const tags = ((await deps.trainingBlockTagRepo?.listAll?.().catch(() => [])) ?? []).filter((t) => t.loadPct);
+        const lighter = <T extends { exerciseName: string; target: string; exerciseId?: string }>(r: T): T => {
+          const pick = lighterBlockFor(tags, { id: r.exerciseId, name: r.exerciseName }, Date.now());
+          return pick ? { ...r, target: `${pick.pct}% of ${r.target}` } : r;
+        };
         const coached = await src.coachTargets?.().catch(() => null);
         if (coached?.rows.length) {
-          input.progressionTargets = coached.rows;
+          input.progressionTargets = coached.rows.map(lighter);
           input.progressionFrom = coached.from;
           return;
         }
@@ -236,7 +243,7 @@ export async function gatherWidgetInputFrom(
             return out ? { exerciseName: c.name, target: formatTarget(out, src.weightUnit), ...(c.id ? { exerciseId: c.id } : {}) } : null;
           }),
         );
-        input.progressionTargets = rows.filter((r): r is NonNullable<typeof r> => r !== null);
+        input.progressionTargets = rows.filter((r): r is NonNullable<typeof r> => r !== null).map(lighter);
       }),
     );
   }

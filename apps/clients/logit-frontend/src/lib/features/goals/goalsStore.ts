@@ -105,9 +105,10 @@ function createGoalsStore() {
       const now = Date.now();
       commit({ ...s, goals: s.goals.map((g) => (g.id === id ? { ...g, deletedAtMs: now, updatedAtMs: now } : g)) });
     },
-    setWeeklyTarget(n: number) {
+    /** `fromIso`: the day it applies from (a coach's program: its first week); today when left out. */
+    setWeeklyTarget(n: number, fromIso?: string) {
       const s = read();
-      commit({ ...s, streak: { ...s.streak, ...withWeeklyTarget(s.streak, n, localDateIso()), updatedAtMs: Date.now() } });
+      commit({ ...s, streak: { ...s.streak, ...withWeeklyTarget(s.streak, n, fromIso ?? localDateIso()), updatedAtMs: Date.now() } });
     },
     /** This week only ("Make it 3 this week"); next week goes back to the usual target. */
     setTargetThisWeekOnly(n: number) {

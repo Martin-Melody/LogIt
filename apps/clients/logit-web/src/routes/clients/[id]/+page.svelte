@@ -276,7 +276,7 @@
           <!-- Mock-up "How hard was that?", board 7: in Training, beside Programs (the five tabs stay). -->
           <section id="client-lighter" aria-label="Lighter for a while" class="flex scroll-mt-4 flex-col gap-3">
             <h2 class="text-base font-semibold">Lighter for a while</h2>
-            <ClientLighterBlocks clientId={c.id} name={c.name} />
+            <ClientLighterBlocks clientId={c.id} name={c.name} onchange={() => trainingKey++} />
           </section>
           <section id="client-insights" aria-label="Insights" class="flex scroll-mt-4 flex-col gap-3">
             <h2 class="text-base font-semibold">Insights</h2>

@@ -114,6 +114,8 @@
           {#if p.band.length}<span class="flex items-center gap-1"><span class="h-2 w-3 rounded-sm bg-primary/15"></span>Likely range</span>{/if}
           <span class="flex items-center gap-1"><span class="w-3 border-t-2 border-dashed border-amber-500"></span>Goal</span>
           {#if view.deadlineMs}<span class="flex items-center gap-1"><span class="h-3 border-l-2 border-dashed border-destructive/60"></span>Deadline</span>{/if}
+          <!-- Deload weeks aren't a step back, so they're not on the line (mock-up B21). -->
+          {#if view.easierWeeksLeftOut}<span>Left out {view.easierWeeksLeftOut} deload week{view.easierWeeksLeftOut === 1 ? "" : "s"}</span>{/if}
         </div>
 
         {#if p.status !== "achieved"}

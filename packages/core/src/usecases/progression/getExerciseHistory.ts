@@ -1,4 +1,5 @@
 import { loggedExercises } from "../../domain/loggedSets";
+import { isEasierWeek } from "../../domain/weekTypes";
 import type { ExerciseHistoryEntry } from "../../domain/progression";
 import type { Exercise } from "../../domain/exercise";
 import type { ProgressionDeps } from "./deps";
@@ -25,7 +26,8 @@ export async function getExerciseHistory(
   ]);
 
   const history: ExerciseHistoryEntry[] = sessions
-    .filter((session) => (opts.includeExcluded || !session.excludeFromProgression) && session.id !== opts.excludeSessionId)
+    // A deload week's sets are lighter on purpose: not "last time", and not a step back.
+    .filter((session) => (opts.includeExcluded || (!session.excludeFromProgression && !isEasierWeek(session.source?.week))) && session.id !== opts.excludeSessionId)
     .flatMap((session) => {
       // Every set of this lift that session, whichever block logged it (Phase 6.1): a normal
       // exercise, or a plugin block whose entries count as sets.
@@ -47,6 +49,7 @@ export async function getExerciseHistory(
         sets: done,
         sessionPosition,
         ...(matches.some(({ e }) => e.from) ? { from: matches.find(({ e }) => e.from)!.e.from } : {}),
+        ...(isEasierWeek(session.source?.week) ? { easierWeek: true as const } : {}),
       } satisfies ExerciseHistoryEntry];
     })
     .sort((a, b) => a.performedAtMs - b.performedAtMs); // oldest first

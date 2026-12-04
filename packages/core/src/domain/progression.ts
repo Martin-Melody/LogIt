@@ -31,6 +31,8 @@ export type ExerciseHistoryEntry = {
   bodyweightKg?: number;
   /** A plugin block that logged these sets ("Weight finder"), shown as a tag in history. */
   from?: string;
+  /** Done in a week planned easier (a deload). Only there when asked for every set (includeExcluded). */
+  easierWeek?: true;
 };
 
 export type PrecedingExercise = {
@@ -97,10 +99,11 @@ export type ProgressionInput = {
    * sets), "typed" (a best lift they entered), "related" (worked out from another lift: a guess),
    * or "none". Plugins read it to stay further from failure while it's a guess. */
   estimate?: { kg: number | null; source: "logged" | "typed" | "related" | "none"; confidence: "sure" | "rough" | "guess"; basis?: string };
-  /** The program week this is for, when it's a coach's program (Phase 6.4): its number, type
-   * ("deload", "test", "own"…), name and whether the progression moves on that week. A progression
-   * that handles week types says readsWeekTypes; for others LogIt applies the week's change. */
-  week?: { number: number; kind: import("./weekTypes").WeekKind; name: string; progression: "moves" | "pauses" };
+  /** The program week this is for (Phase 6.4): its number, how many weeks there are when known
+   * (`of`), its type ("deload", "test", "own"…), name and whether the progression moves on that
+   * week. A progression that handles week types says readsWeekTypes; for others LogIt applies
+   * the week's change. */
+  week?: import("./weekTypes").SessionWeek;
   /** This week's hard sets for the exercise's main muscle against that muscle's target
    * (Progress › Sets this week). */
   muscleWeek?: { muscle: MuscleGroup; done: number; lo: number; hi: number };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayFrequencies, plannedWeeklySets, scoreSplit, setTargetFor, DEFAULT_SET_TARGETS, type MuscleTags } from "./weeklySets";
+import { dayFrequencies, plannedWeeklySets, scoreSplit, setTargetFor, DEFAULT_SET_TARGETS, type MuscleTags, weekAim } from "./weeklySets";
 import type { PlannedStrength, SplitDay, WorkoutSplit } from "./WorkoutSplit";
 import type { MuscleGroup } from "./exercise";
 
@@ -55,5 +55,12 @@ describe("weekly sets", () => {
     const v = { direction: "higher" as const, thresholdSets: 14, improveRateAbove: 0.7, improveRateBelow: 0.4 };
     expect(setTargetFor("chest" as MuscleGroup, { volumeInsight: v, confidence: "high" })).toEqual({ lo: 14, hi: 18, learned: true });
     expect(setTargetFor("chest" as MuscleGroup, { volumeInsight: v, confidence: "low" })).toEqual({ lo: 10, hi: 16 });
+  });
+});
+
+describe("weekAim", () => {
+  it("halves a deload week's aim and keeps the rest of the target", () => {
+    expect(weekAim({ lo: 10, hi: 20, learned: true }, 0.5)).toEqual({ lo: 5, hi: 10, learned: true });
+    expect(weekAim({ lo: 1, hi: 1 }, 0.5)).toEqual({ lo: 1, hi: 1 });
   });
 });

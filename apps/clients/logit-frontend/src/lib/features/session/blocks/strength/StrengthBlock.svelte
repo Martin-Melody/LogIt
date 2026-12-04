@@ -294,6 +294,12 @@
       return { ...base, progressGoal: undefined, change: { kind: "deload" as const, text: group ? `${light.pct}% · ${groupLabel(group)}` : `${light.pct}% today`,
         detail: `Planned ${formatWeight(light.fromKg, $profile.weightUnit)}. A lighter day won't lower your next plan.` } };
     }
+    // The coach's numbers: say whose, not the app's own "Why 60 × 6?" next to their 45 × 8 (round 29).
+    if (base && coachWeights) {
+      const who = $currentSession?.source?.coachId ? coachFor($currentSession.source.coachId)?.name : undefined;
+      return { ...base, progressGoal: undefined, reasoning: undefined, label: undefined,
+        change: { kind: "repeat" as const, text: who ? `${who}'s plan` : "Your coach's plan", detail: `${who ?? "Your coach"} set these numbers for this week.` } };
+    }
     const ch = base?.change;
     if (!base || !ch || !["increase", "reps", "deload"].includes(ch.kind)) return base;
     const planned = data.sets.filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType)).map((x) => x.target?.weight ?? x.weight).filter((w) => w > 0);
@@ -667,7 +673,9 @@
     try {
       const session = get(currentSession) ?? undefined;
       const machine = place ? exerciseData?.machines.find((m) => m.id === exerciseData?.defaultMachineId) : undefined;
-      suggestion = await getSuggestion({ id: exerciseId, name }, getProgressionDeps(), undefined, session, undefined, undefined, { machine });
+      // The program week it's in (a deload plans half the sets), as when the workout started.
+      const week = session?.source?.week;
+      suggestion = await getSuggestion({ id: exerciseId, name }, getProgressionDeps(), undefined, session, undefined, undefined, { machine, ...(week ? { week } : {}) });
     } catch {
       suggestion = null;
     }

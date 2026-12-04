@@ -17,7 +17,7 @@
   import WeekDaySheet from "./WeekDaySheet.svelte";
   import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
   import { groupLabel, lighterGroups, lighterTags, loadLighterTags, type LighterGroup } from "$lib/features/lighter/lighterBlocks";
-  import { lighterBlockFor } from "@logit/core/domain/trainingBlockTag";
+  import { blockWeeks, lighterBlockFor } from "@logit/core/domain/trainingBlockTag";
   import { activeSplit } from "$lib/stores/activeSplit.store";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { recentSessions } from "$lib/stores/recentSessions.store";
@@ -77,7 +77,7 @@
     if (g.endMs === undefined) return "Until you say you're back";
     const until = new Date(g.endMs).toLocaleDateString(undefined, { day: "numeric", month: "short" });
     if (!g.rampToFull) return `Until ${until}`;
-    const weeks = Math.max(1, Math.ceil((g.endMs - g.startMs) / (7 * 86_400_000)));
+    const weeks = blockWeeks({ startMs: g.startMs, endMs: g.endMs });
     const week = Math.min(weeks, Math.floor((Date.now() - g.startMs) / (7 * 86_400_000)) + 1);
     return `Week ${week} of ${weeks}, building back to 100% by ${until}`;
   }
