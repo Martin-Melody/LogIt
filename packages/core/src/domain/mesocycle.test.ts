@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { easierWeekDue, repeatIfDue, blockToday, blockWeekNumber, currentBlock, easierWeek, everyNthWeek, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, resumeBlock, runAgain, setBlockWeek, shouldPauseForBreak, templateWeeks } from "./mesocycle";
+import { cellKey, copyWeek, fillCellToEnd, insertWeek, setBlockCell, startDraft, easierWeekDue, repeatIfDue, blockToday, blockWeekNumber, currentBlock, easierWeek, everyNthWeek, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, resumeBlock, runAgain, setBlockWeek, shouldPauseForBreak, templateWeeks } from "./mesocycle";
 import type { WorkoutSplit } from "./WorkoutSplit";
 
 const DAY = 86_400_000;
@@ -83,5 +83,29 @@ describe("repeat and the easier-week offer", () => {
     const s = Array.from({ length: 5 }, (_, w) => [0, 2, 4].map((d) => ({ startedAtMs: MON + w * 7 * DAY + d * DAY, endedAtMs: 1 }))).flat();
     expect(easierWeekDue(s, at)).toBe(true);
     expect(easierWeekDue(s.slice(1), at)).toBe(false);
+  });
+});
+
+describe("the web desk's edits (B14, B61)", () => {
+  const b = newMesocycle({ plan: { kind: "split", splitId: "s" }, startAtMs: MON, nowMs: MON });
+  it("types a cell, fills it to the end, and the same change on every day", () => {
+    const one = setBlockCell(b, 4, [{ dayId: "d1", blockId: "row" }, { dayId: "d3", blockId: "row2" }], { sets: 4, reps: 6, weight: 72.5 }, MON);
+    expect(one.cells?.[cellKey(4, "d3", "row2")]).toEqual({ sets: 4, reps: 6, weight: 72.5 });
+    expect(Object.keys(fillCellToEnd(one, 4, "d1", "row", MON).cells ?? {})).toContain(cellKey(5, "d1", "row"));
+    expect(setBlockCell(one, 4, [{ dayId: "d1", blockId: "row" }], null, MON).cells?.[cellKey(4, "d1", "row")]).toBeUndefined();
+  });
+  it("copies a week, and inserts one moving the rest down", () => {
+    const typed = setBlockCell(setBlockWeek(b, 2, { kind: "heavy", loadPct: 5, progression: "moves" }, MON), 2, [{ dayId: "d", blockId: "x" }], { reps: 3 }, MON);
+    const copied = copyWeek(typed, 2, [3, 4], MON);
+    expect(kinds(copied.weeks)).toEqual(["normal", "heavy", "heavy", "heavy", "deload"]);
+    expect(copied.cells?.[cellKey(4, "d", "x")]).toEqual({ reps: 3 });
+    const ins = insertWeek(typed, 2, MON);
+    expect(kinds(ins.weeks)).toEqual(["normal", "normal", "heavy", "normal", "normal", "deload"]);
+    expect(ins.cells?.[cellKey(3, "d", "x")]).toEqual({ reps: 3 });
+  });
+  it("starts a draft on its planned Monday", () => {
+    const draft = { ...newMesocycle({ plan: { kind: "none" }, startAtMs: null, nowMs: MON }), plannedStartMs: MON + 35 * DAY };
+    expect(currentBlock([draft], MON)).toBeNull();
+    expect(startDraft(draft, MON).startedAtMs).toBe(MON + 35 * DAY);
   });
 });

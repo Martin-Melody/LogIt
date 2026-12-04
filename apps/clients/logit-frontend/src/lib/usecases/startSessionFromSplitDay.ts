@@ -1,3 +1,4 @@
+import { applyBlockCell, cellKey } from "@logit/core/domain/mesocycle";
 import { blockWeekFor } from "$lib/features/blocks/blocksStore";
 import { weekSets, type SessionWeek } from "@logit/core/domain/weekTypes";
 import { withStartingPlace } from "$lib/features/places/sessionPlace";
@@ -39,7 +40,14 @@ export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: Mobili
   // A group's rounds are its exercises' sets, and the split's own set targets stand in
   // where the algorithm planned nothing.
   const scaled = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).map(([k, n]) => [k, weekSets(wt, n)]));
-  const padded = padPlannedSets(plan.session, wt ? { ...built, ownSetsByBlockId: scaled(built.ownSetsByBlockId), roundsByBlockId: scaled(built.roundsByBlockId) } : built);
+  let padded = padPlannedSets(plan.session, wt ? { ...built, ownSetsByBlockId: scaled(built.ownSetsByBlockId), roundsByBlockId: scaled(built.roundsByBlockId) } : built);
+  // Numbers the lifter typed into this week on the web desk (B14) stay put.
+  if (bw?.block.cells) {
+    for (const [planned, blockId] of Object.entries(built.blockIdByPlannedId)) {
+      const cell = bw.block.cells[cellKey(bw.number, splitDay.id, planned)];
+      if (cell) padded = applyBlockCell(padded, blockId, cell);
+    }
+  }
   // Today's effort from the preview and any lighter block (mock-up "How hard was that?", boards 3 and 5).
   const tags = await loadLighterTags();
   return { ...plan, session: lightenSession(padded, lighterPick(tags, Date.now(), dayEffort(changes)), get(profile).weightUnit), ...(bw ? { week: bw.week } : {}) };

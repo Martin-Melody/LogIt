@@ -21,6 +21,12 @@
   } from "$lib/features/plan/splits";
   import SplitEditor from "$lib/features/plan/SplitEditor.svelte";
   import PlanTabs from "$lib/features/plan/PlanTabs.svelte";
+  import BlockDesk from "$lib/features/blocks/BlockDesk.svelte";
+  import BlockSetupDialog from "$lib/features/blocks/BlockSetupDialog.svelte";
+  import { loadBlocks, saveBlock } from "$lib/features/blocks/blocks";
+  import { toast } from "$lib/components/ui/sonner";
+  import type { WorkoutSession } from "@logit/core/domain/workout";
+  import { blockStatus, blockTitle, nextMonday, newMesocycle, startDraft, type Mesocycle } from "@logit/core/domain/mesocycle";
 
   // Your splits, editable on a big screen. Changes collect in a draft and go to the server
   // on Save, so a half-built split never reaches the phone.
@@ -43,6 +49,58 @@
   /** Leaving with unsaved changes: where to, once they say discard. */
   let pendingLeave = $state<(() => void) | null>(null);
 
+  // Blocks on the open split (B14, B39, B61): the one on now, the next one's draft, and Days (the split itself).
+  let blocks = $state<Mesocycle[]>([]);
+  let sessions = $state<WorkoutSession[]>([]);
+  let tab = $state<"now" | "next" | "days">((page.url.searchParams.get("tab") as "now" | "next" | "days") ?? "now");
+  let setupOpen = $state(false);
+  let undo = $state<Mesocycle[]>([]);
+  const onSplit = $derived(base ? blocks.filter((b) => b.plan.kind === "split" && b.plan.splitId === base!.id && !b.deletedAtMs) : []);
+  const nowBlock = $derived(onSplit.filter((b) => b.startedAtMs && b.endedAtMs == null && blockStatus(b, Date.now()) !== "done").sort((a, b) => (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0))[0] ?? null);
+  const nextDraft = $derived(onSplit.find((b) => !b.startedAtMs && b.plannedStartMs) ?? null);
+  const shownTab = $derived(tab === "now" && !nowBlock ? (nextDraft ? "next" : "days") : tab === "next" && !nextDraft ? (nowBlock ? "now" : "days") : tab);
+  const musclesOf = (name: string) => index?.get(name)?.primaryMuscles;
+  const fmtDay = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+  async function changeBlock(next: Mesocycle) {
+    const before = blocks.find((b) => b.id === next.id);
+    blocks = blocks.map((b) => (b.id === next.id ? next : b));
+    if (before) undo = [...undo.slice(-19), before];
+    try {
+      const saved = await saveBlock(next);
+      blocks = blocks.map((b) => (b.id === saved.id ? saved : b));
+    } catch (e) {
+      if (before) blocks = blocks.map((b) => (b.id === next.id ? before : b));
+      toast.error(e instanceof Error ? e.message : "Couldn't save that");
+    }
+  }
+  async function undoLast() {
+    const prev = undo.at(-1);
+    if (!prev) return;
+    undo = undo.slice(0, -1);
+    blocks = blocks.map((b) => (b.id === prev.id ? prev : b));
+    await saveBlock(prev).catch(() => toast.error("Couldn't undo that"));
+  }
+  /** B61: the next block, drafted from this one, starting the Monday after it ends. */
+  async function planNext() {
+    if (!base) return;
+    if (!nextDraft) {
+      const cur = nowBlock;
+      const at = cur?.startedAtMs ? cur.startedAtMs + cur.weeks.length * 7 * 86_400_000 : nextMonday(Date.now());
+      const d: Mesocycle = { ...newMesocycle({ plan: { kind: "split", splitId: base.id }, template: cur?.planner.id, length: cur?.weeks.length, deload: cur?.planner.prefs?.deload, endsWith: cur?.endsWith, startAtMs: null, nowMs: Date.now() }), plannedStartMs: at };
+      const saved = await saveBlock(d);
+      blocks = [...blocks, saved];
+    }
+    tab = "next";
+  }
+  async function startNext() {
+    if (!nextDraft) return;
+    const started = startDraft(nextDraft, Date.now());
+    await changeBlock(started);
+    toast.success(`The next block starts ${fmtDay(started.startedAtMs!)}`);
+    tab = "now";
+  }
+
   const dirty = $derived(draft != null && (base == null || JSON.stringify(draft) !== JSON.stringify(base)));
   const live = $derived(splits.filter((s) => !s.archived));
   const archived = $derived(splits.filter((s) => s.archived));
@@ -52,18 +110,23 @@
     error = null;
     try {
       const deps = getWebDeps();
-      const [all, profile, sessions] = await Promise.all([
+      const [all, profile, loadedSessions, myBlocks] = await Promise.all([
         loadSplits(),
         getOwnProfile(),
         deps.workoutRepo.listAllSessions().catch(() => []),
+        loadBlocks().catch(() => [] as Mesocycle[]),
       ]);
+      blocks = myBlocks;
+      sessions = loadedSessions.filter((x) => x.endedAtMs != null);
       splits = all;
       activeId = profile?.activeSplitId ?? null;
       unit = profile?.weightUnit === "lbs" ? "lbs" : "kg";
-      index = await loadExerciseIndex(sessions);
+      index = await loadExerciseIndex(loadedSessions);
       const wanted = page.url.searchParams.get("id");
       const first = all.find((s) => s.id === wanted) ?? all.find((s) => s.id === activeId) ?? live[0] ?? null;
       open(first);
+      // From the Overview's Block widget (B49): straight to the next block's draft (B61).
+      if (page.url.searchParams.get("next") === "1") await planNext();
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't load your splits.";
     } finally {
@@ -186,7 +249,11 @@
       <h1 class="text-[26px] font-bold tracking-tight">Plan</h1>
       <PlanTabs current="splits" />
     </div>
-    <Button variant="outline" onclick={newSplit}>+ New split</Button>
+    <div class="flex flex-wrap items-center gap-2">
+      {#if undo.length}<Button variant="outline" onclick={() => void undoLast()}>Undo</Button>{/if}
+      {#if shownTab === "next" && nextDraft}<Button onclick={() => void startNext()}>Start the next block on {fmtDay(nextDraft.plannedStartMs ?? Date.now())}</Button>{/if}
+      <Button variant="outline" onclick={newSplit}>+ New split</Button>
+    </div>
   </header>
 
   {#if error}
@@ -250,7 +317,24 @@
               <Button variant="outline" size="sm" onclick={() => (draft = archiveSplit(draft!, true))}>Archive</Button>
             {/if}
           </div>
-          <SplitEditor split={draft} {index} {unit} onChange={(next) => (draft = next)} />
+          {#if base && !draft.archived}
+            <div class="flex flex-wrap items-center gap-1 border-b border-border" role="tablist" aria-label="Plan views">
+              {#if nowBlock}<button type="button" role="tab" aria-selected={shownTab === "now"} class="-mb-px border-b-2 px-3 py-2 text-[13px] {shownTab === 'now' ? 'border-foreground font-semibold' : 'border-transparent text-muted-foreground'}" onclick={() => (tab = "now")}>{blockTitle(nowBlock, base.name)} · now</button>{/if}
+              {#if nextDraft}<button type="button" role="tab" aria-selected={shownTab === "next"} class="-mb-px border-b-2 px-3 py-2 text-[13px] {shownTab === 'next' ? 'border-foreground font-semibold' : 'border-transparent text-muted-foreground'}" onclick={() => (tab = "next")}>Next block · draft · starts {fmtDay(nextDraft.plannedStartMs ?? Date.now())}</button>{/if}
+              {#if nowBlock || nextDraft}<button type="button" role="tab" aria-selected={shownTab === "days"} class="-mb-px border-b-2 px-3 py-2 text-[13px] {shownTab === 'days' ? 'border-foreground font-semibold' : 'border-transparent text-muted-foreground'}" onclick={() => (tab = "days")}>Days</button>{/if}
+              <span class="ml-auto flex gap-2 pb-1.5">
+                {#if nowBlock}<Button variant="outline" size="sm" onclick={() => (setupOpen = true)}>Change the block…</Button>{#if !nextDraft}<Button variant="outline" size="sm" onclick={() => void planNext()}>Plan the next block</Button>{/if}
+                {:else}<Button variant="outline" size="sm" onclick={() => (setupOpen = true)} data-testid="web-run-as-block">Run as a block…</Button>{/if}
+              </span>
+            </div>
+          {/if}
+          {#if base && shownTab === "now" && nowBlock && index}
+            <BlockDesk block={nowBlock} split={base} {sessions} muscles={musclesOf} onchange={(b) => void changeBlock(b)} />
+          {:else if base && shownTab === "next" && nextDraft && index}
+            <BlockDesk block={nextDraft} split={base} {sessions} muscles={musclesOf} draft note="Planned from your split's sets and where this block ends. Updates as you edit." onchange={(b) => void changeBlock(b)} />
+          {:else}
+            <SplitEditor split={draft} {index} {unit} onChange={(next) => (draft = next)} />
+          {/if}
         {:else}
           <p class="py-10 text-center text-[13px] text-muted-foreground">No split picked. Make a new one, or copy one from <a href="/plan/programs" class="text-primary hover:underline">Programs</a>.</p>
         {/if}
@@ -315,3 +399,8 @@
     </AlertDialog.Footer>
   </AlertDialog.Content>
 </AlertDialog.Root>
+
+{#if base}
+  <BlockSetupDialog bind:open={setupOpen} plan={{ kind: "split", splitId: base.id }} planName={base.name} block={nowBlock}
+    onsaved={(b) => { blocks = [...blocks.filter((x) => x.id !== b.id), b]; tab = "now"; }} onnext={() => void planNext()} />
+{/if}

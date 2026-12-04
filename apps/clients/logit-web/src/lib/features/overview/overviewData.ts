@@ -1,3 +1,5 @@
+import { loadBlocks } from "$lib/features/blocks/blocks";
+import { blockToday, currentBlock, type BlockToday, type Mesocycle } from "@logit/core/domain/mesocycle";
 import { weightUnit } from "$lib/weightUnit.svelte";
 import { formatWeight } from "@logit/core/domain/units";
 import type { WorkoutSession, StrengthBlockData } from "@logit/core/domain/workout";
@@ -70,6 +72,9 @@ export type OverviewData = {
   habits: HabitWeekView[];
   /** The goal picked in the app's onboarding (synced profile); arranges a new Overview. */
   trainingGoal: string | null;
+  /** The lifter's block on now (B49), when there is one. */
+  block: BlockToday | null;
+  blockSplit: { id: string; name: string } | null;
 };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -229,10 +234,11 @@ async function habitsWeek(clientId: string | undefined, todayIso: string): Promi
 export async function loadOverview(clientId?: string): Promise<OverviewData> {
   const todayIso = localDateIso(new Date());
   const deps = getWebDeps(clientId);
-  const [allSessions, profile, splits] = await Promise.all([
+  const [allSessions, profile, splits, myBlocks] = await Promise.all([
     deps.workoutRepo.listAllSessions(),
     syncApi.pullProfile(clientId).then((r) => r.profile).catch(() => null),
     getWebSplitRepo(clientId).getListSplits().catch(() => [] as WorkoutSplit[]),
+    loadBlocks(clientId).catch(() => [] as Mesocycle[]),
   ]);
   const sessions = finished(allSessions);
   const { goals, streak: streakSettings } = parseGoals(profile);
@@ -263,7 +269,13 @@ export async function loadOverview(clientId?: string): Promise<OverviewData> {
     habitsWeek(clientId, todayIso).catch(() => [] as HabitWeekView[]),
   ]);
 
+  const cur = currentBlock(myBlocks, Date.now());
+  const curSplit = cur?.plan.kind === "split" ? splits.find((x) => x.id === (cur.plan as { splitId: string }).splitId) ?? null : null;
+  const block = cur ? blockToday(cur, Date.now(), curSplit, sessions) : null;
+
   return {
+    block,
+    blockSplit: curSplit ? { id: curSplit.id, name: curSplit.name } : null,
     sessions,
     titles: new Map(sessions.slice(0, 20).map((s) => [s.id, sessionTitle(s)])),
     streak,

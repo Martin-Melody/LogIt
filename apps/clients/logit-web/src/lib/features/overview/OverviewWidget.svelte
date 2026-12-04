@@ -3,6 +3,8 @@
   import { formatWeight, formatBodyweight, formatRate } from "@logit/core/domain/units";
   import type { OverviewData } from "./overviewData";
   import TrainOnPhone from "./TrainOnPhone.svelte";
+  import { blockTitle } from "@logit/core/domain/mesocycle";
+  import { weekTypeLabel, weekTypeText } from "@logit/core/domain/weekTypes";
   import type { BuiltinWidgetId } from "./layout.svelte";
 
   // One Overview widget's content. The frame (title, edit controls) is drawn by the page.
@@ -26,7 +28,42 @@
   const recent = $derived(data.sessions.slice(0, 5));
 </script>
 
-{#if id === "streak"}
+{#if id === "block"}
+  <!-- B49: the block on now, with its weeks and what this week (or next) changes. -->
+  {#if data.block}
+    {@const b = data.block}
+    {@const nextT = b.status === "running" ? b.block.weeks[b.number] ?? null : null}
+    <div class="flex flex-col gap-3">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div class="flex flex-col"><span class="text-[13px] font-semibold">{blockTitle(b.block, data.blockSplit?.name)}</span>
+          <span class="text-xs text-muted-foreground">{data.blockSplit?.name ? `${data.blockSplit.name} · ` : ""}{b.status === "paused" ? `paused at week ${b.number} of ${b.of}` : b.status === "upcoming" ? `starts ${new Date(b.block.startedAtMs!).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}` : `week ${b.number} of ${b.of}`} · {thisWeek.done} of {thisWeek.needed || data.streak.weeklyTarget} done</span></div>
+        {#if data.blockSplit}
+          <div class="flex gap-2">
+            <a href="/plan?id={data.blockSplit.id}&tab=now" class="rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">Open in Plan ›</a>
+            <a href="/plan?id={data.blockSplit.id}&tab=next&next=1" class="rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">Plan the next block</a>
+          </div>
+        {/if}
+      </div>
+      <div class="grid gap-1.5" style="grid-template-columns: repeat({Math.min(b.of, 8)}, minmax(0, 1fr))">
+        {#each b.block.weeks as w, i (i)}
+          {@const n = i + 1}
+          {@const done = b.status === "running" && n < b.number}
+          {@const easy = w?.progression === "pauses" && w.kind !== "find"}
+          <div class="flex flex-col items-center rounded-lg px-1 py-1.5 {done ? 'bg-success/12 text-success' : easy ? 'bg-warning/12 text-warning' : 'bg-muted'} {n === b.number && b.status !== 'upcoming' ? 'ring-2 ring-foreground' : ''}">
+            <b class="text-[12px]">W{n}{done ? " ✓" : ""}</b><span class="w-full truncate text-center text-[11px]">{weekTypeLabel(w)}</span>
+          </div>
+        {/each}
+      </div>
+      {#if b.type}
+        <p class="flex items-start gap-2 text-xs"><span class="rounded px-1.5 py-0.5 text-[11px] font-semibold {b.type.progression === 'pauses' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{weekTypeLabel(b.type)}</span><span>This week: {weekTypeText(b.type).replace(/^./, (c) => c.toLowerCase())}.{data.nextUp ? ` Next workout: ${data.nextUp.title}.` : ""}</span></p>
+      {:else if nextT}
+        <p class="flex items-start gap-2 text-xs"><span class="rounded px-1.5 py-0.5 text-[11px] font-semibold {nextT.progression === 'pauses' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{weekTypeLabel(nextT)}</span><span>Next week: {weekTypeText(nextT).replace(/^./, (c) => c.toLowerCase())}.{data.nextUp ? ` Next workout: ${data.nextUp.title}.` : ""}</span></p>
+      {/if}
+    </div>
+  {:else}
+    <div class="flex flex-col items-start gap-2"><p class="text-[13px] text-muted-foreground">No block on now.</p><a href="/plan" class="rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted">Run your split as a block…</a></div>
+  {/if}
+{:else if id === "streak"}
   <div class="flex flex-col gap-1">
     <span class="text-2xl font-bold tracking-tight">{data.streak.currentWeeks} {data.streak.currentWeeks === 1 ? "week" : "weeks"}</span>
     {#if data.streak.pausedNow}

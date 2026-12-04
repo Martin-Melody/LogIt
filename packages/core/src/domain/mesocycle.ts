@@ -7,8 +7,61 @@ import { WEEK_TYPES, sessionWeek, type SessionWeek, type WeekType } from "./week
 import type { WorkoutSplit } from "./WorkoutSplit";
 import { rotationSlots } from "./splitSchedule";
 import { createId } from "./ids";
+import type { StrengthBlockData, WorkoutSession } from "./workout";
 
 export type BlockDeload = "planned" | "when-needed" | "off";
+export type BlockCell = { sets?: number; reps?: number; weight?: number };
+
+export const cellKey = (week: number, dayId: string, plannedBlockId: string) => `${week}|${dayId}|${plannedBlockId}`;
+
+/** Type a cell, or clear it (null). `everyDay`: the same change on every day with that exercise (B14 menu). */
+export function setBlockCell(m: Mesocycle, week: number, at: { dayId: string; blockId: string }[], cell: BlockCell | null, nowMs: number): Mesocycle {
+  const cells = { ...(m.cells ?? {}) };
+  for (const a of at) {
+    const k = cellKey(week, a.dayId, a.blockId);
+    if (cell) cells[k] = cell; else delete cells[k];
+  }
+  return { ...m, cells, updatedAtMs: nowMs };
+}
+
+/** A typed cell copied to every later week of the block (B14 "Fill to the end"). */
+export function fillCellToEnd(m: Mesocycle, week: number, dayId: string, blockId: string, nowMs: number): Mesocycle {
+  const c = m.cells?.[cellKey(week, dayId, blockId)];
+  if (!c) return m;
+  const cells = { ...(m.cells ?? {}) };
+  for (let w = week + 1; w <= m.weeks.length; w++) cells[cellKey(w, dayId, blockId)] = c;
+  return { ...m, cells, updatedAtMs: nowMs };
+}
+
+/** A whole week copied onto others (B14 Copy week / Paste / Fill to the end): its type and typed cells. */
+export function copyWeek(m: Mesocycle, from: number, to: number[], nowMs: number): Mesocycle {
+  let out = m;
+  for (const w of to) {
+    if (w < 1 || w > m.weeks.length || w === from) continue;
+    out = setBlockWeek(out, w, m.weeks[from - 1] ?? null, nowMs);
+    const cells = { ...(out.cells ?? {}) };
+    for (const k of Object.keys(cells)) if (k.startsWith(`${w}|`)) delete cells[k];
+    for (const [k, v] of Object.entries(m.cells ?? {})) if (k.startsWith(`${from}|`)) cells[`${w}|${k.slice(String(from).length + 1)}`] = v;
+    out = { ...out, cells };
+  }
+  return out;
+}
+
+/** A week put in before `at` (B14 Insert a week): later weeks and their typed cells move down one. */
+export function insertWeek(m: Mesocycle, at: number, nowMs: number): Mesocycle {
+  if (m.weeks.length >= 16) return m;
+  const i = Math.max(0, Math.min(at - 1, m.weeks.length));
+  const weeks = [...m.weeks.slice(0, i), null, ...m.weeks.slice(i)];
+  const shift = (w: number) => (w > i ? w + 1 : w);
+  const cells = Object.fromEntries(Object.entries(m.cells ?? {}).map(([k, v]) => { const [w, ...rest] = k.split("|"); return [[shift(Number(w)), ...rest].join("|"), v]; }));
+  return { ...m, weeks, cells, pinnedWeeks: (m.pinnedWeeks ?? []).map(shift), updatedAtMs: nowMs };
+}
+
+/** Start a draft (B61): it begins on its planned Monday. */
+export function startDraft(m: Mesocycle, nowMs: number): Mesocycle {
+  const { plannedStartMs, ...rest } = m;
+  return { ...rest, startedAtMs: mondayOf(plannedStartMs ?? nextMonday(nowMs)), updatedAtMs: nowMs };
+}
 export type BlockTemplateId = "build-deload" | "strength" | "find-first" | "own";
 
 export type Mesocycle = {
@@ -24,6 +77,11 @@ export type Mesocycle = {
   pinnedWeeks?: number[];
   /** Monday of week 1. Unset = a draft. */
   startedAtMs?: number;
+  /** A draft's Monday to start on (B61): nothing starts until the lifter presses Start. */
+  plannedStartMs?: number;
+  /** Numbers typed into the plan for one week (B14 desk): key `${week}|${dayId}|${plannedBlockId}`. They
+   * stay put; the progression plans the rest. */
+  cells?: Record<string, BlockCell>;
   /** Waiting: a break, or a coach's program took over. */
   pausedAtMs?: number;
   /** Why it waits, for what Home says. */
@@ -278,4 +336,27 @@ export function easierWeekDue(sessions: { startedAtMs: number; endedAtMs?: numbe
     if (sessions.filter((s) => s.endedAtMs != null && s.startedAtMs >= from && s.startedAtMs < to).length < 3) return false;
   }
   return true;
+}
+
+/** A typed cell on a planned strength block (B14): its working sets become `sets` of them, at the typed
+ * reps and weight; warm-ups stay. */
+export function applyBlockCell(session: WorkoutSession, blockId: string, cell: BlockCell): WorkoutSession {
+  return {
+    ...session,
+    blocks: session.blocks.map((b) => {
+      if (b.id !== blockId || b.type !== "strength") return b;
+      const data = b.data as StrengthBlockData;
+      const warm = data.sets.filter((x) => x.setType === "warmup");
+      const work = data.sets.filter((x) => x.setType !== "warmup");
+      if (!work.length) return b;
+      const n = cell.sets ?? work.length;
+      const sets = Array.from({ length: n }, (_, i) => {
+        const base = work[Math.min(i, work.length - 1)]!;
+        const reps = cell.reps ?? base.reps;
+        const weight = cell.weight ?? base.weight;
+        return { ...base, id: i < work.length ? base.id : createId("set"), orderIndex: warm.length + i, reps, weight, ...(base.target ? { target: { ...base.target, reps, weight } } : {}) };
+      });
+      return { ...b, data: { ...data, sets: [...warm, ...sets] } };
+    }),
+  };
 }
