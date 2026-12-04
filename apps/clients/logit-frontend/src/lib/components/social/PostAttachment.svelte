@@ -112,7 +112,7 @@
       <!-- B16: a finished block. -->
       <span class="text-sm font-semibold text-foreground">{payload.title} done</span>
       <span class="text-muted-foreground">{payload.splitName ? `${payload.splitName} · ` : ""}{payload.weeks} weeks · {payload.workouts}{payload.planned ? ` of ${payload.planned}` : ""} workouts</span>
-      {#each payload.lifts ?? [] as l (l.name)}<span class="flex justify-between border-t border-border pt-1 text-[13px] text-foreground"><span>{l.name}</span><span class="rounded bg-muted px-1.5 text-[11px] font-semibold">{formatWeightChange(l.changeKg, $profile.weightUnit)}</span></span>{/each}
+      {#each payload.lifts ?? [] as l (l.name)}<span class="flex justify-between border-t border-border pt-1 text-[13px] text-foreground"><span>{l.name}</span><span class="rounded bg-muted px-1.5 text-[11px] font-semibold">{l.changeKg ? formatWeightChange(l.changeKg, $profile.weightUnit) : "Same"}</span></span>{/each}
       <span class="text-[11px] text-muted-foreground">Estimated max, start of the block to the end · LogIt</span>
 
     {:else if post.type === "PersonalRecord" && payload.exerciseName}
@@ -125,7 +125,7 @@
       <span class="text-sm font-medium text-foreground">{payload.name}</span>
       {#if payload.block}
         <!-- B17: the block it's run as. -->
-        <span class="text-muted-foreground">Split · {payload.days?.filter((d) => !(d as { rest?: boolean }).rest).length ?? 0} days · {payload.block.name ?? "Block"}, {payload.block.weeks.length} weeks</span>
+        <span class="text-muted-foreground">Split · {payload.days?.filter((d) => !(d as { rest?: boolean }).rest).length ?? 0} days · {payload.block.name ?? `${payload.name} block`}, {payload.block.weeks.length} weeks</span>
         <span class="grid gap-1" style="grid-template-columns: repeat({Math.min(payload.block.weeks.length, 6)}, minmax(0, 1fr))">
           {#each payload.block.weeks as w, i (i)}<span class="flex flex-col items-center rounded px-0.5 py-1 text-[10px] {w?.progression === 'pauses' ? 'bg-warning/12 text-warning' : 'bg-muted text-foreground'}"><b>W{i + 1}</b>{w ? (w.name ?? w.kind[0]!.toUpperCase() + w.kind.slice(1)) : ""}</span>{/each}
         </span>

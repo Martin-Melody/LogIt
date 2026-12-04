@@ -330,7 +330,7 @@ export function attachmentSummary(type: string, payloadJson: string | null): { l
     case "Habit":
       return p.name ? { label: "Habit", title: p.name, detail: cadenceText(p.cadence) } : null;
     case "Block":
-      return p.title ? { label: "Block done", title: `${p.title} done`, detail: (Array.isArray(p.lifts) ? p.lifts : []).map((l: { name: string; changeKg: number }) => `${l.name} ${formatWeightChange(l.changeKg, "kg")}`).join(" · ") } : null;
+      return p.title ? { label: "Block done", title: `${p.title} done`, detail: (Array.isArray(p.lifts) ? p.lifts : []).map((l: { name: string; changeKg: number }) => `${l.name} ${l.changeKg ? formatWeightChange(l.changeKg, "kg") : "same"}`).join(" · ") } : null;
     default:
       return null;
   }

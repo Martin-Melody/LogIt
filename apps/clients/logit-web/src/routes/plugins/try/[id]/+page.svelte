@@ -89,7 +89,7 @@
 <div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="flex flex-col"><span class="text-xs text-muted-foreground"><a href="/plugins?family=block-planner" class="hover:text-foreground">Plugins</a> › {name}</span><h1 class="text-[26px] font-bold tracking-tight">Try it on your {block && blocks[0]?.id !== block.id ? "older" : "last"} block</h1>
-      <span class="text-[13px] text-muted-foreground">Block planner · {isBuiltin ? "LogIt's own, built in" : `by ${entry?.author ?? installed?.manifest.author ?? "a community author"}${entry ? " · reviewed by LogIt" : ""}`}</span></div>
+      <span class="text-[13px] text-muted-foreground">Block planner · {isBuiltin ? "LogIt's own, built in" : `by ${entry?.author ?? installed?.manifest.author ?? (id.startsWith("app.getlogit.") ? "LogIt" : "a community author")}${entry ? " · reviewed by LogIt" : ""}`}</span></div>
     <div class="flex gap-2">
       {#if !isBuiltin && !installed && entry}<Button onclick={() => goto(`/plugins?family=block-planner`)}>Install on phone and web</Button>{/if}
       {#if isBuiltin}<Button onclick={() => goto(`/plan?tab=next&next=1&planner=${id.slice(8)}`)}>Use for my next block</Button>{/if}

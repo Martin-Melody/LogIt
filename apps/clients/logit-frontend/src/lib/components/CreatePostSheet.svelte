@@ -30,7 +30,7 @@
   import { localWidgetRegistry } from "$lib/features/widgets/localWidgetRegistry";
   import { workoutWeek, type WorkoutSession } from "@logit/core/domain/workout";
   import { isEasierWeek } from "@logit/core/domain/weekTypes";
-  import { blockTitle } from "@logit/core/domain/mesocycle";
+  import { blockTitle, currentBlock } from "@logit/core/domain/mesocycle";
   import { blockSoFar } from "@logit/core/domain/blockReview";
   import { loadBlocks } from "$lib/features/blocks/blocksStore";
   import { loadReview } from "$lib/features/blocks/review";
@@ -278,7 +278,9 @@
           customExercises: [...customExercises.values()],
           // B17: the block it's run as, so a copy can bring its weeks too.
           ...(await (async () => {
-            const b = (await loadBlocks()).filter((x) => x.plan.kind === "split" && x.plan.splitId === full.id && x.startedAtMs).sort((x, y) => (y.startedAtMs ?? 0) - (x.startedAtMs ?? 0))[0];
+            // The block it's on now (a season's later blocks start after it), else its latest.
+            const mine = (await loadBlocks()).filter((x) => x.plan.kind === "split" && x.plan.splitId === full.id && x.startedAtMs && !x.deletedAtMs);
+            const b = currentBlock(mine, Date.now()) ?? mine.sort((x, y) => (y.startedAtMs ?? 0) - (x.startedAtMs ?? 0))[0];
             return b ? { block: { ...(b.name ? { name: b.name } : {}), planner: b.planner.id, weeks: b.weeks, endsWith: b.endsWith } } : {};
           })()),
         });

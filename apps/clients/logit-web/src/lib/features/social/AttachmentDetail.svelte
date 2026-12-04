@@ -99,7 +99,7 @@
     {:else if type === "Block"}
       <p class="text-[13px] text-muted-foreground">{p.splitName ? `${p.splitName} · ` : ""}{p.weeks} weeks · {p.workouts}{p.planned ? ` of ${p.planned}` : ""} workouts</p>
       <ul class="divide-y divide-border rounded-lg border border-border">
-        {#each (p.lifts ?? []) as l, i (i)}<li class="flex justify-between px-3.5 py-2 text-[13px]"><span>{l.name}</span><span class="rounded bg-muted px-1.5 text-[11px] font-semibold">{formatWeightChange(l.changeKg, weightUnit())}</span></li>{/each}
+        {#each (p.lifts ?? []) as l, i (i)}<li class="flex justify-between px-3.5 py-2 text-[13px]"><span>{l.name}</span><span class="rounded bg-muted px-1.5 text-[11px] font-semibold">{l.changeKg ? formatWeightChange(l.changeKg, weightUnit()) : "Same"}</span></li>{/each}
       </ul>
       <p class="text-xs text-muted-foreground">Estimated max, start of the block to the end.</p>
     {:else if type === "PersonalRecord"}
