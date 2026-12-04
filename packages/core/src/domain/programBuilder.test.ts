@@ -100,6 +100,18 @@ describe("program builder", () => {
       expect(r.taken).toContain("Bench Press on Push"); // the day as it is now called
     });
 
+    it("the coach's check and other program fields saved elsewhere come across", () => {
+      const b = base();
+      const theirs = { ...b, handoffs: [{ phaseId: "find", checkedAtMs: 5, e1rm: { Squat: 100 } }], clientStartedAtMs: 9 };
+      const r = mergePrograms(b, editBench(b, 6), theirs);
+      expect(r.program.handoffs).toEqual(theirs.handoffs);
+      expect(r.program.clientStartedAtMs).toBe(9);
+      expect(bench(r.program, 1).sets[0]!.reps).toBe(6);
+      // Changed on both: mine stays, as for anything else.
+      const mine = { ...b, clientStartedAtMs: 7 };
+      expect(mergePrograms(b, mine, theirs).program.clientStartedAtMs).toBe(7);
+    });
+
     it("something added there is added here, in its place", () => {
       const b = base();
       const theirs = editTemplate(b, (w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: [...d.blocks, { type: "strength", id: "curl", orderIndex: 9, exerciseName: "Leg Curl", sets: [] }] })) }));

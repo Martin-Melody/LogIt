@@ -258,6 +258,13 @@ export function mergePrograms(base: CoachProgram, mine: CoachProgram, theirs: Co
       taken.push(f === "name" ? `the name "${theirs.name}"` : `the ${f === "rule" ? "rule" : f === "description" ? "description" : "start"}`);
     } else conflicts.push({ key: `program:${f}`, label: f === "name" ? "the name" : `the ${f}`, mine: String(mine[f] ?? ""), theirs: String(theirs[f] ?? "") });
   }
+  // Everything else on the program that only they changed: the coach's checked weights ("Looks
+  // right"), when the client started, swaps put back, phases, how-tos, archived. Without this a
+  // builder open on the program saved over a check made elsewhere (J11: week 2 lost the coach's 100 kg).
+  for (const f of Object.keys({ ...base, ...theirs }) as (keyof CoachProgram)[]) {
+    if (f === "weeks" || f === "updatedAtMs" || (PROGRAM_FIELDS as readonly string[]).includes(f)) continue;
+    if (j(theirs[f]) !== j(base[f]) && j(mine[f]) === j(base[f])) out = { ...out, [f]: theirs[f] };
+  }
   // Length and lighter weeks: theirs when only they changed them.
   if (j(base.weeks.length) !== j(theirs.weeks.length) && j(base.weeks.length) === j(mine.weeks.length)) {
     out = setLength(out, theirs.weeks.length);
