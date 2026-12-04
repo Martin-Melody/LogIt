@@ -17,6 +17,7 @@
 
   import type { CoachProgram, ProgramDay, ProgramStrength } from "@logit/core/domain/CoachProgram";
   import { dayForWeek, getCurrentWeek, getProgramProgress, strengthSummary, supersetLabels } from "@logit/core/domain/CoachProgram";
+  import { weekSets, weekTypeOf, type WeekType } from "@logit/core/domain/weekTypes";
   import { stretchesOf, stretchTitle, stretchWhatText } from "@logit/core/domain/stretches";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
   import { getCoachProgramRepo } from "$lib/data/repoProvider";
@@ -83,8 +84,9 @@
 
   let preview = $state<{ day: ProgramDay; label: string; canStart: boolean } | null>(null);
 
-  /** "3 × 5" / "3 × 8-10" / "" — a compact prescription summary for a strength block. */
-  function setSummary(block: ProgramStrength): string {
+  /** "3 × 5" / "3 × 8-10" / "" — a compact prescription summary for a strength block, with the week's
+   * own change to the set count (a deload's half: round 29 listed 3 × 5 under "Half the sets"). */
+  function setSummary(block: ProgramStrength, week?: { type?: WeekType; lighter?: boolean }): string {
     const first = block.sets[0];
     if (!first) return "";
     const reps =
@@ -93,7 +95,8 @@
         : first.repsMin != null
           ? `${first.repsMin}-${first.repsMax ?? ""}`
           : "—";
-    return `${block.sets.length} × ${reps}`;
+    const count = week ? weekSets(weekTypeOf(week), block.sets.length) : block.sets.length;
+    return `${count} × ${reps}`;
   }
 
   async function load(quiet = false) {
@@ -237,7 +240,7 @@
                           {:else if block.type === "strength"}
                             <Dumbbell class="h-3 w-3 shrink-0" />
                             <span class="truncate">
-                              {labels.get(block.id) ? `${labels.get(block.id)} ` : ""}{block.exerciseName}{block.sets.length ? ` · ${setSummary(block)}` : ""}
+                              {labels.get(block.id) ? `${labels.get(block.id)} ` : ""}{block.exerciseName}{block.sets.length ? ` · ${setSummary(block, w)}` : ""}
                             </span>
                           {:else}
                             <Activity class="h-3 w-3 shrink-0" />

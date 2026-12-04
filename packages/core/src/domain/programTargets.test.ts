@@ -35,7 +35,7 @@ describe("what Home shows of a coach's program (20.20)", () => {
   it("each lift's next numbers, from the next day on", () => {
     const done = [{ id: "s", startedAtMs: START + DAY, endedAtMs: START + DAY + 3600_000, blocks: [], source: { kind: "program" as const, parentId: "p", parentName: "P", dayId: "a", dayName: "Upper" } }];
     const rows = programNextTargets(program({ rule: { kind: "linear", stepKg: 5 } }), done, START + 2 * DAY);
-    expect(rows).toEqual([{ exerciseName: "Squat", target: "100 kg × 5 / 5 / 5" }, { exerciseName: "Bench", target: "65 kg × 8 / 8 / 8" }]);
+    expect(rows).toEqual([{ exerciseName: "Squat", target: "100 kg × 5 / 5 / 5" }, { exerciseName: "Bench", target: "65 kg × 8 / 8 / 8 · week 2" }]);
   });
 
   it("nothing when the program isn't running", () => {

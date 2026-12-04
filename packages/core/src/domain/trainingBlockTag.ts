@@ -48,12 +48,18 @@ export type TrainingBlockTag = {
 export const ALL_LIFTS_KEY = "*";
 const WEEK_MS = 7 * 86_400_000;
 
+/** How many weeks a dated block runs, its end day included: 7 Dec to 21 Dec is two weeks, not three
+ * (round 29: "Week 1 of 3" for a two-week block, because the end is the last moment of its day). */
+export function blockWeeks(tag: { startMs: number; endMs: number }): number {
+  return Math.max(1, Math.round((tag.endMs + 1 - tag.startMs) / WEEK_MS));
+}
+
 /** The % a lighter block plans `atMs` at, or null when it isn't on or plans nothing. Building back up,
  * it climbs in even weekly steps (rounded down to 5) and reaches 100 in the week the block ends. */
 export function blockPctAt(tag: TrainingBlockTag, atMs: number): number | null {
   if (!tag.loadPct || tag.loadPct >= 100 || !isWithinTrainingBlockTag(atMs, tag)) return null;
   if (!tag.rampToFull || tag.endMs === undefined) return tag.loadPct;
-  const weeks = Math.max(1, Math.ceil((tag.endMs - tag.startMs) / WEEK_MS));
+  const weeks = blockWeeks({ startMs: tag.startMs, endMs: tag.endMs });
   const week = Math.floor((atMs - tag.startMs) / WEEK_MS);
   const pct = Math.floor((tag.loadPct + ((100 - tag.loadPct) * week) / weeks) / 5 + 1e-9) * 5;
   return pct >= 100 ? null : pct;

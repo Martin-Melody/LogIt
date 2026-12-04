@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { DropdownMenu as DropdownMenuPrimitive } from "bits-ui";
 	import { cn } from "$lib/utils.js";
+	import { onBack } from "$lib/components/sheet/sheet";
 
 	let {
 		ref = $bindable(null),
@@ -13,6 +14,14 @@
 	}: DropdownMenuPrimitive.ContentProps & {
 		portalProps?: DropdownMenuPrimitive.PortalProps;
 	} = $props();
+
+	// Android back closes the open menu, not the screen under it (round 29: back on a workout's ⋯ menu left
+	// the workout). The content is only there while open; Escape is how the menu closes itself.
+	$effect(() => {
+		const el = ref;
+		if (!el) return;
+		return onBack(() => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+	});
 </script>
 
 <DropdownMenuPrimitive.Portal {...portalProps}>
