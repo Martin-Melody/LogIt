@@ -22,7 +22,8 @@
   import type { TrainingBlockTag, TrainingBlockTagReason } from "@logit/core/domain/trainingBlockTag";
   import { groupLabel, lighterGroups, lighterTags, type LighterGroup } from "@logit/core/domain/lighterGroups";
 
-  const { clientId, name }: { clientId: string; name: string } = $props();
+  // onchange: the next workout above plans with these, so it reloads (B62).
+  const { clientId, name, onchange }: { clientId: string; name: string; onchange?: () => void } = $props();
 
   let tags = $state<TrainingBlockTag[] | null>(null);
   let failed = $state(false);
@@ -71,6 +72,7 @@
       await push(g.tags.map((t) => ({ ...t, endMs: Math.max(t.startMs + 1, now), updatedAtMs: now })));
       toast.success(`${groupLabel(g)} ended. ${name}'s plans are back to full.`);
       await load();
+      onchange?.();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't end it"); }
   }
 
@@ -127,6 +129,7 @@
       toast.success(`${name}'s ${scope === "all" ? "lifts" : lifts.length === 1 ? lifts[0]!.name : `${lifts.length} lifts`} at ${pct}%. Their phone plans with it from the next sync.`);
       open = false;
       await load();
+      onchange?.();
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't save it";
     } finally {
