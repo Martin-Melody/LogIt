@@ -274,8 +274,8 @@
             <ClientPrograms bind:this={programsTab} openAssign={assignOnOpen} onassigned={() => { trainingKey++; void load(); }} clientId={c.id} relationshipId={c.relationshipId} username={c.username} name={c.name} sharing={c.sharing} />
           </section>
           <!-- Mock-up "How hard was that?", board 7: in Training, beside Programs (the five tabs stay). -->
-          <section id="client-lighter" aria-label="Lighter blocks" class="flex scroll-mt-4 flex-col gap-3">
-            <h2 class="text-base font-semibold">Lighter blocks</h2>
+          <section id="client-lighter" aria-label="Lighter for a while" class="flex scroll-mt-4 flex-col gap-3">
+            <h2 class="text-base font-semibold">Lighter for a while</h2>
             <ClientLighterBlocks clientId={c.id} name={c.name} />
           </section>
           <section id="client-insights" aria-label="Insights" class="flex scroll-mt-4 flex-col gap-3">

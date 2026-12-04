@@ -131,7 +131,7 @@
   {#if tags === null}
     <Skeleton class="h-20 w-full rounded-[10px]" />
   {:else}
-    {#if failed}<p class="text-[13px] text-muted-foreground">Couldn't load {name}'s blocks.</p>{/if}
+    {#if failed}<p class="text-[13px] text-muted-foreground">Couldn't load what {name} has lighter.</p>{/if}
     {#each groups as g (g.id)}
       <div class="flex flex-col gap-1.5 rounded-[10px] border border-border bg-card px-4 py-3">
         <div class="flex items-center gap-2">
@@ -150,7 +150,7 @@
     {:else}
       <p class="text-[13px] text-muted-foreground">None.</p>
     {/each}
-    <Button class="self-start" onclick={() => openForm(null)}>Tag a lighter block</Button>
+    <Button class="self-start" onclick={() => openForm(null)}>Keep lifts lighter for a while</Button>
   {/if}
 </div>
 

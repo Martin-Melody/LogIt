@@ -20,11 +20,11 @@ test("J17 a lighter block from the coach", async ({ journey }) => {
   await tap(page.getByRole("button", { name: "Sign in" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
   await page.goto(`/clients/${me.id}?tab=training`);
-  const blocks = page.getByRole("region", { name: "Lighter blocks" });
+  const blocks = page.getByRole("region", { name: "Lighter for a while" });
   await expect(blocks).toContainText("None.");
   await step("training tab");
 
-  await tap(blocks.getByRole("button", { name: "Tag a lighter block" }));
+  await tap(blocks.getByRole("button", { name: "Keep lifts lighter for a while" }));
   const form = page.getByRole("dialog", { name: "Lighter for a while" });
   await tap(form.getByRole("textbox", { name: "Note" }));
   await form.getByRole("textbox", { name: "Note" }).fill("Left shoulder");

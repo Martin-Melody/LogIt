@@ -37,7 +37,7 @@ export function lighterGroups(tags: TrainingBlockTag[], atMs: number): LighterGr
 
 /** "Left shoulder", or the reason. */
 export function groupLabel(g: Pick<LighterGroup, "note" | "reason">): string {
-  return g.note?.trim() || { injury: "Injury", "tempo-technique-change": "Changing technique", "deliberate-variation": "Deliberate variation", other: "Lighter block" }[g.reason];
+  return g.note?.trim() || { injury: "Injury", "tempo-technique-change": "Changing technique", "deliberate-variation": "Deliberate variation", other: "Lighter for a while" }[g.reason];
 }
 
 export type LighterInput = {

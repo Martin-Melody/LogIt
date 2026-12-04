@@ -319,7 +319,7 @@ export const FEATURES: Feature[] = [
     section: "Pro",
     plan: "Pro",
     freeWhenCoached: true,
-    summary: "Workouts, lighter blocks, food, bodyweight and check-ins sync on Pro, and on any plan while a Studio coach coaches you.",
+    summary: "Workouts, lighter-for-a-while plans, food, bodyweight and check-ins sync on Pro, and on any plan while a Studio coach coaches you.",
     docs: "/docs/sync#coached",
     server: ["/sync/sessions", "/sync/checkins", "/sync/training-blocks", "/sync/nutrition/days", "/sync/nutrition/weight", "/sync/nutrition/goal"],
   },

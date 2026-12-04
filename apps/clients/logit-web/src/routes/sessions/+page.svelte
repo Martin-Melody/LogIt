@@ -49,7 +49,7 @@
     const l = blockLighter(b.data as StrengthBlockData);
     if (!l) return null;
     const tag = l.tagId ? blockTags.get(l.tagId) : null;
-    return `${l.pct}% ${l.tagId ? `· ${tag ? groupLabel(tag) : "lighter block"}` : "today"} · planned ${formatWeight(l.fromKg, weightUnit())}`;
+    return `${l.pct}% ${l.tagId ? `· ${tag ? groupLabel(tag) : "lighter for a while"}` : "today"} · planned ${formatWeight(l.fromKg, weightUnit())}`;
   }
   let loading = $state(true);
   let error = $state<string | null>(null);
