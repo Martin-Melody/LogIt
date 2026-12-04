@@ -220,7 +220,7 @@
     </div>
     <Dialog.Footer>
       <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
-      <Button disabled={busy} onclick={() => void save()}>{editing ? "Save" : "Tag it"}</Button>
+      <Button disabled={busy} onclick={() => void save()}>{editing ? "Save" : "Lighten"}</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

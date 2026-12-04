@@ -708,7 +708,8 @@
   $effect(() => { if (editing && editing.to > prog.weeks.length) editing = null; });
   const editOptions = $derived([
     { value: "all", label: "Every week", group: "" },
-    ...stretches.map((s) => ({ value: `${s.from}-${s.to}`, label: `${P.weekRangeText(s)} · ${stretchTitle(s)}`, group: "Stretches" })),
+    // An unnamed stretch's title is its weeks: "Weeks 1–4", not "Weeks 1–4 · Weeks 1–4" (round 29).
+    ...stretches.map((s) => { const range = P.weekRangeText(s), title = stretchTitle(s); return { value: `${s.from}-${s.to}`, label: title === range ? range : `${range} · ${title}`, group: "Stretches" }; }),
     ...[...prog.weeks].sort((a, c) => a.weekNumber - c.weekNumber).map((w) => ({ value: `${w.weekNumber}-${w.weekNumber}`, label: `Week ${w.weekNumber}`, group: "One week" })),
   ].filter((o, i, all) => all.findIndex((x) => x.value === o.value) === i));
   // Canvas PX2: swapping an exercise for the weeks being edited.
