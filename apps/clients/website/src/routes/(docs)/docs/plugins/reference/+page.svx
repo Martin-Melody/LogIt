@@ -60,6 +60,7 @@ A bundle is **one file, no `import` statements** — build with
 | `nutrition-algorithm` | `{ id, name, description, defaultPreferences?, preferencesSchema?, computeTargets(input) }` |
 | `nutrition-analytics` | `{ id, name, description, metricDefinitions, compute(input) }` |
 | `widget` | `{ id, name, description, needs: string[], compute(input) }` |
+| `block-planner` | `{ id, name, description, defaultPreferences?, preferencesSchema?, planWeeks(input) }` (export it as `planner`) |
 
 ## Input / output types
 
@@ -69,6 +70,10 @@ A bundle is **one file, no `import` statements** — build with
 - **Analytics** — `@logit/core/domain/analytics`: `AnalyticsInput`, `AnalyticsOutput`
 - **Nutrition algorithm** — `@logit/core/domain/nutritionAlgorithm`
 - **Nutrition analytics** — `@logit/core/domain/nutritionAnalytics`
+- **Block planner** — `planWeeks({ length, deload, preferences })` returns `{ weeks, reasoning? }`: one entry per week,
+  `null` for a normal week or a `WeekType` from `@logit/core/domain/weekTypes` (`setsTimes`, `setsDelta`, `loadPct`,
+  `repsDelta`, `reps`, `rpe`, `pctOfMax`, `lastSetAmrap`, `backoff`, `lifts`, `progression`). `deload` is `"planned"`,
+  `"when-needed"` or `"off"`. See `app.getlogit.volume-ramp` for a short example.
 - **Widget** — `@logit/core/plugins/widgetView`: `WidgetInput`, `WidgetView`, `WidgetNode`, `WidgetAction`
 - **Reasoning** — `@logit/core/domain/reasoning`: `Reasoning`, `ReasoningConfidence` — the optional
   "show your work" shape a progression algorithm can attach (required for muscle group insight);
