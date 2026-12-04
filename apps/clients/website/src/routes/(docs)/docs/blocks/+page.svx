@@ -48,6 +48,26 @@ Progress › Blocks lists your blocks with each one's main lift change, and comp
 Open one to see the workouts each week and your main lifts from the first weeks to the last (deload
 weeks left out).
 
+## At a block's end
+
+The block's page shows how it went: workouts, your main lifts from the first weeks to the last, records,
+and muscles that got fewer sets than usual. **What worked** puts each muscle's sets a week next to what its
+main lift did, against the block before. **Next block's sets** follows from that: a muscle where more sets
+helped gets one more, one where more didn't goes back, never more than your limit (Settings › Sets). Use
+them, keep last block's, or switch on "Do this automatically from now on"; automatic changes show on Home
+with why and Undo.
+
+## Deload when you need it
+
+Pick **Deload when needed** (or "When I need it" for the deload) and no week is set aside: Home asks when two
+of the block's main lifts stop moving, or after six weeks. Make next week a deload, or Not yet.
+
+## Planners
+
+A planner fills a block's weeks. LogIt's: Build and deload, Strength, Find weights first, Deload when needed,
+5/3/1 waves and Your own. Planner plugins (like Volume ramp) add more; on the web you can try any of them on
+your own past blocks first.
+
 ## On the web (Pro)
 
 **Plan** shows the block week by week: drag where stretches of weeks end, pick several weeks and set
