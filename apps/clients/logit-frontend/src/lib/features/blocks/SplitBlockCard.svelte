@@ -23,6 +23,8 @@
 
   const block = $derived($blocks.filter((b) => b.plan.kind === "split" && b.plan.splitId === split.id && b.startedAtMs && b.endedAtMs == null)
     .sort((a, b) => (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0))[0] ?? null);
+  // A drafted block on this split (copied from a post, B17, or drafted on the web, B61): set it up and start it.
+  const draft = $derived(block ? null : $blocks.find((b) => b.plan.kind === "split" && b.plan.splitId === split.id && !b.startedAtMs && b.plannedStartMs) ?? null);
   const today = $derived<BlockToday | null>(block ? blockToday(block, Date.now(), split, sessions) : null);
   const title = $derived(block ? blockTitle(block, split.name) : "");
   const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
@@ -46,7 +48,13 @@
   }
 </script>
 
-{#if !block}
+{#if !block && draft}
+  <section class="mx-3 my-2 flex flex-col gap-3 rounded-xl border border-dashed border-input p-3" aria-label="A block drafted">
+    <div class="flex flex-col"><b class="text-[15px] font-semibold">{blockTitle(draft, split.name)} · draft</b><span class="text-[13px] text-muted-foreground">{draft.weeks.length} weeks, ready when you are. Nothing starts until you press Start.</span></div>
+    <BlockWeekTiles weeks={draft.weeks} />
+    <button type="button" class="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground" onclick={() => (setup = true)}>Set it up and start</button>
+  </section>
+{:else if !block}
   <button type="button" class="mx-3 my-2 flex items-center gap-3 rounded-xl border border-dashed border-input p-3 text-left active:scale-[0.99]" onclick={() => (setup = true)} data-testid="run-as-block">
     <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted"><CalendarRange class="size-5" /></span>
     <span class="flex flex-1 flex-col"><b class="text-[15px] font-semibold">Run as a block</b><span class="text-[13px] text-muted-foreground">A few weeks with an easier week at the end</span></span>
@@ -77,7 +85,7 @@
   </section>
 {/if}
 
-<BlockSetupSheet open={setup} onOpenChange={(v) => (setup = v)} plan={{ kind: "split", splitId: split.id }} planName={split.name} {block} />
+<BlockSetupSheet open={setup} onOpenChange={(v) => (setup = v)} plan={{ kind: "split", splitId: split.id }} planName={split.name} block={block ?? draft} title={!block && draft ? `Run ${split.name} as a block` : undefined} />
 {#if block}
   <RenameBlockSheet bind:open={renaming} name={block.name ?? ""} placeholder={blockTitle({ name: undefined }, split.name)} onsave={(name) => void saveBlock({ ...block, name: name || undefined })} />
 {/if}

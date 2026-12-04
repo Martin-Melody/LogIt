@@ -38,4 +38,6 @@ public enum PostType
     // default, so a new member must go last to avoid renumbering (and thus reinterpreting)
     // every existing row's stored value.
     Habit,
+    // Training blocks B16: a finished block, how it went.
+    Block,
 }

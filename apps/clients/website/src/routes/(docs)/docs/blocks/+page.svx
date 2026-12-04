@@ -53,7 +53,7 @@ weeks left out).
 The block's page shows how it went: workouts, your main lifts from the first weeks to the last, records,
 and muscles that got fewer sets than usual. **What worked** puts each muscle's sets a week next to what its
 main lift did, against the block before. **Next block's sets** follows from that: a muscle where more sets
-helped gets one more, one where more didn't goes back, never more than your limit (Settings › Sets). Use
+helped gets one more, one where more didn't goes back, never more than your limit, which you set in Settings › Sets. Use
 them, keep last block's, or switch on "Do this automatically from now on"; automatic changes show on Home
 with why and Undo.
 

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { page as pageState } from "$app/state";
+  // B16: "Share how it went" on a block's page opens the post sheet with the block.
+  let shareBlock = $state<string | null>(pageState.url.searchParams.get("shareBlock"));
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
@@ -406,9 +409,10 @@
 <ConnectAccountPrompt open={showConnectPrompt} feature="The social feed" onclose={() => { showConnectPrompt = false; }} />
 
 <CreatePostSheet
-  open={showCreatePost}
+  open={showCreatePost || !!shareBlock}
+  prefillBlockId={shareBlock}
   onposted={(post) => { posts = [post, ...posts]; }}
-  onclose={() => (showCreatePost = false)}
+  onclose={() => { showCreatePost = false; if (shareBlock) { shareBlock = null; void goto("/social", { replaceState: true }); } }}
 />
 
 <ActionSheet open={choosing} onOpenChange={(v) => (choosing = v)} title="New" items={[

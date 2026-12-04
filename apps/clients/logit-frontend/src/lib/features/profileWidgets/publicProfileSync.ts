@@ -44,12 +44,13 @@ function writePending(p: Pending): void {
 /** The cards' numbers as others see them; also what your own Training tab shows. */
 export async function buildPublicProfileData(): Promise<PublicProfileData> {
   const p = get(profile);
-  const [split, records, weightTrend, streak, badges] = await Promise.all([
+  const [split, records, weightTrend, streak, badges, blockNow] = await Promise.all([
     activeSplit.load(),
     getPersonalRecords(10),
     computeWeightTrend(),
     computeStreak(),
     computeBadges(),
+    import("$lib/features/blocks/blocksStore").then((m) => m.refreshBlockNow()).catch(() => null),
   ]);
   return {
     widgets: get(profileConfig).slots.map((s) => ({ id: s.id, enabled: s.enabled, order: s.orderIndex })),
@@ -57,6 +58,8 @@ export async function buildPublicProfileData(): Promise<PublicProfileData> {
     activeSplit: split
       ? {
           name: split.name,
+          ...(blockNow && blockNow.status === "running" && blockNow.block.plan.kind === "split" && blockNow.block.plan.splitId === split.id
+            ? { block: { number: blockNow.number, of: blockNow.of, ...(blockNow.block.name ? { name: blockNow.block.name } : {}) } } : {}),
           days: split.days.filter((d) => !d.rest).map((d) => ({
             name: d.name ?? `Day ${d.orderIndex + 1}`,
             exercises: d.blocks.filter((b) => b.type === "strength").map((b) => (b as { exerciseName: string }).exerciseName),
