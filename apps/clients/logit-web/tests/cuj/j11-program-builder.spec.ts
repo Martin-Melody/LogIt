@@ -10,6 +10,9 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   const coach = await createCoach("Pat Coach");
   const ava = await coachedClient(coach, "Ava Client");
 
+  // Pat builds and assigns the Friday before Ava's first week. Pinned, like every later step: at the real
+  // time, the copy was newer than Pat's check on 4 Dec, so from that morning the check was dropped.
+  await at(page, "2026-11-27T09:00:00");
   await page.goto("/login");
   await page.getByRole("textbox", { name: "Username or email" }).fill(coach.username);
   await tap(page.getByRole("button", { name: "Continue" }));

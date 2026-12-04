@@ -33,7 +33,7 @@ export function createSqliteTrainingBlockTagRepo(): TrainingBlockTagRepo {
       const db = getDb();
       const key = tag.allLifts ? ALL_LIFTS_KEY : tag.exerciseId ?? tag.exerciseName.toLowerCase().trim();
       await db.run(
-        `INSERT INTO training_block_tags(owner_id, id, exercise_key, data, created_at_ms) VALUES(?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO training_block_tags(owner_id, id, exercise_key, data, created_at_ms) VALUES(?, ?, ?, ?, ?)`,
         [owner(), tag.id, key, JSON.stringify(tag), tag.createdAtMs],
       );
     },

@@ -170,9 +170,12 @@
       const toSave = P.touchCoachProgram(snap);
       await repo.saveProgram(toSave, mode === "copy" ? username : undefined);
       base = toSave;
-      // Unchanged while saving: take the saved one (its time). Changed: the next save follows.
-      if (JSON.stringify($state.snapshot(prog)) === JSON.stringify(snap)) prog = toSave;
-      status = "saved";
+      // Unchanged while saving: take the saved one (its time). Changed: it isn't saved yet, so
+      // the next save follows and Assign waits for it (J11: it copied the edit before the last).
+      if (JSON.stringify($state.snapshot(prog)) === JSON.stringify(snap)) {
+        prog = toSave;
+        status = "saved";
+      } else schedule();
       savedAt = Date.now();
       onchange?.(toSave);
     } catch {

@@ -17,6 +17,7 @@
   import WeekDaySheet from "./WeekDaySheet.svelte";
   import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
   import { groupLabel, lighterGroups, lighterTags, loadLighterTags, type LighterGroup } from "$lib/features/lighter/lighterBlocks";
+  import { lighterBlockFor } from "@logit/core/domain/trainingBlockTag";
   import { activeSplit } from "$lib/stores/activeSplit.store";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { recentSessions } from "$lib/stores/recentSessions.store";
@@ -187,7 +188,11 @@
   const programDayName = (day: ProgramDay) => day.name?.trim() || `Day ${day.orderIndex + 1}`;
   function programLines(day: ProgramDay): Line[] {
     return [...day.blocks].sort((a, b) => a.orderIndex - b.orderIndex).slice(0, SHOWN)
-      .map((b) => ({ name: canRunBlock(b, PROGRAM_BLOCKS_THIS_APP_RUNS) ? blockLine(b) : UPDATE_LINE, target: b.type === "strength" ? (programTarget?.(b) ?? null) : null }));
+      .map((b) => {
+        // A lighter block on the lift: the coach's number, at that share (the workout plans it lighter).
+        const pct = b.type === "strength" ? lighterBlockFor($lighterTags, { id: b.exerciseId, name: b.exerciseName }, Date.now())?.pct : undefined;
+        return { name: canRunBlock(b, PROGRAM_BLOCKS_THIS_APP_RUNS) ? blockLine(b) : UPDATE_LINE, target: b.type === "strength" ? (programTarget?.(b) ?? null) : null, ...(pct ? { pct } : {}) };
+      });
   }
 
   async function startProgramDay(day: ProgramDay) {
@@ -353,6 +358,8 @@
         <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(`/programs/${waiting!.program.id}`)}>See it</button>
       </div>
     {/if}
+    <!-- Lighter blocks on now (mock-up "How hard was that?", boards 6–7), whatever the card says. -->
+    {#if card.kind !== "continue"}{@render lighterBanner()}{/if}
     {#if ended && card.kind !== "continue"}
       <ProgramEndedCard end={ended} onchosen={() => { ended = null; void loadCoached(); }} />
     {:else if coached && card.kind !== "continue" && (coached.next || coached.doneToday.length)}
@@ -497,17 +504,20 @@
 <WeekDaySheet slot={openSlot} day={openDay} dayName={openDay ? name(openDay) : (openSlot?.dayName ?? null)} sessionId={openSessionId}
   isToday={openSlot?.dateIso === todayIso} onStart={(d) => void start(d)} onClose={() => (openSlot = null)} />
 
-{#snippet exercises()}
+{#snippet lighterBanner()}
   {#each activeBlocks as g (g.id)}
     <div class="flex items-center gap-2.5 rounded-xl border border-sky-300/60 bg-sky-50 px-3 py-2 dark:border-sky-800 dark:bg-sky-950/40" transition:slide={{ duration: 180 }}>
       <Tag class="size-4 shrink-0 text-sky-700 dark:text-sky-300" aria-hidden="true" />
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate text-sm font-medium">{lighterLine(g)}</span>
-        <span class="truncate text-xs text-muted-foreground">{blockWhen(g)}</span>
+        <span class="truncate text-xs text-muted-foreground">{g.setBy ? `From your coach, ${g.setBy.name} · ` : ""}{blockWhen(g)}</span>
       </span>
-      <button type="button" class="h-9 shrink-0 rounded-[10px] border border-input px-3 text-[13px] font-medium" onclick={() => (editBlock = g)}>Edit</button>
+      <button type="button" class="h-9 shrink-0 rounded-[10px] border border-input px-3 text-[13px] font-medium" onclick={() => (editBlock = g)}>{g.setBy ? "View" : "Edit"}</button>
     </div>
   {/each}
+{/snippet}
+
+{#snippet exercises()}
   {#if shownDay && lines.length}
     <!-- The whole list opens the day's preview: every set, Why?, and changes before it starts (3 Dec). -->
     <button type="button" class="flex flex-col gap-2.5 rounded-[14px] border border-border bg-muted/30 p-3.5 text-left transition-colors active:bg-muted/70"
@@ -539,7 +549,7 @@
         <!-- A plan too long to share the row (weighted dips: BW+17.5 kg × 5 · …) wraps under the name. -->
         <li class="flex flex-wrap items-baseline justify-between gap-x-3">
           <span class="min-w-0 truncate">{line.name}</span>
-          {#if line.target}<span class="ml-auto min-w-0 truncate font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}</span>{/if}
+          {#if line.target}<span class="ml-auto min-w-0 truncate font-semibold tabular-nums text-sky-700 dark:text-sky-300">{#if line.pct}<span class="mr-1 font-medium">{line.pct}% of</span>{/if}{line.target}</span>{/if}
         </li>
       {/each}
       {#if more > 0}<li><button type="button" class="-my-2 min-h-11 text-[13px] text-muted-foreground" onclick={() => (SHOWN = 99)}>and {more} more</button></li>{/if}
