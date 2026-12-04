@@ -1,5 +1,5 @@
 import { ensureOwnBlocks } from "$lib/features/coaching/programPlugins";
-import { weekTypeOf, weekTypeLabel, weekSets, weekWeight, weekReps } from "@logit/core/domain/weekTypes";
+import { weekTypeOf, weekSets, weekWeight, weekReps, sessionWeek } from "@logit/core/domain/weekTypes";
 import { withStartingPlace } from "$lib/features/places/sessionPlace";
 import { getCoachProgramRepo, getWorkoutRepo } from "$lib/data/repoProvider";
 import { dayForWeek, getProgramProgress, PROGRAM_BLOCKS_THIS_APP_RUNS, ruleFor, withHandoffs, type CoachProgram, type ProgramDay } from "@logit/core/domain/CoachProgram";
@@ -25,7 +25,7 @@ async function pluginCells(full: CoachProgram, day: ProgramDay, weekNumber: numb
     const algorithm = await deps.algorithmRegistry.get(rule.pluginId).catch(() => null);
     // The week's type goes to the plugin (Phase 6.4); one that doesn't handle it gets it applied.
     const wt = weekTypeOf(full.weeks.find((w) => w.weekNumber === weekNumber) ?? {});
-    const week = { number: weekNumber, kind: wt?.kind ?? "normal", name: weekTypeLabel(wt), progression: wt?.progression ?? "moves" } as const;
+    const week = sessionWeek(wt, weekNumber, full.weeks.length || undefined);
     const out = algorithm
       ? await getSuggestion({ id: b.exerciseId, name: b.exerciseName }, deps, undefined, undefined, undefined, algorithm, { week }).catch(() => null)
       : null;
@@ -76,7 +76,11 @@ export async function startSessionFromProgramDay(
       })()
     : programDaySession(swapped, runOpts);
   // A coach's program also keeps which coach (whose swap rule applies) and their alternatives.
-  const session = withStartingPlace(program ? { ...built, source: sourceFromProgramDay(program, day, built) } : built);
+  // The week goes on the workout, so a deload week's sets read as a deload, not a drop.
+  const week = full && progress?.status === "running"
+    ? sessionWeek(weekTypeOf(full.weeks.find((w) => w.weekNumber === weekNumber) ?? {}), weekNumber, full.weeks.length || undefined)
+    : undefined;
+  const session = withStartingPlace(program ? { ...built, source: sourceFromProgramDay(program, day, built, week) } : built);
   await repo.saveDraftSession(session);
   return session;
 }

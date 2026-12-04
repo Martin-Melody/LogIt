@@ -32,6 +32,21 @@ export const WEEK_TYPES: Record<Exclude<WeekKind, "own">, WeekType & { label: st
 };
 
 /** A week's type: its own, or the old "lighter" flag read as a deload; null for a normal week. */
+/** The week a workout was in, kept on the workout (SessionSource.week) so history and analytics
+ * know a deload from a step back. `of` = weeks in the program or block, when known. */
+export type SessionWeek = { number: number; of?: number; kind: WeekKind; name: string; progression: "moves" | "pauses" };
+
+export function sessionWeek(t: WeekType | null, number: number, of?: number): SessionWeek {
+  return { number, ...(of ? { of } : {}), kind: t?.kind ?? "normal", name: weekTypeLabel(t), progression: t?.progression ?? "moves" };
+}
+
+/** A week planned easier on purpose (a deload, or the coach's own week that pauses): its sets
+ * aren't "last time" and don't count as a drop. "Find your weights" pauses too, but what it
+ * finds is what comes next, so it stays. */
+export function isEasierWeek(w: Pick<SessionWeek, "kind" | "progression"> | null | undefined): boolean {
+  return !!w && w.progression === "pauses" && w.kind !== "find";
+}
+
 export function weekTypeOf(week: { type?: WeekType; lighter?: boolean }): WeekType | null {
   if (week.type && week.type.kind !== "normal") return week.type;
   return week.lighter ? WEEK_TYPES.deload : null;

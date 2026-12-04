@@ -198,3 +198,8 @@ export function scoreSplit(planned: PlannedWeek, targets: Record<MuscleGroup, Se
     return { muscle, planned: p, target, status, fix };
   });
 }
+
+/** A muscle's aim in a week that changes the sets (a deload's ×0.5): the target scaled, at least 1. */
+export function weekAim(target: SetTarget, setsTimes: number): SetTarget {
+  return { ...target, lo: Math.round(target.lo * setsTimes), hi: Math.max(1, Math.round(target.hi * setsTimes)) };
+}

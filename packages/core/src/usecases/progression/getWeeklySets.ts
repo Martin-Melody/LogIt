@@ -1,5 +1,6 @@
 import type { MuscleGroup } from "../../domain/exercise";
 import type { WorkoutSplit } from "../../domain/WorkoutSplit";
+import type { WeekType } from "../../domain/weekTypes";
 import {
   DEFAULT_SET_TARGETS,
   MUSCLE_LABELS,
@@ -9,6 +10,7 @@ import {
   type MuscleTags,
   type SetTarget,
   type SplitScoreRow,
+  weekAim,
 } from "../../domain/weeklySets";
 import { getMuscleGroupInsights } from "./getMuscleGroupInsights";
 import { getMuscleSetTargets } from "./exerciseProgressionSettings";
@@ -25,12 +27,17 @@ export type WeeklySetsRow = {
   learnedTarget?: SetTarget;
   /** One line on where the learned range came from. */
   note?: string;
+  /** This week's aim when the week changes the sets (a deload halves them); `target` stays the
+   * usual one, which is what editing changes. */
+  thisWeek?: SetTarget;
 };
 
 export type WeeklySetsView = {
   rows: WeeklySetsRow[];
   /** The active split scored against the targets, when there is one. */
   split: { name: string; workoutsPerWeek: number; rows: SplitScoreRow[] } | null;
+  /** The program week, when its type changes the sets (canvas B20: "Deload · week 5 of 5"). */
+  week?: { label: string; number: number; of: number; setsTimes: number };
 };
 
 /**
@@ -42,10 +49,14 @@ export async function getWeeklySets(
     ProgressionDeps,
     "workoutRepo" | "exerciseRepo" | "progressionRepo" | "analyticsRegistry" | "muscleGroupInsightAlgorithmRegistry" | "loadBodyweight"
   >,
-  opts: { split?: WorkoutSplit | null; workoutsPerWeek: number },
+  // week: the running program's week, when there is one; a type that changes the sets
+  // (a deload's half) changes this week's aims, so fewer sets read as on plan, not behind.
+  opts: { split?: WorkoutSplit | null; workoutsPerWeek: number; week?: { type: WeekType; label: string; number: number; of: number } | null },
 ): Promise<WeeklySetsView> {
   const [{ insights }, custom] = await Promise.all([getMuscleGroupInsights(deps), getMuscleSetTargets(deps)]);
   const byMuscle = new Map(insights.map((i) => [i.muscleGroup, i]));
+  const times = opts.week?.type.setsTimes;
+  const scaled = times != null && times !== 1 && times > 0 ? times : null;
   const targets = {} as Record<MuscleGroup, SetTarget>;
 
   const rows: WeeklySetsRow[] = (Object.keys(DEFAULT_SET_TARGETS) as MuscleGroup[]).map((muscle) => {
@@ -65,6 +76,7 @@ export async function getWeeklySets(
       target: effective,
       defaultTarget: { ...DEFAULT_SET_TARGETS[muscle] },
       ...(fromInsight.learned ? { learnedTarget: fromInsight } : {}),
+      ...(scaled ? { thisWeek: weekAim(effective, scaled) } : {}),
       note,
     };
   });
@@ -86,5 +98,5 @@ export async function getWeeklySets(
     split = { name: opts.split.name, workoutsPerWeek: opts.workoutsPerWeek, rows: scoreSplit(planned, targets) };
   }
 
-  return { rows, split };
+  return { rows, split, ...(scaled && opts.week ? { week: { label: opts.week.label, number: opts.week.number, of: opts.week.of, setsTimes: scaled } } : {}) };
 }
