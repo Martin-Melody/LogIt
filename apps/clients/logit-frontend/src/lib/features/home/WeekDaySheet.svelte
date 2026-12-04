@@ -347,7 +347,7 @@
       {#if day}
         <div class="grid grid-cols-2 gap-2">
           <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium" onclick={onClose}>Close</button>
-          <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground" onclick={() => { onClose(); onStart(day); }}>
+          <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground" onclick={() => { const d = day; onClose(); onStart(d); }}>
             {isToday ? `Start ${dayName ?? "it"}` : "Do it today instead"}
           </button>
         </div>

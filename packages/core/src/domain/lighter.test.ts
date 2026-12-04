@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockLighter, lightenSession, lighterKg, sessionEffort, todaysEffort } from "./lighter";
+import { blockLighter, lightenProgramDay, lightenSession, lighterKg, sessionEffort, todaysEffort } from "./lighter";
 import type { SetEntry, WorkoutSession } from "./workout";
 
 const planned = (id: string, weight: number, extra: Partial<SetEntry> = {}): SetEntry =>
@@ -60,5 +60,19 @@ describe("lighter", () => {
     expect(sessionEffort(s)).toEqual({ pct: 90, fromBlockId: "pull", fromStart: false });
     expect(blockLighter(s.blocks[1]!.data as never)).toEqual({ pct: 90, fromKg: 70 });
     expect(blockLighter(s.blocks[0]!.data as never)).toBeNull();
+  });
+});
+
+describe("lightenProgramDay", () => {
+  it("puts a coach's program day's working sets at the block's share, filled-in numbers and all", () => {
+    const day = session([
+      { id: "w", setType: "warmup", reps: 5, weight: 30, orderIndex: 0 },
+      { id: "a", setType: "normal", reps: 8, weight: 60, orderIndex: 1 },
+      { id: "b", setType: "normal", reps: 8, weight: 60, orderIndex: 2 },
+    ]);
+    const out = sets(lightenProgramDay(day, () => ({ pct: 70, tagId: "t" }), "kg"));
+    expect(out.map((s) => s.weight)).toEqual([30, 40, 40]); // 42, rounded down to 2.5
+    expect(out[1]!.lighter).toEqual({ pct: 70, fromKg: 60, tagId: "t" });
+    expect(lightenProgramDay(day, () => null, "kg")).toBe(day);
   });
 });

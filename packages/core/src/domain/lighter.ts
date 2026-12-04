@@ -56,6 +56,30 @@ export function lightenSession(
   return changed ? { ...session, blocks } : session;
 }
 
+/** A coach's program day as it starts, its lifts in a lighter block at their share. Its sets come filled in with
+ * the plan's numbers (no target), so lightenSession's "untouched" never matched them: the 70% showed on Home
+ * but the workout planned the full weight (round 29). Only for a workout that hasn't started. */
+export function lightenProgramDay(
+  session: WorkoutSession,
+  pick: (data: StrengthBlockData) => LighterPick | null | undefined,
+  unit: WeightUnit,
+): WorkoutSession {
+  let changed = false;
+  const blocks = session.blocks.map((b) => {
+    if (b.type !== "strength") return b;
+    const data = b.data as StrengthBlockData;
+    const want = pick(data);
+    if (!want || want.pct >= 100) return b;
+    const sets = data.sets.map((s) => {
+      if (s.completed || s.setType === "warmup" || !(s.weight > 0) || s.lighter) return s;
+      changed = true;
+      return { ...s, weight: lighterKg(s.weight, want.pct, unit), lighter: { pct: want.pct, fromKg: s.weight, ...(want.tagId ? { tagId: want.tagId } : {}) } };
+    });
+    return { ...b, data: { ...data, sets } };
+  });
+  return changed ? { ...session, blocks } : session;
+}
+
 /** Today's effort as the workout has it: the share its lighter sets (not a block's) were planned at. */
 export function todaysEffort(session: WorkoutSession): number {
   for (const b of session.blocks) {

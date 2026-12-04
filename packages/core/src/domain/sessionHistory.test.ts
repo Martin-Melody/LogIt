@@ -296,3 +296,22 @@ describe("repeatSession", () => {
     expect(sets[0]!.completed).toBeUndefined();
   });
 });
+
+describe("finishing a coach's program day early", () => {
+  it("drops the working sets nobody ticked (they come filled in with the plan's numbers)", () => {
+    const base = { id: "s", startedAtMs: 1, blocks: [] } as unknown as WorkoutSession;
+    const program: WorkoutSession = {
+      ...base,
+      source: { kind: "program", parentId: "p", parentName: "P", dayId: "d", dayName: "Lower" },
+      blocks: [
+        strength("Squat", [set(70, 5), set(70, 5)]),
+        strength("Romanian Deadlift", [set(60, 8, { completed: undefined }), set(60, 8, { completed: false })]),
+      ],
+    };
+    const out = dropUnloggedPlannedSets(program);
+    expect(out.blocks.map((b) => (b.data as { sets: SetEntry[] }).sets.length)).toEqual([2, 0]);
+    // Not from a program: a set with reps typed in still counts, ticked or not (as before).
+    const own = dropUnloggedPlannedSets({ ...program, source: undefined });
+    expect(own.blocks.map((b) => (b.data as { sets: SetEntry[] }).sets.length)).toEqual([2, 2]);
+  });
+});
