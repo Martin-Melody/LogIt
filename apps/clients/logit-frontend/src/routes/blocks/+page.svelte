@@ -10,7 +10,8 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { profile } from "$lib/stores/profile.store";
   import { activeSplit } from "$lib/stores/activeSplit.store";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatWeight, formatWeightChange } from "@logit/core/domain/units";
+  import { loadBodyweightLookup } from "$lib/features/bodyweight/bodyweight";
   import BlockSetupSheet from "$lib/features/blocks/BlockSetupSheet.svelte";
   import SeasonSetupSheet from "$lib/features/blocks/SeasonSetupSheet.svelte";
   import { seasonIds, seasonView } from "@logit/core/domain/season";
@@ -58,6 +59,13 @@
   const name = (r: { b: Mesocycle }) => blockTitle(r.b, splitName(r.b));
   const pairs = $derived(past.flatMap((a, i) => past.slice(i + 1).map((b) => [a, b] as const)).slice(0, 8));
   let planningSeason = $state(false);
+  // B15: bodyweight from a block's start to its end (only with weigh-ins near both).
+  let bw = $state<((at: number) => number | null) | null>(null);
+  void loadBodyweightLookup().then((f) => (bw = f)).catch(() => {});
+  const bwChange = (r: { b: Mesocycle; end: number }) => {
+    const a = bw?.(r.b.startedAtMs!), z = bw?.(Math.min(r.end, Date.now()));
+    return a != null && z != null ? Math.round((z - a) * 10) / 10 : null;
+  };
 </script>
 
 <div class="flex min-h-dvh flex-col pb-24">
@@ -134,6 +142,9 @@
             <tr><td colspan="3" class="pt-3 text-[12px] text-muted-foreground">Training</td></tr>
             <tr class="border-t border-border"><td class="py-2.5">Workouts</td><td class="py-2.5 text-right tabular-nums">{compare.b.so.sessions}{compare.b.planned ? ` of ${compare.b.planned}` : ""}</td><td class="py-2.5 text-right font-semibold tabular-nums">{compare.a.so.sessions}{compare.a.planned ? ` of ${compare.a.planned}` : ""}</td></tr>
             <tr class="border-t border-border"><td class="py-2.5">Hard sets a week</td><td class="py-2.5 text-right tabular-nums">{compare.b.sets}</td><td class="py-2.5 text-right font-semibold tabular-nums">{compare.a.sets}</td></tr>
+            {#if bw && bwChange(compare.b) != null && bwChange(compare.a) != null}
+              <tr class="border-t border-border"><td class="py-2.5">Bodyweight</td><td class="py-2.5 text-right tabular-nums">{formatWeightChange(bwChange(compare.b)!, $profile.weightUnit)}</td><td class="py-2.5 text-right font-semibold tabular-nums">{formatWeightChange(bwChange(compare.a)!, $profile.weightUnit)}</td></tr>
+            {/if}
           </tbody>
         </table>
         <p class="text-[13px] text-muted-foreground">Each block from its own start. Deload weeks left out.</p>

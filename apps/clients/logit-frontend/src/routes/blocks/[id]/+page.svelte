@@ -13,7 +13,10 @@
   import { getSplit } from "$lib/usecases/Splits/getSplit";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { blockToday, blockTitle } from "@logit/core/domain/mesocycle";
-  import { blockSoFar } from "@logit/core/domain/blockReview";
+  import { blockMuscles, blockSoFar } from "@logit/core/domain/blockReview";
+  import { loadMusclesOf } from "$lib/features/blocks/review";
+  import { DEFAULT_SET_TARGETS, MUSCLE_LABELS } from "@logit/core/domain/weeklySets";
+  import type { MuscleGroup } from "@logit/core/domain/exercise";
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
   import { goto } from "$app/navigation";
@@ -64,6 +67,16 @@
     void goto("/");
   }
   const short = $derived(so ? so.workouts.slice(0, weeksDone).findIndex((n, i) => i > 0 && n < Math.max(...so.workouts.slice(0, weeksDone))) : -1);
+  let musclesOf = $state<((n: string) => MuscleGroup[] | undefined) | null>(null);
+  void loadMusclesOf().then((f) => (musclesOf = f)).catch(() => {});
+  const setsRows = $derived.by(() => {
+    if (!block || !musclesOf) return [];
+    return [...blockMuscles(block, sessions, musclesOf).entries()].filter(([, v]) => v.sets > 0).map(([m, v]) => {
+      const t = DEFAULT_SET_TARGETS[m];
+      return { m, label: MUSCLE_LABELS[m], sets: Math.round(v.sets), lo: t.lo, hi: t.hi, ok: v.sets >= t.lo && v.sets <= t.hi };
+    });
+  });
+  const inRange = $derived(setsRows.filter((r) => r.ok).map((r, i) => (i ? r.label.toLowerCase() : r.label)));
 </script>
 
 <div class="flex min-h-dvh flex-col pb-24">
@@ -107,6 +120,14 @@
         {/if}
       </section>
 
+      {#if setsRows.length}
+        <!-- B25: sets a week per muscle in this block, against its aim. -->
+        <section class="flex flex-col gap-1">
+          <h2 class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Sets a week in this block</h2>
+          {#if inRange.length}<p class="flex justify-between text-[15px]"><span>{inRange.join(", ")}</span><span class="text-muted-foreground">in range</span></p>{/if}
+          {#each setsRows.filter((r) => !r.ok) as r (r.m)}<p class="flex justify-between text-[15px]"><span>{r.label}</span><span class="text-muted-foreground">{r.sets} a week · usual {r.lo}{r.sets < r.lo ? "+" : `–${r.hi}`}</span></p>{/each}
+        </section>
+      {/if}
       {#if short > 0 && !over}
         <p class="text-[14px] text-muted-foreground">Week {short + 1} had fewer workouts. Nothing to make up: the block carries on.</p>
       {/if}
