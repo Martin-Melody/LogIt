@@ -1,229 +1,179 @@
+<!-- Mark an injury or break (B22; was "Tag a training block"): a period whose workouts are kept but left out of
+     these lifts' progress charts and plans' "last time". On one lift, several, or every lift; until a date
+     or "not sure yet"; and, from here, plan them lighter for a while too (LighterBlockSheet). -->
 <script lang="ts">
-  import { Checkbox } from "$lib/components/ui/checkbox/index.js";
-  // Tag training blocks (adaptive-progression-engine.md §10.3.3) — mark a
-  // period of an exercise's history with a reason (injury, tempo/technique
-  // change, deliberate variation, other) so it doesn't leave an
-  // undifferentiated mark on the trend. Shared by both creation surfaces
-  // Martin asked for: the exercise detail page (arbitrary date range) and
-  // session edit (mark this exercise, in this session, in the moment) — same
-  // dialog, just seeded with a different initial date range.
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import * as Select from "$lib/components/ui/select/index.js";
-  import { Button } from "$lib/components/ui/button/index.js";
-  import { Label } from "$lib/components/ui/label/index.js";
-  import Textarea from "$lib/components/ui/textarea/textarea.svelte";
   import DateField from "$lib/components/ui/date-field";
-  import { Tag, Trash2 } from "lucide-svelte";
+  import Switch from "$lib/components/ui/switch/Switch.svelte";
+  import ExerciseSearchInput from "$lib/components/ExerciseSearchInput.svelte";
+  import { chip } from "$lib/components/ui/choice";
+  import { Tag, Trash2, X } from "lucide-svelte";
+  import { slide } from "svelte/transition";
   import { createTrainingBlockTag } from "@logit/core/usecases/progression/createTrainingBlockTag";
   import { closeTrainingBlockTag } from "@logit/core/usecases/progression/closeTrainingBlockTag";
   import { deleteTrainingBlockTag } from "@logit/core/usecases/progression/deleteTrainingBlockTag";
   import type { TrainingBlockTag, TrainingBlockTagReason } from "@logit/core/domain/trainingBlockTag";
   import { exerciseKey } from "@logit/core/domain/progression";
+  import { createId } from "@logit/core/domain/ids";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { pushTrainingBlocks } from "$lib/sync/syncService";
+  import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
 
   const {
     exercise,
     initialStartIso,
     initialEndIso,
-    triggerLabel = "Tag training block",
+    triggerLabel = "Mark an injury or break",
     triggerVariant = "outline",
     onSaved,
   }: {
     exercise: { id?: string; name: string };
-    /** Seeds the form's date range — e.g. session edit passes the session's
-     * own date so "mark this session" is a one-field flow. */
+    /** Seeds the form's date range — e.g. session edit passes the session's own date. */
     initialStartIso?: string;
     initialEndIso?: string;
     triggerLabel?: string;
     triggerVariant?: "outline" | "ghost" | "secondary";
-    /** Called after a tag is created, closed, or deleted — lets the caller
-     * (e.g. the progression panel) refresh its own story/trend view. */
+    /** Called after a period is saved, ended, or deleted, so the caller can refresh its trend. */
     onSaved?: () => void;
   } = $props();
 
-  const REASON_LABELS: Record<TrainingBlockTagReason, string> = {
-    injury: "Injury",
-    "tempo-technique-change": "Tempo/technique change",
-    "deliberate-variation": "Deliberate variation",
-    other: "Other",
-  };
+  const REASONS: [TrainingBlockTagReason, string][] = [
+    ["injury", "Injury"], ["tempo-technique-change", "Changing tempo or technique"], ["deliberate-variation", "Just different for a while"], ["other", "Something else"],
+  ];
+  const LABEL = Object.fromEntries(REASONS) as Record<TrainingBlockTagReason, string>;
+  const isoOf = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const msOf = (iso: string, end: boolean) => new Date(`${iso}T${end ? "23:59:59.999" : "00:00:00.000"}`).getTime();
+  const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
   let open = $state(false);
   let tags = $state<TrainingBlockTag[]>([]);
-  let loading = $state(false);
   let saving = $state(false);
   let error = $state<string | null>(null);
-
+  let lifts = $state<{ id?: string; name: string }[]>([]);
+  let every = $state(false);
   let reason = $state<TrainingBlockTagReason>("injury");
   let startIso = $state(initialStartIso ?? isoOf(Date.now()));
-  let ongoing = $state(!initialEndIso);
-  let endIso = $state(initialEndIso ?? isoOf(Date.now()));
+  let hasEnd = $state(!!initialEndIso);
+  let endIso = $state(initialEndIso ?? isoOf(Date.now() + 14 * 86_400_000));
   let note = $state("");
-
-  function isoOf(ms: number): string {
-    return new Date(ms).toISOString().slice(0, 10);
-  }
-
-  function msOf(iso: string, endOfDay: boolean): number {
-    return new Date(`${iso}T${endOfDay ? "23:59:59.999" : "00:00:00.000"}`).getTime();
-  }
-
-  async function refresh() {
-    loading = true;
-    tags = await getProgressionDeps().trainingBlockTagRepo.listForExercise(exerciseKey(exercise));
-    loading = false;
-  }
+  let lighter = $state(false);
 
   $effect(() => {
-    if (open) void refresh();
+    if (!open) return;
+    lifts = [{ id: exercise.id, name: exercise.name }];
+    every = false;
+    error = null;
+    void refresh();
   });
 
-  async function handleCreate() {
+  async function refresh() {
+    tags = await getProgressionDeps().trainingBlockTagRepo.listForExercise(exerciseKey(exercise));
+  }
+
+  async function save() {
     error = null;
-    if (reason === "other" && !note.trim()) {
-      error = 'A note is required when the reason is "other".';
-      return;
-    }
+    if (reason === "other" && !note.trim()) { error = "Say what it's for in the note."; return; }
+    if (!every && !lifts.length) { error = "Pick a lift, or every lift."; return; }
     saving = true;
     try {
-      await createTrainingBlockTag(
-        {
-          exerciseId: exercise.id,
-          exerciseName: exercise.name,
-          startMs: msOf(startIso, false),
-          endMs: ongoing ? undefined : msOf(endIso, true),
-          reason,
-          note: note.trim() || undefined,
-        },
-        getProgressionDeps(),
-      );
+      const groupId = createId("tbg");
+      const targets = every ? [{ name: "All lifts" }] : lifts;
+      for (const l of targets) {
+        await createTrainingBlockTag({
+          exerciseId: "id" in l ? l.id : undefined, exerciseName: l.name,
+          startMs: msOf(startIso, false), endMs: hasEnd ? msOf(endIso, true) : undefined,
+          reason, note: note.trim() || undefined, allLifts: every || undefined, ...(targets.length > 1 || every ? { groupId } : {}),
+        }, getProgressionDeps());
+      }
       note = "";
       await refresh();
       void pushTrainingBlocks();
       onSaved?.();
+      open = false;
     } catch (e) {
-      error = e instanceof Error ? e.message : "Couldn't save that tag.";
+      error = e instanceof Error ? e.message : "Couldn't save that.";
     } finally {
       saving = false;
     }
   }
 
-  async function handleClose(tag: TrainingBlockTag) {
+  async function end(tag: TrainingBlockTag) {
     await closeTrainingBlockTag(exerciseKey(exercise), tag.id, getProgressionDeps());
-    await refresh();
-    void pushTrainingBlocks();
-    onSaved?.();
+    await refresh(); void pushTrainingBlocks(); onSaved?.();
   }
-
-  async function handleDelete(tag: TrainingBlockTag) {
+  async function remove(tag: TrainingBlockTag) {
     await deleteTrainingBlockTag(tag.id, getProgressionDeps());
-    await refresh();
-    void pushTrainingBlocks([tag.id]);
-    onSaved?.();
-  }
-
-  function fmt(ms: number): string {
-    return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    await refresh(); void pushTrainingBlocks([tag.id]); onSaved?.();
   }
 </script>
 
 <Dialog.Root bind:open>
-  <Dialog.Trigger
-    class="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-    data-variant={triggerVariant}
-  >
+  <Dialog.Trigger class="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground" data-variant={triggerVariant}>
     <Tag class="h-3 w-3" />
     {triggerLabel}
   </Dialog.Trigger>
 
-  <Dialog.Content class="sm:max-w-[420px]">
-    <Dialog.Header>
-      <Dialog.Title>Tag a training block</Dialog.Title>
-      <Dialog.Description>
-        Mark a period so it doesn't count as a normal progression signal — e.g. an injury layoff or a
-        deliberate tempo change.
-      </Dialog.Description>
-    </Dialog.Header>
-
-    <div class="flex flex-col gap-4">
-      {#if !loading && tags.length > 0}
-        <div class="flex flex-col gap-1.5 max-h-32 overflow-y-auto">
-          {#each tags as tag (tag.id)}
-            <div class="flex items-center justify-between gap-2 rounded-md border border-border px-2 py-1.5 text-xs">
-              <div class="min-w-0">
-                <p class="font-medium truncate">
-                  {REASON_LABELS[tag.reason]}
-                  {#if tag.note}<span class="text-muted-foreground font-normal"> · {tag.note}</span>{/if}
-                </p>
-                <p class="text-muted-foreground">
-                  {fmt(tag.startMs)} – {tag.endMs ? fmt(tag.endMs) : "ongoing"}
-                </p>
-              </div>
-              <div class="flex shrink-0 items-center gap-2">
-                {#if !tag.endMs}
-                  <button type="button" class="underline underline-offset-2" onclick={() => handleClose(tag)}>
-                    End it
-                  </button>
-                {/if}
-                <button
-                  type="button"
-                  aria-label="Delete tag"
-                  class="text-muted-foreground hover:text-destructive"
-                  onclick={() => handleDelete(tag)}
-                >
-                  <Trash2 class="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-          {/each}
-        </div>
-      {/if}
-
-      <div class="flex flex-col gap-3">
-        <div class="flex flex-col gap-1.5">
-          <Label for="tbt-reason">Reason</Label>
-          <Select.Root type="single" bind:value={reason}>
-            <Select.Trigger id="tbt-reason" class="w-full">{REASON_LABELS[reason]}</Select.Trigger>
-            <Select.Content>
-              {#each Object.entries(REASON_LABELS) as [value, label] (value)}
-                <Select.Item {value} {label} />
-              {/each}
-            </Select.Content>
-          </Select.Root>
-        </div>
-
-        <div class="flex items-end gap-3">
-          <div class="flex flex-col gap-1.5">
-            <Label>From</Label>
-            <DateField bind:value={startIso} maxIso={isoOf(Date.now())} aria-label="Start date" />
-          </div>
-          {#if !ongoing}
-            <div class="flex flex-col gap-1.5">
-              <Label>To</Label>
-              <DateField bind:value={endIso} minIso={startIso} maxIso={isoOf(Date.now())} aria-label="End date" />
-            </div>
-          {/if}
-        </div>
-        <label class="flex items-center gap-2 text-xs text-muted-foreground">
-          <Checkbox bind:checked={ongoing} />
-          Still ongoing — I'm not sure when this ends yet
-        </label>
-
-        <div class="flex flex-col gap-1.5">
-          <Label for="tbt-note">Note {reason === "other" ? "(required)" : "(optional)"}</Label>
-          <Textarea id="tbt-note" bind:value={note} rows={2} placeholder="e.g. shoulder strain, recovering" />
-        </div>
-
-        {#if error}
-          <p class="text-xs text-destructive">{error}</p>
-        {/if}
-      </div>
+  <Dialog.Content sheet showCloseButton={false} class="max-h-[92dvh] gap-4 overflow-y-auto bg-card px-4" aria-describedby={undefined}>
+    <div class="flex flex-col gap-0.5">
+      <Dialog.Title class="text-lg font-semibold">Mark an injury or break</Dialog.Title>
+      <span class="text-[13px] text-muted-foreground">Workouts in it are kept, but left out of these lifts' progress charts.</span>
     </div>
 
-    <Dialog.Footer>
-      <Button variant="outline" onclick={() => (open = false)}>Close</Button>
-      <Button onclick={handleCreate} disabled={saving}>{saving ? "Saving…" : "Add tag"}</Button>
-    </Dialog.Footer>
+    {#if tags.filter((t) => !t.loadPct).length}
+      <div class="flex flex-col gap-1.5">
+        {#each tags.filter((t) => !t.loadPct) as t (t.id)}
+          <div class="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-[13px]">
+            <span class="min-w-0"><b class="font-medium">{LABEL[t.reason] ?? "Marked"}</b>{t.note ? ` · ${t.note}` : ""}<br /><span class="text-muted-foreground">{fmt(t.startMs)} – {t.endMs ? fmt(t.endMs) : "not sure yet"}{t.allLifts ? " · every lift" : ""}</span></span>
+            <span class="flex shrink-0 items-center gap-1">
+              {#if !t.endMs}<button type="button" class="h-9 rounded-lg border border-border px-2.5 text-[13px] font-medium" onclick={() => end(t)}>End it</button>{/if}
+              <button type="button" class="flex size-9 items-center justify-center rounded-lg text-muted-foreground" aria-label="Delete" onclick={() => remove(t)}><Trash2 class="size-4" /></button>
+            </span>
+          </div>
+        {/each}
+      </div>
+    {/if}
+
+    <div class="flex flex-col gap-2">
+      <span class="text-[13px] font-medium uppercase tracking-wide text-muted-foreground">Lifts</span>
+      <div class="flex flex-wrap gap-1.5">
+        {#if every}
+          <span class="flex h-9 items-center gap-1 rounded-full bg-muted pl-3 pr-1 text-[13px]">Every lift<button type="button" class="flex size-8 items-center justify-center rounded-full" aria-label="Not every lift" onclick={() => (every = false)}><X class="size-3.5" /></button></span>
+        {:else}
+          {#each lifts as l (l.id ?? l.name)}
+            <span class="flex h-9 items-center gap-1 rounded-full bg-muted pl-3 pr-1 text-[13px]">{l.name}<button type="button" class="flex size-8 items-center justify-center rounded-full" aria-label="Take {l.name} out" onclick={() => (lifts = lifts.filter((x) => x !== l))}><X class="size-3.5" /></button></span>
+          {/each}
+          <button type="button" class={chip(false, "h-9")} onclick={() => (every = true)}>Every lift</button>
+        {/if}
+      </div>
+      {#if !every}<div transition:slide={{ duration: 160 }}><ExerciseSearchInput placeholder="Add a lift" onConfirm={(e) => { if (!lifts.some((l) => l.name === e.name)) lifts = [...lifts, { id: e.exerciseId, name: e.name }]; }} /></div>{/if}
+    </div>
+
+    <div class="flex flex-col gap-2" role="radiogroup" aria-label="Why">
+      <span class="text-[13px] font-medium uppercase tracking-wide text-muted-foreground">Why</span>
+      {#each REASONS as [id, label] (id)}
+        <button type="button" role="radio" aria-checked={reason === id} class="flex min-h-12 items-center gap-3 rounded-xl border px-3 text-left text-[14px] font-medium {reason === id ? 'border-foreground' : 'border-border'}" onclick={() => (reason = id)}>
+          <span class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 {reason === id ? 'border-primary' : 'border-input'}">{#if reason === id}<span class="size-2.5 rounded-full bg-primary"></span>{/if}</span>{label}
+        </button>
+      {/each}
+    </div>
+
+    <div class="grid grid-cols-2 gap-2">
+      <div class="flex flex-col gap-1.5"><span class="text-[13px] text-muted-foreground">From</span><DateField bind:value={startIso} aria-label="From" /></div>
+      <div class="flex flex-col gap-1.5"><span class="text-[13px] text-muted-foreground">Until</span>
+        {#if hasEnd}<DateField bind:value={endIso} minIso={startIso} aria-label="Until" />{:else}<button type="button" class="h-11 rounded-xl border border-input px-3 text-left text-[15px] text-muted-foreground" onclick={() => (hasEnd = true)}>Not sure yet</button>{/if}
+      </div>
+    </div>
+    {#if hasEnd}
+      <label class="flex min-h-11 items-center gap-3"><span class="flex-1 text-[14px]">Not sure when it ends</span><Switch checked={false} label="Not sure when it ends" onchange={(v) => (hasEnd = !v)} /></label>
+    {/if}
+
+    <label class="flex flex-col gap-1.5"><span class="text-[13px] text-muted-foreground">Note{reason === "other" ? " (needed)" : ""}</span>
+      <input class="h-11 rounded-xl border border-input bg-background px-3 text-[15px]" placeholder="e.g. left wrist" bind:value={note} /></label>
+
+    {#if error}<p class="text-[13px] text-destructive">{error}</p>{/if}
+    <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium" onclick={() => (lighter = true)}>Also plan {every || lifts.length > 1 ? "them" : "it"} lighter for a while…</button>
+    <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={saving} onclick={save}>{saving ? "Saving…" : "Save"}</button>
   </Dialog.Content>
 </Dialog.Root>
+
+<LighterBlockSheet open={lighter} onOpenChange={(v) => (lighter = v)} seed={{ lifts: every ? [] : lifts, allLifts: every }} />

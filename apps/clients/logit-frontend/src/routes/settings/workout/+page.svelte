@@ -72,10 +72,10 @@
   <SettingsSection title="During a workout">
     <label id="collapse-blocks" class="{settingRow} cursor-pointer">
       <span class="flex flex-1 flex-col gap-0.5">
-        <span class="text-[15px] font-medium">Collapse blocks by default</span>
+        <span class="text-[15px] font-medium">Collapse exercises by default</span>
         <span class="text-[13px] text-muted-foreground">Exercise blocks start collapsed.</span>
       </span>
-      <Switch checked={$profile.blocksCollapsedByDefault} label="Collapse blocks by default"
+      <Switch checked={$profile.blocksCollapsedByDefault} label="Collapse exercises by default"
         onchange={() => profile.save({ blocksCollapsedByDefault: !$profile.blocksCollapsedByDefault })} />
     </label>
     <!-- Mock-up "How hard was that?" (3 Dec): the switch became three choices. -->
