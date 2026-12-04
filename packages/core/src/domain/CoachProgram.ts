@@ -150,6 +150,9 @@ export type ProgramPhase = {
   findsMax?: boolean;
   /** The exercises its block runs on (absent = every weighted lift); the rest run as usual. */
   lifts?: string[];
+  /** Training blocks B40: a block planner set these weeks' types (LogIt's, or a plugin's); the coach can
+   * still pin any week. */
+  planner?: { id: string; name: string; prefs?: Record<string, unknown> };
 };
 
 /** LogIt's own Find your weights: the Weight finder block, one week (canvas SP6). */

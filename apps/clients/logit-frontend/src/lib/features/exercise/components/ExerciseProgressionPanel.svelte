@@ -17,6 +17,9 @@
   import ReasoningDialog from "$lib/components/Dialogs/ReasoningDialog.svelte";
   import TrainingBlockTagDialog from "./TrainingBlockTagDialog.svelte";
 
+  import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
+  import { blockTitle } from "@logit/core/domain/mesocycle";
+  const WEEK_MS = 7 * 86_400_000;
   const { exercise, showMetrics = true }: {
     exercise: { id?: string; name: string };
     /** Off where the host shows its own best set / estimated max (the exercise's Progress tab). */
@@ -45,6 +48,21 @@
       .map((p) => ({ date: new Date(p.date), value: isWeight ? Math.round(toDisplayWeight(p.value, $profile.weightUnit) * 10) / 10 : p.value }))
       .sort((a, b) => a.date.getTime() - b.date.getTime()),
   );
+  // B18: your blocks behind the chart (their names), deload weeks shaded; deload points are left out of the trend.
+  void loadBlocks();
+  const bands = $derived.by(() => {
+    if (chartData.length < 2) return [];
+    const lo = chartData[0]!.date.getTime(), hi = chartData.at(-1)!.date.getTime();
+    const span = Math.max(1, hi - lo);
+    const pct = (t: number) => Math.max(0, Math.min(100, ((t - lo) / span) * 100));
+    return $blocks.filter((b) => b.startedAtMs && b.startedAtMs < hi).flatMap((b) => {
+      const start = b.startedAtMs!, end = b.endedAtMs ?? start + b.weeks.length * WEEK_MS;
+      if (end < lo) return [];
+      const easy = b.weeks.flatMap((w, i) => (w?.progression === "pauses" && w.kind !== "find" ? [{ from: pct(start + i * WEEK_MS), to: pct(start + (i + 1) * WEEK_MS) }] : []));
+      return [{ id: b.id, name: blockTitle(b), from: pct(start), to: pct(end), easy }];
+    });
+  });
+
   // The tooltip names the metric shown ("Max weight (kg)"), not "Value".
   const chartConfig = $derived({
     value: { label: `${currentSeries?.label ?? ""}${axisUnit ? ` (${axisUnit})` : ""}`, color: "var(--chart-1)" },
@@ -194,6 +212,18 @@
 
     <!-- Chart -->
     {#if chartData.length >= 2}
+      <div class="relative">
+      {#if bands.length}
+        <div class="pointer-events-none absolute inset-0" style="padding: 8px 16px 24px 52px" aria-hidden="true">
+          <div class="relative h-full w-full">
+            {#each bands as b (b.id)}
+              <span class="absolute top-0 truncate text-[10px] font-semibold text-muted-foreground" style="left: {b.from}%; max-width: {b.to - b.from}%">{b.name}</span>
+              {#each b.easy as e, i (i)}<span class="absolute inset-y-0 bg-warning/12" style="left: {e.from}%; width: {Math.max(0.5, e.to - e.from)}%"></span>{/each}
+              <span class="absolute inset-y-0 border-l border-dashed border-border" style="left: {b.from}%"></span>
+            {/each}
+          </div>
+        </div>
+      {/if}
       <Chart.Container config={chartConfig} class="max-h-48 w-full">
         <AreaChart
           data={chartData}
@@ -240,6 +270,8 @@
           {/snippet}
         </AreaChart>
       </Chart.Container>
+      </div>
+      {#if bands.length}<p class="text-[11px] text-muted-foreground">Shaded: deload weeks, left out of the trend.</p>{/if}
     {:else}
       <p class="text-xs text-muted-foreground text-center py-4">Not enough data to chart yet.</p>
     {/if}

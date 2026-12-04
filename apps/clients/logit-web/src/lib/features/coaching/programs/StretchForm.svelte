@@ -1,6 +1,9 @@
 <!-- The fields of a stretch of weeks (canvas PW1, PW3): weeks from–to, a name, and what they do.
      In the stretch dialog and inline when a new program sets up its weeks. -->
 <script lang="ts">
+  import { BLOCK_PLANNERS, templateLabel, templateWeeks } from "@logit/core/domain/mesocycle";
+  import { fetchSource, plugins, runPlugin } from "$lib/features/plugins/pluginData.svelte";
+  import { weekTypeLabel as plannerWeekLabel } from "@logit/core/domain/weekTypes";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -24,7 +27,7 @@
     placeholder?: string;
   } = $props();
 
-  type Choice = "find" | "max" | "progression" | "week" | `pack:${string}`;
+  type Choice = "find" | "max" | "progression" | "week" | "planner" | `pack:${string}`;
   // Canvas PX4: the lifts a max test runs on (ticked by default: the barbell ones).
   const liftsHere = $derived.by(() => {
     const week = program.weeks.find((w) => w.weekNumber === from) ?? program.weeks[0];
@@ -45,6 +48,22 @@
   let weekValue = $state("deload");
   let own = $state<WeekType>({ kind: "own", name: "", setsDelta: 0, loadPct: 0, repsDelta: 0, lastSetAmrap: false, progression: "moves" });
   let picking = $state(false);
+  // B40: weeks planned by a block planner (LogIt's; plugin planners run on the phone's side of a block).
+  let plannerId = $state("build-deload");
+  // The coach's installed planner plugins (Volume ramp…), run in the browser's sandbox.
+  if (!plugins.installsLoaded) void plugins.loadInstalls().catch(() => {});
+  const pluginPlanners = $derived(plugins.installed.filter((p) => p.manifest.family === "block-planner" && p.enabled !== false));
+  let pluginWeeks = $state<(WeekType | null)[] | null>(null);
+  $effect(() => {
+    const id = plannerId, n = Math.max(1, to - from + 1);
+    pluginWeeks = null;
+    const p = pluginPlanners.find((x) => `plugin:${x.manifest.id}` === id);
+    if (!p) return;
+    void fetchSource(p.manifest as unknown as Parameters<typeof fetchSource>[0]).then((src) => runPlugin("block-planner", src, { length: n, deload: "planned", preferences: {} }))
+      .then((out) => { if (plannerId === id) pluginWeeks = ((out as { weeks?: (WeekType | null)[] })?.weeks ?? []).slice(0, n); }).catch(() => {});
+  });
+  const plannerWeeks = $derived(plannerId.startsWith("plugin:") ? (pluginWeeks ?? []) : templateWeeks(plannerId, Math.max(1, to - from + 1), plannerId === "when-needed" ? "when-needed" : "planned"));
+  const plannerName = (id: string) => pluginPlanners.find((x) => `plugin:${x.manifest.id}` === id)?.manifest.name ?? templateLabel(id);
 
   // The coach's own week types in this program, offered again.
   const owns = $derived.by(() => {
@@ -74,7 +93,8 @@
     else if (w.kind === "week") {
       choice = "week";
       weekValue = w.type.kind === "own" ? `own:${w.type.name}` : w.type.kind;
-    } else { choice = "progression"; rule = w.rule; }
+    } else if (w.kind === "planner") { choice = "planner"; plannerId = w.planner.id; }
+    else { choice = "progression"; rule = w.rule; }
   }
 
   const total = $derived(program.weeks.length);
@@ -84,6 +104,7 @@
     if (choice === "find") return { kind: "find" };
     if (choice === "max") return ticked.length ? { kind: "max", lifts: ticked } : null;
     if (choice === "progression") return { kind: "progression", ...(rule ? { rule } : {}) };
+    if (choice === "planner") return plannerWeeks.length ? { kind: "planner", planner: { id: plannerId, name: plannerName(plannerId) }, weeks: plannerWeeks } : null;
     if (choice === "week") {
       if (weekValue === "new") return own.name?.trim() ? { kind: "week", type: { ...own, name: own.name.trim() } } : null;
       if (weekValue.startsWith("own:")) { const t = owns.find((x) => x.name === weekValue.slice(4)); return t ? { kind: "week", type: t } : null; }
@@ -103,6 +124,7 @@
     ...packs.map((p) => ({ id: `pack:${p.pluginId}` as Choice, title: p.phase.name, text: `${p.description} From ${p.name}.` })),
     ...(stretch?.what.kind === "pack" && !packs.some((p) => p.pluginId === (stretch.what as { pack: { id: string } }).pack.id) ? [{ id: `pack:${stretch.what.pack.id}` as Choice, title: stretch.what.pack.name, text: "From a pack" }] : []),
     { id: "week", title: "A kind of week", text: "Deload, intro, heavy, test or your own: on top of the progression it's in." },
+    { id: "planner", title: "Weeks planned by a block planner", text: "The planner sets each week's type; you can still pin any week." },
   ]);
   const num = (v: string) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 </script>
@@ -136,6 +158,16 @@
                 <span class="text-xs text-muted-foreground">The rest of the day runs as normal.</span>
               {:else if choice === k.id && k.id === "progression"}
                 <span class="flex gap-2"><Button variant="outline" size="sm" onclick={() => (picking = true)}>Change</Button>{#if rule}<Button variant="ghost" size="sm" onclick={() => (rule = undefined)}>Use the program's</Button>{/if}</span>
+              {:else if choice === k.id && k.id === "planner"}
+                <div class="flex flex-col gap-2 pt-1">
+                  <OptionSelect size="sm" value={plannerId} aria-label="Block planner" options={[...BLOCK_PLANNERS.filter((x) => x.id !== "own").map((x) => ({ value: x.id, label: x.label })), ...pluginPlanners.map((p) => ({ value: `plugin:${p.manifest.id}`, label: `${p.manifest.name} · plugin` }))]} onValueChange={(v) => (plannerId = v)} />
+                  <div class="grid gap-1" style="grid-template-columns: repeat({Math.min(plannerWeeks.length, 8)}, minmax(0, 1fr))">
+                    {#each plannerWeeks as wk, i (i)}
+                      <span class="flex flex-col items-center rounded-md px-1 py-1 text-[11px] {wk?.progression === 'pauses' ? 'bg-warning/12 text-warning' : 'bg-muted'}"><b>{from + i}</b>{wk ? plannerWeekLabel(wk) : "Normal"}</span>
+                    {/each}
+                  </div>
+                  <span class="text-xs text-muted-foreground">On the client's phone this shows as each week's type, like any program.</span>
+                </div>
               {:else if choice === k.id && k.id === "week"}
                 <OptionSelect size="sm" value={weekValue} aria-label="Kind of week" options={weekOptions} onValueChange={(v) => (weekValue = v)} />
                 {#if weekValue === "new"}

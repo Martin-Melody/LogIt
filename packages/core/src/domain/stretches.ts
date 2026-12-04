@@ -18,7 +18,9 @@ export type StretchWhat =
   /** A progression for these weeks; none = the program's own. */
   | { kind: "progression"; rule?: ProgramRule }
   /** A kind of week: Deload, Intro, Heavy, Test, or the coach's own. */
-  | { kind: "week"; type: WeekType };
+  | { kind: "week"; type: WeekType }
+  /** Training blocks B40: weeks planned by a block planner, one type a week (null = normal). */
+  | { kind: "planner"; planner: { id: string; name: string; prefs?: Record<string, unknown> }; weeks: (WeekType | null)[] };
 
 export type StretchInput = WeekRange & { name?: string; what: StretchWhat };
 export type Stretch = StretchInput & {
@@ -45,7 +47,11 @@ export function stretchesOf(program: CoachProgram): Stretch[] {
     const t = week ? weekTypeOf(week) : null;
     const ph = phaseAt(program, k);
     let s: Omit<Stretch, "from" | "to">;
-    if (t && t.kind !== "find") s = { key: `w:${t.kind}:${t.name ?? ""}`, what: { kind: "week", type: t }, ...(t.name ? { name: t.name } : {}), plain: false };
+    if (ph?.planner) {
+      const name = named(ph);
+      const weeks = program.weeks.filter((x) => x.weekNumber >= ph.weeks.from && x.weekNumber <= ph.weeks.to).sort((a, b) => a.weekNumber - b.weekNumber).map((x) => weekTypeOf(x));
+      s = { key: `p:${ph.id}`, what: { kind: "planner", planner: ph.planner, weeks }, ...(name ? { name } : {}), phaseId: ph.id, plain: false };
+    } else if (t && t.kind !== "find") s = { key: `w:${t.kind}:${t.name ?? ""}`, what: { kind: "week", type: t }, ...(t.name ? { name: t.name } : {}), plain: false };
     else if (ph) {
       const what: StretchWhat = ph.findsMax ? { kind: "max", ...(ph.lifts ? { lifts: ph.lifts } : {}) } : ph.pack && ph.pack.id !== FIND_YOUR_WEIGHTS_PACK.id
         ? { kind: "pack", pack: ph.pack, findsWeights: !!ph.findsWeights, ...(ph.blockPluginId ? { blockPluginId: ph.blockPluginId } : {}), ...(ph.rule ? { rule: ph.rule } : {}) }
@@ -133,6 +139,15 @@ export function putStretch(program: CoachProgram, s: StretchInput, newId: () => 
   let phase: ProgramPhase | null = null;
   if (w.kind === "find") phase = { id, name: name ?? "Find your weights", weeks: r, findsWeights: true, blockPluginId: WEIGHT_FINDER_ID, pack: FIND_YOUR_WEIGHTS_PACK };
   else if (w.kind === "max") phase = { id, name: name ?? "Find your max", weeks: r, findsMax: true, blockPluginId: MAX_FINDER_ID, pack: FIND_YOUR_MAX_PACK, ...(w.lifts?.length ? { lifts: w.lifts } : {}) };
+  else if (w.kind === "planner") {
+    // Each week its planned type; the phase remembers the planner so it shows as one stretch.
+    p = { ...p, weeks: p.weeks.map((x) => {
+      if (x.weekNumber < from || x.weekNumber > to) return x;
+      const t = w.weeks[x.weekNumber - from] ?? null;
+      return t && t.kind !== "normal" ? { ...x, type: t } : x;
+    }) };
+    phase = { id, name: name ?? w.planner.name, weeks: r, planner: w.planner };
+  }
   else if (w.kind === "pack") phase = { id, name: name ?? w.pack.name, weeks: r, pack: w.pack, ...(w.findsWeights ? { findsWeights: true } : {}), ...(w.blockPluginId ? { blockPluginId: w.blockPluginId } : {}), ...(w.rule ? { rule: w.rule } : {}) };
   else if (w.rule || name) phase = { id, name: name ?? weekRangeText(r), weeks: r, ...(w.rule ? { rule: w.rule } : {}) };
   return touchCoachProgram(joinTwins(phase ? putPhase(p, phase) : p));
@@ -161,6 +176,7 @@ export function stretchWhatText(s: Pick<Stretch, "what">, programRule: ProgramRu
   if (w.kind === "max") return w.lifts?.length ? `Heavy singles: ${w.lifts.join(", ")}` : "Heavy singles";
   if (w.kind === "pack") return `From ${w.pack.name}`;
   if (w.kind === "week") return weekTypeText(w.type);
+  if (w.kind === "planner") return `Weeks planned by ${w.planner.name}`;
   return ruleLabel(w.rule ?? programRule);
 }
 
@@ -168,5 +184,5 @@ export function stretchWhatText(s: Pick<Stretch, "what">, programRule: ProgramRu
 export function stretchTitle(s: Pick<Stretch, "from" | "to" | "name" | "what">): string {
   if (s.name) return s.name;
   const w = s.what;
-  return w.kind === "find" ? "Find your weights" : w.kind === "max" ? "Find your max" : w.kind === "pack" ? w.pack.name : w.kind === "week" ? weekTypeLabel(w.type) : weekRangeText(s);
+  return w.kind === "find" ? "Find your weights" : w.kind === "max" ? "Find your max" : w.kind === "pack" ? w.pack.name : w.kind === "week" ? weekTypeLabel(w.type) : w.kind === "planner" ? w.planner.name : weekRangeText(s);
 }
