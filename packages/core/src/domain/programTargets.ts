@@ -78,7 +78,8 @@ export function programNextTargets(program: CoachProgram, sessions: WorkoutSessi
         const t = target(b);
         if (!t) continue;
         seen.add(b.exerciseName.toLowerCase());
-        out.push({ exerciseName: b.exerciseName, target: t });
+        // A later week's numbers say which week (round 29: after a deload, week 6's 70 kg read as the pause broken).
+        out.push({ exerciseName: b.exerciseName, target: n === today.weekNumber ? t : `${t} · week ${n}` });
         if (out.length >= limit) return out;
       }
     }

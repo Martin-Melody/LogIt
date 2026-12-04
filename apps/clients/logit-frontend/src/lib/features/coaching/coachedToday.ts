@@ -6,7 +6,8 @@ import { currentSession } from "$lib/stores/currentSession.store";
 import { getCoachProgramRepo } from "$lib/data/repoProvider";
 import { listRecentSessions } from "$lib/usecases/listRecentSessions";
 import { programToday, type ProgramToday } from "@logit/core/domain/programToday";
-import type { ProgramDay } from "@logit/core/domain/CoachProgram";
+import { getProgramStartMs, type ProgramDay } from "@logit/core/domain/CoachProgram";
+import { localDateIso } from "@logit/core/domain/nutrition";
 
 /** The coach's program that's running now (decision D2: it leads Home and Start over the
  * client's own split), the one they last trained first; null without one. */
@@ -32,7 +33,9 @@ function followProgramDays(today: ProgramToday) {
   try {
     if (today.daysThisWeek < 1 || localStorage.getItem(key)) return;
     localStorage.setItem(key, "1");
-    if (get(goalsStore).streak.weeklyTarget !== today.daysThisWeek) goalsStore.setWeeklyTarget(today.daysThisWeek);
+    // From the program's first week, so the weeks already trained on it count against its days.
+    const start = getProgramStartMs(today.program);
+    if (get(goalsStore).streak.weeklyTarget !== today.daysThisWeek) goalsStore.setWeeklyTarget(today.daysThisWeek, start != null ? localDateIso(new Date(start)) : undefined);
   } catch { /* no storage: keep the target */ }
 }
 

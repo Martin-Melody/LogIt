@@ -126,7 +126,7 @@
               {#each lifts as l (l.id ?? l.name)}
                 <span class="flex h-9 items-center gap-1 rounded-full bg-muted pl-3 pr-1 text-[13px]">
                   {l.name}
-                  <button type="button" class="flex size-8 items-center justify-center rounded-full" aria-label="Take {l.name} out" onclick={() => (lifts = lifts.filter((x) => x !== l))}><X class="size-3.5" /></button>
+                  {#if !fromCoach}<button type="button" class="flex size-8 items-center justify-center rounded-full" aria-label="Take {l.name} out" onclick={() => (lifts = lifts.filter((x) => x !== l))}><X class="size-3.5" /></button>{/if}
                 </span>
               {/each}
             </div>
