@@ -18,8 +18,11 @@
   import { viewingClient } from "$lib/viewingClient.svelte";
   import { reveal, popIn } from "$lib/transitions";
   import { fade } from "svelte/transition";
+  import BlocksTab from "$lib/features/blocks/BlocksTab.svelte";
 
   const MAX_COMPARE = 5;
+  let view = $state<"exercises" | "blocks">(page.url.searchParams.get("view") === "blocks" ? "blocks" : "exercises");
+  let blocksTab = $state<{ exportCsv: () => void } | null>(null);
 
   let loading = $state(true);
   let error = $state<string | null>(null);
@@ -86,7 +89,20 @@
 </script>
 
 <div class="flex flex-col gap-4">
-  <h1 class="text-[26px] font-bold tracking-tight">Progress</h1>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h1 class="text-[26px] font-bold tracking-tight">Progress</h1>
+    {#if view === "blocks" && blocksTab}<Button variant="outline" onclick={() => blocksTab?.exportCsv()}>Export CSV</Button>{/if}
+  </div>
+  <!-- B51: Exercises | Blocks (every block compared). -->
+  <div class="flex gap-1 border-b border-border" role="tablist" aria-label="Progress views">
+    {#each [["exercises", "Exercises"], ["blocks", "Blocks"]] as [id, label] (id)}
+      <button type="button" role="tab" aria-selected={view === id} class="-mb-px border-b-2 px-3 py-2 text-[13px] {view === id ? 'border-foreground font-semibold' : 'border-transparent text-muted-foreground'}"
+        onclick={() => { view = id as typeof view; void goto(id === "blocks" ? "/progress?view=blocks" : "/progress", { replaceState: true, noScroll: true, keepFocus: true }); }}>{label}</button>
+    {/each}
+  </div>
+  {#if view === "blocks"}
+    <BlocksTab bind:this={blocksTab} />
+  {:else}
 
   {#if error}
     <Alert.Root variant="destructive">
@@ -214,5 +230,6 @@
       <p class="text-xs text-muted-foreground">Sets per muscle and food vs lifts are on <a href="/insights" class="underline hover:text-foreground">Insights</a>.</p>
     </div>
     </div>
+  {/if}
   {/if}
 </div>
