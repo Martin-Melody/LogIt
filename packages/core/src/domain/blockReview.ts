@@ -61,3 +61,18 @@ export function blockSoFar(b: Mesocycle, all: readonly WorkoutSession[], maxLift
     .map(([name, v]) => ({ name, startKg: round(v.start), nowKg: round(v.now), changeKg: round(v.now) - round(v.start) }));
   return { workouts, lifts, sessions: done.length };
 }
+
+/** Hard (working) sets a week across the block's normal weeks. */
+export function hardSetsPerWeek(b: Mesocycle, all: readonly WorkoutSession[]): number {
+  const normal = blockSessions(b, all).filter((s) => !isEasierWeek(workoutWeek(s)));
+  const weeks = new Set(normal.map((s) => weekOf(b, s))).size;
+  if (!weeks) return 0;
+  const sets = normal.reduce((n, s) => n + loggedExercises(s).reduce((m, e) => m + e.sets.filter((x) => x.completed && x.setType !== "warmup").length, 0), 0);
+  return Math.round(sets / weeks);
+}
+
+/** The headline of a block for a list (B15): its most-trained lift's change. */
+export function blockHeadline(so: BlockSoFar): { name: string; changeKg: number } | null {
+  const top = so.lifts[0];
+  return top ? { name: top.name, changeKg: top.changeKg } : null;
+}

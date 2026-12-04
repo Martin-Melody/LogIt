@@ -8,6 +8,7 @@
   import WhyWeekSheet from "./WhyWeekSheet.svelte";
   import BlockSetupSheet from "./BlockSetupSheet.svelte";
   import PausedBlockSheet from "./PausedBlockSheet.svelte";
+  import { remindBlock } from "./blockReminders";
   import { blockNow, blocks, loadBlocks, refreshBlockNow, saveBlock, deleteBlock } from "./blocksStore";
   import {
     blockTitle, easeBackIn, easierWeek, easierWeekDue, endBlock, everyNthWeek, mondayOf, pauseBlock, repeatIfDue, resumeBlock, shouldPauseForBreak,
@@ -32,6 +33,8 @@
   let busy = $state(false);
 
   $effect(() => { void loadBlocks(); });
+  // Deload week starts Monday, Block done (B27): inbox entries and phone reminders.
+  $effect(() => { const cur = t; void remindBlock(cur, cur ? blockTitle(cur.block, splitName) : ""); });
 
   const now = Date.now();
   const t = $derived($blockNow);

@@ -12,6 +12,13 @@
   import { getBuiltinProgram, isBuiltinProgramId } from "@logit/core/domain/builtinPrograms";
   import { getCoachProgramRepo } from "$lib/data/repoProvider";
   import { currentSession } from "$lib/stores/currentSession.store";
+  import { get } from "svelte/store";
+  import { toast } from "svelte-sonner";
+  import { activeSplit } from "$lib/stores/activeSplit.store";
+  import { keepProgramAsPlan } from "$lib/features/coaching/keepProgram";
+  import BlockWeekTiles from "$lib/features/blocks/BlockWeekTiles.svelte";
+  import { saveBlock } from "$lib/features/blocks/blocksStore";
+  import { mondayOf, newMesocycle, templateWeeks } from "@logit/core/domain/mesocycle";
 
   const props = $props<{ params: { id: string } }>();
   const programId = $derived(props.params.id);
@@ -66,6 +73,25 @@
     }
   }
 
+  // B13: a built-in program run as a block: copied into your splits (so you can change it), weeks around it.
+  let following = $state(false);
+  async function startAsBlock() {
+    if (!program || ui.starting) return;
+    ui.starting = true;
+    try {
+      const name = await keepProgramAsPlan(program, 1);
+      const split = get(activeSplit);
+      if (!split) throw new Error("Couldn't copy the program into your splits");
+      await saveBlock(newMesocycle({ plan: { kind: "split", splitId: split.id }, nowMs: Date.now(), startAtMs: mondayOf(Date.now()) }));
+      toast.success(`${name} is your plan, as a 5-week block`);
+      await goto(`/splits/${split.id}`);
+    } catch (e) {
+      ui.error = e instanceof Error ? e.message : "Couldn't start it as a block";
+    } finally {
+      ui.starting = false;
+    }
+  }
+
   async function stopFollowing() {
     await getCoachProgramRepo().setActiveProgramId(null);
     isActive = false;
@@ -97,6 +123,14 @@
       <p class="px-3 py-2 text-sm text-muted-foreground border-b border-border">{program.description}</p>
     {/if}
 
+    {#if !isActive && !following}
+      <section class="mx-3 my-3 flex flex-col gap-3 rounded-xl border border-border bg-card p-3" aria-label="Run it as a block">
+        <div class="flex flex-col gap-0.5"><b class="text-[15px] font-semibold">Run it as a block</b><span class="text-[13px] text-muted-foreground">5 weeks: 4 to build, then a deload. It's copied into your splits, so you can change it.</span></div>
+        <BlockWeekTiles weeks={templateWeeks("build-deload", 5)} />
+        <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={ui.starting} onclick={() => void startAsBlock()}>Start as a block</button>
+        <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium" onclick={() => (following = true)}>Just follow it</button>
+      </section>
+    {/if}
     <ul class="divide-y divide-border">
       {#each sortByOrder(program.weeks[0]?.days ?? []) as day, i (day.id)}
         <li class="px-3 py-2.5">

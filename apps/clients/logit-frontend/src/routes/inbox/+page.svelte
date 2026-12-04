@@ -20,7 +20,7 @@
     Trophy,
     TrendingUp,
     TrendingDown,
-    Target,
+    Target, CalendarRange,
     ThumbsUp,
     Pin,
     Users as UsersIcon,
@@ -265,6 +265,7 @@
 
   function localTarget(n: LocalNotification) {
     if (n.kind === "goal") return `/progress/goals/${n.goalId}`;
+    if (n.kind === "block") return `/blocks/${n.blockId}`;
     return n.exerciseId ? `/exercises/${n.exerciseId}` : null;
   }
 
@@ -396,6 +397,8 @@
                   <Trophy class="h-4 w-4" />
                 {:else if n.kind === "goal"}
                   <Target class="h-4 w-4" />
+                {:else if n.kind === "block"}
+                  <CalendarRange class="h-4 w-4" />
                 {:else if n.change.kind === "deload"}
                   <TrendingDown class="h-4 w-4" />
                 {:else}
@@ -408,6 +411,9 @@
                   <p class="mt-0.5 text-xs text-muted-foreground">{prText(n)}</p>
                 {:else if n.kind === "goal"}
                   <p class="text-sm leading-snug"><span class="font-semibold">Goal reached</span> · {n.exerciseName}</p>
+                {:else if n.kind === "block"}
+                  <p class="text-sm font-semibold leading-snug">{n.exerciseName}</p>
+                  <p class="mt-0.5 text-xs text-muted-foreground">{n.text}</p>
                 {:else}
                   <p class="text-sm leading-snug">
                     <span class="font-semibold">{n.exerciseName}</span>
