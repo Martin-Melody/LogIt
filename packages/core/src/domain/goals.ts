@@ -59,6 +59,8 @@ export type GoalSeries = {
   unit: "kg" | "reps" | "sessions";
   /** Weeks planned easier (deloads) left out of the points; they still count for reaching it. */
   easierWeeksLeftOut?: number;
+  /** Those weeks' sessions, drawn hollow on the chart (B21). */
+  easierPoints?: GoalPoint[];
 };
 
 /** Deload weeks' sessions aren't the trend (canvas B21): how many weeks were left out. */
@@ -76,7 +78,7 @@ export function liftGoalSeries(
   history: ExerciseHistoryEntry[],
   goal: { weightKg: number; reps: number },
 ): GoalSeries {
-  const points: GoalPoint[] = [];
+  const points: GoalPoint[] = [], easy: GoalPoint[] = [];
   let achievedAtMs: number | null = null;
   for (const e of [...history].sort((a, b) => entryTime(a) - entryTime(b))) {
     let best: number | null = null;
@@ -87,23 +89,23 @@ export function liftGoalSeries(
       const est = estimateWeightForReps(s.weight, s.reps, goal.reps);
       if (best == null || est > best) best = est;
     }
-    if (best != null && !e.easierWeek) points.push({ tMs: entryTime(e), value: Math.round(best * 10) / 10 });
+    if (best != null) (e.easierWeek ? easy : points).push({ tMs: entryTime(e), value: Math.round(best * 10) / 10 });
   }
-  return { points, achievedAtMs, unit: "kg", ...easierWeeks(history) };
+  return { points, achievedAtMs, unit: "kg", ...easierWeeks(history), ...(easy.length ? { easierPoints: easy } : {}) };
 }
 
 /** Per session: the most reps in one working set. */
 export function repsGoalSeries(history: ExerciseHistoryEntry[], goal: { reps: number }): GoalSeries {
-  const points: GoalPoint[] = [];
+  const points: GoalPoint[] = [], easy: GoalPoint[] = [];
   let achievedAtMs: number | null = null;
   for (const e of [...history].sort((a, b) => entryTime(a) - entryTime(b))) {
     const reps = e.sets.filter(isWorkingSet).map((s) => s.reps);
     if (reps.length === 0) continue;
     const best = Math.max(...reps);
     if (achievedAtMs == null && best >= goal.reps) achievedAtMs = entryTime(e);
-    if (!e.easierWeek) points.push({ tMs: entryTime(e), value: best });
+    (e.easierWeek ? easy : points).push({ tMs: entryTime(e), value: best });
   }
-  return { points, achievedAtMs, unit: "reps", ...easierWeeks(history) };
+  return { points, achievedAtMs, unit: "reps", ...easierWeeks(history), ...(easy.length ? { easierPoints: easy } : {}) };
 }
 
 /** Running total from `startMs`: one point per session with the total after it. */

@@ -1616,6 +1616,7 @@
               rpe={lead.rpe ?? null}
               targetRpe={coachRpe == null ? lead.targetRpe : undefined}
               prev={prevLeadSets[group.leadNum - 1] ?? null}
+              added={lead.added ?? false}
               target={lead.target ?? null}
               optionsOpen={optionsSetId === lead.id}
               focusReps={focusSetId === lead.id}

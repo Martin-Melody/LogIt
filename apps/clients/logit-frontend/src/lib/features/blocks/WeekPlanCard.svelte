@@ -53,7 +53,7 @@
 {#if t && plan}
   <section class="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4" aria-label="Your week plan">
     <div class="flex items-start gap-2">
-      <div class="flex flex-1 flex-col"><b class="text-[17px] font-semibold">Your week plan</b><span class="text-[13px] text-muted-foreground">Week {t.number} · this week only, on top of the block's sets</span></div>
+      <div class="flex flex-1 flex-col"><b class="text-[17px] font-semibold">Your week plan</b><span class="text-[13px] text-muted-foreground">Week {t.number} · this week only, on top of the block's sets{plan.by ? ` · by ${plan.by}` : ""}</span></div>
       <button type="button" class="h-11 rounded-xl border border-border px-3 text-[13px] font-medium" onclick={undo}>Undo this week</button>
       <button type="button" class="h-11 rounded-xl border border-border px-3 text-[13px] font-medium" onclick={turnOff}>Turn off</button>
     </div>

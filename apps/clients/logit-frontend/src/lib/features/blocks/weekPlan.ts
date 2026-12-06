@@ -1,6 +1,7 @@
 // The week planner on the phone (B30, B31, B44): each block week's changes are worked out once, at the
 // week's start, from last week's sets, then kept on the block (so they stay put, show on Sets this week, and
-// can be undone). Off in Settings › Sets, and never in a week that's easier on purpose.
+// can be undone). Off in Settings › Sets, and never in a week that's easier on purpose. A week planner plugin
+// picked there plans it instead.
 import { getSplit } from "$lib/usecases/Splits/getSplit";
 import { listRecentSessions } from "$lib/usecases/listRecentSessions";
 import { saveBlock } from "./blocksStore";
@@ -9,7 +10,8 @@ import { getSetsSettings, isMainLift } from "./trainingPrefs";
 import { getWeeklySets } from "@logit/core/usecases/progression/getWeeklySets";
 import { getProgressionDeps } from "$lib/usecases/progressionDeps";
 import { getAllExerciseProgressStories } from "@logit/core/usecases/progression/getAllExerciseProgressStories";
-import { planWeek, setsInWeek, stalledLift } from "@logit/core/domain/weekPlanner";
+import { planWeek, setsInWeek, stalledLift, weekLifts, weekPlanFromPlugin, weekPlannerInput } from "@logit/core/domain/weekPlanner";
+import { findPlanner, runPlanner } from "./planners";
 import type { BlockToday, Mesocycle } from "@logit/core/domain/mesocycle";
 
 const WEEK = 7 * 86_400_000;
@@ -30,8 +32,18 @@ export async function ensureWeekPlan(t: BlockToday): Promise<NonNullable<Mesocyc
   // The lifter's own aims (yours, learned or the default), the same ones Sets this week shows.
   const view = await getWeeklySets(getProgressionDeps(), { split, workoutsPerWeek: 0 }).catch(() => null);
   const aims = new Map(view?.rows.map((r) => [r.muscle, r.target]) ?? []);
-  const plan = planWeek(split, last, musclesOf, { aims: (m) => aims.get(m), maxPerMuscle: settings.maxChange, keep: settings.keepMainLifts ? isMainLift : undefined });
-  const entry = { changes: plan.changes, byKey: plan.byKey };
+  const keep = settings.keepMainLifts ? isMainLift : undefined;
+  // A week planner plugin, if you picked one (and it's still installed); its answer is checked, and LogIt's
+  // planner plans the week when it fails.
+  const plugin = await findPlanner("week-planner", settings.weekPlanner?.id).catch(() => null);
+  let byPlugin = null;
+  if (plugin) {
+    const lifts = weekLifts(split, musclesOf, keep);
+    const out = await runPlanner(plugin, "planWeek", weekPlannerInput(lifts, last, (m) => aims.get(m), settings.maxChange, { number: t.number, of: t.of }), settings.weekPlanner?.prefs);
+    byPlugin = out ? weekPlanFromPlugin(out, lifts, settings.maxChange) : null;
+  }
+  const plan = byPlugin ?? planWeek(split, last, musclesOf, { aims: (m) => aims.get(m), maxPerMuscle: settings.maxChange, keep });
+  const entry = { changes: plan.changes, byKey: plan.byKey, ...(byPlugin && plugin ? { by: plugin.label } : {}) };
   await saveBlock({ ...b, weekPlans: { ...(b.weekPlans ?? {}), [t.number]: entry } });
   return plan.changes.length ? entry : null;
 }

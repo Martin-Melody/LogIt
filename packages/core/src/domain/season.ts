@@ -15,7 +15,7 @@ export type SeasonAim =
   | { kind: "goal"; text: string; exercise?: string; kg?: number }
   | { kind: "date" };
 export type SeasonPart = "build" | "strength" | "peak" | "meet";
-export type SeasonTag = { id: string; name: string; dateMs: number; aim: SeasonAim; part: SeasonPart };
+export type SeasonTag = { id: string; name: string; dateMs: number; aim: SeasonAim; part: SeasonPart; /** A season planner plugin's name, when one planned it. */ plannedBy?: string };
 
 export const PART_LABEL: Record<SeasonPart, string> = { build: "Build", strength: "Strength", peak: "Peak", meet: "Meet week" };
 
@@ -54,7 +54,7 @@ export function seasonWeeks(fromMs: number, dateMs: number): number {
 }
 
 /** A season's blocks (not saved), back to back from `fromMs`'s Monday. */
-export function planSeason(input: { splitId: string; dateMs: number; fromMs: number; nowMs: number; aim: SeasonAim; name: string; id: string; parts?: Record<SeasonPart, number> }): Mesocycle[] | null {
+export function planSeason(input: { splitId: string; dateMs: number; fromMs: number; nowMs: number; aim: SeasonAim; name: string; id: string; parts?: Record<SeasonPart, number>; weeksFor?: Partial<Record<SeasonPart, (WeekType | null)[]>>; plannedBy?: string }): Mesocycle[] | null {
   const parts = input.parts ?? fitSeason(seasonWeeks(input.fromMs, input.dateMs));
   if (!parts) return null;
   let at = mondayOf(input.fromMs);
@@ -64,8 +64,8 @@ export function planSeason(input: { splitId: string; dateMs: number; fromMs: num
     if (!n) continue;
     const template = part === "build" ? "build-deload" : part === "strength" ? "strength" : "own";
     const base = newMesocycle({ plan: { kind: "split", splitId: input.splitId }, template, length: n, endsWith: "ask", startAtMs: at, nowMs: input.nowMs });
-    const weeks = part === "peak" ? peakWeeks(n) : part === "meet" ? [MEET_WEEK] : templateWeeks(template, n);
-    out.push({ ...base, name: `${PART_LABEL[part]} block`.replace("Meet week block", "Meet week"), weeks, season: { id: input.id, name: input.name, dateMs: input.dateMs, aim: input.aim, part } });
+    const weeks = input.weeksFor?.[part] ?? (part === "peak" ? peakWeeks(n) : part === "meet" ? [MEET_WEEK] : templateWeeks(template, n));
+    out.push({ ...base, name: `${PART_LABEL[part]} block`.replace("Meet week block", "Meet week"), weeks, season: { id: input.id, name: input.name, dateMs: input.dateMs, aim: input.aim, part, ...(input.plannedBy ? { plannedBy: input.plannedBy } : {}) } });
     at = mondayOf(at + n * WEEK + WEEK / 14); // half a day on: a clock change can't land it on the Sunday
   }
   return out;
@@ -153,4 +153,28 @@ export function refitSeason(v: SeasonView, next: Record<SeasonPart, number>, atM
     at = mondayOf(at + n * WEEK + WEEK / 14); // half a day on: a clock change can't land it on the Sunday
   }
   return out;
+}
+
+/** What a season planner plugin is given. */
+export function seasonPlannerInput(weeks: number, aim: SeasonAim, fromMs: number, dateMs: number) {
+  return { weeks, aim: aim.kind === "event" ? { kind: aim.kind, title: aim.title } : aim.kind === "goal" ? { kind: aim.kind, text: aim.text, exercise: aim.exercise, kg: aim.kg } : { kind: aim.kind }, fromMs, dateMs, logit: fitSeason(weeks) };
+}
+
+const weekTypeOrNull = (w: unknown): WeekType | null => (w && typeof w === "object" && typeof (w as WeekType).kind === "string" ? (w as WeekType) : null);
+
+/** A season planner plugin's answer, checked: whole weeks that add up to the season, meet week one week, and
+ * any weeks it gives for a part as long as that part. Null when it doesn't fit (LogIt's plan is used). */
+export function seasonFromPlugin(out: unknown, total: number): { parts: Record<SeasonPart, number>; weeksFor: Partial<Record<SeasonPart, (WeekType | null)[]>>; reasoning?: string } | null {
+  if (!out || typeof out !== "object") return null;
+  const o = out as { parts?: Record<string, unknown>; weeks?: Record<string, unknown>; reasoning?: unknown };
+  const order: SeasonPart[] = ["build", "strength", "peak", "meet"];
+  const parts = Object.fromEntries(order.map((p) => [p, Number(o.parts?.[p] ?? 0)])) as Record<SeasonPart, number>;
+  if (order.some((p) => !Number.isInteger(parts[p]) || parts[p] < 0) || parts.meet !== 1 || order.reduce((n, p) => n + parts[p], 0) !== total) return null;
+  if (parts.build + parts.strength + parts.peak === 0) return null;
+  const weeksFor: Partial<Record<SeasonPart, (WeekType | null)[]>> = {};
+  for (const p of order) {
+    const w = o.weeks?.[p];
+    if (p !== "meet" && Array.isArray(w) && w.length === parts[p]) weeksFor[p] = w.map(weekTypeOrNull);
+  }
+  return { parts, weeksFor, ...(typeof o.reasoning === "string" && o.reasoning.trim() ? { reasoning: o.reasoning.trim().slice(0, 300) } : {}) };
 }

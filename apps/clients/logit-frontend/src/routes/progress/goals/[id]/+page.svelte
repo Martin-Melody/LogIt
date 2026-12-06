@@ -19,6 +19,9 @@
     type GoalView,
   } from "$lib/features/goals/goalProgress";
   import { goalFormat, goalStatusText, deadlineText, fmtDate } from "$lib/features/goals/goalText";
+  import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
+  import { easierSpans, easierSpansText } from "@logit/core/domain/mesocycle";
+  import { expectedOnDay, seasonIds, seasonView, trainingWeeksLeft } from "@logit/core/domain/season";
 
   const id = $derived(page.params.id ?? "");
   const unit = $derived(($profile.weightUnit ?? "kg") as WeightUnit);
@@ -59,6 +62,26 @@
           (view.goal?.target.type === "count" ? view.points.at(-1)?.value : (p?.current ?? view.points.at(-1)?.value)))
       : null,
   );
+
+  // Deloads and a taper as bands (B21), and a season aimed at this lift: where it's heading on the day.
+  $effect(() => { void loadBlocks(); });
+  const spans = $derived(easierSpans($blocks));
+  const leftOut = $derived(easierSpansText(spans, Date.now()));
+  const liftName = $derived(goal && goal.target.type !== "count" ? goal.target.exerciseName : null);
+  const season = $derived.by(() => {
+    if (!liftName) return null;
+    const now = Date.now();
+    const id = seasonIds($blocks).find((sid) => {
+      const v = seasonView($blocks, sid, now);
+      return v && v.dateMs > now && v.aim.kind === "goal" && v.aim.exercise?.trim().toLowerCase() === liftName.trim().toLowerCase();
+    });
+    const v = id ? seasonView($blocks, id, now) : null;
+    if (!v) return null;
+    // The goal's own estimate and pace (the chart's dashed line) carried on over the training weeks left.
+    const cur = view?.projection.current, rate = view?.projection.ratePerWeek;
+    const expected = cur != null && rate != null ? expectedOnDay(cur, rate, trainingWeeksLeft(v, now)) : null;
+    return { v, expected };
+  });
 
   function remove() {
     if (!goal) return;
@@ -106,7 +129,13 @@
           </div>
         </div>
 
-        <GoalChart {view} toDisplay={f.toDisplay} unitLabel={f.unitLabel} />
+        {#if season}
+          <p class="text-[13px] text-muted-foreground">
+            Your season ends {fmtDate(season.v.dateMs)}.{#if season.expected != null && f}{" "}{#if season.expected >= view.target}At this pace you pass {f.fmt(view.target)} before then.{:else}Expected about <b class="font-semibold text-foreground">{f.fmt(season.expected)}</b> on the day.{/if}{/if}
+          </p>
+        {/if}
+
+        <GoalChart {view} toDisplay={f.toDisplay} unitLabel={f.unitLabel} easySpans={spans} untilMs={season?.v.dateMs} />
 
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
           <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-primary"></span>{view.unit === "bodyweight" ? "Weekly trend" : "Sessions"}</span>
@@ -115,7 +144,8 @@
           <span class="flex items-center gap-1"><span class="w-3 border-t-2 border-dashed border-amber-500"></span>Goal</span>
           {#if view.deadlineMs}<span class="flex items-center gap-1"><span class="h-3 border-l-2 border-dashed border-destructive/60"></span>Deadline</span>{/if}
           <!-- Deload weeks aren't a step back, so they're not on the line (mock-up B21). -->
-          {#if view.easierWeeksLeftOut}<span>Left out {view.easierWeeksLeftOut} deload week{view.easierWeeksLeftOut === 1 ? "" : "s"}</span>{/if}
+          {#if spans.length || view.easierPoints}<span class="flex items-center gap-1"><span class="h-2 w-3 rounded-sm bg-amber-500/25"></span>Easier weeks</span>{/if}
+          {#if leftOut || view.easierWeeksLeftOut}<span>Left out {leftOut ?? `${view.easierWeeksLeftOut} deload week${view.easierWeeksLeftOut === 1 ? "" : "s"}`}: easy on purpose, so they don't slow the pace</span>{/if}
         </div>
 
         {#if p.status !== "achieved"}

@@ -18,6 +18,8 @@ const EXECUTABLE_FAMILIES: ReadonlySet<PluginFamily> = new Set([
   "nutrition-analytics",
   "muscle-group-insight",
   "block-planner",
+  "week-planner",
+  "season-planner",
 ]);
 
 export function isExecutablePluginFamily(family: PluginFamily): boolean {

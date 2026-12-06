@@ -132,6 +132,8 @@ export type SetEntry = {
   target?: SetTarget | null;
   /** A coach's target effort for this set (R22), shown as "@8" until they log their own. */
   targetRpe?: number;
+  /** Added by this week's plan (B31), not the split: the set row says "Added". */
+  added?: true;
 };
 
 export type SetTarget = {

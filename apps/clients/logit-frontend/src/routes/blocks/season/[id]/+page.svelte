@@ -49,7 +49,7 @@
   <BackButton onclick={() => back("/blocks")} />
   <div class="min-w-0 flex-1">
     <h1 class="page-title truncate leading-tight">{v?.name ?? "Season"}</h1>
-    {#if v}<p class="text-xs text-muted-foreground">{fmt(v.dateMs)} · {v.weeksToGo === 0 ? "this week" : `${v.weeksToGo} ${v.weeksToGo === 1 ? "week" : "weeks"} to go`}</p>{/if}
+    {#if v}<p class="text-xs text-muted-foreground">{fmt(v.dateMs)} · {v.weeksToGo === 0 ? "this week" : `${v.weeksToGo} ${v.weeksToGo === 1 ? "week" : "weeks"} to go`}{v.parts[0]?.block.season?.plannedBy ? ` · planned by ${v.parts[0].block.season.plannedBy}` : ""}</p>{/if}
   </div>
   {#if v}
     <DropdownMenu.Root>

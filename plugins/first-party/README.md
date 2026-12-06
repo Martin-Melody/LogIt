@@ -16,6 +16,8 @@ accounts can publish under, so apps can show them as LogIt's.
 | `app.getlogit.climbing-checkin` | question-pack | Check-in questions for climbers: finger pain, skin, project highpoint |
 | `app.getlogit.amrap-tm` | progression-algorithm | AMRAP training max: a four-week wave; the next cycle's max comes from the last set of week 3 |
 | `app.getlogit.volume-ramp` | block-planner | One more set a muscle each week of a block, then a deload |
+| `app.getlogit.lagging-muscle` | week-planner | Each week, sets go to the one muscle furthest under its aim; nothing else changes |
+| `app.getlogit.long-build` | season-planner | As much Build as the season allows, a short Strength block, a two-week Peak |
 | `app.getlogit.rep-total` | progression-algorithm | Rep total: reach, say, 50 pull-ups in as few sets as it takes; the total rises when you do |
 | `app.getlogit.macros-by-weight` | nutrition-algorithm | Protein and fat in g per kg of body weight; carbs fill the rest |
 | `app.getlogit.reverse-diet` | nutrition-algorithm | After a cut, a step above what you eat each week until weight starts to rise |

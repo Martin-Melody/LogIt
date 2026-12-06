@@ -64,11 +64,11 @@ of the block's main lifts stop moving, or after six weeks. Make next week a delo
 
 ## Week by week
 
-During a block, LogIt looks at last week's sets at the start of each week. A muscle under the bottom of its aim gets a set or two on its lifts; one well over the top gives one back from an accessory. Only on days you already train, never in an easier week. The lift says so in the workout, and Sets this week (in Progress) shows the changes with Undo this week.
+During a block, LogIt looks at last week's sets at the start of each week. A muscle under the bottom of its aim gets a set or two on its lifts; one well over the top gives one back from an accessory. Only on days you already train, never in an easier week. The lift says so in the workout, a set it added is marked **Added**, and Sets this week (in Progress) shows the changes with Undo this week.
 
 If a lift hasn't moved in a while and another lift for the same muscle has, Sets this week offers to move one set across. It asks once per lift per block.
 
-Both can be turned off in Settings › Sets.
+Both can be turned off in Settings › Sets. There, **Week planner** swaps LogIt's way for a week planner plugin (like Lagging muscle, which gives sets only to the muscle furthest behind). Its changes still stay inside your limits and on lifts you already do.
 
 ## Following a program
 
@@ -78,13 +78,16 @@ A coach's program whose weeks differ can be followed as your own block when it e
 
 A season is blocks in a row, ending on the day that matters: a meet in one of your groups, a lift goal with a date, or any date. In Blocks, tap Plan a season (or Train for it on an event you're going to). LogIt plans back from the date: Peak last (heavy work, a heavy single two weeks out, then a taper), Strength before it, Build before that if there's room, and meet week at the end with a single at each opener. The block you're in now ends first.
 
-Home says how far away the day is; the season's page shows where you are and, for a lift goal, where the lift is heading. Easier weeks don't count against the pace. In meet week, Home suggests openers, second and third attempts from your expected max. On the web (Pro), Plan shows the season on a timeline, where you can make a block longer or shorter and the others re-fit to the date.
+Under **How the season is planned** you can pick a season planner plugin instead (like Long build: as much Build as fits, then a short Strength block). If its plan doesn't fit the weeks there are, LogIt's is used and it says so.
+
+Home says how far away the day is; the season's page shows where you are and, for a lift goal, where the lift is heading. Easier weeks don't count against the pace: the goal's chart shades deloads and the taper, draws their sessions hollow, and leaves them out of the pace. In meet week, Home suggests openers, second and third attempts from your expected max. On the web (Pro), Plan shows the season on a timeline: drag a block's edge (or use − and +) to make it longer or shorter, the others re-fit to the date, and the expected max moves as you drag.
 
 ## Planners
 
 A planner fills a block's weeks. LogIt's: Build and deload, Strength, Find weights first, Deload when needed,
 5/3/1 waves and Your own. Planner plugins (like Volume ramp) add more; on the web you can try any of them on
-your own past blocks first.
+your own past blocks first. Week planner and season planner plugins work the same way, picked in Settings ›
+Sets and in Plan a season.
 
 ## On the web (Pro)
 

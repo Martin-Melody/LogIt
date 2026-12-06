@@ -32,12 +32,15 @@ public static partial class PluginRules
         "howto-pack",
         // Training blocks B28/B29: plans a block's weeks (each week's type).
         "block-planner",
+        // B30/B34: plans a week's sets, or a season's blocks back from a date.
+        "week-planner",
+        "season-planner",
     ];
 
     public static readonly HashSet<string> CodeFamilies =
     [
         "widget", "progression-algorithm", "mobility-progression", "analytics",
-        "nutrition-algorithm", "nutrition-analytics", "card-pack", "block-planner",
+        "nutrition-algorithm", "nutrition-analytics", "card-pack", "block-planner", "week-planner", "season-planner",
     ];
 
     /// What a widget can ask for (core plugins/widgetView WidgetDataNeed).

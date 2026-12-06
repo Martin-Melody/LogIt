@@ -43,6 +43,8 @@
     ["program-pack", "Program packs"],
     ["workout-block", "Workout blocks"],
     ["block-planner", "Block planners"],
+    ["week-planner", "Week planners"],
+    ["season-planner", "Season planners"],
   ];
   // B55: LogIt's own block planners are built in (nothing to install), shown with the plugin ones.
   const builtinPlanners = BLOCK_PLANNERS.filter((p) => p.id !== "own" && p.id !== "build-deload");

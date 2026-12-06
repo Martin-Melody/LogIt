@@ -37,7 +37,7 @@ export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: Mobili
   // on each exercise, the split unchanged.
   const weekPlan = bw ? await ensureWeekPlan(bw).catch(() => null) : null;
   const planNote = new Map<string, { delta: number; why: string }>();
-  const afterPlan = new Map<string, number>();
+  const afterPlan = new Map<string, { d: number; added: number }>();
   if (bw?.block.setChanges || weekPlan) {
     for (const [planned, blockId] of Object.entries(built.blockIdByPlannedId)) {
       const key = `${splitDay.id}|${planned}`;
@@ -48,7 +48,7 @@ export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: Mobili
       const d = (bw?.block.setChanges?.[key] ?? 0) + w + moved;
       // On the plan once it's made: the progression's own suggestion sets the count and would ignore the
       // split's target. shortcut: in a deload the change lands after the halving, not before; fine at ±1–2 sets.
-      if (d) afterPlan.set(blockId, d);
+      if (d) afterPlan.set(blockId, { d, added: Math.max(0, Math.min(w, d)) });
     }
   }
   let plan: SessionPlan;
@@ -71,7 +71,7 @@ export async function planSplitDay(splitDay: SplitDay, opts: { leadSide?: Mobili
   }
   // Today's effort from the preview and any lighter block (mock-up "How hard was that?", boards 3 and 5).
   const tags = await loadLighterTags();
-  if (afterPlan.size) padded = { ...padded, blocks: padded.blocks.map((b) => (afterPlan.has(b.id) && b.type === "strength" ? { ...b, data: { ...(b.data as StrengthBlockData), sets: changeSetCount((b.data as StrengthBlockData).sets, afterPlan.get(b.id)!) } } : b)) };
+  if (afterPlan.size) padded = { ...padded, blocks: padded.blocks.map((b) => (afterPlan.has(b.id) && b.type === "strength" ? { ...b, data: { ...(b.data as StrengthBlockData), sets: changeSetCount((b.data as StrengthBlockData).sets, afterPlan.get(b.id)!.d, afterPlan.get(b.id)!.added) } } : b)) };
   // B31: the lift says the week plan changed it.
   if (planNote.size) padded = { ...padded, blocks: padded.blocks.map((b) => (planNote.has(b.id) && b.type === "strength" ? { ...b, data: { ...(b.data as StrengthBlockData), weekPlan: planNote.get(b.id)! } } : b)) };
   return { ...plan, session: lightenSession(padded, lighterPick(tags, Date.now(), dayEffort(changes)), get(profile).weightUnit), ...(bw ? { week: bw.week } : {}) };
@@ -93,8 +93,9 @@ export async function startSessionFromSplitDay(day: SplitDay): Promise<WorkoutSe
   return started;
 }
 
-/** A planned lift's working sets, `d` more (copies of the last) or fewer (from the end), never under one. */
-function changeSetCount(sets: SetEntry[], d: number): SetEntry[] {
+/** A planned lift's working sets, `d` more (copies of the last) or fewer (from the end), never under one. The
+ * last `added` new ones are the week plan's (B31). */
+function changeSetCount(sets: SetEntry[], d: number, added = 0): SetEntry[] {
   const work = sets.filter((x) => x.setType !== "warmup");
   if (!work.length) return sets;
   if (d < 0) {
@@ -104,6 +105,6 @@ function changeSetCount(sets: SetEntry[], d: number): SetEntry[] {
   const last = work[work.length - 1]!;
   const top = Math.max(...sets.map((x) => x.orderIndex));
   // Like the planned sets: not done yet (unset, not false), nothing logged.
-  const { completed: _c, rpe: _r, restStartedAtMs: _s, ...plan } = last;
-  return [...sets, ...Array.from({ length: d }, (_, i) => ({ ...plan, id: createId("set"), orderIndex: top + 1 + i }))];
+  const { completed: _c, rpe: _r, restStartedAtMs: _s, added: _a, ...plan } = last;
+  return [...sets, ...Array.from({ length: d }, (_, i) => ({ ...plan, id: createId("set"), orderIndex: top + 1 + i, ...(i >= d - added ? { added: true as const } : {}) }))];
 }

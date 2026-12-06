@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planWeek, stalledLift } from "./weekPlanner";
+import { planWeek, stalledLift, weekLifts, weekPlanFromPlugin, weekPlannerInput } from "./weekPlanner";
 import type { WorkoutSplit } from "./WorkoutSplit";
 
 const split = { id: "s", name: "UL", schedule: "weekdays", days: [
@@ -17,5 +17,26 @@ describe("the week planner (B30)", () => {
   it("offers to move a set off a stalled lift to one that's moving (B44)", () => {
     const s = stalledLift(split, [{ exerciseName: "Lateral Raise", status: "plateaued", statusDetail: "same 4 weeks" }, { exerciseName: "Cable Lateral Raise", status: "progressing", statusDetail: "+2 reps" }], musclesOf);
     expect(s).toMatchObject({ stuck: { name: "Lateral Raise" }, moving: { name: "Cable Lateral Raise" }, muscle: "shoulders" });
+  });
+});
+
+describe("week planner plugins", () => {
+  const lifts = weekLifts(split, musclesOf);
+  it("gets the same facts LogIt's planner uses", () => {
+    const input = weekPlannerInput(lifts, new Map([["hamstrings", 6]]), () => ({ lo: 8, hi: 12 }), 2, { number: 2, of: 5 });
+    expect(input.lastWeek).toEqual({ hamstrings: 6, shoulders: 0 });
+    expect(input.aims.hamstrings).toEqual({ lo: 8, hi: 12 });
+    expect(input.lifts[0]).toEqual({ key: "d1|rdl", exercise: "Romanian Deadlift", day: "Tue", sets: 3, muscles: ["hamstrings"] });
+  });
+  it("keeps only what fits: lifts on the split, the cap a muscle, never under one set", () => {
+    const r = weekPlanFromPlugin({ changes: [
+      { muscle: "hamstrings", delta: 3, why: "More legs", at: ["d1|rdl", "d2|lc", "nope|x"] },
+      { muscle: "shoulders", delta: -1, at: [{ key: "d2|clr" }] },
+      { muscle: "made-up", delta: 1, at: ["d1|lr"] },
+      { muscle: "shoulders", delta: 0, at: ["d1|lr"] },
+    ] }, lifts, 1);
+    expect(r.changes.map((c) => [c.muscle, c.delta, c.at.map((a) => a.key)])).toEqual([["hamstrings", 1, ["d1|rdl"]], ["shoulders", -1, ["d2|clr"]]]);
+    expect(r.byKey).toEqual({ "d1|rdl": 1, "d2|clr": -1 });
+    expect(weekPlanFromPlugin("nonsense", lifts, 2)).toEqual({ changes: [], byKey: {} });
   });
 });

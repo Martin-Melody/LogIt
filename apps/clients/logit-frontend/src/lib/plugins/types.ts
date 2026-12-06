@@ -9,7 +9,9 @@ export type PluginFamily =
   | "nutrition-analytics"
   | "muscle-group-insight"
   | "workout-block"
-  | "block-planner";
+  | "block-planner"
+  | "week-planner"
+  | "season-planner";
 
 export type PluginOrigin = "builtin" | "manual" | "url" | "activitypub" | "inline";
 

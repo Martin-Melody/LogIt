@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deloadNextWeek, deloadProposal, cellKey, copyWeek, fillCellToEnd, insertWeek, setBlockCell, startDraft, easierWeekDue, repeatIfDue, blockToday, blockWeekNumber, currentBlock, easierWeek, everyNthWeek, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, resumeBlock, runAgain, setBlockWeek, shouldPauseForBreak, templateWeeks } from "./mesocycle";
+import { deloadNextWeek, deloadProposal, cellKey, copyWeek, fillCellToEnd, insertWeek, setBlockCell, startDraft, easierWeekDue, repeatIfDue, blockToday, easierSpans, easierSpansText, blockWeekNumber, currentBlock, easierWeek, everyNthWeek, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, resumeBlock, runAgain, setBlockWeek, shouldPauseForBreak, templateWeeks } from "./mesocycle";
 import type { WorkoutSplit } from "./WorkoutSplit";
 
 const DAY = 86_400_000;
@@ -122,5 +122,20 @@ describe("deload when needed (B12)", () => {
   });
   it("after six weeks without an easier week", () => {
     expect(deloadProposal(blockToday(b, MON + 43 * DAY), [], [], null, MON + 43 * DAY)?.reason).toMatch(/6 weeks/);
+  });
+});
+
+describe("easier weeks as bands (B21)", () => {
+  it("finds deloads and a taper by the calendar and says what they were", () => {
+    const start = mondayOf(Date.UTC(2027, 0, 4));
+    const a = { ...newMesocycle({ plan: { kind: "split", splitId: "s" }, template: "build-deload", length: 5, startAtMs: start, nowMs: start }) };
+    const b = { ...newMesocycle({ plan: { kind: "split", splitId: "s" }, template: "build-deload", length: 5, startAtMs: start + 5 * 7 * 86_400_000, nowMs: start }) };
+    const taper = { ...b, id: "t", startedAtMs: start + 10 * 7 * 86_400_000, weeks: [null, { kind: "own" as const, name: "Taper", setsTimes: 0.5, progression: "pauses" as const }] };
+    const spans = easierSpans([a, b, taper]);
+    expect(spans.map((s) => s.label)).toEqual(["Deload", "Deload", "Taper"]);
+    expect(spans[0]!.fromMs).toBe(start + 4 * 7 * 86_400_000);
+    expect(easierSpansText(spans, start + 20 * 7 * 86_400_000)).toBe("2 deloads and the taper");
+    expect(easierSpansText(spans, start + 5 * 7 * 86_400_000)).toBe("1 deload");
+    expect(easierSpansText(spans, start)).toBeNull();
   });
 });

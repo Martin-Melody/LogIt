@@ -3,7 +3,7 @@
 // happens at the end. Called Mesocycle in code because "block" already means a workout block; the app says
 // Block. Week types are the coach's (weekTypes.ts): one definition for coaches and lifters.
 
-import { WEEK_TYPES, sessionWeek, type SessionWeek, type WeekType } from "./weekTypes";
+import { WEEK_TYPES, isEasierWeek, sessionWeek, weekTypeLabel, type SessionWeek, type WeekType } from "./weekTypes";
 import type { WorkoutSplit } from "./WorkoutSplit";
 import { rotationSlots } from "./splitSchedule";
 import { createId } from "./ids";
@@ -98,7 +98,7 @@ export type Mesocycle = {
   round?: number;
   /** The week planner's changes, per block week (B30): worked out once at the week's start, so they stay
    * put and can be undone. */
-  weekPlans?: Record<number, { changes: import("./weekPlanner").WeekChange[]; byKey: Record<string, number>; undone?: boolean }>;
+  weekPlans?: Record<number, { changes: import("./weekPlanner").WeekChange[]; byKey: Record<string, number>; undone?: boolean; /** A week planner plugin's name. */ by?: string }>;
   /** Part of a season (B34): blocks in a row to a date, sharing this tag. */
   season?: import("./season").SeasonTag;
   /** A set moved off a stalled lift for the rest of the block (B44), once per lift per block. */
@@ -435,4 +435,29 @@ export function deloadNextWeek(m: Mesocycle, thisWeek: number, atMs: number): Me
   const deload = type("deload");
   const grown = thisWeek >= m.weeks.length ? { ...m, weeks: [...m.weeks, null].slice(0, 16) } : m;
   return setBlockWeek(grown, Math.min(thisWeek + 1, grown.weeks.length), deload, atMs);
+}
+
+/** The weeks planned easier on purpose (deloads, a taper, meet week) in the blocks, by the calendar, for bands
+ * on a chart (B21). shortcut: from each block's start date, so a rotation block or one that paused draws its
+ * bands where the calendar puts them; good enough for a band, not for counting. */
+export function easierSpans(blocks: readonly Mesocycle[]): { fromMs: number; toMs: number; label: string }[] {
+  const out: { fromMs: number; toMs: number; label: string }[] = [];
+  for (const b of blocks) {
+    if (!b.startedAtMs || b.deletedAtMs) continue;
+    b.weeks.forEach((t, i) => {
+      const fromMs = b.startedAtMs! + i * WEEK;
+      if (t && isEasierWeek(t) && (b.endedAtMs == null || fromMs < b.endedAtMs)) out.push({ fromMs, toMs: fromMs + WEEK, label: weekTypeLabel(t) });
+    });
+  }
+  return out.sort((a, b) => a.fromMs - b.fromMs);
+}
+
+/** "2 deloads and the taper": what the spans before `atMs` were, in words. */
+export function easierSpansText(spans: readonly { fromMs: number; label: string }[], atMs: number): string | null {
+  const past = spans.filter((s) => s.fromMs < atMs);
+  if (!past.length) return null;
+  const counts = new Map<string, number>();
+  for (const s of past) counts.set(s.label, (counts.get(s.label) ?? 0) + 1);
+  const words = [...counts].map(([label, n]) => (n === 1 && label !== "Deload" ? `the ${label.toLowerCase()}` : `${n} ${label.toLowerCase()}${n === 1 ? "" : "s"}`));
+  return words.length === 1 ? words[0]! : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
 }

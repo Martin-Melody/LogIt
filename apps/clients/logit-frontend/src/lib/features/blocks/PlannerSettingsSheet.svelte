@@ -10,7 +10,8 @@
   let prefs = $state<Record<string, unknown>>({ ...(planner.defaults ?? {}) });
   let weeks = $state<(WeekType | null)[]>([]);
   let reasoning = $state("");
-  $effect(() => { void planWeeksWith(planner, 6, "planned", prefs).then((r) => { weeks = r.weeks; reasoning = r.reasoning ?? ""; }).catch(() => {}); });
+  // What it would plan: a block planner's weeks. Week and season planners need your week or season to say.
+  $effect(() => { if (planner.plugin?.manifest.family === "block-planner") void planWeeksWith(planner, 6, "planned", prefs).then((r) => { weeks = r.weeks; reasoning = r.reasoning ?? ""; }).catch(() => {}); });
   $effect(() => { if (!open) onclose(); });
 </script>
 

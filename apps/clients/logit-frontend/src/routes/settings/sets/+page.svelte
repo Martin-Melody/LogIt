@@ -6,6 +6,9 @@
   import Switch from "$lib/components/ui/switch/Switch.svelte";
   import { ChevronRight } from "lucide-svelte";
   import { getSetsSettings, getTraining, setSetsSettings, type SetsMode } from "$lib/features/blocks/trainingPrefs";
+  import PlannersSheet from "$lib/features/blocks/PlannersSheet.svelte";
+
+  let pickPlanner = $state(false);
 
   let s = $state(getSetsSettings());
   const minutes = getTraining().minutes;
@@ -34,6 +37,12 @@
       <span class="flex flex-1 flex-col gap-0.5"><span class="text-[15px] font-medium">Keep each muscle inside its aim</span><span class="text-[13px] text-muted-foreground">This week only. Does it, then tells you, with Undo</span></span>
       <Switch checked={s.weekPlan} label="Keep each muscle inside its aim" onchange={(v) => set({ weekPlan: v })} />
     </label>
+    {#if s.weekPlan}
+      <button type="button" class="{settingRow} w-full text-left" onclick={() => (pickPlanner = true)}>
+        <span class="flex flex-1 flex-col gap-0.5"><span class="text-[15px] font-medium">Week planner</span><span class="text-[13px] text-muted-foreground">{s.weekPlanner?.label ?? "LogIt's"}{s.weekPlanner ? " · plugin" : ""}</span></span>
+        <ChevronRight class="size-4 text-muted-foreground" />
+      </button>
+    {/if}
     <label class="{settingRow} cursor-pointer">
       <span class="flex flex-1 flex-col gap-0.5"><span class="text-[15px] font-medium">Move a set off a stalled lift</span><span class="text-[13px] text-muted-foreground">A lift stuck 4+ weeks: offers its set to another lift for that muscle. Always asks</span></span>
       <Switch checked={s.stalledLift} label="Move a set off a stalled lift" onchange={(v) => set({ stalledLift: v })} />
@@ -58,3 +67,6 @@
     </a>
   </SettingsSection>
 </SettingsPage>
+
+<PlannersSheet bind:open={pickPlanner} family="week-planner" current={s.weekPlanner?.id ?? "logit"} title="How each week's sets are planned" text="At the start of each block week, from last week's sets. This week only; Undo is on Sets this week."
+  onpick={(p, prefs) => set({ weekPlanner: p.plugin ? { id: p.id, label: p.label, prefs } : undefined })} />

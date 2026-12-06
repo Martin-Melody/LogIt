@@ -1,6 +1,6 @@
-<!-- A season on the web (B41): its blocks on a timeline to the date, each block's length changed with − and +
-     (the others re-fit, Peak never under 2 weeks), Undo, the main lift's estimated max with where it's heading,
-     and a table of the blocks. -->
+<!-- A season on the web (B41): its blocks on a timeline to the date; drag a block's edge (or − and +, or the
+     arrow keys on the edge) to change its length, the others re-fit and Peak never goes under 2 weeks. The
+     expected max moves as you drag. Undo, and a table of the blocks. -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -32,26 +32,60 @@
     blocks = b; sessions = s.filter((x) => x.endedAtMs != null); loading = false;
   });
 
-  const v = $derived(seasonView(blocks, id, now));
-  const parts = $derived(v ? (Object.fromEntries((["build", "strength", "peak", "meet"] as SeasonPart[]).map((p) => [p, v.parts.find((x) => x.part === p)?.weeks ?? 0])) as Record<SeasonPart, number>) : null);
+  const saved = $derived(seasonView(blocks, id, now));
+  // While dragging an edge: the season as it would be (nothing saved until you let go).
+  let preview = $state<Mesocycle[] | null>(null);
+  let drag = $state<{ part: SeasonPart; x0: number; perWeek: number; weeks: number; by: number } | null>(null);
+  let bar = $state<HTMLDivElement | null>(null);
+  const v = $derived(preview ? seasonView(blocks.map((b) => preview!.find((x) => x.id === b.id) ?? b), id, now) : saved);
+  const partsOf = (s: NonNullable<typeof saved>) => Object.fromEntries((["build", "strength", "peak", "meet"] as SeasonPart[]).map((p) => [p, s.parts.find((x) => x.part === p)?.weeks ?? 0])) as Record<SeasonPart, number>;
+  const parts = $derived(saved ? partsOf(saved) : null);
   const unit = $derived(weightUnit());
   const short = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 
   async function apply(next: Mesocycle[]) {
-    const before = v!.parts.map((p) => p.block);
+    const before = saved!.parts.map((p) => p.block);
     for (const b of next) await saveBlock(b);
     blocks = blocks.map((b) => next.find((x) => x.id === b.id) ?? b);
     undo = [...undo, before];
   }
+  function refit(part: SeasonPart, weeks: number) {
+    if (!saved || !parts) return null;
+    const r = resizePart(parts, part, weeks);
+    const next = r ? refitSeason(saved, r.parts, now) : null;
+    return r && next ? { next, note: r.note ?? null } : null;
+  }
   async function resize(part: SeasonPart, by: number) {
-    if (!v || !parts) return;
-    const r = resizePart(parts, part, parts[part] + by);
-    const next = r ? refitSeason(v, r.parts, now) : null;
-    if (!r || !next) { toast.error("That doesn't fit: a block that's done stays as it was, and Peak keeps at least 2 weeks"); return; }
-    note = r.note ?? null;
-    await apply(next);
+    if (!saved || !parts) return;
+    const f = refit(part, parts[part] + by);
+    if (!f) { toast.error("That doesn't fit: a block that's done stays as it was, and Peak keeps at least 2 weeks"); return; }
+    note = f.note;
+    await apply(f.next);
+  }
+
+  // Drag a block's right edge: a week per block-width-per-week, snapped; what doesn't fit stays where it was.
+  function grab(e: PointerEvent, part: SeasonPart) {
+    if (!saved || !parts || !bar) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    drag = { part, x0: e.clientX, perWeek: bar.clientWidth / saved.of, weeks: parts[part], by: 0 };
+  }
+  function move(e: PointerEvent) {
+    if (!drag) return;
+    const by = Math.round((e.clientX - drag.x0) / drag.perWeek);
+    if (by === drag.by) return;
+    const f = by === 0 ? null : refit(drag.part, drag.weeks + by);
+    if (by !== 0 && !f) return;
+    drag = { ...drag, by };
+    preview = f?.next ?? null;
+    note = f?.note ?? null;
+  }
+  async function drop() {
+    const next = preview;
+    drag = null; preview = null;
+    if (next) await apply(next);
   }
   async function undoLast() {
+    preview = null;
     const last = undo.at(-1);
     if (!last) return;
     for (const b of last) await saveBlock(b);
@@ -68,14 +102,16 @@
       return [...e.keys()].find((n) => /\bsquat\b/.test(n)) ?? [...e.keys()][0];
     })();
     if (!name) return null;
-    for (let t = v.parts[0]!.from; t <= now; t += WEEK) { const e = estimatesFrom(sessions.filter((s) => s.startedAtMs <= t), t).get(name.toLowerCase()); if (e) pts.push({ t, kg: e }); }
+    // From 8 weeks back when the season hasn't started, so there's a line to carry on.
+    for (let t = Math.min(v.parts[0]!.from, now - 8 * WEEK); t <= now; t += WEEK) { const e = estimatesFrom(sessions.filter((s) => s.startedAtMs <= t), t).get(name.toLowerCase()); if (e) pts.push({ t, kg: e }); }
     const cur = pts.at(-1), then = pts.at(-5);
     if (!cur) return null;
     const perWeek = then ? Math.max(0, (cur.kg - then.kg) / 4) : 0;
-    return { name, pts, expected: expectedOnDay(cur.kg, perWeek, trainingWeeksLeft(v, now)), cur };
+    return { name: name[0]!.toUpperCase() + name.slice(1), pts, perWeek, expected: expectedOnDay(cur.kg, perWeek, trainingWeeksLeft(v, now)), cur };
   });
+  const expectedNow = $derived(lift && saved && preview ? expectedOnDay(lift.cur.kg, lift.perWeek, trainingWeeksLeft(saved, now)) : null);
   const W = 960, H = 140;
-  const span = $derived(v ? { from: v.parts[0]!.from, to: v.dateMs } : { from: 0, to: 1 });
+  const span = $derived(v ? { from: Math.min(v.parts[0]!.from, lift?.pts[0]?.t ?? Infinity), to: v.dateMs } : { from: 0, to: 1 });
   const x = (t: number) => ((t - span.from) / (span.to - span.from)) * W;
   const ys = $derived.by(() => {
     if (!lift) return null;
@@ -92,24 +128,36 @@
 {:else}
   <div class="flex flex-col gap-4 pb-20">
     <header class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex flex-col"><h1 class="text-[26px] font-bold tracking-tight">{v.name}</h1><span class="text-[13px] text-muted-foreground">{short(v.dateMs)}{v.aim.kind === "event" && v.aim.group ? ` · ${v.aim.group}` : ""} · {v.weeksToGo} weeks to go · planned back from the date</span></div>
+      <div class="flex flex-col"><h1 class="text-[26px] font-bold tracking-tight">{v.name}</h1><span class="text-[13px] text-muted-foreground">{short(v.dateMs)}{v.aim.kind === "event" && v.aim.group ? ` · ${v.aim.group}` : ""} · {v.weeksToGo} weeks to go · {v.parts[0]?.block.season?.plannedBy ? `planned by ${v.parts[0].block.season.plannedBy}` : "planned back from the date"}</span></div>
       <div class="flex gap-2">{#if undo.length}<Button variant="outline" onclick={() => void undoLast()}>Undo</Button>{/if}<Button variant="outline" onclick={() => goto("/plan")}>Plan</Button></div>
     </header>
 
     <section class="flex flex-col gap-3 rounded-[10px] border border-border bg-card px-[18px] py-4">
-      <div class="flex gap-1.5">
+      <div class="flex gap-1.5" bind:this={bar}>
         {#each v.parts as p (p.block.id)}
-          <div class="flex min-w-16 flex-col gap-1 rounded-lg px-3 py-2.5 {p.status === 'done' ? 'bg-success/15 text-success' : p.status === 'now' ? 'border-2 border-foreground' : 'bg-muted'}" style="flex: {p.weeks}">
-            <span class="text-[13px] font-semibold">{p.part === "meet" ? "Meet" : PART_LABEL[p.part]}{p.status === "done" ? " ✓" : ""} · {p.weeks} wk</span>
-            {#if p.status !== "done" && p.part !== "meet"}
+          {@const was = saved?.parts.find((x) => x.part === p.part)?.weeks ?? p.weeks}
+          <div class="relative flex min-w-16 flex-col gap-1 rounded-lg px-3 py-2.5 transition-[flex-grow] duration-150 {p.status === 'done' ? 'bg-success/15 text-success' : p.status === 'now' ? 'border-2 border-foreground' : 'bg-muted'} {drag?.part === p.part ? 'ring-2 ring-primary' : ''}" style="flex: {p.weeks}">
+            <span class="text-[13px] font-semibold">{p.part === "meet" ? "Meet" : PART_LABEL[p.part]}{p.status === "done" ? " ✓" : ""} · {p.weeks} wk{#if preview && was !== p.weeks}<span class="font-normal text-muted-foreground">{` (was ${was})`}</span>{/if}</span>
+            {#if drag?.part === p.part && drag.by !== 0}
+              <span class="text-xs text-muted-foreground">Ends {short(p.from + p.weeks * WEEK - 86_400_000)} · {drag.by > 0 ? "+" : "−"}{Math.abs(drag.by)} week{Math.abs(drag.by) === 1 ? "" : "s"}</span>
+            {:else if p.status !== "done" && p.part !== "meet"}
               <span class="flex gap-1"><button type="button" class="size-7 rounded border border-border text-sm" aria-label="{PART_LABEL[p.part]} a week shorter" onclick={() => void resize(p.part, -1)}>−</button><button type="button" class="size-7 rounded border border-border text-sm" aria-label="{PART_LABEL[p.part]} a week longer" onclick={() => void resize(p.part, 1)}>+</button></span>
+            {/if}
+            {#if p.status !== "done" && p.part !== "meet"}
+              <!-- The edge: drag it, or focus it and use the arrow keys. -->
+              <div role="slider" tabindex="0" aria-label="{PART_LABEL[p.part]} length in weeks" aria-valuenow={p.weeks} aria-valuemin={p.part === "peak" ? 2 : 1} aria-valuemax={v.of}
+                class="absolute -right-2 top-0 z-10 flex h-full w-4 cursor-ew-resize touch-none items-center justify-center rounded focus-visible:outline-2 focus-visible:outline-primary"
+                onpointerdown={(e) => grab(e, p.part)} onpointermove={move} onpointerup={() => void drop()} onpointercancel={() => { drag = null; preview = null; note = null; }}
+                onkeydown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); void resize(p.part, e.key === "ArrowRight" ? 1 : -1); } }}>
+                <span class="h-6 w-1 rounded-full bg-foreground/30"></span>
+              </div>
             {/if}
           </div>
         {/each}
       </div>
       {#if lift && ys}
         <div class="flex flex-col gap-1">
-          <span class="text-xs text-muted-foreground">{lift.name}, estimated max · about {formatWeight(lift.expected, unit)} by the day</span>
+          <span class="text-xs text-muted-foreground">{lift.name}, estimated max · about {formatWeight(lift.expected, unit)} by the day{#if expectedNow != null && expectedNow !== lift.expected} (was {formatWeight(expectedNow, unit)}){/if}</span>
           <svg viewBox="0 0 {W} {H}" class="h-36 w-full" role="img" aria-label="{lift.name} estimated max, heading for about {formatWeight(lift.expected, unit)}">
             <line x1={x(now)} x2={x(now)} y1="0" y2={H} stroke="currentColor" stroke-dasharray="3 4" class="text-muted-foreground"></line>
             <polyline points={lift.pts.map((p) => `${x(p.t)},${ys(p.kg)}`).join(" ")} fill="none" stroke="currentColor" stroke-width="2" class="text-foreground"></polyline>
@@ -134,6 +182,6 @@
         {/each}
       </tbody>
     </table>
-    <p class="text-xs text-muted-foreground">The expected max is today's estimate plus your recent weekly gain for each training week left; deloads and the taper don't count. Change a block's length with − and +; the others re-fit to the date. On the phone the season is there to follow.</p>
+    <p class="text-xs text-muted-foreground">The expected max is today's estimate plus your recent weekly gain for each training week left; deloads and the taper don't count. Drag a block's edge (or use − and +) to change its length; the others re-fit to the date. On the phone the season is there to follow.</p>
   </div>
 {/if}

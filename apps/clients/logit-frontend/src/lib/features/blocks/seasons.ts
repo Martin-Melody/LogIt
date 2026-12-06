@@ -5,7 +5,8 @@ import { activeSplit } from "$lib/stores/activeSplit.store";
 import { blocks, currentBlockToday, loadBlocks, saveBlock, deleteBlock } from "./blocksStore";
 import { currentBlock, endBlock, mondayOf, nextMonday } from "@logit/core/domain/mesocycle";
 import { createId } from "@logit/core/domain/ids";
-import { planSeason, seasonView, seasonWeeks, fitSeason, type SeasonAim } from "@logit/core/domain/season";
+import { planSeason, seasonView, seasonWeeks, fitSeason, type SeasonAim, type SeasonPart } from "@logit/core/domain/season";
+import type { WeekType } from "@logit/core/domain/weekTypes";
 
 const WEEK = 7 * 86_400_000;
 
@@ -21,13 +22,16 @@ export function seasonParts(fromMs: number, dateMs: number) {
   return fitSeason(seasonWeeks(fromMs, dateMs));
 }
 
-export async function createSeason(aim: SeasonAim, dateMs: number, name: string): Promise<string | null> {
+/** A season planner plugin's plan (checked by core seasonFromPlugin), used instead of LogIt's. */
+export type PluginSeasonPlan = { parts: Record<SeasonPart, number>; weeksFor: Partial<Record<SeasonPart, (WeekType | null)[]>>; plannedBy: string };
+
+export async function createSeason(aim: SeasonAim, dateMs: number, name: string, byPlugin?: PluginSeasonPlan | null): Promise<string | null> {
   const split = await activeSplit.load();
   if (!split) return null;
   const now = Date.now();
   const { fromMs } = await seasonStart(now);
   const id = createId("season");
-  const planned = planSeason({ splitId: split.id, dateMs, fromMs, nowMs: now, aim, name, id });
+  const planned = planSeason({ splitId: split.id, dateMs, fromMs, nowMs: now, aim, name, id, ...(byPlugin ?? {}) });
   if (!planned) return null;
   // The block running now ends first, and doesn't start another round on top of the season.
   const cur = currentBlock(get(blocks), now);

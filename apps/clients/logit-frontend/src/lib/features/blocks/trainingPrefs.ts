@@ -37,6 +37,8 @@ export type SetsSettings = {
   maxChange: number;
   /** Squat, bench and deadlift keep their sets. */
   keepMainLifts: boolean;
+  /** A week planner plugin instead of LogIt's ("plugin:<id>"), with its choices. */
+  weekPlanner?: { id: string; label: string; prefs?: Record<string, unknown> };
 };
 
 const DEFAULT_SETS: SetsSettings = { mode: "ask", chosen: false, weekPlan: true, stalledLift: true, maxChange: 2, keepMainLifts: false };
