@@ -1,8 +1,10 @@
 <!-- A season on the web (B41): its blocks on a timeline to the date; drag a block's edge (or − and +, or the
-     arrow keys on the edge) to change its length, the others re-fit and Peak never goes under 2 weeks. The
+     arrow keys on the edge) to change its length, the others re-fit and Peak never goes under 2 weeks. Drag a
+     middle block's body (or its grip and the arrow keys) to move it whole. The
      expected max moves as you drag. Undo, and a table of the blocks. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import GripHorizontal from "@lucide/svelte/icons/grip-horizontal";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { Button } from "$lib/components/ui/button";
@@ -13,9 +15,11 @@
   import { formatWeight } from "@logit/core/domain/units";
   import { loadBlocks, saveBlock } from "$lib/features/blocks/blocks";
   import { estimatesFrom } from "@logit/core/domain/programPlan";
+  import { liftGoalSeries, liftTrend } from "@logit/core/domain/goals";
+  import { exerciseHistoryFrom } from "@logit/core/domain/exerciseHistory";
   import { templateLabel, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { weekTypeLabel } from "@logit/core/domain/weekTypes";
-  import { PART_LABEL, expectedOnDay, refitSeason, resizePart, seasonView, trainingWeeksLeft, type SeasonPart } from "@logit/core/domain/season";
+  import { PART_LABEL, expectedOnDay, movePart, refitSeason, resizePart, seasonView, trainingWeeksLeft, type SeasonPart } from "@logit/core/domain/season";
   import type { WorkoutSession } from "@logit/core/domain/workout";
 
   const WEEK = 7 * 86_400_000;
@@ -35,7 +39,7 @@
   const saved = $derived(seasonView(blocks, id, now));
   // While dragging an edge: the season as it would be (nothing saved until you let go).
   let preview = $state<Mesocycle[] | null>(null);
-  let drag = $state<{ part: SeasonPart; x0: number; perWeek: number; weeks: number; by: number } | null>(null);
+  let drag = $state<{ part: SeasonPart; x0: number; perWeek: number; weeks: number; by: number; whole?: boolean } | null>(null);
   let bar = $state<HTMLDivElement | null>(null);
   const v = $derived(preview ? seasonView(blocks.map((b) => preview!.find((x) => x.id === b.id) ?? b), id, now) : saved);
   const partsOf = (s: NonNullable<typeof saved>) => Object.fromEntries((["build", "strength", "peak", "meet"] as SeasonPart[]).map((p) => [p, s.parts.find((x) => x.part === p)?.weeks ?? 0])) as Record<SeasonPart, number>;
@@ -55,6 +59,20 @@
     const next = r ? refitSeason(saved, r.parts, now) : null;
     return r && next ? { next, note: r.note ?? null } : null;
   }
+  // Moving a block whole: the one before and the one after change, it keeps its length.
+  function shift(part: SeasonPart, by: number) {
+    if (!saved || !parts) return null;
+    const m = movePart(parts, part, by);
+    const next = m ? refitSeason(saved, m, now) : null;
+    return next ? { next, note: null } : null;
+  }
+  const movable = (part: SeasonPart) => !!(shift(part, 1) || shift(part, -1));
+  async function moveBy(part: SeasonPart, by: number) {
+    const f = shift(part, by);
+    if (!f) { toast.error("That doesn't fit: a block that's done stays as it was, and Peak keeps at least 2 weeks"); return; }
+    note = null;
+    await apply(f.next);
+  }
   async function resize(part: SeasonPart, by: number) {
     if (!saved || !parts) return;
     const f = refit(part, parts[part] + by);
@@ -64,16 +82,18 @@
   }
 
   // Drag a block's right edge: a week per block-width-per-week, snapped; what doesn't fit stays where it was.
-  function grab(e: PointerEvent, part: SeasonPart) {
+  function grab(e: PointerEvent, part: SeasonPart, whole = false) {
     if (!saved || !parts || !bar) return;
+    // The body moves the block; its buttons and edge do their own thing.
+    if (whole && (e.target as HTMLElement).closest("button, [role=slider]")) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag = { part, x0: e.clientX, perWeek: bar.clientWidth / saved.of, weeks: parts[part], by: 0 };
+    drag = { part, x0: e.clientX, perWeek: bar.clientWidth / saved.of, weeks: parts[part], by: 0, whole };
   }
   function move(e: PointerEvent) {
     if (!drag) return;
     const by = Math.round((e.clientX - drag.x0) / drag.perWeek);
     if (by === drag.by) return;
-    const f = by === 0 ? null : refit(drag.part, drag.weeks + by);
+    const f = by === 0 ? null : drag.whole ? shift(drag.part, by) : refit(drag.part, drag.weeks + by);
     if (by !== 0 && !f) return;
     drag = { ...drag, by };
     preview = f?.next ?? null;
@@ -96,17 +116,19 @@
   // The lift: the goal's, else the squat (or the first lift with an estimate).
   const lift = $derived.by(() => {
     if (!v) return null;
-    const pts: { t: number; kg: number }[] = [];
     const name = v.aim.kind === "goal" && v.aim.exercise ? v.aim.exercise : (() => {
       const e = estimatesFrom(sessions, now);
       return [...e.keys()].find((n) => /\bsquat\b/.test(n)) ?? [...e.keys()][0];
     })();
     if (!name) return null;
-    // From 8 weeks back when the season hasn't started, so there's a line to carry on.
-    for (let t = Math.min(v.parts[0]!.from, now - 8 * WEEK); t <= now; t += WEEK) { const e = estimatesFrom(sessions.filter((s) => s.startedAtMs <= t), t).get(name.toLowerCase()); if (e) pts.push({ t, kg: e }); }
-    const cur = pts.at(-1), then = pts.at(-5);
-    if (!cur) return null;
-    const perWeek = then ? Math.max(0, (cur.kg - then.kg) / 4) : 0;
+    // The goal chart's points and trend (one estimate everywhere), from 8 weeks back when the season hasn't started.
+    const from = Math.min(v.parts[0]!.from, now - 8 * WEEK);
+    const trend = liftTrend(sessions, name, now);
+    if (!trend) return null;
+    const pts = liftGoalSeries(exerciseHistoryFrom(sessions, { name }, { includeExcluded: true }), { weightKg: Infinity, reps: 1 }).points
+      .filter((p) => p.tMs >= from && p.tMs <= now).map((p) => ({ t: p.tMs, kg: p.value }));
+    const cur = { t: now, kg: trend.nowKg }, perWeek = trend.perWeekKg;
+    pts.push(cur);
     return { name: name[0]!.toUpperCase() + name.slice(1), pts, perWeek, expected: expectedOnDay(cur.kg, perWeek, trainingWeeksLeft(v, now)), cur };
   });
   const expectedNow = $derived(lift && saved && preview ? expectedOnDay(lift.cur.kg, lift.perWeek, trainingWeeksLeft(saved, now)) : null);
@@ -133,15 +155,22 @@
     </header>
 
     <section class="flex flex-col gap-3 rounded-[10px] border border-border bg-card px-[18px] py-4">
-      <div class="flex gap-1.5" bind:this={bar}>
+      <div class="flex gap-1.5 select-none" bind:this={bar}>
         {#each v.parts as p (p.block.id)}
           {@const was = saved?.parts.find((x) => x.part === p.part)?.weeks ?? p.weeks}
-          <div class="relative flex min-w-16 flex-col gap-1 rounded-lg px-3 py-2.5 transition-[flex-grow] duration-150 {p.status === 'done' ? 'bg-success/15 text-success' : p.status === 'now' ? 'border-2 border-foreground' : 'bg-muted'} {drag?.part === p.part ? 'ring-2 ring-primary' : ''}" style="flex: {p.weeks}">
+          {@const canMove = !preview && movable(p.part)}
+          <!-- svelte-ignore a11y_no_static_element_interactions (the keyboard way is the Move handle) -->
+          <div class="relative flex min-w-16 flex-col gap-1 rounded-lg px-3 py-2.5 transition-[flex-grow] duration-150 {p.status === 'done' ? 'bg-success/15 text-success' : p.status === 'now' ? 'border-2 border-foreground' : 'bg-muted'} {drag?.part === p.part ? 'ring-2 ring-primary' : ''} {canMove || drag?.whole && drag.part === p.part ? 'cursor-grab touch-none active:cursor-grabbing' : ''}" style="flex: {p.weeks}"
+            onpointerdown={(e) => { if (canMove) grab(e, p.part, true); }} onpointermove={(e) => { if (drag?.whole) move(e); }} onpointerup={() => { if (drag?.whole) void drop(); }} onpointercancel={() => { if (drag?.whole) { drag = null; preview = null; } }}>
             <span class="text-[13px] font-semibold">{p.part === "meet" ? "Meet" : PART_LABEL[p.part]}{p.status === "done" ? " ✓" : ""} · {p.weeks} wk{#if preview && was !== p.weeks}<span class="font-normal text-muted-foreground">{` (was ${was})`}</span>{/if}</span>
-            {#if drag?.part === p.part && drag.by !== 0}
+            {#if drag?.whole && drag.part === p.part && drag.by !== 0}
+              <span class="text-xs text-muted-foreground">Starts {short(p.from)} · {Math.abs(drag.by)} week{Math.abs(drag.by) === 1 ? "" : "s"} {drag.by > 0 ? "later" : "sooner"}</span>
+            {:else if drag?.part === p.part && drag.by !== 0}
               <span class="text-xs text-muted-foreground">Ends {short(p.from + p.weeks * WEEK - 86_400_000)} · {drag.by > 0 ? "+" : "−"}{Math.abs(drag.by)} week{Math.abs(drag.by) === 1 ? "" : "s"}</span>
             {:else if p.status !== "done" && p.part !== "meet"}
-              <span class="flex gap-1"><button type="button" class="size-7 rounded border border-border text-sm" aria-label="{PART_LABEL[p.part]} a week shorter" onclick={() => void resize(p.part, -1)}>−</button><button type="button" class="size-7 rounded border border-border text-sm" aria-label="{PART_LABEL[p.part]} a week longer" onclick={() => void resize(p.part, 1)}>+</button></span>
+              <span class="flex gap-1"><button type="button" class="size-7 rounded border border-border text-sm" aria-label="{PART_LABEL[p.part]} a week shorter" onclick={() => void resize(p.part, -1)}>−</button><button type="button" class="size-7 rounded border border-border text-sm" aria-label="{PART_LABEL[p.part]} a week longer" onclick={() => void resize(p.part, 1)}>+</button>{#if canMove}<span role="slider" tabindex="0" aria-label="Move {PART_LABEL[p.part]}: drag the block, or use the arrow keys" aria-valuenow={Math.round((p.from - v.parts[0]!.from) / WEEK) + 1} title="Drag the block to move it"
+                class="ml-1 flex size-7 items-center justify-center rounded text-muted-foreground focus-visible:outline-2 focus-visible:outline-primary"
+                onkeydown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); void moveBy(p.part, e.key === "ArrowRight" ? 1 : -1); } }}><GripHorizontal class="size-4" /></span>{/if}</span>
             {/if}
             {#if p.status !== "done" && p.part !== "meet"}
               <!-- The edge: drag it, or focus it and use the arrow keys. -->
@@ -182,6 +211,6 @@
         {/each}
       </tbody>
     </table>
-    <p class="text-xs text-muted-foreground">The expected max is today's estimate plus your recent weekly gain for each training week left; deloads and the taper don't count. Drag a block's edge (or use − and +) to change its length; the others re-fit to the date. On the phone the season is there to follow.</p>
+    <p class="text-xs text-muted-foreground">The expected max is today's estimate plus your recent weekly gain for each training week left; deloads and the taper don't count. Drag a block's edge (or use − and +) to change its length, or drag a middle block to move it; the others re-fit to the date. On the phone the season is there to follow.</p>
   </div>
 {/if}

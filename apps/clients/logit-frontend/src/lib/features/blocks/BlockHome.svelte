@@ -20,6 +20,7 @@
   import { deloadProposal, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { attempts } from "@logit/core/domain/season";
   import { estimatesFrom } from "@logit/core/domain/programPlan";
+  import { liftTrend } from "@logit/core/domain/goals";
   import { formatWeight } from "@logit/core/domain/units";
   import { profile } from "$lib/stores/profile.store";
   import { loadReview, nextRound } from "./review";
@@ -143,7 +144,8 @@
     const est = estimatesFrom(sessions, Date.now());
     return [["Squat", /\bsquat\b/i], ["Bench Press", /bench press/i], ["Deadlift", /^deadlift|conventional deadlift|sumo deadlift/i]].flatMap(([label, re]) => {
       const hit = [...est.entries()].find(([n]) => (re as RegExp).test(n) && !/split|goblet|romanian|front/i.test(n));
-      return hit ? [{ name: label as string, text: attempts(hit[1]).map((kg) => formatWeight(kg, $profile.weightUnit, { withUnit: false })).join(" / ") + ` ${$profile.weightUnit}` }] : [];
+      const kg = hit ? liftTrend(sessions, hit[0], Date.now())?.nowKg : undefined; // the goal chart's estimate, as on the season page
+      return kg ? [{ name: label as string, text: attempts(kg).map((kg) => formatWeight(kg, $profile.weightUnit, { withUnit: false })).join(" / ") + ` ${$profile.weightUnit}` }] : [];
     });
   });
 </script>

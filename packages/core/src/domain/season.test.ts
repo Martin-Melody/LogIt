@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attempts, fitSeason, planSeason, resizePart, seasonFromPlugin, seasonView } from "./season";
+import { attempts, fitSeason, movePart, planSeason, resizePart, seasonFromPlugin, seasonView } from "./season";
 import { currentBlock, mondayOf } from "./mesocycle";
 
 const WEEK = 7 * 86_400_000;
@@ -62,5 +62,18 @@ describe("season planner plugins", () => {
     expect(seasonFromPlugin({ parts: { build: 9, strength: 4, peak: 2, meet: 0 } }, 15)).toBeNull();
     expect(seasonFromPlugin({ parts: { build: 8.5, strength: 3.5, peak: 2, meet: 1 } }, 15)).toBeNull();
     expect(seasonFromPlugin(null, 15)).toBeNull();
+  });
+});
+
+describe("moving a block whole (B41)", () => {
+  const parts = { build: 7, strength: 4, peak: 3, meet: 1 };
+  it("the block before takes the weeks, the one after gives them", () => {
+    expect(movePart(parts, "strength", 1)).toEqual({ build: 8, strength: 4, peak: 2, meet: 1 });
+    expect(movePart(parts, "strength", -2)).toEqual({ build: 5, strength: 4, peak: 5, meet: 1 });
+  });
+  it("can't squeeze Peak under 2, or move the first block or Peak (meet week is fixed)", () => {
+    expect(movePart(parts, "strength", 2)).toBeNull();
+    expect(movePart(parts, "build", 1)).toBeNull();
+    expect(movePart(parts, "peak", -1)).toBeNull();
   });
 });

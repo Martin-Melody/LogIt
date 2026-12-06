@@ -1,7 +1,8 @@
 import { estimated1RM } from "./oneRepMax";
 import { weekBucket } from "./time";
 import type { ExerciseHistoryEntry } from "./progression";
-import type { SetEntry } from "./workout";
+import type { SetEntry, WorkoutSession } from "./workout";
+import { exerciseHistoryFrom } from "./exerciseHistory";
 
 /**
  * Goals the lifter sets for themself, and how far along they are. A goal stores only what
@@ -387,4 +388,15 @@ export function liftGoalPace(
   const neededPerWeekKg = Math.max(0, (goal.weightKg - currentKg) / weeksLeft);
   const onPace = projection.status === "ready" || ratePerWeekKg >= neededPerWeekKg;
   return { pace: onPace ? "on_pace" : "behind", currentKg, neededPerWeekKg, ratePerWeekKg };
+}
+
+/** A lift's estimated max now and its weekly gain: the same trend a 1-rep goal draws (B21, B35, B37), so the
+ * goal page, the season pages and meet week's openers agree. Easier weeks are left out. Null with no sets. */
+export function liftTrend(sessions: readonly WorkoutSession[], name: string, nowMs: number): { nowKg: number; perWeekKg: number } | null {
+  const { points } = liftGoalSeries(exerciseHistoryFrom(sessions, { name }, { includeExcluded: true }), { weightKg: Infinity, reps: 1 });
+  if (!points.length) return null;
+  const trend = robustTrend(recentPoints(points, nowMs, 84, 4));
+  // Under 4 sessions there's no pace yet: the last estimate, standing still.
+  if (!trend || points.length < 4) return { nowKg: points.at(-1)!.value, perWeekKg: 0 };
+  return { nowKg: Math.round(trend.valueAt(nowMs) * 10) / 10, perWeekKg: Math.max(0, trend.slopePerMs * WEEK_MS) };
 }

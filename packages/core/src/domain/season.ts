@@ -120,6 +120,18 @@ export function resizePart(parts: Record<SeasonPart, number>, part: SeasonPart, 
   return { parts: next, ...(note ? { note } : {}) };
 }
 
+/** Move a part whole by `by` weeks (B41): the part before takes (or gives) the weeks, the part after the
+ * opposite, its own length stays. Null at the ends (the first part, or Peak with meet week after it) or when a
+ * part would go under its least (Peak 2, the rest 1). */
+export function movePart(parts: Record<SeasonPart, number>, part: SeasonPart, by: number): Record<SeasonPart, number> | null {
+  const order = (["build", "strength", "peak", "meet"] as SeasonPart[]).filter((p) => parts[p] > 0);
+  const i = order.indexOf(part), prev = order[i - 1], next = order[i + 1];
+  if (!by || !prev || !next || next === "meet") return null;
+  const out = { ...parts, [prev]: parts[prev] + by, [next]: parts[next] - by };
+  const least = (p: SeasonPart) => (p === "peak" ? 2 : 1);
+  return out[prev] >= least(prev) && out[next] >= least(next) ? out : null;
+}
+
 /** Expected max on the day: today's estimate plus the recent weekly gain for each training week left
  * (easier weeks don't count). */
 export function expectedOnDay(e1rmKg: number, perWeekKg: number, trainingWeeksLeft: number): number {

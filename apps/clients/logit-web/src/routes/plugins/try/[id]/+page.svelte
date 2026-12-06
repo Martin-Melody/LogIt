@@ -13,6 +13,10 @@
   import { loadSplits } from "$lib/features/plan/splits";
   import { fetchSource, plugins, runPlugin } from "$lib/features/plugins/pluginData.svelte";
   import { loadBlocks } from "$lib/features/blocks/blocks";
+  import { pluginsApi } from "@logit/core/api/pluginsApi";
+  import TryWeekPlanner from "$lib/features/blocks/TryWeekPlanner.svelte";
+  import TrySeasonPlanner from "$lib/features/blocks/TrySeasonPlanner.svelte";
+  import { familyLabel } from "@logit/core/plugins/pluginInfo";
   import { setsDone, setsUnder } from "@logit/core/domain/blockCompare";
   import { BLOCK_PLANNERS, blockTitle, templateLabel, templateWeeks, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { weekTypeLabel, type WeekType } from "@logit/core/domain/weekTypes";
@@ -23,9 +27,10 @@
   const id = $derived(decodeURIComponent(page.params.id!));
   let loading = $state(true);
   let blocks = $state<Mesocycle[]>([]);
+  let allBlocks = $state<Mesocycle[]>([]);
   let sessions = $state<WorkoutSession[]>([]);
   let splits = $state<WorkoutSplit[]>([]);
-  let musclesOf: (n: string) => MuscleGroup[] | undefined = () => undefined;
+  let musclesOf = $state<(n: string) => MuscleGroup[] | undefined>(() => undefined);
   let blockId = $state("");
   let other = $state("");
   let weeks = $state<(WeekType | null)[]>([]);
@@ -35,10 +40,22 @@
   const isBuiltin = $derived(id.startsWith("builtin:"));
   const entry = $derived(plugins.catalog?.find((e) => e.id === id) ?? null);
   const installed = $derived(plugins.get(id));
-  const name = $derived(isBuiltin ? templateLabel(id.slice(8)) : entry?.name ?? installed?.manifest.name ?? id);
+  const family = $derived(id === "builtin:week" ? "week-planner" : id === "builtin:season" ? "season-planner" : isBuiltin ? "block-planner" : (entry?.family ?? installed?.manifest.family ?? "block-planner"));
+  const name = $derived(id === "builtin:week" ? "LogIt's week planner" : id === "builtin:season" ? "LogIt's season planner" : isBuiltin ? templateLabel(id.slice(8)) : entry?.name ?? installed?.manifest.name ?? id);
+  // A week or season planner plugin, run in the sandbox like on the phone.
+  const run = $derived(isBuiltin ? null : async (input: unknown) => {
+    return runPlugin(family, await fetchSource(await manifestOf(id)), input);
+  });
+  // Installed, else the listed release's manifest (the catalog entry alone has no code link).
+  async function manifestOf(pluginId: string): Promise<Parameters<typeof fetchSource>[0]> {
+    const m = (plugins.get(pluginId)?.manifest as Parameters<typeof fetchSource>[0] | undefined) ?? (await pluginsApi.listed(pluginId).catch(() => null))?.manifest;
+    if (!m) throw new Error("That planner isn't listed any more.");
+    return m;
+  }
 
   onMount(async () => {
     const [b, s, sp] = await Promise.all([loadBlocks().catch(() => []), getWebDeps().workoutRepo.listAllSessions().catch(() => []), loadSplits().catch(() => []), plugins.catalog ? null : plugins.loadCatalog(), plugins.installsLoaded ? null : plugins.loadInstalls().catch(() => {})]);
+    allBlocks = b;
     blocks = b.filter((x) => x.startedAtMs && (x.endedAtMs != null || x.startedAtMs + x.weeks.length * 7 * 86_400_000 <= Date.now())).sort((x, y) => (y.startedAtMs ?? 0) - (x.startedAtMs ?? 0));
     sessions = s.filter((x) => x.endedAtMs != null); splits = sp;
     const index = await loadExerciseIndex(s);
@@ -49,14 +66,12 @@
 
   async function weeksFor(planner: string, length: number): Promise<(WeekType | null)[]> {
     if (planner.startsWith("builtin:")) return templateWeeks(planner.slice(8), length, planner === "builtin:when-needed" ? "when-needed" : "planned");
-    const manifest = (plugins.get(planner)?.manifest ?? plugins.catalog?.find((e) => e.id === planner)) as unknown as Parameters<typeof fetchSource>[0] | undefined;
-    if (!manifest) throw new Error("That planner isn't listed any more.");
-    const out = (await runPlugin("block-planner", await fetchSource(manifest), { length: length + 1, deload: "planned", preferences: {} })) as { weeks?: (WeekType | null)[] };
+    const out = (await runPlugin("block-planner", await fetchSource(await manifestOf(planner)), { length: length + 1, deload: "planned", preferences: {} })) as { weeks?: (WeekType | null)[] };
     return (out?.weeks ?? []).slice(0, 16);
   }
   const block = $derived(blocks.find((b) => b.id === blockId) ?? null);
-  $effect(() => { const b = block, p = id; if (!b) return; error = null; void weeksFor(p, b.weeks.length).then((w) => (weeks = w)).catch((e) => (error = e instanceof Error ? e.message : "It couldn't plan")); });
-  $effect(() => { const b = block, p = other; otherWeeks = []; if (!b || !p) return; void weeksFor(p, b.weeks.length).then((w) => (otherWeeks = w)).catch(() => {}); });
+  $effect(() => { const b = block, p = id; if (!b || family !== "block-planner") return; error = null; void weeksFor(p, b.weeks.length).then((w) => (weeks = w)).catch((e) => (error = e instanceof Error ? e.message : "It couldn't plan")); });
+  $effect(() => { const b = block, p = other; otherWeeks = []; if (!b || !p || family !== "block-planner") return; void weeksFor(p, b.weeks.length).then((w) => (otherWeeks = w)).catch(() => {}); });
 
   const base = $derived(block ? setsDone(block, sessions, musclesOf) : new Map<MuscleGroup, number>());
   const did = $derived(block ? setsUnder(block.weeks, base) : new Map());
@@ -88,15 +103,19 @@
 
 <div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-start justify-between gap-3">
-    <div class="flex flex-col"><span class="text-xs text-muted-foreground"><a href="/plugins?family=block-planner" class="hover:text-foreground">Plugins</a> › {name}</span><h1 class="text-[26px] font-bold tracking-tight">Try it on your {block && blocks[0]?.id !== block.id ? "older" : "last"} block</h1>
-      <span class="text-[13px] text-muted-foreground">Block planner · {isBuiltin ? "LogIt's own, built in" : `by ${entry?.author ?? installed?.manifest.author ?? (id.startsWith("app.getlogit.") ? "LogIt" : "a community author")}${entry ? " · reviewed by LogIt" : ""}`}</span></div>
+    <div class="flex flex-col"><span class="text-xs text-muted-foreground"><a href="/plugins?family={family}" class="hover:text-foreground">Plugins</a> › {name}</span><h1 class="text-[26px] font-bold tracking-tight">{family === "week-planner" ? "Try it on a past week" : family === "season-planner" ? "Try it on a season" : `Try it on your ${block && blocks[0]?.id !== block.id ? "older" : "last"} block`}</h1>
+      <span class="text-[13px] text-muted-foreground">{familyLabel(family)} · {isBuiltin ? "LogIt's own, built in" : `by ${entry?.author ?? installed?.manifest.author ?? (id.startsWith("app.getlogit.") ? "LogIt" : "a community author")}${entry ? " · reviewed by LogIt" : ""}`}</span></div>
     <div class="flex gap-2">
-      {#if !isBuiltin && !installed && entry}<Button onclick={() => goto(`/plugins?family=block-planner`)}>Install on phone and web</Button>{/if}
-      {#if isBuiltin}<Button onclick={() => goto(`/plan?tab=next&next=1&planner=${id.slice(8)}`)}>Use for my next block</Button>{/if}
+      {#if !isBuiltin && !installed && entry}<Button onclick={() => goto(`/plugins?family=${family}`)}>Install on phone and web</Button>{/if}
+      {#if isBuiltin && family === "block-planner"}<Button onclick={() => goto(`/plan?tab=next&next=1&planner=${id.slice(8)}`)}>Use for my next block</Button>{/if}
     </div>
   </div>
   {#if loading}
     <Skeleton class="h-80" />
+  {:else if family === "week-planner"}
+    <TryWeekPlanner {name} {run} blocks={allBlocks} {sessions} {splits} {musclesOf} />
+  {:else if family === "season-planner"}
+    <TrySeasonPlanner {name} {run} blocks={allBlocks} />
   {:else if !block}
     <p class="rounded-[10px] border border-border bg-card p-6 text-sm text-muted-foreground">Finish a block and you can try planners on it here.</p>
   {:else}
