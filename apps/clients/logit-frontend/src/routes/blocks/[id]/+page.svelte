@@ -96,7 +96,7 @@
     <div class="flex flex-col gap-5 px-4 pt-3">
       {#if over}<div class="flex flex-col"><h2 class="text-xl font-bold">Your block is done</h2><span class="text-[13px] text-muted-foreground">{block.weeks.length} weeks · {so.sessions} workouts</span></div>{/if}
       <BlockWeekTiles weeks={block.weeks} current={over ? null : today.number} done={weeksDone}
-        notes={block.weeks.map((w, i) => (i < weeksDone || (!over && i === today.number - 1) ? `${so.workouts[i]} ${so.workouts[i] === 1 ? "workout" : "workouts"}` : undefined))} />
+        notes={block.weeks.map((w, i) => (i < weeksDone || (!over && i === today.number - 1) ? `${so.workouts[i]} done` /* "4 workouts" didn't fit a tile on a phone */ : undefined))} />
 
       <section class="flex flex-col gap-1">
         <h2 class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Estimated max, first weeks against {over ? "the last" : "now"}</h2>
