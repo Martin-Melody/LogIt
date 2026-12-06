@@ -54,7 +54,7 @@
   }
   function what(g: LighterGroup): string {
     const lifts = g.allLifts ? "Every lift" : g.lifts.map((l) => l.name).join(", ");
-    const ramp = g.rampToFull && g.endMs !== undefined ? `, building back to 100% by ${fmt(g.endMs)}` : g.endMs !== undefined ? ` until ${fmt(g.endMs)}` : ", until they're back";
+    const ramp = g.rampToFull && g.endMs !== undefined ? `, building back up: full weight after ${fmt(g.endMs)}` : g.endMs !== undefined ? ` until ${fmt(g.endMs)}` : ", until they're back";
     return `${lifts} at ${g.loadPct}%${ramp}`;
   }
 

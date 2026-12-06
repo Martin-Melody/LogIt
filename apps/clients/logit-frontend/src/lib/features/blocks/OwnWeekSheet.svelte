@@ -19,6 +19,8 @@
   let lifts = $state<{ id?: string; name: string }[]>([]);
   let times = $state(1);
   let delta = $state(0);
+  // "Same" beside "−2" read as a contradiction (round 29 re-test): say what the two make together.
+  const setsText = $derived(`${times === 1 ? "The planned sets" : times === 0.75 ? "¾ of the planned sets" : "Half the planned sets"}${delta ? `, then ${Math.abs(delta)} ${delta > 0 ? "more" : "fewer"} on each lift (at least 1)` : ""}.`);
   let load = $state<Load>("rpe");
   let loadPct = $state(0);
   let pctOfMax = $state(90);
@@ -100,6 +102,7 @@
           <button type="button" class="h-full w-10 text-lg" aria-label="One set more" onclick={() => (delta = Math.min(5, delta + 1))}>+</button>
         </div>
       </div>
+      <span class="text-[13px] text-muted-foreground" aria-live="polite">{setsText}</span>
     </div>
 
     <div class="flex flex-col gap-2">

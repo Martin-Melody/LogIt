@@ -1017,3 +1017,31 @@ puts the exact name first; the goal form's hint sits under the fields.
 Still open: a coach can't see the client's next workout (B62, needs approval); Sets this week scores a coached
 client against the general aims, not the coach's plan; the finish screen's estimate (82.5) and the goal's (85)
 differ; Back in the browser harness isn't Android's back, so 29.9 needs checking on a phone.
+
+### Round 29 boards, re-shown to fresh testers (2026-12-06, after the round-3 board fixes)
+
+The same five people and tasks as board round 3, fresh agents, on the fixed boards (canvas v84).
+
+| Who | Round 3 | Re-run |
+|---|---|---|
+| Dev (easier week · week 5 · run again · what changes sets) | 6 · 6 · 7 · 5 | task 4: 5 |
+| Jess (easier week · hurt wrist) | 5 · 5 | task 2: 5 |
+| Ciara (plan to the meet · own week · meet week) | 6 · 4 · 3 | 6 · 5 · 5 |
+| Ronan (next block · season length · what worked) | 3 · 6 · 4 | 5 · 4 · 5 |
+| Niamh (Tom's phone · what Tom gets) | 6 · 5 | 6 · 5 |
+
+Most of what's left is numbers and dates that disagree between mock boards (Ronan's season dates against his
+Overview, Dev's block called Build on one board and Strength on another). The built app computes them from one
+source, so those don't carry over. What did apply to the built app, fixed on #231:
+
+- Own week (Ciara): "Same" beside a "−2" stepper read as a contradiction; a line now says what they make
+  together ("The planned sets, then 2 fewer on each lift").
+- Lighter for a while (Niamh): "building back to 100% by 19 Dec" while week 6 shows 85%; now "full weight after 19 Dec".
+- After a coach's program (Niamh): "Carry on … as your own plan" didn't say who sets the weights; it does now.
+- Web blocks (Ronan): "Best block per week, all lifts" didn't say how; it now gives the kilos per training week
+  and that one lift can have done better elsewhere.
+- Week plan (Dev): the Turn off toast used a third name ("Week changes"); it uses the setting's name.
+
+Still open, design calls: the injury sheet leads with "left out of charts" while Jess wanted it lighter (the
+lighter option is the secondary button); the web charts have no y-axis (Ronan); the web season page is only
+reached from the block card on Plan (Ronan didn't find it); "Time for a workout" doesn't say what it does to sets (Dev).

@@ -134,7 +134,7 @@
     <button type="button" onclick={() => void keepAsPlan()}
       class="flex min-h-14 flex-col items-start justify-center gap-0.5 rounded-xl px-3.5 py-2.5 text-left text-[15px] font-semibold {packageEnded ? 'bg-primary text-primary-foreground' : 'border border-border'}">
       {packageEnded ? `Keep ${end.program.name} as your plan` : `Carry on with ${end.program.name}`}
-      <span class="text-[13px] font-normal {packageEnded ? 'text-primary-foreground/75' : 'text-muted-foreground'}">{packageEnded ? "The same days, planned on from where you are" : `As your own plan until ${first} sends more`}</span>
+      <span class="text-[13px] font-normal {packageEnded ? 'text-primary-foreground/75' : 'text-muted-foreground'}">{packageEnded ? "The same days, planned on from where you are" : `Your own plan, weights going on from where you are, until ${first} sends more`}</span>
     </button>
     {#if ownPlan && ownPlan.id !== $activeSplit?.id}
       <div class="flex items-center justify-between gap-2.5 rounded-xl border border-border px-3.5 py-2.5">

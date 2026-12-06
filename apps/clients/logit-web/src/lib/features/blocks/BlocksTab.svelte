@@ -118,6 +118,6 @@
         </tbody>
       </table>
     </div>
-    <p class="text-xs text-muted-foreground">{#if cmp.bestPerWeek}<b class="font-semibold text-foreground">Best block per week, all lifts: {cmp.bestPerWeek.name}{cmp.columns.some((c) => c.running) ? " (the running block isn't counted until it ends)" : ""}.</b> {/if}"Works best around" needs 3+ blocks for that muscle and says so when it can't tell. Next block's sets are planned from it, and stay inside it.</p>
+    <p class="text-xs text-muted-foreground">{#if cmp.bestPerWeek}<b class="font-semibold text-foreground">Best block per week, all lifts: {cmp.bestPerWeek.name}{cmp.columns.some((c) => c.running) ? " (the running block isn't counted until it ends)" : ""}.</b> That's the kilos its main lifts gained together, {kg(cmp.bestPerWeek.kgPerWeek)} a training week; one lift can still have done better in another block. {/if}"Works best around" needs 3+ blocks for that muscle and says so when it can't tell. Next block's sets are planned from it, and stay inside it.</p>
   </section>
 {/if}

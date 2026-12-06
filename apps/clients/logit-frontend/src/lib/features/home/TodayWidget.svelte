@@ -82,7 +82,7 @@
     if (!g.rampToFull) return `Until ${until}`;
     const weeks = blockWeeks({ startMs: g.startMs, endMs: g.endMs });
     const week = Math.min(weeks, Math.floor((Date.now() - g.startMs) / (7 * 86_400_000)) + 1);
-    return `Week ${week} of ${weeks}, building back to 100% by ${until}`;
+    return `Week ${week} of ${weeks}, building back up: full weight after ${until}`;
   }
   const todayIso = localDateIso();
   const firstWeek = inFirstWeek(todayIso);

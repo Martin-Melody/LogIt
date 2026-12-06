@@ -21,7 +21,7 @@
 
   const sign = (n: number) => (n > 0 ? `+${n}` : `−${-n}`);
   async function undo() { if (t) { await undoWeekPlan(t.block, t.number); plan = null; toast("This week's changes are undone"); await refreshBlockNow(); } }
-  function turnOff() { setSetsSettings({ weekPlan: false }); if (t) void undo(); toast("Week changes are off. Settings › Sets turns them on."); }
+  function turnOff() { setSetsSettings({ weekPlan: false }); if (t) void undo(); toast("Keep each muscle inside its aim is off. Settings › Sets turns it back on."); }
   async function move() {
     if (!t || !stalled) return;
     await moveStalledSet(t.block, t.number, stalled.stuck.key, stalled.moving.key);
