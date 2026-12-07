@@ -86,7 +86,7 @@
 
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
-  const setTypes = SET_TYPE_META.filter((m) => m.type !== "amrap");
+  const setTypes = SET_TYPE_META;
 
   // ── The program, history and saving ──
   // svelte-ignore state_referenced_locally

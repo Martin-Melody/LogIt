@@ -37,12 +37,14 @@ function ex(
 }
 
 /** Bump when exercises are added, so the phone adds them to existing installs. */
-export const LIBRARY_BANK_VERSION = 1;
+export const LIBRARY_BANK_VERSION = 2;
 
 export const CORE_EXERCISES: Exercise[] = [
   // ── Chest ──────────────────────────────────────────────────────────────────
   ex("core_bench_press", "Bench Press", ["chest"], ["triceps", "shoulders"], "barbell",
     ["Shoulder blades squeezed together and down", "Feet planted, slight arch", "Bar to the lower chest, press back up over the shoulders"]),
+  ex("core_feet_up_bench_press", "Feet-Up Bench Press", ["chest"], ["triceps", "shoulders"], "barbell",
+    ["Feet on the bench or held up, no leg drive", "Shoulder blades still pinned back", "Same bar path as a normal bench"]),
   ex("core_incline_bench_press", "Incline Bench Press", ["chest", "shoulders"], ["triceps"], "barbell",
     ["Bench at 30–45°", "Bar touches just under the collarbone", "Elbows a little in from the bar, not flared"]),
   ex("core_decline_bench_press", "Decline Bench Press", ["chest"], ["triceps"], "barbell",
@@ -63,6 +65,8 @@ export const CORE_EXERCISES: Exercise[] = [
     ["Pulleys at shoulder height, step forward", "Slight bend in the elbows", "Squeeze the hands together in front of the chest"]),
   ex("core_low_to_high_cable_fly", "Low-to-High Cable Fly", ["chest"], ["shoulders"], "cable",
     ["Pulleys at the bottom", "Sweep up to chin height", "Works the upper chest"]),
+  ex("core_incline_cable_fly", "Incline Cable Fly", ["chest"], ["shoulders"], "cable",
+    ["Bench at 30 to 45 degrees between the pulleys", "Soft elbows, hug a big tree", "Stretch at the bottom without going past the shoulders"]),
   ex("core_pec_deck", "Pec Deck", ["chest"], ["shoulders"], "machine",
     ["Handles at chest height", "Shoulders down and back", "Squeeze for a second at the front"]),
   ex("core_push_up", "Push-Up", ["chest"], ["triceps", "shoulders", "core"], "bodyweight",
@@ -84,6 +88,8 @@ export const CORE_EXERCISES: Exercise[] = [
     { exerciseType: "assisted" }),
   ex("core_lat_pulldown", "Lat Pulldown", ["back"], ["biceps", "shoulders"], "cable",
     ["Thighs locked under the pad", "Pull the bar to the top of the chest", "Lead with the elbows, don't lean way back"]),
+  ex("core_kneeling_cable_pulldown", "Kneeling Cable Pulldown", ["back"], ["biceps"], "cable",
+    ["Kneel facing the high pulley", "Pull the elbows down to the ribs", "Chest stays up, don't swing"]),
   ex("core_close_grip_lat_pulldown", "Close-Grip Lat Pulldown", ["back"], ["biceps"], "cable",
     ["V-handle or close neutral grip", "Elbows down to the ribs", "Let the arms stretch fully at the top"]),
   ex("core_straight_arm_pulldown", "Straight-Arm Pulldown", ["back"], ["core"], "cable",
@@ -197,6 +203,15 @@ export const CORE_EXERCISES: Exercise[] = [
     ["Brace before you go down", "Knees track over the toes", "Hip crease below the knee if you can"]),
   ex("core_front_squat", "Front Squat", ["quads"], ["glutes", "core"], "barbell",
     ["Elbows high the whole rep", "Stay upright", "Sit straight down between the heels"]),
+  ex("core_box_squat", "Box Squat", ["quads", "glutes"], ["hamstrings", "core"], "barbell",
+    ["Sit back to the box, don't drop onto it", "Pause with the brace held", "Drive up through the whole foot"]),
+  ex("core_pause_squat", "Pause Squat", ["quads", "glutes"], ["core"], "barbell",
+    ["Stop at the bottom for the count you're given", "Stay tight through the pause, no bounce", "Lighter than your normal squat"]),
+  ex("core_pin_squat", "Pin Squat", ["quads", "glutes"], ["core"], "barbell",
+    ["Set the pins at the depth you're given", "Settle the bar on the pins, then drive up", "Brace again before each rep"]),
+  ex("core_air_squat", "Air Squat", ["quads", "glutes"], ["hamstrings"], "bodyweight",
+    ["Feet shoulder width, arms forward", "Hips back and down, knees over the toes", "Stand all the way up"],
+    { exerciseType: "bodyweight" }),
   ex("core_goblet_squat", "Goblet Squat", ["quads", "glutes"], ["core"], "dumbbell",
     ["Dumbbell held at the chest", "Elbows inside the knees at the bottom", "Chest up"]),
   ex("core_hack_squat", "Hack Squat", ["quads"], ["glutes"], "machine",
@@ -280,6 +295,9 @@ export const CORE_EXERCISES: Exercise[] = [
   ex("core_crunch", "Crunch", ["core"], [], "bodyweight",
     ["Lower back stays on the floor", "Lift the shoulder blades", "Breathe out on the way up"],
     { exerciseType: "bodyweight" }),
+  ex("core_oblique_crunch", "Oblique Crunch", ["core"], [], "bodyweight",
+    ["Lie on your side or on your back with knees turned", "Bring the ribs towards the hip", "Do both sides"],
+    { exerciseType: "bodyweight" }),
   ex("core_decline_sit_up", "Decline Sit-Up", ["core"], [], "bodyweight",
     ["Feet hooked in", "Curl up one vertebra at a time", "Hold a plate to add weight"],
     { exerciseType: "bodyweight" }),
@@ -291,10 +309,16 @@ export const CORE_EXERCISES: Exercise[] = [
   ex("core_dead_bug", "Dead Bug", ["core"], [], "bodyweight",
     ["Lower back pressed into the floor", "Opposite arm and leg reach out", "Slow, breathe out as you reach"],
     { exerciseType: "bodyweight" }),
+  ex("core_superman", "Superman", ["back", "glutes"], ["core"], "bodyweight",
+    ["Face down, arms overhead", "Lift arms, chest and legs together", "Hold briefly, neck long"],
+    { exerciseType: "bodyweight" }),
 
   // ── Full body ──────────────────────────────────────────────────────────────
   ex("core_power_clean", "Power Clean", ["quads", "glutes", "back"], ["hamstrings", "shoulders", "calves"], "barbell",
     ["Bar close to the body", "Explode the hips, then pull under", "Catch on the shoulders, elbows high"]),
+  ex("core_burpee", "Burpee", ["quads", "chest"], ["shoulders", "triceps", "core"], "bodyweight",
+    ["Hands down, jump the feet back", "Chest to the floor, then push up", "Feet in and jump with hands overhead"],
+    { exerciseType: "bodyweight" }),
 ];
 
 const BY_ID = new Map(CORE_EXERCISES.map((e) => [e.id, e]));

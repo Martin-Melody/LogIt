@@ -54,6 +54,17 @@ describe("what the rules plan, week by week", () => {
     expect(b.sets.some((s) => s.pinned)).toBe(false);
   });
 
+  it("a + typed into a week makes only the last set as many as they can", () => {
+    const { p, id } = program({ kind: "linear", stepKg: 2.5 }, 60);
+    const plus = pinWeek(p, 2, id, parseCell("65 × 5+")!);
+    const b = plus.weeks.find((w) => w.weekNumber === 2)!.days[0]!.blocks[0] as ProgramStrength;
+    const work = b.sets.filter((s) => s.setType !== "warmup");
+    expect(work.map((s) => s.setType)).toEqual([...work.slice(1).map(() => "normal"), "amrap"]);
+    expect(work.every((s) => s.reps === 5 && s.weight === 65)).toBe(true);
+    const back = pinWeek(plus, 2, id, parseCell("65 × 5")!).weeks.find((w) => w.weekNumber === 2)!.days[0]!.blocks[0] as ProgramStrength;
+    expect(back.sets.some((s) => s.setType === "amrap")).toBe(false);
+  });
+
   it("a number typed into a deload week keeps the deload's half the sets", () => {
     const { p, id } = program({ kind: "linear", stepKg: 2.5 }, 60);
     const typed = pinWeek(setWeekType(p, 3, WEEK_TYPES.deload), 3, id, parseCell("45 × 8")!);
@@ -68,6 +79,9 @@ describe("what the rules plan, week by week", () => {
     expect(parseCell("bw x 10")).toEqual({ weight: 0, reps: 10 });
     expect(parseCell("60kg 6-8")).toEqual({ weight: 60, repsMin: 6, repsMax: 8 });
     expect(parseCell("8")).toEqual({ reps: 8 });
+    expect(parseCell("20 × 5+")).toEqual({ weight: 20, reps: 5, plus: true });
+    expect(parseCell("5+")).toEqual({ reps: 5, plus: true });
+    expect(parseCell("60 × 6-8+")).toBeNull();
     expect(parseCell("heavy")).toBeNull();
   });
 });

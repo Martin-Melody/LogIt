@@ -47,9 +47,9 @@ const STEP = 2.5;
 const round = (kg: number) => Math.round(Math.round(kg / STEP) * STEP * 1000) / 1000;
 const working = (b: ProgramStrength) => [...b.sets].filter((s) => s.setType !== "warmup").sort((a, c) => a.orderIndex - c.orderIndex);
 const range = (s: ProgramSet): [number, number] | null =>
-  s.setType === "amrap" ? null : s.reps != null ? [s.reps, s.reps] : s.repsMin != null ? [s.repsMin, s.repsMax ?? s.repsMin] : null;
+  s.setType === "amrap" && s.reps == null ? null : s.reps != null ? [s.reps, s.reps] : s.repsMin != null ? [s.repsMin, s.repsMax ?? s.repsMin] : null;
 const repsText = (s: ProgramSet) => {
-  if (s.setType === "amrap") return "AMRAP";
+  if (s.setType === "amrap") return s.reps != null ? `${s.reps}+` : "AMRAP";
   const r = range(s);
   return !r ? undefined : r[0] === r[1] ? String(r[0]) : `${r[0]}–${r[1]}`;
 };
@@ -179,10 +179,15 @@ export function cellText(c: PlanCell, usualSets: number): string {
   return c.sets !== usualSets ? `${main} · ${c.sets} ${c.sets === 1 ? "set" : "sets"}` : main;
 }
 
-/** What the coach typed into a cell: "62.5 × 7", "62.5x7", "62.5 7", "7" (reps), "60kg". */
-export function parseCell(text: string): { weight?: number; reps?: number; repsMin?: number; repsMax?: number } | null {
+/** What the coach typed into a cell: "62.5 × 7", "62.5x7", "62.5 7", "7" (reps), "60kg".
+ * A trailing "+" ("62.5 × 5+") makes the last set as many as they can (plus: true). */
+export function parseCell(text: string): { weight?: number; reps?: number; repsMin?: number; repsMax?: number; plus?: boolean } | null {
   const t = text.trim().toLowerCase().replace(",", ".").replace(/kg/g, "");
   if (!t) return null;
+  if (t.endsWith("+")) {
+    const v = parseCell(t.slice(0, -1));
+    return v && v.reps != null ? { ...v, plus: true } : null;
+  }
   const m = t.match(/^(bw|\d+(?:\.\d+)?)\s*(?:[x×*]|\s)\s*(\d+)(?:\s*[-–]\s*(\d+))?$/);
   if (m) {
     const weight = m[1] === "bw" ? 0 : Number(m[1]);
@@ -207,7 +212,10 @@ export function pinWeek(program: CoachProgram, weekNumber: number, blockId: stri
           sets: b.sets.map((s) => {
             if (s.setType === "warmup") return s;
             const { reps: _r, repsMin: _a, repsMax: _b, percent1RM: _p, ...rest } = s;
-            return { ...rest, ...value, pinned: true };
+            const { plus, ...numbers } = value;
+            const last = s.id === working(b).at(-1)?.id;
+            const setType = plus && last ? "amrap" : s.setType === "amrap" ? "normal" : s.setType;
+            return { ...rest, ...numbers, setType, pinned: true };
           }),
         })),
       })),

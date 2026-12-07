@@ -1185,13 +1185,16 @@ export const MEASURES: { value: ExerciseMeasure; label: string; detail: string }
 
 type RepsFields = Pick<ProgramSet, "reps" | "repsMin" | "repsMax" | "setType">;
 
-/** "8" → 8 reps, "8-10" or "8–10" → a range, "AMRAP" → an AMRAP set, "" → none. Null when
+/** "8" → 8 reps, "8-10" or "8–10" → a range, "AMRAP" → an AMRAP set, "5+" → at least 5 then
+ * as many as they can (an AMRAP set with reps), "" → none. Null when
  * it isn't any of those. Keeps a non-AMRAP set type the set already had. */
 export function parseRepsText(text: string, current: SetType = "normal"): RepsFields | null {
   const t = text.trim().toLowerCase();
   const keep: SetType = current === "amrap" ? "normal" : current;
   if (t === "") return { reps: undefined, repsMin: undefined, repsMax: undefined, setType: keep };
-  if (t === "amrap" || t === "max") return { reps: undefined, repsMin: undefined, repsMax: undefined, setType: "amrap" };
+  if (t === "amrap" || t === "max" || t === "+") return { reps: undefined, repsMin: undefined, repsMax: undefined, setType: "amrap" };
+  const plus = /^(\d{1,3})\s*\+$/.exec(t);
+  if (plus) return { reps: Number(plus[1]), repsMin: undefined, repsMax: undefined, setType: "amrap" };
   const range = /^(\d{1,3})\s*[-–—to]+\s*(\d{1,3})$/.exec(t);
   if (range) {
     const a = Number(range[1]);
@@ -1204,7 +1207,7 @@ export function parseRepsText(text: string, current: SetType = "normal"): RepsFi
 }
 
 export function repsText(set: ProgramSet): string {
-  if (set.setType === "amrap") return "AMRAP";
+  if (set.setType === "amrap") return set.reps != null ? `${set.reps}+` : "AMRAP";
   if (set.repsMin != null && set.repsMax != null) return `${set.repsMin}–${set.repsMax}`;
   return set.reps != null ? String(set.reps) : "";
 }
@@ -1487,7 +1490,7 @@ export function strengthSummary(block: ProgramStrength): string {
   const side = block.perSide ? " each side" : "";
   if (block.measure === "time" && first.durationSec) return `${work.length} × ${restText(first.durationSec)}${side}`;
   if (block.measure === "distance" && first.distanceM) return `${work.length} × ${first.distanceM} m${side}`;
-  const reps = first.setType === "amrap" ? "AMRAP"
+  const reps = first.setType === "amrap" ? (first.reps != null ? `${first.reps}+` : "AMRAP")
     : first.reps != null ? String(first.reps)
     : first.repsMin != null ? (first.repsMax != null && first.repsMax !== first.repsMin ? `${first.repsMin}–${first.repsMax}` : String(first.repsMin))
     : "";

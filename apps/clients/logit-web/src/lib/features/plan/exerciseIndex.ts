@@ -45,6 +45,8 @@ async function customExercises(): Promise<Exercise[]> {
   }
 }
 
+const EQUIPMENT = new Set(["barbell", "dumbbell", "dumbbells", "db", "bb", "cable", "machine", "smith", "kettlebell", "kb", "band", "ez", "bar", "bodyweight"]);
+
 export async function loadExerciseIndex(sessions: WorkoutSession[]): Promise<ExerciseIndex> {
   const byKey = new Map<string, ExerciseInfo>();
   const add = (e: Pick<Exercise, "name" | "id" | "primaryMuscles">) => {
@@ -95,13 +97,19 @@ export async function loadExerciseIndex(sessions: WorkoutSession[]): Promise<Exe
       const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
       const fq = flat(q);
       const words = fq.split(" ").filter(Boolean);
+      // "triceps" finds Tricep Pushdown; "barbell shrug" finds Shrug when there's no barbell one
+      // (program replication test, Dec 2026): equipment words may be missing, ranked after full matches.
+      const has = (n: string, w: string) => n.includes(w) || (w.length > 3 && w.endsWith("s") && n.includes(w.slice(0, -1)));
+      const needed = words.filter((w) => !EQUIPMENT.has(w));
+      const must = needed.length ? needed : words;
       const scored = list
         .map((e) => {
           const n = flat(e.name);
-          if (!words.every((w) => n.includes(w))) return null;
+          if (!must.every((w) => has(n, w))) return null;
+          const missing = words.some((w) => !has(n, w));
           const at = n.indexOf(fq);
-          // Starts-with first, then ones you've done, then the rest.
-          return { e, score: (at === 0 ? 0 : at > 0 ? 2 : 4) + (e.last ? 0 : 1) };
+          // Starts-with first, then ones you've done, then the rest; missing equipment last.
+          return { e, score: (at === 0 ? 0 : at > 0 ? 2 : 4) + (e.last ? 0 : 1) + (missing ? 6 : 0) };
         })
         .filter((x): x is { e: ExerciseInfo; score: number } => x != null)
         .sort((a, b) => a.score - b.score || a.e.name.localeCompare(b.e.name));
