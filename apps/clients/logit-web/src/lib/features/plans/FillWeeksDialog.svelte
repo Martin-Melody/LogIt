@@ -5,6 +5,8 @@
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import { Button } from "$lib/components/ui/button";
   import type { CoachProgram } from "@logit/core/domain/CoachProgram";
+  import { formatWeight, fromDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import { fillWeeks, tableCell, type FillKind } from "@logit/core/domain/planTable";
 
   let { open = $bindable(false), program, blockId, name, onfill, onplugin }: {
@@ -18,11 +20,12 @@
   } = $props();
 
   let kind = $state<FillKind>("linear");
-  let step = $state("2.5");
-  const stepKg = $derived(Number(step.replace(",", ".")) > 0 ? Number(step.replace(",", ".")) : 2.5);
+  // The step in their unit (2.5 kg, 5 lb).
+  let step = $state(weightUnit() === "lb" ? "5" : "2.5");
+  const stepKg = $derived(Number(step.replace(",", ".")) > 0 ? fromDisplayWeight(Number(step.replace(",", ".")), weightUnit()) : 2.5);
   const result = $derived(fillWeeks(program, blockId, kind, { stepKg }));
   const shown = $derived([1, 2, 3, 4].filter((w) => w <= result.weeks.length).map((w) => ({ w, cell: tableCell(result, blockId, w) })));
-  const ruleWords = $derived<Record<FillKind, string>>({ same: "the same every week", linear: `+${stepKg} kg a week`, adaptive: "from how their sets go", wave531: "" });
+  const ruleWords = $derived<Record<FillKind, string>>({ same: "the same every week", linear: `+${formatWeight(stepKg, weightUnit())} a week`, adaptive: "from how their sets go", wave531: "" });
   const OPTIONS: { value: FillKind; title: string; text: string }[] = [
     { value: "same", title: "Same every week", text: "Every week as week 1" },
     { value: "linear", title: "Add weight each week", text: "A rep range goes up a rep at a time first, then the weight" },
@@ -43,7 +46,7 @@
           <RadioGroup.Item value={o.value} class="mt-0.5" />
           <span class="flex flex-1 flex-col gap-0.5"><span class="text-sm font-medium">{o.title}</span><span class="text-xs text-muted-foreground">{o.text}</span>
             {#if o.value === "linear" && kind === "linear"}
-              <span class="mt-1.5 flex items-center gap-1.5 text-[13px]">+<input class="h-8 w-16 rounded-md border border-input bg-background px-2 text-right tabular-nums" inputmode="decimal" aria-label="Kilograms a week" bind:value={step} /> kg a week</span>
+              <span class="mt-1.5 flex items-center gap-1.5 text-[13px]">+<input class="h-8 w-16 rounded-md border border-input bg-background px-2 text-right tabular-nums" inputmode="decimal" aria-label="{weightUnitLabel(weightUnit())} a week" bind:value={step} /> {weightUnitLabel(weightUnit())} a week</span>
             {/if}
           </span>
         </label>
