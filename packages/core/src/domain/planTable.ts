@@ -1,0 +1,75 @@
+// The plan table (docs/plan-editor.md, canvas "One plan editor"): every exercise a row, every week a column, a
+// cell the week's sets written the way coaches write them (planCell.ts). Week 1 is the base: a later week
+// follows it until something is typed into that week, which is kept as that week's own numbers (the
+// program's byWeeks), any number of sets, or "—" for not this week.
+
+import { inWeek, numbersAt, setNumbersInWeeks, type CoachProgram, type ProgramSet, type ProgramStrength } from "./CoachProgram";
+import { editTemplate, templateOf } from "./programBuilder";
+import { cellText, readCell, type CellSet } from "./planCell";
+import { createId } from "./ids";
+
+export type TableCell = {
+  /** What the cell shows: the sets as you'd type them, or "—". */
+  text: string;
+  /** Typed into this week (black ✎); else it follows week 1 or the row's rule (blue). */
+  typed: boolean;
+  /** Not this week. */
+  none: boolean;
+  sets: ProgramSet[];
+};
+
+const working = (sets: ProgramSet[]) => [...sets].sort((a, b) => a.orderIndex - b.orderIndex).filter((s) => s.setType !== "warmup");
+
+function templateBlock(program: CoachProgram, blockId: string): ProgramStrength | null {
+  for (const d of templateOf(program).days) for (const b of d.blocks) if (b.id === blockId && b.type === "strength") return b;
+  return null;
+}
+
+/** A strength row's cell in one week. Null for a block that isn't a strength exercise. */
+export function tableCell(program: CoachProgram, blockId: string, week: number): TableCell | null {
+  const b = templateBlock(program, blockId);
+  if (!b) return null;
+  if (!inWeek(b, week)) return { text: "—", typed: true, none: true, sets: [] };
+  const own = week > 1 ? b.byWeeks?.find((e) => e.weeks.from <= week && week <= e.weeks.to) : undefined;
+  // A number typed over the rule on the older weeks grid (pinned, on that week's copy) counts as typed too.
+  const copy = program.weeks.find((w) => w.weekNumber === week)?.days.flatMap((d) => d.blocks).find((x) => x.id === blockId);
+  const pinned = !own && week > 1 && copy?.type === "strength" && copy.sets.some((s) => s.pinned) ? copy.sets : null;
+  const sets = working(pinned ?? numbersAt(b, week).sets);
+  if (!sets.length) return { text: "—", typed: true, none: true, sets: [] };
+  return { text: cellText(sets), typed: week === 1 || !!own || !!pinned, none: false, sets };
+}
+
+/** Cell sets as the program's, keeping the ids (and rest, tempo, notes) of the sets they replace. */
+function toProgramSets(cell: CellSet[], old: ProgramSet[]): ProgramSet[] {
+  const prev = working(old);
+  return cell.map((c, i) => {
+    const o = prev[i] ?? prev[prev.length - 1];
+    const { reps: _r, repsMin: _a, repsMax: _b, weight: _w, percent1RM: _p, rpe: _e, durationSec: _d, distanceM: _m, pinned: _x, setType: _t, ...kept } = o ?? ({} as ProgramSet);
+    return { ...kept, ...c, id: prev[i]?.id ?? createId("pset"), orderIndex: i } as ProgramSet;
+  });
+}
+
+export type TableEdit = { ok: true; program: CoachProgram } | { ok: false; error: string };
+
+/** What was typed into a cell. Week 1 changes the base every other week follows; a later week keeps its own. */
+export function typeCell(program: CoachProgram, blockId: string, week: number, text: string): TableEdit {
+  const read = readCell(text);
+  if (!read.ok) return read;
+  const b = templateBlock(program, blockId);
+  if (!b) return { ok: false, error: "That row isn't an exercise with sets." };
+  if (week === 1 && !read.sets.length) return { ok: false, error: "Week 1 needs its sets. To leave it out of week 1, use Only in some weeks." };
+  return { ok: true, program: setRow(program, blockId, (x) => week === 1
+    ? { ...x, sets: [...x.sets.filter((s) => s.setType === "warmup"), ...toProgramSets(read.sets, x.sets)] }
+    : setNumbersInWeeks(x, { from: week, to: week }, (y) => ({ ...y, sets: toProgramSets(read.sets, y.sets) }))) };
+}
+
+/** A later week's own numbers taken away: it follows week 1 (or the rule) again. */
+export function clearCell(program: CoachProgram, blockId: string, week: number): CoachProgram {
+  if (week === 1) return program;
+  const unpinned = { ...program, weeks: program.weeks.map((w) => (w.weekNumber !== week ? w : { ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === blockId && x.type === "strength" ? { ...x, sets: x.sets.map(({ pinned: _p, ...s }) => s) } : x)) })) })) };
+  return setRow(unpinned, blockId, (x) => setNumbersInWeeks(x, { from: week, to: week }, (y) => ({ ...y, sets: x.sets })));
+}
+
+function setRow(program: CoachProgram, blockId: string, fn: (b: ProgramStrength) => ProgramStrength): CoachProgram {
+  return editTemplate(program, (w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.id === blockId && b.type === "strength" ? fn(b) : b)) })) }));
+}

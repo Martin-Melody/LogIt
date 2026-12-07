@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { clearCell, tableCell, typeCell } from "./planTable";
+import { splitToPlan } from "./plan";
+import { setLength } from "./programBuilder";
+import { dayForWeek, type CoachProgram } from "./CoachProgram";
+import { programWeekSession } from "./programDaySession";
+import type { StrengthBlockData } from "./workout";
+
+const base: CoachProgram = setLength(splitToPlan({
+  id: "p", name: "5/3/1", archived: false, createdAtMs: 0, updatedAtMs: 0, schedule: "weekdays",
+  days: [{ id: "d1", orderIndex: 0, weekday: 1, blocks: [
+    { type: "strength", id: "ohp", orderIndex: 0, exerciseName: "Overhead Press", targets: { sets: 3, reps: 5 } },
+    { type: "strength", id: "chin", orderIndex: 1, exerciseName: "Chin-Up", targets: { sets: 5, reps: 8 } },
+  ] }],
+}), 4);
+
+const ok = (r: ReturnType<typeof typeCell>) => { if (!r.ok) throw new Error(r.error); return r.program; };
+
+describe("the plan table", () => {
+  it("week 1 is typed, later weeks follow it", () => {
+    expect(tableCell(base, "ohp", 1)).toMatchObject({ text: "3×5", typed: true });
+    expect(tableCell(base, "ohp", 3)).toMatchObject({ text: "3×5", typed: false });
+  });
+
+  it("typing week 1 changes every week that hasn't its own", () => {
+    const p = ok(typeCell(base, "ohp", 1, "5@65%, 5@75%, 5+@85%"));
+    expect(tableCell(p, "ohp", 1)?.text).toBe("5 @ 65%, 5 @ 75%, 5+ @ 85%");
+    expect(tableCell(p, "ohp", 2)).toMatchObject({ text: "5 @ 65%, 5 @ 75%, 5+ @ 85%", typed: false });
+  });
+
+  it("a later week keeps its own numbers, any number of sets, and the workout uses them", () => {
+    const p = ok(typeCell(base, "chin", 4, "3x8"));
+    expect(tableCell(p, "chin", 4)).toMatchObject({ text: "3×8", typed: true });
+    expect(tableCell(p, "chin", 3)).toMatchObject({ text: "5×8", typed: false });
+    const day = p.weeks[0]!.days[0]!;
+    const w4 = dayForWeek(day, 4).blocks.find((b) => b.id === "chin");
+    expect(w4?.type === "strength" && w4.sets.length).toBe(3);
+    const s = programWeekSession(p, day, 4);
+    const chin = s.blocks.find((b) => (b.data as StrengthBlockData).exerciseName === "Chin-Up")!.data as StrengthBlockData;
+    expect(chin.sets.filter((x) => x.setType !== "warmup")).toHaveLength(3);
+  });
+
+  it("— is not this week: the exercise isn't in that week's workout", () => {
+    const p = ok(typeCell(base, "ohp", 4, "—"));
+    expect(tableCell(p, "ohp", 4)).toMatchObject({ text: "—", none: true, typed: true });
+    expect(dayForWeek(p.weeks[0]!.days[0]!, 4).blocks.map((b) => b.id)).toEqual(["chin"]);
+    expect(dayForWeek(p.weeks[0]!.days[0]!, 3).blocks.map((b) => b.id)).toEqual(["ohp", "chin"]);
+  });
+
+  it("clearing a week gives it back to week 1", () => {
+    const typed = ok(typeCell(base, "chin", 2, "5x9"));
+    const back = clearCell(typed, "chin", 2);
+    expect(tableCell(back, "chin", 2)).toMatchObject({ text: "5×8", typed: false });
+  });
+
+  it("refuses what it can't read, and an empty week 1", () => {
+    expect(typeCell(base, "ohp", 2, "5x")).toEqual({ ok: false, error: "Reps missing. Try 5x8 or 5x8-12." });
+    expect(typeCell(base, "ohp", 1, "—")).toMatchObject({ ok: false });
+  });
+
+  it("keeps rest and tempo when the numbers change", () => {
+    const withRest: CoachProgram = { ...base, weeks: base.weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.type === "strength" ? { ...b, sets: b.sets.map((s) => ({ ...s, restSec: 180, tempo: "3-1-1-0" })) } : b)) })) })) };
+    const p = ok(typeCell(withRest, "ohp", 1, "3x3 @85%"));
+    expect(tableCell(p, "ohp", 1)?.sets.every((s) => s.restSec === 180 && s.tempo === "3-1-1-0")).toBe(true);
+  });
+});

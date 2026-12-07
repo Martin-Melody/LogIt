@@ -902,7 +902,8 @@ export function inWeek(b: { weeks?: WeekRange }, n: number): boolean {
 /** The day as it is in week n: only the blocks that run that week, each with that week's numbers. */
 export function dayForWeek<D extends ProgramDay>(day: D, n: number): D {
   if (day.blocks.every((b) => inWeek(b, n) && !(b.type === "strength" && b.byWeeks?.length))) return day;
-  return { ...day, blocks: day.blocks.filter((b) => inWeek(b, n)).map((b) => (b.type === "strength" ? numbersAt(b, n) : b)) };
+  // An exercise whose week says "—" (no sets that week, the plan table) isn't in that week either.
+  return { ...day, blocks: day.blocks.filter((b) => inWeek(b, n)).map((b) => (b.type === "strength" ? numbersAt(b, n) : b)).filter((b) => b.type !== "strength" || b.sets.length > 0) };
 }
 
 const NUMBER_KEYS = ["sets", "rule", "warmups"] as const;
