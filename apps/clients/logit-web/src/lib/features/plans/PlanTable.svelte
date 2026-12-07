@@ -32,8 +32,8 @@
   let { program, edit, mode = "library", clientId = null, preview = [], onadd, onaddday, dayMenu, rowMenu, onweekday, onrename, onrule }: {
     program: CoachProgram;
     edit: (fn: (p: CoachProgram) => CoachProgram) => void;
-    /** A coach's library program, or one client's copy (their lifts, what they've done). */
-    mode?: "library" | "copy";
+    /** A coach's library program, one client's copy (their lifts, what they've done), or the lifter's own plan. */
+    mode?: "library" | "copy" | "own";
     clientId?: string | null;
     /** Library: clients with a copy, to see the numbers they'd get. */
     preview?: { clientId: string; label: string }[];
@@ -64,6 +64,8 @@
   // ── Show: what was typed, or the kg someone gets ──
   // svelte-ignore state_referenced_locally
   let showing = $state<string>(mode === "copy" ? "client" : "typed");
+  /** Own plan: the lifter's own workouts ("client" means them). */
+  const isOwn = $derived(mode === "own");
   const EXAMPLE_KEY = "logit:coach:example-lifter";
   const EXAMPLE_DEFAULT = { "Squat": 100, "Bench Press": 80, "Deadlift": 120, "Overhead Press": 50, "Barbell Row": 75, "Barbell Curl": 40 };
   let example = $state<Record<string, number>>(EXAMPLE_DEFAULT);
@@ -76,10 +78,10 @@
   let liftsOpen = $state(false);
   let sessions = $state<WorkoutSession[]>([]);
   $effect(() => {
-    const who = mode === "copy" ? clientId : showing !== "typed" && showing !== "example" ? showing : null;
+    const who = mode === "copy" ? clientId : showing !== "typed" && showing !== "example" && showing !== "client" ? showing : null;
     sessions = [];
-    if (!who) return;
-    void getWebDeps(who).workoutRepo.listAllSessions().then((s) => (sessions = s.filter((x) => x.endedAtMs != null)), () => {});
+    if (!who && !(isOwn && showing === "client")) return;
+    void getWebDeps(who ?? undefined).workoutRepo.listAllSessions().then((s) => (sessions = s.filter((x) => x.endedAtMs != null)), () => {});
   });
   const estimates = $derived.by(() => {
     const since = Date.now() - 84 * DAY;
@@ -106,9 +108,9 @@
     const own = known.find((k) => k.name.toLowerCase() === key);
     return own ? own.e1rm : (relatedEstimate(name, known)?.e1rmKg ?? null);
   }
-  const start = $derived(mode === "copy" ? getProgramStartMs(program) : null);
+  const start = $derived(mode !== "library" ? getProgramStartMs(program) : null);
   const nowWeek = $derived.by(() => {
-    if (mode !== "copy") return null;
+    if (mode === "library") return null;
     const p = getProgramProgress(program);
     return p.status === "running" ? p.weekNumber : null;
   });
@@ -131,12 +133,13 @@
   const kgMode = $derived(showing !== "typed");
   const plans = $derived.by(() => {
     if (!kgMode) return new Map<string, (PlanCell | null)[]>();
-    const ctx = { e1rm: e1rmOf, done: mode === "copy" ? done : undefined, weightUnit: weightUnit() };
+    const ctx = { e1rm: e1rmOf, done: mode !== "library" ? done : undefined, weightUnit: weightUnit() };
     return new Map(days.flatMap((d) => d.blocks).filter((b) => b.type === "strength").map((b) => [b.id, planExercise(program, b.id, ctx)]));
   });
   const usual = (b: ProgramBlock) => (b.type === "strength" ? b.sets.filter((s) => s.setType !== "warmup").length : 0);
   const showOptions = $derived(mode === "copy"
     ? [{ value: "typed", label: "What you typed" }, { value: "client", label: "Their numbers" }]
+    : mode === "own" ? [{ value: "typed", label: "What you typed" }, { value: "client", label: "My numbers" }]
     : [{ value: "typed", label: "What you typed" }, { value: "example", label: `An example lifter: bench ${formatWeight(example["Bench Press"] ?? 0, weightUnit())}` }, ...preview.map((c) => ({ value: c.clientId, label: c.label }))]);
   const kgClass = (c: PlanCell | null) => (!c ? "font-normal text-muted-foreground" : c.source === "done" || c.source === "pinned" ? "text-foreground" : c.source === "rule" ? "text-info" : "text-xs font-normal text-muted-foreground");
 
@@ -277,7 +280,7 @@
     <span class="text-muted-foreground">Show</span>
     <OptionSelect size="sm" bind:value={showing} aria-label="Show" class="w-72" options={showOptions} />
     {#if showing === "example"}<Button variant="outline" size="sm" aria-expanded={liftsOpen} onclick={() => (liftsOpen = !liftsOpen)}>Change their lifts</Button>{/if}
-    {#if mode === "copy" && nowWeek}<span class="text-xs text-muted-foreground">Week {nowWeek} of {weeks.length} now</span>{/if}
+    {#if mode !== "library" && nowWeek}<span class="text-xs text-muted-foreground">Week {nowWeek} of {weeks.length} now</span>{/if}
   </div>
   {#if showing === "example" && liftsOpen}
     <div transition:slide={{ duration: 160 }} class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[10px] bg-muted/60 px-4 py-3 text-[13px]">
@@ -388,7 +391,7 @@
   {/if}
   <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-muted-foreground">
     {#if kgMode}
-      {#if mode === "copy"}<span>done: what they lifted</span>{/if}
+      {#if mode !== "library"}<span>done: {isOwn ? "what you lifted" : "what they lifted"}</span>{/if}
       <span><span class="font-semibold text-info">Blue</span>: worked out by the progression; moves as they train</span>
       <span><span class="font-semibold text-foreground">Black ✎</span>: typed by you; stays</span>
     {:else}

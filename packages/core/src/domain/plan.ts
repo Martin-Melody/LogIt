@@ -188,3 +188,11 @@ export function inOrderNext(plan: CoachProgram, sessions: DoneSession[], sinceMs
   const slot = slots[at]!;
   return { weekNumber: slot.week, round, day: slot.day, done: at, total: slots.length };
 }
+
+/** A program copied as the lifter's own plan (docs/plan-editor.md): one week repeats, as built-in programs do, and
+ * days without weekdays run in order. */
+export function asOwnPlan<P extends CoachProgram>(program: P): P {
+  const days = program.weeks[0]?.days ?? [];
+  const schedule = program.schedule ?? (days.length && days.every((d) => d.weekday != null) ? "weekdays" : "in-order");
+  return { ...program, schedule, ...(program.weeks.length === 1 || program.repeats ? { repeats: true } : {}) };
+}

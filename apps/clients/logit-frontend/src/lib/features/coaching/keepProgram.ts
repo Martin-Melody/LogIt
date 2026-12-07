@@ -41,7 +41,8 @@ export async function followProgramAsBlock(program: CoachProgram): Promise<strin
   const { createId } = await import("@logit/core/domain/ids");
   const now = Date.now();
   const { coachId: _c, sourceProgramId: _s, libraryBase: _l, revertedSwaps: _r, clientStartedAtMs: _t, ...rest } = program;
-  const own = {
+  const { asOwnPlan } = await import("@logit/core/domain/plan");
+  const own = asOwnPlan({
     ...rest,
     id: createId("plan"),
     startMode: "manual" as const,
@@ -49,7 +50,7 @@ export async function followProgramAsBlock(program: CoachProgram): Promise<strin
     createdAtMs: now,
     updatedAtMs: now,
     archived: false,
-  };
+  });
   await getPlanRepo().save(own);
   void pushPlans();
   setAccountItem(KEPT(program.id), "1");

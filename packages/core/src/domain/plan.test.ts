@@ -3,7 +3,7 @@ import type { WorkoutSplit } from "./WorkoutSplit";
 import type { Mesocycle } from "./mesocycle";
 import type { CoachProgram, ProgramStrength } from "./CoachProgram";
 import { WEEK_TYPES } from "./weekTypes";
-import { inOrderNext, planSchedule, splitToPlan } from "./plan";
+import { asOwnPlan, inOrderNext, planSchedule, splitToPlan } from "./plan";
 import { programWeekToSplit } from "./programToSplit";
 import { programToday } from "./programToday";
 import { planExercise } from "./programPlan";
@@ -138,5 +138,14 @@ describe("work from a share of their max", () => {
     const wave: CoachProgram = { ...pct, rule: { kind: "wave" } };
     expect(planExercise(wave, "b-squat", { e1rm })[0]?.weight).toBe(77.5);
     expect(planExercise({ ...wave, workFromPct: 100 }, "b-squat", { e1rm })[0]?.weight).toBe(85);
+  });
+});
+
+describe("a program made your own", () => {
+  it("one week repeats; days without weekdays run in order", () => {
+    const p = { ...splitToPlan(rotation), schedule: undefined, repeats: undefined };
+    expect(asOwnPlan(p)).toMatchObject({ schedule: "in-order", repeats: true });
+    const weekdays = { ...p, weeks: p.weeks.map((w) => ({ ...w, days: w.days.map((d, i) => ({ ...d, weekday: i })) })) };
+    expect(asOwnPlan(weekdays).schedule).toBe("weekdays");
   });
 });
