@@ -29,7 +29,7 @@
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
   import type { StrengthBlockData, WorkoutSession } from "@logit/core/domain/workout";
 
-  let { program, edit, mode = "library", clientId = null, preview = [], onadd, onaddday, dayMenu, rowMenu, onweekday, onrename, onrule, readonly = false, onsuggest }: {
+  let { program, edit, mode = "library", clientId = null, preview = [], onadd, onaddday, dayMenu, rowMenu, onweekday, onrename, onrule, readonly = false, onsuggest, canAddWeeks = true }: {
     program: CoachProgram;
     edit: (fn: (p: CoachProgram) => CoachProgram) => void;
     /** A coach's library program, one client's copy (their lifts, what they've done), or the lifter's own plan. */
@@ -50,6 +50,8 @@
     readonly?: boolean;
     /** See and suggest: a cell's Suggest a change. */
     onsuggest?: (s: { blockId: string; week: number; name: string; text: string }) => void;
+    /** A block on a split: its weeks are set by the block, not the table. */
+    canAddWeeks?: boolean;
   } = $props();
 
   type MenuArgs = { props: Record<string, unknown>; more: Snippet<[string?]> };
@@ -337,7 +339,7 @@
           <th class="w-[76px] border-b border-border px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Rest</th>
           <th class="border-b border-border px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Note</th>
           <th class="w-12 border-b border-border px-2 py-2">
-            {#if !readonly}<button type="button" class="flex h-8 w-8 items-center justify-center rounded-lg border border-dashed border-input text-muted-foreground hover:text-foreground" aria-label="Add a week" onclick={() => edit((p) => setLength(p, p.weeks.length + 1))}><Plus class="size-4" /></button>{/if}
+            {#if !readonly && canAddWeeks}<button type="button" class="flex h-8 w-8 items-center justify-center rounded-lg border border-dashed border-input text-muted-foreground hover:text-foreground" aria-label="Add a week" onclick={() => edit((p) => setLength(p, p.weeks.length + 1))}><Plus class="size-4" /></button>{/if}
           </th>
         </tr>
       </thead>

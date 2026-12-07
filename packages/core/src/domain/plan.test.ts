@@ -3,7 +3,8 @@ import type { WorkoutSplit } from "./WorkoutSplit";
 import type { Mesocycle } from "./mesocycle";
 import type { CoachProgram, ProgramStrength } from "./CoachProgram";
 import { WEEK_TYPES } from "./weekTypes";
-import { asOwnPlan, inOrderNext, planSchedule, splitToPlan } from "./plan";
+import { asOwnPlan, blockCellsFromPlan, inOrderNext, planSchedule, splitToPlan } from "./plan";
+import { typeCell } from "./planTable";
 import { programWeekToSplit } from "./programToSplit";
 import { programToday } from "./programToday";
 import { planExercise } from "./programPlan";
@@ -147,5 +148,23 @@ describe("a program made your own", () => {
     expect(asOwnPlan(p)).toMatchObject({ schedule: "in-order", repeats: true });
     const weekdays = { ...p, weeks: p.weeks.map((w) => ({ ...w, days: w.days.map((d, i) => ({ ...d, weekday: i })) })) };
     expect(asOwnPlan(weekdays).schedule).toBe("weekdays");
+  });
+});
+
+describe("a block on a split, edited as a plan", () => {
+  const block: Mesocycle = { id: "m", plan: { kind: "split", splitId: "split-ab" }, planner: { id: "own" }, weeks: [null, null, null], endsWith: "ask", createdAtMs: 1, updatedAtMs: 1 };
+  it("goes back as the block's cells: what differs from the split, one sets × reps × weight a week", () => {
+    const p = splitToPlan(rotation, block);
+    const r = typeCell(p, "b-squat", 3, "3x3 @80");
+    if (!r.ok) throw new Error(r.error);
+    const back = blockCellsFromPlan(r.program, rotation);
+    expect(back).toEqual({ ok: true, cells: { "3|d-a|b-squat": { sets: 3, reps: 3, weight: 80 } } });
+  });
+  it("says what a block can't keep, and keeps nothing", () => {
+    const r = typeCell(splitToPlan(rotation, block), "b-squat", 2, "5@65%, 5+@85%");
+    if (!r.ok) throw new Error(r.error);
+    const back = blockCellsFromPlan(r.program, rotation);
+    expect(back.ok).toBe(false);
+    expect(!back.ok && back.error).toMatch(/Squat, week 2/);
   });
 });

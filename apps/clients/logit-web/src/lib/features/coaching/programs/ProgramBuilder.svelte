@@ -87,7 +87,7 @@
   } = $props();
 
   /** Canvas PG3: the days, or every week. */
-  /** The plan table (docs/plan-editor.md), or the older day-by-day cards for what the table can't do yet. */
+  /** The plan table (docs/plan-editor.md); an exercise's card (Details…) for what the table can't show yet. */
   let view = $state<"table" | "days">("table");
   let pasteOpen = $state(false);
   $effect(() => { if (pasteFirst) { pasteOpen = true; pasteFirst = false; } });
@@ -481,6 +481,9 @@
     return [
       // The row's own progression (canvas Prog-Rule): the same picker as the card's Change.
       ...(b.type === "strength" ? [{ id: "rule", label: "Progression…", run: () => { dayId = d; pickingFor = b; picking = true; } }] : []),
+      // What the table can't show yet (warm-ups, approved swaps, the gym's top, cardio and circuit settings): the
+      // exercise's card. Only while editing in the table; the card view itself has its own controls.
+      ...(view === "table" ? [{ id: "details", label: "Details…", run: () => { dayId = d; blockId = b.id; view = "days"; } }] : []),
       { id: "up", label: "Move up", run: () => edit((p, w) => P.moveBlock(p, w, d, b.id, -1)), disabled: i === 0 ? "Already first" : undefined, separatorBefore: b.type === "strength" },
       { id: "down", label: "Move down", run: () => edit((p, w) => P.moveBlock(p, w, d, b.id, 1)), disabled: i === blocks.length - 1 ? "Already last" : undefined },
       b.supersetGroup
@@ -874,7 +877,7 @@
       <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!past.length} onclick={undo}><Undo2Icon class="size-4" /></Button>
       <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled={!future.length} onclick={redo}><Redo2Icon class="size-4" /></Button>
       <Button variant="outline" size="sm" onclick={() => (pasteOpen = true)}>Paste from a sheet</Button>
-      <Button variant="outline" size="sm" onclick={() => (view = view === "table" ? "days" : "table")}>{view === "table" ? "Day by day" : "Back to the table"}</Button>
+      {#if view === "days"}<Button variant="outline" size="sm" onclick={() => (view = "table")}>Back to the table</Button>{/if}
       {#if mode === "library" && behind.length && updateCopies}
         <Button variant="outline" size="sm" onclick={openCopies}>Update {behind.length} {behind.length === 1 ? "client" : "clients"}…</Button>
       {/if}
@@ -1138,7 +1141,7 @@
                   {/each}
                 </ToggleGroup.Root>
               </div>
-              <p class="text-xs text-muted-foreground">{P.ruleLabel(rule, weightUnit())} picks the weights each workout from these{decides ? ", and how many sets" : ""}. See every week shows them.</p>
+              <p class="text-xs text-muted-foreground">{P.ruleLabel(rule, weightUnit())} picks the weights each workout from these{decides ? ", and how many sets" : ""}. The table shows them for an example lifter (Show).</p>
             {:else}
               <!-- Canvas PB11: Fixed plans every set. -->
               {@const top = b.sets.filter((s) => s.setType !== "warmup").sort((x, y) => x.orderIndex - y.orderIndex)[0]?.weight}

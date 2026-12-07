@@ -11,6 +11,7 @@ import { dayForWeek } from "./CoachProgram";
 import type { BlockCell, Mesocycle } from "./mesocycle";
 import type { PlannedBlock, PlannedGroup, SplitDay, WorkoutSplit } from "./WorkoutSplit";
 import { createId } from "./ids";
+import * as planTableFns from "./planTable";
 
 export type PlanSchedule = "weekdays" | "in-order";
 
@@ -195,4 +196,34 @@ export function asOwnPlan<P extends CoachProgram>(program: P): P {
   const days = program.weeks[0]?.days ?? [];
   const schedule = program.schedule ?? (days.length && days.every((d) => d.weekday != null) ? "weekdays" : "in-order");
   return { ...program, schedule, ...(program.weeks.length === 1 || program.repeats ? { repeats: true } : {}) };
+}
+
+/**
+ * A block on a split edited in the plan table (docs/plan-editor.md): the plan's weeks back as the block's typed
+ * cells. A block keeps one sets × reps × weight per exercise a week, so a week that says more (sets that differ,
+ * %, RPE, "+", or not this week) can't be kept: that comes back as an error naming it, and nothing changes.
+ * Cells that match the split's own targets aren't kept.
+ */
+export function blockCellsFromPlan(plan: CoachProgram, split: WorkoutSplit): { ok: true; cells: Record<string, BlockCell> } | { ok: false; error: string } {
+  const { tableCell } = planTableFns;
+  const cells: Record<string, BlockCell> = {};
+  const weeks = [...plan.weeks].sort((a, b) => a.weekNumber - b.weekNumber).map((w) => w.weekNumber);
+  for (const day of split.days) for (const pb of day.blocks) {
+    if (pb.type !== "strength") continue;
+    const t = pb.targets ?? {};
+    for (const w of weeks) {
+      const c = tableCell(plan, pb.id, w);
+      if (!c) continue;
+      const say = `${pb.exerciseName}, week ${w}`;
+      if (c.none) return { ok: false, error: `${say}: a block on a split can't leave an exercise out of a week. Make it one of your plans for that.` };
+      const first = c.sets[0]!;
+      const plain = (s: (typeof c.sets)[number]) => s.setType === "normal" && s.percent1RM == null && s.rpe == null && s.repsMin == null && s.durationSec == null && s.distanceM == null;
+      if (!c.sets.every((s) => plain(s) && s.reps === first.reps && s.weight === first.weight))
+        return { ok: false, error: `${say}: a block on a split keeps one sets × reps × weight a week. Make it one of your plans for sets that differ, %, RPE or "+".` };
+      const cell: BlockCell = { sets: c.sets.length, ...(first.reps != null ? { reps: first.reps } : {}), ...(first.weight != null ? { weight: first.weight } : {}) };
+      const same = cell.sets === (t.sets ?? 3) && cell.reps === t.reps && cell.weight === t.weight;
+      if (!same) cells[`${w}|${day.id}|${pb.id}`] = cell;
+    }
+  }
+  return { ok: true, cells };
 }

@@ -23,7 +23,7 @@
     { rule: { kind: "adaptive" }, title: "LogIt Adaptive", text: "Weight from their strength estimate, aiming for 2 reps left. When they get the top of the range on every set, the weight goes up." },
     { rule: { kind: "linear", stepKg: 2.5 }, title: "Linear Progression", text: "Fill the rep range, then add a step. Holds or drops 10% when they stall." },
     { rule: { kind: "wave" }, title: "4-week wave", text: "Percentages of a training max: 5s, 3s, a top week, a light week." },
-    { rule: { kind: "fixed" }, title: "Same every time (Fixed)", text: "Nothing moves on its own. You type each week in See every week." },
+    { rule: { kind: "fixed" }, title: "Same every time (Fixed)", text: "Nothing moves on its own. You type each week in the table." },
   ];
 
   let picked = $state<ProgramRule | null>(null);

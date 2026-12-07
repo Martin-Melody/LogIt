@@ -171,15 +171,21 @@ them** lists each lift's top set, its estimated max and how sure that is; change
 wrong and press **Looks right**. If you don't get to it, the next stretch plans from what they found
 anyway.
 
-## Every week
+## The table
 
-**See every week** shows what each week asks for, with the week types in the headings and a
-deload tinted. On a client's copy the numbers come from their own strength estimates, and weeks
-they've done show what they did. On one of your programs there's no lifter yet, so **Numbers for** shows an example
-lifter (bench 80 kg; **Change their lifts** to change them) or any client with a copy; other
-exercises are worked out from those lifts the way their phone would. Blue numbers come from the
-progression and move as they train; black ones with ✎ are typed by you and stay. "+" on the reps
-means the last set is as many as they can.
+A program is one table: every exercise is a row and every week a column, and each cell is that
+week's sets written the way you'd write them: `3x8-12`, `3x5+ @75%`, `5@65%, 5@75%, 5+@85%`,
+`3x10 @RPE8`, `BW`, or `—` for not that week. Week 1 is the base the other weeks follow; type into a
+later week and it keeps its own numbers. Right-click a cell for **Per set** (each set's type, RPE,
+rest and tempo), **Fill the weeks** (the same every week, add weight, LogIt Adaptive, a plugin's rule,
+or 5/3/1's waves) and copy and paste. **Paste from a sheet** brings in rows from Google Sheets, Excel
+or Numbers.
+
+**Show** switches the table to the numbers a lifter gets: an example lifter (bench 80 kg; **Change
+their lifts** to change them) or any client with a copy, worked out from their lifts the way their phone
+would. On a client's copy, weeks they've done show what they did. Blue numbers come from the
+progression and move as they train; ≈ with a dashed edge is an estimate further out; black ones with ✎
+are typed by you and stay.
 
 Double-click a cell, or press Enter, to type over it, like `62.5 × 7`; it stays put whatever the
 rule does. Clear gives it back to the rule. Copy, paste and Fill to the end of
