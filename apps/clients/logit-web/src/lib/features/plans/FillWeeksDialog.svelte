@@ -21,7 +21,7 @@
 
   let kind = $state<FillKind>("linear");
   // The step in their unit (2.5 kg, 5 lb).
-  let step = $state(weightUnit() === "lb" ? "5" : "2.5");
+  let step = $state(weightUnit() === "lbs" ? "5" : "2.5");
   const stepKg = $derived(Number(step.replace(",", ".")) > 0 ? fromDisplayWeight(Number(step.replace(",", ".")), weightUnit()) : 2.5);
   const result = $derived(fillWeeks(program, blockId, kind, { stepKg }));
   const shown = $derived([1, 2, 3, 4].filter((w) => w <= result.weeks.length).map((w) => ({ w, cell: tableCell(result, blockId, w) })));
