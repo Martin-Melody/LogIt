@@ -66,9 +66,9 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   await tap(page.getByRole("button", { name: "Show" }));
   await tap(page.getByRole("option", { name: /^An example lifter/ }));
   await expect(page.getByRole("button", { name: "Squat, week 1: 3 sets, find your weights week" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Squat, week 2: 80 × 5" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Squat, week 3: 82.5 × 5" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Bench Press, week 4: 65 × 8" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Squat, week 2: ≈ 80 × 5" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Squat, week 3: ≈ 82.5 × 5" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bench Press, week 4: ≈ 65 × 8" })).toBeVisible();
   await step("every week");
   await tap(page.getByRole("button", { name: "Assign…" }));
   await step("assign");

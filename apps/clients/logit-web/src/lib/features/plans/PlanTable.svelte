@@ -219,11 +219,27 @@
       { id: "clear", label: at.week === 1 ? "Clear" : "Back to week 1", run: () => edit((p) => clearCell(p, at.blockId, at.week)), disabled: at.week === 1 ? "Week 1 is the plan the others follow" : cell.typed ? undefined : "Nothing typed here" },
     ];
   }
+  // Progression cells (board Prog-Adaptive, Prog-Miss): the next week planned is firm; weeks after it are estimates
+  // that move after every workout (≈, dashed). On a copy or your own plan the next week says how it compares with
+  // what was last lifted.
+  const nextWeek = $derived(nowWeek ?? 1);
+  const isEstimate = (kg: PlanCell | null, week: number) => kgMode && kg?.source === "rule" && week > nextWeek;
+  function reason(b: ProgramBlock, week: number, kg: PlanCell | null): { tag: string; tone: "up" | "same" | "down"; why: string } | null {
+    if (!kgMode || mode === "library" || week !== nextWeek || kg?.source !== "rule" || kg.weight == null) return null;
+    const last = plans.get(b.id)?.slice(0, week - 1).reverse().find((c) => c?.source === "done");
+    if (!last || last.weight == null) return null;
+    const d = Math.round((kg.weight - last.weight) * 100) / 100;
+    const kgText = formatWeight(Math.abs(d), weightUnit());
+    if (d > 0) return { tag: `+${kgText}`, tone: "up", why: "The reps were there last time" };
+    if (d < 0) return { tag: `−${kgText}`, tone: "down", why: "Eased off after sets fell short" };
+    return { tag: "Same weight", tone: "same", why: "Again until the reps are there" };
+  }
+
   /** What a cell shows: the typed text a line per group, or the kg it plans for someone. */
-  function shownLines(b: ProgramBlock, cell: TableCell, kg: PlanCell | null): string[] {
+  function shownLines(b: ProgramBlock, cell: TableCell, kg: PlanCell | null, w0 = 1): string[] {
     if (cell.none) return ["—"];
     if (!kgMode) return cell.text.split(", ");
-    return [kg ? planText(kg, usual(b)) : "—"];
+    return [kg ? `${isEstimate(kg, w0) ? "≈ " : ""}${planText(kg, usual(b))}` : "—"];
   }
   // Typed into that week (its own numbers, or pinned on the older grid): black ✎ in both views.
   const typedMark = (cell: TableCell, kg: PlanCell | null, week: number) => !cell.none && kg?.source !== "done" && ((cell.typed && week > 1) || kg?.source === "pinned");
@@ -344,14 +360,18 @@
                         bind:value={draft} onkeydown={onkey} onblur={() => { if (editing && same(editing, at) && !error) commit(); }} oninput={() => (error = null)} />
                       <div id="cell-note" class="mt-1.5 text-xs leading-snug {error ? 'text-destructive' : 'text-muted-foreground'}">{error ?? (reading && !reading.ok ? reading.error : readingText ?? "")}</div>
                     {:else if cell}
-                      {@const lines = shownLines(b, cell, kg)}
+                      {@const lines = shownLines(b, cell, kg, w.weekNumber)}
+                      {@const why = reason(b, w.weekNumber, kg)}
                       <ActionMenu actions={cellActions(at, cell, blockName(b))} label="More for {blockName(b)}, week {w.weekNumber}">
                         {#snippet children({ props })}
-                          <button {...props} type="button" class="-mx-2 -my-1.5 block w-[calc(100%+1rem)] rounded-lg border border-transparent px-2 py-1.5 text-left text-[13px] font-semibold leading-relaxed tabular-nums hover:border-border {cell.none ? 'font-normal text-muted-foreground' : typedMark(cell, kg, w.weekNumber) || (!kgMode && cell.typed) ? 'text-foreground' : kgMode ? kgClass(kg) : 'text-info'}"
+                          <button {...props} type="button" class="-mx-2 -my-1.5 block w-[calc(100%+1rem)] rounded-lg border px-2 py-1.5 {isEstimate(kg, w.weekNumber) ? 'border-dashed border-info/45' : 'border-transparent'} text-left text-[13px] font-semibold leading-relaxed tabular-nums hover:border-border {cell.none ? 'font-normal text-muted-foreground' : typedMark(cell, kg, w.weekNumber) || (!kgMode && cell.typed) ? 'text-foreground' : kgMode ? kgClass(kg) : 'text-info'}"
                             aria-label="{blockName(b)}, week {w.weekNumber}: {lines.join(', ')}{kg?.source === 'done' ? ', done' : typedMark(cell, kg, w.weekNumber) ? ', typed' : ''}"
                             onclick={() => void open(at, cell)} onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); void open(at, cell); } }}>
                             {#each lines as line, i (i)}<span class="block whitespace-nowrap">{line}{#if i === lines.length - 1 && typedMark(cell, kg, w.weekNumber)}<span class="ml-1 text-[11px] font-normal text-muted-foreground" aria-hidden="true">✎</span>{/if}{#if i === lines.length - 1 && kg?.source === "done"}<span class="ml-1 text-[10px] font-normal text-muted-foreground">done</span>{/if}</span>{/each}
                           </button>
+                          {#if why}
+                            <span class="mt-1.5 block text-xs font-normal leading-snug text-muted-foreground"><span class="mr-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {why.tone === 'down' ? 'bg-highlight-fill/25 text-highlight' : why.tone === 'same' ? 'bg-info/12 text-info' : 'bg-muted text-foreground'}">{why.tag}</span>{why.why}</span>
+                          {/if}
                         {/snippet}
                       </ActionMenu>
                     {:else if inWeek(b, w.weekNumber)}
@@ -394,6 +414,7 @@
       {#if mode !== "library"}<span>done: {isOwn ? "what you lifted" : "what they lifted"}</span>{/if}
       <span><span class="font-semibold text-info">Blue</span>: worked out by the progression; moves as they train</span>
       <span><span class="font-semibold text-foreground">Black ✎</span>: typed by you; stays</span>
+      <span><span class="rounded-md border border-dashed border-info/45 px-1 font-semibold text-info">≈ dashed</span>: an estimate that moves after every workout</span>
     {:else}
       <span><span class="font-semibold text-info">Blue</span>: follows week 1 or the row's rule</span>
       <span><span class="font-semibold text-foreground">Black ✎</span>: typed into that week, it stays</span>
