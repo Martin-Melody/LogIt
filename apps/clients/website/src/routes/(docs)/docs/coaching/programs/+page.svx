@@ -193,6 +193,12 @@ Cardio and mobility rows take cells too. Cardio lists the pieces your client log
 the library can be made from **Add** (Make it an exercise, a drill or cardio), and it goes into your
 library for your other programs.
 
+Supersets, giant sets and circuits show as a grey header with A1, A2… on their rows; right-click a row to
+pair it with the one above. Click a group's header to say how it runs: rounds with rests, every minute
+(EMOM), as many rounds as possible, for time with a cap, or intervals like Tabata. In a group a member's
+sets are its rounds, so `21, 15, 9` or `0:60, 0:45, 0:30, 0:15` steps them round by round. Your client's
+phone runs the clock and asks for the score (rounds + reps, or a time), which shows in their history.
+
 **After week N** says what happens at the end: the program ends, or starts again at week 1 a number of
 times or until they stop. Each time round can keep the same numbers, raise the max they work from by
 a step per lift (5/3/1: +2.5 kg upper body, +5 kg lower), or follow LogIt Adaptive. In the table, round

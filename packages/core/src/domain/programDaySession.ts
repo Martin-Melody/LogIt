@@ -218,10 +218,11 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
     session = groupIntoSuperset(session, ids, g?.name, g?.kind ?? "superset");
     const first = session.blocks.find((b) => b.id === ids[0]);
     const sid = first ? blockSuperset(first)?.id : undefined;
-    if (sid && g && (g.memberRestSec != null || g.roundRestSec != null)) {
+    if (sid && g && (g.memberRestSec != null || g.roundRestSec != null || g.clock)) {
       session = setGroupSettings(session, sid, {
         ...(g.memberRestSec != null ? { memberRestMs: g.memberRestSec * 1000 } : {}),
         ...(g.roundRestSec != null ? { roundRestMs: g.roundRestSec * 1000 } : {}),
+        ...(g.clock ? { clock: g.clock } : {}),
       });
     }
   }

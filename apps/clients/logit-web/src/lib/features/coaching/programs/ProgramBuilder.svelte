@@ -774,7 +774,7 @@
     groupIsNew = isNew;
     groupDraft = {
       kind: g?.kind ?? "superset", name: g?.name, rounds: P.groupRounds(day, gid) || 3,
-      memberRestSec: g?.memberRestSec, roundRestSec: g?.roundRestSec, progression: g?.progression ?? "same",
+      memberRestSec: g?.memberRestSec, roundRestSec: g?.roundRestSec, progression: g?.progression ?? "same", clock: g?.clock ?? null,
       members: blocks.filter((b) => b.supersetGroup === gid).map((b) => ({ blockId: b.id, exerciseName: blockMain(b), ...amountOf(b) })),
     };
     groupOpen = true;

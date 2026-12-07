@@ -21,6 +21,7 @@
   import { weekTypeOf, weekTypeLabel } from "@logit/core/domain/weekTypes";
   import { cellTextIn, cellWords, readCell } from "@logit/core/domain/planCell";
   import WritingPanel from "./WritingPanel.svelte";
+  import { clockWords, scoreKind } from "@logit/core/domain/groupClock";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import { clearCell, otherCell, setCellSets, tableCell, typeCell, typeOtherCell, type OtherCell, type TableCell } from "@logit/core/domain/planTable";
@@ -82,6 +83,8 @@
   function groupLine(d: ProgramDay, gid: string): string {
     const g = d.groups?.find((x) => x.id === gid);
     const rounds = groupRounds(d, gid);
+    // A timed group says how it runs and what it's scored by (round 2, canvas row TF).
+    if (g?.clock) { const sk = scoreKind(g.clock); return `${clockWords(g.clock, rounds)}${sk ? ` · score: ${sk}` : ""}`; }
     const bits = [groupLabel(d, gid), `${rounds} ${rounds === 1 ? "round" : "rounds"}`];
     if (g?.memberRestSec) bits.push(`${restWords(g.memberRestSec)} between exercises`);
     if (g?.roundRestSec) bits.push(`${restWords(g.roundRestSec)} between rounds`);

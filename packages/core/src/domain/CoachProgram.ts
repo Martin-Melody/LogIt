@@ -130,7 +130,17 @@ export type ProgramGroup = {
   /** Builder round 2: how it moves up, like the old circuit blocks. Rounds are each member's
    * number of sets (canvas PB15/PB16). */
   progression?: "same" | "add-round" | "each";
+  /** Round 2 (canvas row TF): a group run on a clock. Absent: rounds and rests as above. */
+  clock?: GroupClock;
 };
+
+/** How a timed group runs: every minute (EMOM, or every 2–3 minutes), as many rounds as possible in a time,
+ * for time with a cap, or intervals of work and rest. Rounds (for time, intervals) are each member's sets. */
+export type GroupClock =
+  | { kind: "emom"; minutes: number; every?: number }
+  | { kind: "amrap"; minutes: number }
+  | { kind: "fortime"; capMin?: number }
+  | { kind: "intervals"; workSec: number; restSec: number };
 
 /** What the group dialog edits (the old circuit dialog, for supersets too). */
 export type GroupDraft = {
@@ -140,6 +150,8 @@ export type GroupDraft = {
   memberRestSec?: number;
   roundRestSec?: number;
   progression: "same" | "add-round" | "each";
+  /** A clock it runs on (null or absent: none). */
+  clock?: GroupClock | null;
   /** In order. A member with a block id is changed; one without is added; members missing from
    * the list leave the group and stand alone. */
   members: { blockId?: string; exerciseName: string; exerciseId?: string; reps?: number; durationSec?: number }[];
@@ -1226,7 +1238,7 @@ export function applyGroupDraft(program: CoachProgram, weekId: string, dayId: st
     rest.splice(at, 0, ...members);
     return { ...day, blocks: rest.map((b, i) => ({ ...b, orderIndex: i }) as ProgramBlock) };
   });
-  out = setGroup(out, weekId, dayId, groupId, { kind: draft.kind, name: draft.name?.trim() || undefined, memberRestSec: draft.memberRestSec, roundRestSec: draft.roundRestSec, progression: draft.progression === "same" ? undefined : draft.progression });
+  out = setGroup(out, weekId, dayId, groupId, { kind: draft.kind, name: draft.name?.trim() || undefined, memberRestSec: draft.memberRestSec, roundRestSec: draft.roundRestSec, progression: draft.progression === "same" ? undefined : draft.progression, clock: (draft.clock ?? null) as GroupClock | undefined });
   return out;
 }
 
