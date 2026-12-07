@@ -205,7 +205,7 @@
   <!-- Your plans: weeks and per-set cells, the same table as the web (docs/plan-editor.md). -->
   <div class="flex items-center justify-between px-3 pb-1 pt-4">
     <span class="text-[11px] font-medium tracking-wide text-muted-foreground">YOUR PLANS</span>
-    <button type="button" class="h-9 px-1 text-[13px] font-medium" onclick={() => void newPlan()}>+ New plan</button>
+    <button type="button" class="h-10 px-1 text-[13px] font-medium" onclick={() => void newPlan()}>+ New plan</button>
   </div>
   {#if ownPlans.length}
     <ul class="divide-y divide-border border-y border-border">

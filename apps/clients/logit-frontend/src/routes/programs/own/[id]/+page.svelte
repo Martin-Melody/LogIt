@@ -116,7 +116,7 @@
       <div>
         <div class="mb-1.5 flex items-center justify-between">
           <span class="text-[11px] font-medium tracking-wide text-muted-foreground">WEEKS · {weeks.length}{plan.repeats ? (plan.afterLast?.times ? `, ${plan.afterLast.times} TIMES ROUND` : ", THEN REPEAT") : ""}</span>
-          <button type="button" class="h-9 px-2 text-[13px] font-medium" onclick={() => edit((p) => setLength(p, p.weeks.length + 1) as OwnPlan)}>+ Week</button>
+          <button type="button" class="h-10 px-2 text-[13px] font-medium" onclick={() => edit((p) => setLength(p, p.weeks.length + 1) as OwnPlan)}>+ Week</button>
         </div>
         <div role="group" aria-label="Week" class="flex gap-1.5 overflow-x-auto pb-1">
           {#each weeks as w (w.id)}
