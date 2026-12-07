@@ -329,10 +329,10 @@ export const FEATURES: Feature[] = [
     title: "Sync and devices",
     section: "Pro",
     plan: "Pro",
-    summary: "Your splits, exercises, habits, food lists and settings, the same on every phone and on the web.",
+    summary: "Your splits, blocks, exercises, habits, food lists and settings, the same on every phone and on the web.",
     docs: "/docs/sync",
     server: [
-      "/sync/splits", "/sync/exercises", "/sync/exercise-settings", "/sync/progression-recipes", "/sync/profile", "/sync/habits", "/sync/habit-entries", "/sync/places",
+      "/sync/splits", "/sync/blocks", "/sync/exercises", "/sync/exercise-settings", "/sync/progression-recipes", "/sync/profile", "/sync/habits", "/sync/habit-entries", "/sync/places",
       "/sync/nutrition/custom-foods", "/sync/nutrition/favorites", "/sync/nutrition/meal-templates",
       "/sync/nutrition/recipes", "/sync/plugins",
     ],
