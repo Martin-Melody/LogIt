@@ -22,13 +22,14 @@
   import { readCell } from "@logit/core/domain/planCell";
   import { clearCell, setCellSets, tableCell, typeCell, type TableCell } from "@logit/core/domain/planTable";
   import PerSetDialog from "./PerSetDialog.svelte";
+  import FillWeeksDialog from "./FillWeeksDialog.svelte";
   import { cellText as planText, planExercise, type PlanCell } from "@logit/core/domain/programPlan";
   import { relatedEstimate, type KnownLift } from "@logit/core/domain/relatedLifts";
   import { bestWorkingSet } from "@logit/core/domain/sessionHistory";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
   import type { StrengthBlockData, WorkoutSession } from "@logit/core/domain/workout";
 
-  let { program, edit, mode = "library", clientId = null, preview = [], onadd, onaddday, dayMenu, rowMenu, onweekday, onrename }: {
+  let { program, edit, mode = "library", clientId = null, preview = [], onadd, onaddday, dayMenu, rowMenu, onweekday, onrename, onrule }: {
     program: CoachProgram;
     edit: (fn: (p: CoachProgram) => CoachProgram) => void;
     /** A coach's library program, or one client's copy (their lifts, what they've done). */
@@ -43,6 +44,8 @@
     rowMenu?: (d: ProgramDay, b: ProgramBlock, i: number) => RowAction[];
     onweekday?: (dayId: string, weekday: number | null) => void;
     onrename?: (dayId: string, name: string) => void;
+    /** A row's progression picker (Fill the weeks › A plugin's rule). */
+    onrule?: (blockId: string) => void;
   } = $props();
 
   type MenuArgs = { props: Record<string, unknown>; more: Snippet<[string?]> };
@@ -192,6 +195,9 @@
     edit(() => p);
     toast.message(`Copied to weeks ${at.week + 1}–${weeks.length}`);
   }
+  // Fill the weeks (board Web-Fill).
+  let fillOpen = $state(false);
+  let filling = $state<{ blockId: string; name: string } | null>(null);
   // Per set (board Web-Cell): one week's sets a row each.
   let perSetOpen = $state(false);
   let perSet = $state<{ at: At; title: string; sets: import("@logit/core/domain/CoachProgram").ProgramSet[] } | null>(null);
@@ -203,6 +209,7 @@
     return [
       { id: "type", label: "Type in the cell", run: () => void open(at, cell) },
       { id: "per-set", label: "Per set…", run: () => openPerSet(at, cell, name), disabled: cell.none ? "Not this week: type sets in the cell first" : undefined },
+      { id: "fill", label: "Fill the weeks…", run: () => { filling = { blockId: at.blockId, name }; fillOpen = true; }, disabled: weeks.length > 1 ? undefined : "It's one week: add a week first" },
       { id: "right", label: "Copy to the right", run: () => copyRight(at, cell), disabled: at.week < weeks.length ? undefined : "It's the last week" },
       { id: "copy", label: "Copy", separatorBefore: true, run: () => { clipboard = cell.none ? "—" : cell.text; } },
       { id: "paste", label: "Paste", run: () => clipboard && save(at, clipboard), disabled: clipboard ? undefined : "Nothing copied yet" },
@@ -396,4 +403,8 @@
 
 {#if perSet}
   <PerSetDialog bind:open={perSetOpen} title={perSet.title} sets={perSet.sets} onsave={(sets) => { const at = perSet!.at; edit((p) => setCellSets(p, at.blockId, at.week, sets)); }} />
+{/if}
+
+{#if filling}
+  <FillWeeksDialog bind:open={fillOpen} {program} blockId={filling.blockId} name={filling.name} onfill={(p) => edit(() => p)} onplugin={() => onrule?.(filling!.blockId)} />
 {/if}

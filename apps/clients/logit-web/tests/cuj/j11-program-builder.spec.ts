@@ -23,23 +23,25 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   await expect(page.getByRole("tab", { name: /^Coaching/ })).toHaveAttribute("aria-selected", "true");
   await tap(page.getByRole("link", { name: "Programs", exact: true }).first());
 
-  // How the weeks run: 4 weeks, week 1 finds the weights, weeks 2–4 linear.
+  // New program asks for a name (board Web-New); how the weeks run is set in the builder: 4 weeks, linear,
+  // and week 1 finds the weights.
   await tap(page.getByRole("button", { name: "New program" }));
   const setup = page.getByRole("dialog", { name: "New program" });
   await tap(setup.getByRole("textbox", { name: "Name", exact: true }));
   await setup.getByRole("textbox", { name: "Name", exact: true }).fill("Strength 4");
-  for (let i = 0; i < 4; i++) await tap(setup.getByRole("button", { name: "One week fewer" }));
-  await tap(setup.getByRole("button", { name: "To week" }));
-  await tap(page.getByRole("option", { name: "1", exact: true }));
-  await tap(setup.getByRole("radio", { name: /^Find your weights/ }));
-  await tap(setup.getByRole("button", { name: /^\+ Next stretch/ }));
-  await tap(setup.getByRole("button", { name: "Change" }));
+  await tap(setup.getByRole("button", { name: "Create" }));
+  await tap(page.getByRole("button", { name: "Change" }).first());
   const how = page.getByRole("dialog", { name: "How the weights move up" });
   await tap(how.getByRole("radio", { name: /^Linear Progression/ }));
   await tap(how.getByRole("button", { name: "Use Linear Progression" }));
-  await expect(setup.getByRole("list", { name: "Weeks" })).toContainText("Weeks 2–4 Linear, +2.5 kg");
+  await tap(page.getByRole("button", { name: /^Settings for Weeks 1–4/ }));
+  const weeks = page.getByRole("dialog", { name: /^Weeks/ });
+  await tap(weeks.getByRole("button", { name: "To week" }));
+  await tap(page.getByRole("option", { name: "1", exact: true }));
+  await tap(weeks.getByRole("radio", { name: /^Find your weights/ }));
+  await tap(weeks.getByRole("button", { name: "Save" }));
+  await expect(page.getByRole("list", { name: "Weeks" })).toContainText("Weeks 2–4");
   await step("how the weeks run");
-  await tap(setup.getByRole("button", { name: "Start building Day 1" }));
 
   // Day 1, Mondays: squat 3 × 5 and bench 3 × 8, in the plan table (docs/plan-editor.md).
   await tap(page.getByRole("button", { name: "Weekday for Day 1" }));

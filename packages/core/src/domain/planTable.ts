@@ -81,3 +81,32 @@ export function clearCell(program: CoachProgram, blockId: string, week: number):
 function setRow(program: CoachProgram, blockId: string, fn: (b: ProgramStrength) => ProgramStrength): CoachProgram {
   return editTemplate(program, (w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.id === blockId && b.type === "strength" ? fn(b) : b)) })) }));
 }
+
+// ── Fill the weeks (board Web-Fill) ──
+
+/** 5/3/1's four weeks as cells: three working sets each, the last as many as they can, then a deload. */
+export const WAVE_531 = ["5@65%, 5@75%, 5+@85%", "3@70%, 3@80%, 3+@90%", "5@75%, 3@85%, 1+@95%", "5@40%, 5@50%, 5@60%"] as const;
+
+export type FillKind = "same" | "linear" | "adaptive" | "wave531";
+
+/**
+ * A row's weeks filled from one choice. "same", "linear" and "adaptive" set the row's rule and give every later
+ * week back to it (week 1 stays); "wave531" writes 5/3/1's sets into every week, repeating every four, and has
+ * the plan work from 90% of their max unless it already says.
+ */
+export function fillWeeks(program: CoachProgram, blockId: string, kind: FillKind, opts: { stepKg?: number } = {}): CoachProgram {
+  const weeks = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber).map((w) => w.weekNumber);
+  if (kind === "wave531") {
+    let p: CoachProgram = { ...program, workFromPct: program.workFromPct ?? 90 };
+    p = setRow(p, blockId, ({ rule: _r, ...b }) => b);
+    for (const w of weeks) {
+      const r = typeCell(p, blockId, w, WAVE_531[(w - 1) % 4]!);
+      if (r.ok) p = r.program;
+    }
+    return p;
+  }
+  let p = program;
+  for (const w of weeks) if (w > 1) p = clearCell(p, blockId, w);
+  const rule = kind === "linear" ? { kind: "linear" as const, stepKg: opts.stepKg ?? 2.5 } : kind === "adaptive" ? { kind: "adaptive" as const } : null;
+  return setRow(p, blockId, ({ rule: _r, ...b }) => (rule ? { ...b, rule } : { ...b, rule: { kind: "fixed" as const } }));
+}

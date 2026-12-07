@@ -65,6 +65,7 @@
     onchange,
     clientId = null,
     preview = [],
+    pasteFirst = $bindable(false),
   }: {
     /** Already shaped for the builder (forBuilder). */
     program: CoachProgram;
@@ -81,12 +82,15 @@
     clientId?: string | null;
     /** Library: clients with a copy, to preview "Every week" with their lifts. */
     preview?: { clientId: string; label: string }[];
+    /** Open Paste from a sheet as soon as it opens (a new program started from a paste). */
+    pasteFirst?: boolean;
   } = $props();
 
   /** Canvas PG3: the days, or every week. */
   /** The plan table (docs/plan-editor.md), or the older day-by-day cards for what the table can't do yet. */
   let view = $state<"table" | "days">("table");
   let pasteOpen = $state(false);
+  $effect(() => { if (pasteFirst) { pasteOpen = true; pasteFirst = false; } });
 
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -936,7 +940,8 @@
       onadd={(id) => { dayId = id; addTo = null; addOpen = true; }} onaddday={addDayNow}
       dayMenu={dayActions} rowMenu={(d, b, i) => blockActions(b, i, d)}
       onweekday={(id, wd) => edit((p, w) => P.updateDay(p, w, id, { weekday: wd ?? undefined }))}
-      onrename={(id, name) => edit((p, w) => P.updateDay(p, w, id, { name: name || undefined }))} />
+      onrename={(id, name) => edit((p, w) => P.updateDay(p, w, id, { name: name || undefined }))}
+      onrule={(blockId) => { const d = days.find((x) => x.blocks.some((b) => b.id === blockId)); const b = d?.blocks.find((x) => x.id === blockId); if (d && b?.type === "strength") { dayId = d.id; pickingFor = b; picking = true; } }} />
   {:else}
   <div class="flex flex-wrap items-start gap-4">
     <!-- Days -->

@@ -73,3 +73,21 @@ describe("the plan table", () => {
     expect(tableCell(p, "ohp", 3)?.typed).toBe(false);
   });
 });
+
+import { fillWeeks } from "./planTable";
+describe("fill the weeks", () => {
+  it("5/3/1: every week's sets, the deload, and work from 90%", () => {
+    const p = fillWeeks(base, "ohp", "wave531");
+    expect(p.workFromPct).toBe(90);
+    expect([1, 2, 3, 4].map((w) => tableCell(p, "ohp", w)?.text)).toEqual(["5 @ 65%, 5 @ 75%, 5+ @ 85%", "3 @ 70%, 3 @ 80%, 3+ @ 90%", "5 @ 75%, 3 @ 85%, 1+ @ 95%", "5 @ 40%, 5 @ 50%, 5 @ 60%"]);
+  });
+
+  it("add weight each week: the row's rule, later weeks back to it", () => {
+    const typed = fillWeeks(base, "ohp", "wave531");
+    const p = fillWeeks(typed, "ohp", "linear");
+    const row = p.weeks[0]!.days[0]!.blocks.find((b) => b.id === "ohp");
+    expect(row?.type === "strength" && row.rule).toEqual({ kind: "linear", stepKg: 2.5 });
+    expect(tableCell(p, "ohp", 3)?.typed).toBe(false);
+    expect(tableCell(p, "ohp", 1)?.text).toBe("5 @ 65%, 5 @ 75%, 5+ @ 85%");
+  });
+});
