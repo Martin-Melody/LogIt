@@ -3,24 +3,30 @@ import { get } from "svelte/store";
 import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
 import { goalsStore } from "$lib/features/goals/goalsStore";
 import { currentSession } from "$lib/stores/currentSession.store";
-import { getCoachProgramRepo } from "$lib/data/repoProvider";
+import { getCoachProgramRepo, getPlanRepo } from "$lib/data/repoProvider";
 import { listRecentSessions } from "$lib/usecases/listRecentSessions";
 import { programToday, type ProgramToday } from "@logit/core/domain/programToday";
 import { getProgramStartMs, type ProgramDay } from "@logit/core/domain/CoachProgram";
 import { localDateIso } from "@logit/core/domain/nutrition";
 
-/** The coach's program that's running now (decision D2: it leads Home and Start over the
- * client's own split), the one they last trained first; null without one. */
-export async function coachedToday(nowMs = Date.now()): Promise<ProgramToday | null> {
-  const [programs, sessions, activeId] = await Promise.all([
+/** A running program on Home: a coach's, or the lifter's own plan with weeks (docs/plan-editor.md). */
+export type RunningProgram = ProgramToday & { own?: boolean };
+
+/** The program that's running now: a coach's leads Home and Start over the client's own plans (decision D2),
+ * the one they last trained first; else the lifter's own plan that's started. Null without one. */
+export async function coachedToday(nowMs = Date.now()): Promise<RunningProgram | null> {
+  const [programs, own, sessions, activeId] = await Promise.all([
     assignedPrograms.refresh(),
+    getPlanRepo().listAll().catch(() => []),
     listRecentSessions(30),
     getCoachProgramRepo().getActiveProgramId().catch(() => null),
   ]);
-  const today = programs
+  const running = (list: typeof programs) => list
     .map((p) => programToday(p, sessions, nowMs))
     .filter((t): t is ProgramToday => t !== null)
-    .sort((a, b) => Number(b.program.id === activeId) - Number(a.program.id === activeId))[0] ?? null;
+    .sort((a, b) => Number(b.program.id === activeId) - Number(a.program.id === activeId));
+  const coach = running(programs)[0];
+  const today: RunningProgram | null = coach ?? (running(own.filter((p) => !p.deletedAtMs && !p.archived))[0] ? { ...running(own.filter((p) => !p.deletedAtMs && !p.archived))[0]!, own: true } : null);
   if (today) followProgramDays(today);
   return today;
 }

@@ -30,7 +30,7 @@ import {
   getAssignedHabitRepo,
   getLibraryRepo,
   getProgressionRepo,
-  getTrainingBlockTagRepo, getMesocycleRepo,
+  getTrainingBlockTagRepo, getMesocycleRepo, getPlanRepo,
 } from "$lib/data/repoProvider";
 import type { TrainingBlockTag } from "@logit/core/domain/trainingBlockTag";
 import type { Mesocycle } from "@logit/core/domain/mesocycle";
@@ -89,6 +89,7 @@ const MEAL_TEMPLATES_LAST_PULLED_KEY = "logit:sync:mealTemplatesLastPulledAt";
 const EXERCISE_SETTINGS_LAST_PULLED_KEY = "logit:sync:exerciseSettingsLastPulledAt";
 const TRAINING_BLOCKS_LAST_PULLED_KEY = "logit:sync:trainingBlocksLastPulledAt";
 const BLOCKS_LAST_PULLED_KEY = "logit:sync:blocksLastPulledAt";
+const PLANS_LAST_PULLED_KEY = "logit:sync:plansLastPulledAt";
 const PROGRESSION_RECIPES_LAST_PULLED_KEY = "logit:sync:progressionRecipesLastPulledAt";
 const WEIGHT_ENTRIES_LAST_PULLED_KEY = "logit:sync:weightEntriesLastPulledAt";
 const HABITS_LAST_PULLED_KEY = "logit:sync:habitsLastPulledAt";
@@ -503,6 +504,50 @@ export async function pullAndMergeBlocks(): Promise<boolean> {
     return true;
   } catch (e) {
     syncWarn("pullAndMergeBlocks", e);
+    return false;
+  }
+}
+
+// ── Plans (the lifter's own, with weeks or per-set cells) ────────────────────
+
+let plansPush: Promise<void> = Promise.resolve();
+/** Every local plan; a deleted one goes as a tombstone. One push at a time, like blocks. */
+export function pushPlans(): Promise<void> {
+  plansPush = plansPush.then(pushPlansNow, pushPlansNow);
+  return plansPush;
+}
+
+async function pushPlansNow(): Promise<void> {
+  if (!apiClient.isAuthenticated()) return;
+  try {
+    const plans = await getPlanRepo().listAll();
+    if (plans.length) await syncApi.pushPlans(plans.map((p) => ({ id: p.id, createdAtMs: p.createdAtMs, updatedAtMs: p.updatedAtMs, dataJson: p.deletedAtMs ? null : JSON.stringify(p), deletedAtMs: p.deletedAtMs ?? null })) as Parameters<typeof syncApi.pushPlans>[0]);
+  } catch (e) { syncWarn("pushPlans", e); }
+}
+
+/** Plans from the server (another phone's, or the web), newest wins. */
+export async function pullAndMergePlans(): Promise<boolean> {
+  if (!apiClient.isAuthenticated()) return true;
+  const repo = getPlanRepo();
+  try {
+    const since = getTimestamp(PLANS_LAST_PULLED_KEY);
+    const startedAt = Date.now();
+    const { plans } = await syncApi.pullPlans(since);
+    if (plans.length) {
+      const local = new Map((await repo.listAll()).map((p) => [p.id, p]));
+      for (const r of plans) {
+        try {
+          if (r.deletedAtMs || !r.dataJson) { if (local.has(r.id)) await repo.remove(r.id); continue; }
+          const mine = local.get(r.id);
+          if (mine && mine.updatedAtMs >= r.updatedAtMs) continue;
+          await repo.save(JSON.parse(r.dataJson));
+        } catch (e) { syncWarn("pullAndMergePlans", e); }
+      }
+    }
+    setTimestamp(PLANS_LAST_PULLED_KEY, startedAt);
+    return true;
+  } catch (e) {
+    syncWarn("pullAndMergePlans", e);
     return false;
   }
 }
@@ -1442,6 +1487,7 @@ export async function pushAllLocalData(): Promise<void> {
     pushAllExerciseSettings(),
     pushTrainingBlocks(),
     pushBlocks(),
+    pushPlans(),
     pushAllProgressionRecipes(),
     pushAllAuthoredPrograms(),
     pushAllCheckinSubmissions(),
@@ -1557,6 +1603,7 @@ async function syncOnce(): Promise<boolean> {
     ["exercise settings", pullAndMergeExerciseSettings()],
     ["training blocks", pullAndMergeTrainingBlocks()],
     ["blocks", pullAndMergeBlocks()],
+    ["plans", pullAndMergePlans()],
     ["progression recipes", pullAndMergeProgressionRecipes()],
     ["coach programs", pullAndMergeCoachPrograms()],
     ["coaches", refreshCoaches()],
