@@ -1,0 +1,89 @@
+<!-- One cell of a plan on the phone (canvas "One plan editor", board Phone-Cell): a week's sets, typed the way the
+     web table takes them, with a key row for the characters a phone keyboard hides, what it reads as, and each
+     set's type and numbers. -->
+<script lang="ts">
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import * as Select from "$lib/components/ui/select";
+  import { readCell, cellText, type CellSet } from "@logit/core/domain/planCell";
+  import { SET_TYPE_META, type SetType } from "@logit/core/domain/workout";
+
+  const { open, onOpenChange, title, subtitle, text, onsave, onfill }: {
+    open: boolean;
+    onOpenChange: (v: boolean) => void;
+    /** "Overhead Press · week 1" */
+    title: string;
+    subtitle?: string;
+    text: string;
+    /** The typed text; returns an error to show, or null when it's saved. */
+    onsave: (text: string) => string | null;
+    onfill?: () => void;
+  } = $props();
+
+  let draft = $state("");
+  let error = $state<string | null>(null);
+  let input = $state<HTMLInputElement | null>(null);
+  $effect(() => { if (open) { draft = text; error = null; } });
+  const read = $derived(readCell(draft));
+  const sets = $derived(read.ok ? read.sets : []);
+  const KEYS = [["×", "x"], ["+", "+"], ["@", "@"], ["%", "%"], [",", ", "], ["kg", "kg"], ["RPE", "RPE"]] as const;
+  function key(insert: string) {
+    const el = input;
+    if (!el) { draft += insert; return; }
+    const a = el.selectionStart ?? draft.length, b = el.selectionEnd ?? draft.length;
+    draft = draft.slice(0, a) + insert + draft.slice(b);
+    queueMicrotask(() => { el.focus(); el.setSelectionRange(a + insert.length, a + insert.length); });
+  }
+  /** A set's type changed in the list: the text is rewritten from the sets. */
+  function setType(i: number, t: SetType) {
+    if (!read.ok) return;
+    const next: CellSet[] = read.sets.map((s, k) => (k === i ? { ...s, setType: t } : s));
+    draft = cellText(next);
+  }
+  function done() {
+    const e = onsave(draft);
+    if (e) error = e; else onOpenChange(false);
+  }
+  const typeLabel = (t: string) => SET_TYPE_META.find((m) => m.type === t)?.label ?? t;
+</script>
+
+<Dialog.Root {open} {onOpenChange}>
+  <Dialog.Content sheet showCloseButton={false} class="max-h-[92dvh] gap-3 overflow-y-auto bg-card px-4" aria-describedby={undefined}>
+    <div class="flex flex-col gap-0.5">
+      <Dialog.Title class="text-lg font-semibold">{title}</Dialog.Title>
+      {#if subtitle}<span class="text-[13px] text-muted-foreground">{subtitle}</span>{/if}
+    </div>
+    <label class="flex flex-col gap-1 text-xs text-muted-foreground">Sets
+      <input bind:this={input} bind:value={draft} oninput={() => (error = null)} onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); done(); } }}
+        autocapitalize="off" autocomplete="off" spellcheck="false" aria-invalid={!!error || !read.ok}
+        class="h-12 rounded-lg border bg-background px-3 text-[17px] font-semibold tabular-nums text-foreground outline-none {error || !read.ok ? 'border-destructive' : 'border-info ring-[3px] ring-info/20'}" />
+    </label>
+    <div class="flex gap-1.5" role="group" aria-label="Insert">
+      {#each KEYS as [label, ins] (label)}
+        <button type="button" class="h-11 min-w-11 flex-1 rounded-lg border border-border bg-background text-[15px] font-semibold" aria-label={label === "×" ? "Times" : label === "+" ? "Plus, as many as you can" : label === "," ? "Comma, next set" : label} onclick={() => key(ins)}>{label}</button>
+      {/each}
+    </div>
+    {#if error || !read.ok}
+      <p class="text-[13px] text-destructive" role="alert">{error ?? (read.ok ? "" : read.error)}</p>
+    {:else}
+      <div>
+        <p class="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground">{sets.length ? `READS AS ${sets.length} ${sets.length === 1 ? "SET" : "SETS"}` : "NOT THIS WEEK"}</p>
+        {#each sets as s, i (i)}
+          <div class="flex items-center gap-2 border-t border-border py-1.5 text-sm tabular-nums">
+            <span class="w-10 text-muted-foreground">Set {i + 1}</span>
+            <Select.Root type="single" value={s.setType} onValueChange={(v) => setType(i, v as SetType)}>
+              <Select.Trigger class="h-9 w-36 text-[13px]" aria-label="Set {i + 1} type">{typeLabel(s.setType)}</Select.Trigger>
+              <Select.Content>
+                {#each SET_TYPE_META.filter((m) => m.type !== "warmup") as m (m.type)}<Select.Item value={m.type} label={typeLabel(m.type)} />{/each}
+              </Select.Content>
+            </Select.Root>
+            <span class="flex-1 text-right font-semibold">{cellText([{ ...s, setType: s.setType === "amrap" ? "amrap" : "normal" }])}</span>
+          </div>
+        {/each}
+      </div>
+    {/if}
+    <div class="flex gap-2 pt-1">
+      {#if onfill}<button type="button" class="h-11 flex-1 rounded-lg border border-border text-sm font-medium" onclick={() => { onOpenChange(false); onfill!(); }}>Fill the weeks…</button>{/if}
+      <button type="button" class="h-11 flex-1 rounded-lg bg-primary text-sm font-semibold text-primary-foreground" onclick={done}>Done</button>
+    </div>
+  </Dialog.Content>
+</Dialog.Root>

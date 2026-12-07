@@ -20,8 +20,14 @@
   import { reveal, popIn } from "$lib/transitions";
   import { saveSplit } from "$lib/usecases/Splits/saveSplit";
   import { getCheckinRepo, getCoachProgramRepo } from "$lib/data/repoProvider";
+  import { listOwnPlans, newOwnPlan } from "$lib/features/plans/ownPlans";
+  import type { OwnPlan } from "@logit/core/data/planRepo";
 
   let checkinCount = $state(0);
+  /** Your plans with weeks or per-set cells (docs/plan-editor.md). */
+  let ownPlans = $state<OwnPlan[]>([]);
+  onMount(() => { void listOwnPlans().then((p) => (ownPlans = p), () => {}); });
+  async function newPlan() { const p = await newOwnPlan(); await goto(`/programs/own/${p.id}`); }
   // A solo-started built-in program (§6) — separate from $assignedPrograms
   // (coach-assigned), since it's tracked via the generic "active program id"
   // slot rather than a coach relationship.
@@ -195,6 +201,29 @@
       </ul>
     </div>
   {/if}
+
+  <!-- Your plans: weeks and per-set cells, the same table as the web (docs/plan-editor.md). -->
+  <div class="flex items-center justify-between px-3 pb-1 pt-4">
+    <span class="text-[11px] font-medium tracking-wide text-muted-foreground">YOUR PLANS</span>
+    <button type="button" class="h-9 px-1 text-[13px] font-medium" onclick={() => void newPlan()}>+ New plan</button>
+  </div>
+  {#if ownPlans.length}
+    <ul class="divide-y divide-border border-y border-border">
+      {#each ownPlans as p (p.id)}
+        <li>
+          <button type="button" class="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-muted/40" onclick={() => void goto(`/programs/own/${p.id}`)}>
+            <span class="min-w-0 flex-1">
+              <span class="flex items-center gap-2 text-sm font-medium">{p.name}{#if p.clientStartedAtMs != null}<Badge variant="secondary" class="shrink-0 px-1.5 py-0 text-xs">Running</Badge>{/if}</span>
+              <span class="mt-0.5 block text-xs text-muted-foreground">{p.weeks.length} {p.weeks.length === 1 ? "week" : "weeks"}{p.repeats ? ", then repeat" : ""} · {p.schedule === "in-order" ? "in order" : "by weekday"}</span>
+            </span>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {:else}
+    <p class="px-3 pb-2 text-[13px] text-muted-foreground">A plan with weeks: each week's sets, % of your max, deloads. Start one, or make a program yours from Programs.</p>
+  {/if}
+  <div class="px-3 pb-1 pt-4"><span class="text-[11px] font-medium tracking-wide text-muted-foreground">SPLITS</span></div>
 
   {#if ui.loading}
     <p class="px-3 py-4 text-sm text-muted-foreground">Loading…</p>

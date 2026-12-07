@@ -67,7 +67,7 @@
     </div>
     <Dialog.Footer class="gap-2">
       <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
-      <Button onclick={() => { onfill(result); open = false; }}>Fill weeks 2–{result.weeks.length}</Button>
+      <Button onclick={() => { onfill(result); open = false; }}>{result.weeks.length === 2 ? "Fill week 2" : `Fill weeks 2–${result.weeks.length}`}</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>
