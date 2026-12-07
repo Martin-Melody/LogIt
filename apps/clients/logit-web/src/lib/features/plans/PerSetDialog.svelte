@@ -21,7 +21,9 @@
   let error = $state<string | null>(null);
   $effect(() => { if (open) { rows = initial.map((s) => ({ ...s })); error = null; } });
 
-  const types = SET_TYPE_META.filter((m) => m.type !== "warmup").map((m) => ({ value: m.type, label: m.label }));
+  // The short form beside each type teaches the cell syntax (canvas row ST, board Per set).
+  const SHORT: Record<string, string> = { amrap: "+", failure: "F", dropset: "+2 drops", "rest-pause": "RP", "myo-reps": "myo" };
+  const types = SET_TYPE_META.filter((m) => m.type !== "warmup").map((m) => ({ value: m.type, label: m.label, ...(SHORT[m.type] ? { hint: SHORT[m.type] } : {}) }));
   const input = "h-9 w-full rounded-lg border border-input bg-background px-2 text-[13px] font-semibold tabular-nums";
 
   function patch(i: number, p: Partial<ProgramSet> | null, what: string) {

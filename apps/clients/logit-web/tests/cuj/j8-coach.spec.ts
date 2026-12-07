@@ -53,7 +53,7 @@ test("J8 coach reviews a check-in and changes the program", async ({ journey }) 
   await page.getByRole("textbox", { name: "Squat, week 1" }).press("Enter");
   await tap(page.getByRole("button", { name: "Show" }));
   await tap(page.getByRole("option", { name: "What you typed" }));
-  await expect(page.getByRole("button", { name: "Squat, week 1: 3×5 @ 57.5" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Squat, week 1: 3 × 5 @ 57.5 kg" })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await step("squat changed");
 

@@ -944,6 +944,11 @@
       dayMenu={dayActions} rowMenu={(d, b, i) => blockActions(b, i, d)}
       onweekday={(id, wd) => edit((p, w) => P.updateDay(p, w, id, { weekday: wd ?? undefined }))}
       onrename={(id, name) => edit((p, w) => P.updateDay(p, w, id, { name: name || undefined }))}
+      groupMenu={(gd, gid) => [
+        { id: "settings", label: "Edit…", run: () => { dayId = gd.id; openGroup(gid); } },
+        { id: "add", label: "+ Exercise to this group", run: () => { dayId = gd.id; addTo = gid; addOpen = true; } },
+        { id: "ungroup", label: "Ungroup", separatorBefore: true, run: () => edit((p, w) => P.ungroup(p, w, gd.id, gid)) },
+      ]}
       onrule={(blockId) => { const d = days.find((x) => x.blocks.some((b) => b.id === blockId)); const b = d?.blocks.find((x) => x.id === blockId); if (d && b?.type === "strength") { dayId = d.id; pickingFor = b; picking = true; } }} />
   {:else}
   <div class="flex flex-wrap items-start gap-4">
@@ -1376,7 +1381,7 @@
 <PluginBlockDialog bind:open={pluginOpen} dayName={day?.name || "this day"} editing={editingPlugin} onsave={(b) => putBlock(editingPlugin, b, "plugin")} />
 
 <PasteSheetDialog bind:open={pasteOpen} search={(q) => (index?.search(q, 6) ?? []).map((e) => ({ name: e.name, ...(e.id ? { id: e.id } : {}) }))}
-  onadd={(sheet, match) => { edit((p) => addSheet(p, sheet, match)); view = "table"; toast.message("Added from the sheet"); }} />
+  onadd={(sheet, match) => { edit((p) => addSheet(p, sheet, match, weightUnit())); view = "table"; toast.message("Added from the sheet"); }} />
 <RulePickerDialog bind:open={picking} current={pickingFor ? (pickingFor.rule ?? null) : (prog.rule ?? null)} exercise={pickingFor?.exerciseName ?? null} onpick={pickRule} />
 <StretchDialog bind:open={stretchOpen} program={prog} stretch={stretchEditing} start={stretchStart} packs={phasePacks}
   onsave={(s, replacing) => edit((p) => putStretch(p, s, () => createId("phase"), replacing))}

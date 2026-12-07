@@ -5,6 +5,7 @@
   import type { CoachProgram } from "@logit/core/domain/CoachProgram";
   import { fillWeeks, tableCell, type FillKind } from "@logit/core/domain/planTable";
   import { formatWeight } from "@logit/core/domain/units";
+  import { cellWordsIn } from "@logit/core/domain/planCell";
   import { profile } from "$lib/stores/profile.store";
 
   const { open, onOpenChange, program, blockId, name, onfill }: {
@@ -20,7 +21,7 @@
   const result = $derived(fillWeeks(program, blockId, kind));
   const top = $derived([1, 2, 3, 4].filter((w) => w <= result.weeks.length).map((w) => {
     const c = tableCell(result, blockId, w);
-    return { w, text: c?.none ? "—" : (c?.text.split(", ").at(-1) ?? ""), follows: w > 1 && !c?.typed };
+    return { w, text: !c || c.none ? "—" : (cellWordsIn(c.sets, $profile.weightUnit).at(-1) ?? ""), follows: w > 1 && !c?.typed };
   }));
   const OPTIONS = $derived<{ value: FillKind; title: string; text: string }[]>([
     { value: "same", title: "Same every week", text: "Every week as week 1" },

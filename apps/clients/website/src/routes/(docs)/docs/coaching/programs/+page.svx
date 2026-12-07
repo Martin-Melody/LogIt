@@ -181,6 +181,12 @@ rest and tempo), **Fill the weeks** (the same every week, add weight, LogIt Adap
 or 5/3/1's waves) and copy and paste. **Paste from a sheet** brings in rows from Google Sheets, Excel
 or Numbers.
 
+Harder sets are typed short too, and the cell shows them in words for your client:
+`4x12 RP` (the last set rest-pause) or `8+4+2`, `3x10 +2 drops` (20% lighter each, or say
+`@-25%`), `15 myo 4x5`, `5x(2+2+2) @85%` for clusters, `3x8-12F` to failure, `3x10/side`,
+`@2rir` for reps in reserve, `1x3 @rpe8, 4x5 @-10%` for back-offs off the top set, and `@BW+10`.
+The **?** at the top of the table lists them all. Weights are in your unit.
+
 **Show** switches the table to the numbers a lifter gets: an example lifter (bench 80 kg; **Change
 their lifts** to change them) or any client with a copy, worked out from their lifts the way their phone
 would. On a client's copy, weeks they've done show what they did. Blue numbers come from the

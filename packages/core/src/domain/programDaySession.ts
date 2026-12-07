@@ -154,7 +154,7 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
             ...(set.rpe && set.setType !== "warmup" ? { targetRpe: set.rpe } : {}),
           });
         }
-        session = withCoachWords(session, { note: block.note, tempo: working.find((s) => s.tempo?.trim())?.tempo });
+        session = withCoachWords(session, { note: [block.note, setWords(working)].filter(Boolean).join(" ") || undefined, tempo: working.find((s) => s.tempo?.trim())?.tempo });
       }
     } else if (block.type === "cardio") {
       session = withCoachWords(withPlanned(addCardioBlock(session, block.activityName), cardioPlanned(block)), { note: block.note });
@@ -230,6 +230,17 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
 const liftIn = (phase: { lifts?: string[] }, name: string) => !phase.lifts || phase.lifts.some((l) => l.trim().toLowerCase() === name.trim().toLowerCase());
 
 /** A group that adds a round every two weeks (6.6 r2): its members get the extra sets. */
+/** What a set row can't show (round 2 cell marks), said in the coach's words: each side, clusters, back-offs. */
+export function setWords(sets: Extract<ProgramBlock, { type: "strength" }>["sets"]): string {
+  const out: string[] = [];
+  if (sets.some((s) => s.perSide)) out.push("Each side.");
+  const cl = sets.find((s) => s.cluster?.length);
+  if (cl) out.push(`Each set is a cluster of ${cl.cluster!.join("+")} with a short rest (about 20 s) between.`);
+  const off = sets.find((s) => s.offTopPct != null && s.weight == null && s.percent1RM == null);
+  if (off) out.push(`Back-off sets: ${off.offTopPct}% lighter than your first set.`);
+  return out.join(" ");
+}
+
 function withGroupRounds(day: ProgramDay, week: number): ProgramDay {
   const extra = Math.floor((week - 1) / 2);
   const adding = new Set((day.groups ?? []).filter((g) => g.progression === "add-round").map((g) => g.id));

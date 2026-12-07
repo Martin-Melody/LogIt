@@ -4,13 +4,15 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import type { PlanSuggestion } from "@logit/core/api/planApi";
 
-  const { open, onOpenChange, suggestion, exercise, yours, onanswer }: {
+  const { open, onOpenChange, suggestion, exercise, yours, theirs, onanswer }: {
     open: boolean;
     onOpenChange: (v: boolean) => void;
     suggestion: PlanSuggestion;
     exercise: string;
     /** Your cell now, as text. */
     yours: string;
+    /** The suggestion in this lifter's words and unit. */
+    theirs: string;
     onanswer: (accept: boolean) => void;
   } = $props();
   const first = $derived(suggestion.coachName.split(" ")[0] || "Your coach");
@@ -27,7 +29,7 @@
     </div>
     <div class="grid grid-cols-2 gap-2">
       <div class="rounded-[10px] border border-border px-3 py-2.5"><span class="block text-xs text-muted-foreground">Yours now</span><span class="mt-1 block text-[15px] font-semibold tabular-nums text-info">{yours || "—"}</span></div>
-      <div class="rounded-[10px] border border-info px-3 py-2.5"><span class="block text-xs text-muted-foreground">{first}'s</span><span class="mt-1 block text-[15px] font-semibold tabular-nums">{suggestion.text}</span></div>
+      <div class="rounded-[10px] border border-info px-3 py-2.5"><span class="block text-xs text-muted-foreground">{first}'s</span><span class="mt-1 block text-[15px] font-semibold tabular-nums">{theirs}</span></div>
     </div>
     {#if suggestion.note}<p class="rounded-[10px] bg-muted/60 px-3 py-2.5 text-sm leading-relaxed">“{suggestion.note}”</p>{/if}
     <div class="flex gap-2">

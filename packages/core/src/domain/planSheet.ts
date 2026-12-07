@@ -8,6 +8,7 @@ import type { CoachProgram, ProgramDay, ProgramStrength } from "./CoachProgram";
 import { readCell } from "./planCell";
 import { setLength, templateOf, applyTemplate } from "./programBuilder";
 import { typeCell } from "./planTable";
+import type { WeightUnit } from "./units";
 
 export type SheetRow = { wrote: string; cells: string[]; errors: (string | null)[] };
 export type SheetDay = { name: string; rows: SheetRow[] };
@@ -58,7 +59,7 @@ export type SheetMatch = { name: string; id?: string };
  * plan as long as the sheet when it's shorter. Week 1 is each row's base; later weeks keep what differs.
  * `match` gives the library exercise for what was written (the dialog lets the coach change it first).
  */
-export function addSheet(program: CoachProgram, sheet: Sheet, match: (wrote: string) => SheetMatch): CoachProgram {
+export function addSheet(program: CoachProgram, sheet: Sheet, match: (wrote: string) => SheetMatch, unit: WeightUnit = "kg"): CoachProgram {
   const t0 = templateOf(program);
   const empty = t0.days.every((d) => d.blocks.length === 0);
   // An empty plan takes the sheet's length; one with days of its own is only made longer.
@@ -82,7 +83,7 @@ export function addSheet(program: CoachProgram, sheet: Sheet, match: (wrote: str
     const blockId = added[i]!.blocks[j]!.id;
     for (let w = 2; w <= sheet.weeks; w++) {
       const text = r.cells[w - 1] ?? "";
-      const res = typeCell(p, blockId, w, text || "—");
+      const res = typeCell(p, blockId, w, text || "—", unit);
       if (res.ok) p = res.program;
     }
   }));

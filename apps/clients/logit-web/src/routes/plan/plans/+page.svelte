@@ -20,6 +20,7 @@
   import { applyTemplate, setLength, templateOf } from "@logit/core/domain/programBuilder";
   import { typeCell } from "@logit/core/domain/planTable";
   import { addSheet } from "@logit/core/domain/planSheet";
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import { BUILTIN_MOBILITY_DRILLS } from "@logit/core/domain/mobilityDrill";
 
   let plans = $state<OwnPlan[]>([]);
@@ -159,4 +160,4 @@
 
 <AddToDayDialog bind:open={addOpen} dayName={dayName(plan ? templateOf(plan).days.find((d) => d.id === addDayId) : undefined)} {searchExercises} {searchActivities} {searchDrills} onadd={addPicks} range={null} onplugin={() => {}} />
 <PasteSheetDialog bind:open={pasteOpen} search={(q) => (index?.search(q, 6) ?? []).map((e) => ({ name: e.name, ...(e.id ? { id: e.id } : {}) }))}
-  onadd={(sheet, match) => { if (plan) put(addSheet(plan, sheet, match) as OwnPlan); }} />
+  onadd={(sheet, match) => { if (plan) put(addSheet(plan, sheet, match, weightUnit()) as OwnPlan); }} />

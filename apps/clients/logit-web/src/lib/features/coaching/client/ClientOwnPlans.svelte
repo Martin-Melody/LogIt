@@ -10,6 +10,8 @@
   import type { PlanAccess } from "@logit/core/api/coachApi";
   import type { OwnPlan } from "@logit/core/data/planRepo";
   import { applyTemplate, templateOf } from "@logit/core/domain/programBuilder";
+  import { cellText, readCell, setsToKg } from "@logit/core/domain/planCell";
+  import { weightUnit } from "$lib/weightUnit.svelte";
 
   let { clientId, name, access = "suggest" }: { clientId: string; name: string; access?: PlanAccess } = $props();
   const first = $derived(name.split(" ")[0] || name);
@@ -36,7 +38,10 @@
   let target = $state<{ blockId: string; week: number; name: string; text: string } | null>(null);
   async function send(text: string, note: string) {
     if (!plan || !target) return;
-    await planApi.suggest(clientId, { planId: plan.id, blockId: target.blockId, week: target.week, text, ...(note ? { note } : {}) });
+    // Sent in kg so the client reads it in their own unit, whatever the coach's.
+    const read = readCell(text);
+    const kgText = read.ok ? cellText(setsToKg(read.sets, weightUnit())) : text;
+    await planApi.suggest(clientId, { planId: plan.id, blockId: target.blockId, week: target.week, text: kgText, ...(note ? { note } : {}) });
     toast.message(`Sent to ${first}`);
   }
   const accessText: Record<PlanAccess, string> = {

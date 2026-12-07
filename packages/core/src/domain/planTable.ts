@@ -5,7 +5,8 @@
 
 import { inWeek, numbersAt, setNumbersInWeeks, type CoachProgram, type ProgramSet, type ProgramStrength } from "./CoachProgram";
 import { editTemplate, templateOf } from "./programBuilder";
-import { cellText, readCell, type CellSet } from "./planCell";
+import { cellText, readCell, setsToKg, type CellSet } from "./planCell";
+import type { WeightUnit } from "./units";
 import { createId } from "./ids";
 
 export type TableCell = {
@@ -44,7 +45,9 @@ function toProgramSets(cell: CellSet[], old: ProgramSet[]): ProgramSet[] {
   const prev = working(old);
   return cell.map((c, i) => {
     const o = prev[i] ?? prev[prev.length - 1];
-    const { reps: _r, repsMin: _a, repsMax: _b, weight: _w, percent1RM: _p, rpe: _e, durationSec: _d, distanceM: _m, pinned: _x, setType: _t, ...kept } = o ?? ({} as ProgramSet);
+    // Only what the cell can't say carries over (rest, tempo); everything the cell says comes from the cell.
+    const { reps: _r, repsMin: _a, repsMax: _b, weight: _w, percent1RM: _p, rpe: _e, durationSec: _d, distanceM: _m, pinned: _x, setType: _t,
+      perSide: _s, dropPct: _dp, offTopPct: _o, rir: _ri, cluster: _c, plusBodyweight: _bw, ...kept } = o ?? ({} as ProgramSet);
     return { ...kept, ...c, id: prev[i]?.id ?? createId("pset"), orderIndex: i } as ProgramSet;
   });
 }
@@ -52,9 +55,11 @@ function toProgramSets(cell: CellSet[], old: ProgramSet[]): ProgramSet[] {
 export type TableEdit = { ok: true; program: CoachProgram } | { ok: false; error: string };
 
 /** What was typed into a cell. Week 1 changes the base every other week follows; a later week keeps its own. */
-export function typeCell(program: CoachProgram, blockId: string, week: number, text: string): TableEdit {
-  const read = readCell(text);
-  if (!read.ok) return read;
+/** A cell typed in `unit` (the person's; weights are stored in kg). */
+export function typeCell(program: CoachProgram, blockId: string, week: number, text: string, unit: WeightUnit = "kg"): TableEdit {
+  const read0 = readCell(text);
+  if (!read0.ok) return read0;
+  const read = { ...read0, sets: setsToKg(read0.sets, unit) };
   const b = templateBlock(program, blockId);
   if (!b) return { ok: false, error: "That row isn't an exercise with sets." };
   // "—" in week 1: not in week 1, and the weeks that follow it aren't either until one is typed (a row that

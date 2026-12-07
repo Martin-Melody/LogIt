@@ -68,3 +68,31 @@ Approved by Martin on 7 Dec 2026, after the program replication test. In that te
    - the coach's Plan tab on a client, showing their season and own plans
    - suggestions in the client's inbox
 7. **Remove the old editors.** Then re-enter the same 10 programs as the acceptance test. The 5/3/1 target is under 100 fields; today it takes 952. Then a real PT builds one of their own programs.
+
+Steps 1–7 are built (7 Dec 2026). The acceptance test found 6 of 10 programs fit as written (5/3/1: 83 fields, about 13 minutes); the scorecard is in the replication test doc.
+
+## Round 2: every kind of set, group and session
+
+The re-run left four gaps: rest-pause and drop sets need Per set for every cell, a weekday program can't repeat its weeks, and cardio, mobility and timed circuits still use the old cards. Mock-ups approved 7 Dec (canvas rows ST, RW and TF).
+
+### Decisions
+
+1. **Type the short form, show words.** `4x12 RP` shows as "4 × 12, then 1 rest-pause". Clients read the words.
+2. **Which sets a mark applies to.** `RP`, `+2 drops` and `myo` apply to the last set of their group, like `+`. `F`, `/side`, `@2rir` and `@-10%` apply to every set.
+3. **`@-10%` is off the cell's first set** (top set and back-offs). **RIR is stored as RPE** (2 RIR = RPE 8), so progression and history read one number.
+4. **Groups look like the workout's groups:** a grey header and a grey rule, no colour of their own. Set types use the existing `SET_TYPE_META` badges.
+5. **In a group, a member's sets are its rounds.** `0:60, 0:45, 0:30, 0:15` gives each round its own time; `21, 15, 9` steps the reps.
+6. **Repeat weeks: "After the last week"** ends the plan or starts again (a number of times, or until they stop). Each time round: the same numbers, the max they work from goes up by a step per lift (upper body +2.5 kg, lower body +5 kg by default), or LogIt Adaptive from the `+` sets. Optional deload or test week between rounds. A coach's program repeats a number of times by default; a lifter's own plan until they stop. Typing over a repeated week asks once: only this round, or this week in every round. The word is "round".
+7. **Cardio cells list pieces:** `8x500m /3:30`, `3000m, 2500m, 2000m`, `@2:05/500m`, `@zone2`, `@hr140-150`. Rest that grows with the piece is typed per piece.
+8. **Mobility cells are strength cells:** `2x10/side`, `0:30-2:00/side`, `5min`.
+9. **Timed groups:** the group header holds how it runs (rounds, every minute, as many rounds as possible, for time, intervals) and its score. EMOM stops being plugin-only. Progression and history read the score.
+10. **A missing exercise or drill can be made from Add**, and it goes into the coach's library.
+
+### Build order
+
+8. **Kinds of set.** The cell parser and the words a cell shows; the How to write a cell panel; Per set's new types and settings (drops, rest-pause mini-sets, myo-reps, clusters); the phone's chips; the workout screen for rest-pause and drops.
+9. **Groups in the table.** Supersets, giant sets and circuits as bracketed rows; right-click to group; a round per set.
+10. **Repeat weeks.** After the last week (web and phone), greyed rounds that fold, the typed-over choice, Home's "round 2 of 4".
+11. **Cardio and mobility in cells,** and making a missing exercise or drill from Add. The client's piece and hold screens.
+12. **Timed groups.** The header dialog, the client's EMOM, AMRAP, For time and interval clocks, and scores.
+13. **Re-run the 10 programs.** Target: 9 of 10 as written.

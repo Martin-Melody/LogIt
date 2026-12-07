@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clearCell, setCellSets, tableCell, typeCell } from "./planTable";
+import { cellTextIn, cellWordsIn } from "./planCell";
 import { splitToPlan } from "./plan";
 import { setLength } from "./programBuilder";
 import { dayForWeek, type CoachProgram } from "./CoachProgram";
@@ -96,5 +97,22 @@ describe("fill the weeks", () => {
     expect(row?.type === "strength" && row.rule).toEqual({ kind: "linear", stepKg: 2.5 });
     expect(tableCell(p, "ohp", 3)?.typed).toBe(false);
     expect(tableCell(p, "ohp", 1)?.text).toBe("5 @ 65%, 5 @ 75%, 5+ @ 85%");
+  });
+
+  it("a retyped cell drops what it no longer says (round 2 marks)", () => {
+    const p = ok(typeCell(ok(typeCell(base, "chin", 2, "3x10/side +2 drops")), "chin", 2, "3x10"));
+    const c = tableCell(p, "chin", 2)!;
+    expect(c.text).toBe("3×10");
+    expect(c.sets.some((s) => s.perSide || s.setType === "dropset")).toBe(false);
+  });
+});
+
+describe("a cell in the person's unit", () => {
+  it("is typed and edited in lb, stored in kg", () => {
+    const p = ok(typeCell(base, "ohp", 1, "3x5 @135", "lbs"));
+    const c = tableCell(p, "ohp", 1)!;
+    expect(c.sets[0]!.weight).toBeCloseTo(61.2, 1);
+    expect(cellTextIn(c.sets, "lbs")).toBe("3×5 @ 135");
+    expect(cellWordsIn(c.sets, "kg")).toEqual(["3 × 5 @ 61.25 kg"]);
   });
 });

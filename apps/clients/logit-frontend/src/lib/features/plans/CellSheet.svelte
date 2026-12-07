@@ -4,7 +4,9 @@
 <script lang="ts">
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import * as Select from "$lib/components/ui/select";
-  import { readCell, cellText, type CellSet } from "@logit/core/domain/planCell";
+  import { readCell, cellText, cellWords, type CellSet } from "@logit/core/domain/planCell";
+  import { formatWeight, fromDisplayWeight } from "@logit/core/domain/units";
+  import { profile } from "$lib/stores/profile.store";
   import { SET_TYPE_META, type SetType } from "@logit/core/domain/workout";
 
   const { open, onOpenChange, title, subtitle, text, onsave, onfill }: {
@@ -26,6 +28,14 @@
   const read = $derived(readCell(draft));
   const sets = $derived(read.ok ? read.sets : []);
   const KEYS = [["×", "x"], ["+", "+"], ["@", "@"], ["%", "%"], [",", ", "], ["kg", "kg"], ["RPE", "RPE"]] as const;
+  // The kinds of set (canvas row ST, board Phone · a cell with the new kinds): each adds its short form.
+  const KINDS = [["Rest-pause", " RP"], ["Drops", " +2 drops"], ["Myo", " myo 4x5"], ["To failure", " F"], ["Each side", "/side"], ["In reserve", " @2rir"]] as const;
+  function addKind(ins: string) {
+    draft = draft.trimEnd() + ins;
+    queueMicrotask(() => { input?.focus(); input?.setSelectionRange(draft.length, draft.length); });
+  }
+  /** The draft (typed in their unit) in words. */
+  const words = $derived(read.ok && read.sets.length ? cellWords(read.sets, (w) => formatWeight(fromDisplayWeight(w, $profile.weightUnit), $profile.weightUnit)).join(", ") : "");
   function key(insert: string) {
     const el = input;
     if (!el) { draft += insert; return; }
@@ -62,11 +72,17 @@
         <button type="button" class="h-11 min-w-11 flex-1 rounded-lg border border-border bg-background text-[15px] font-semibold" aria-label={label === "×" ? "Times" : label === "+" ? "Plus, as many as you can" : label === "," ? "Comma, next set" : label} onclick={() => key(ins)}>{label}</button>
       {/each}
     </div>
+    <div class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5" role="group" aria-label="Kinds of set">
+      {#each KINDS as [label, ins] (label)}
+        <button type="button" class="h-9 shrink-0 rounded-full border border-border bg-background px-3 text-[13px] font-medium whitespace-nowrap" onclick={() => addKind(ins)}>{label}</button>
+      {/each}
+    </div>
     {#if error || !read.ok}
       <p class="text-[13px] text-destructive" role="alert">{error ?? (read.ok ? "" : read.error)}</p>
     {:else}
       <div>
         <p class="mb-1 text-[11px] font-medium tracking-wide text-muted-foreground">{sets.length ? `READS AS ${sets.length} ${sets.length === 1 ? "SET" : "SETS"}` : "NOT THIS WEEK"}</p>
+        {#if words}<p class="mb-1.5 text-sm font-medium">{words}</p>{/if}
         {#each sets as s, i (i)}
           <div class="flex items-center gap-2 border-t border-border py-1.5 text-sm tabular-nums">
             <span class="w-10 text-muted-foreground">Set {i + 1}</span>

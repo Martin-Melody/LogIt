@@ -8,6 +8,7 @@
   import { formatWeight, fromDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { fillWeeks, tableCell, type FillKind } from "@logit/core/domain/planTable";
+  import { cellWordsIn } from "@logit/core/domain/planCell";
 
   let { open = $bindable(false), program, blockId, name, onfill, onplugin }: {
     open?: boolean;
@@ -59,7 +60,7 @@
         {#each shown as s (s.w)}
           <div class="rounded-lg border border-border px-2 py-1.5 text-[12px] font-semibold leading-snug tabular-nums {s.w === 1 || s.cell?.typed ? 'text-foreground' : 'text-info'}">
             <span class="mb-0.5 block text-[11px] font-normal text-muted-foreground">Week {s.w}</span>
-            {#each (s.cell?.text ?? "—").split(", ") as line, i (i)}<span class="block">{line}</span>{/each}
+            {#each !s.cell || s.cell.none ? ["—"] : cellWordsIn(s.cell.sets, weightUnit()) as line, i (i)}<span class="block">{line}</span>{/each}
             {#if s.w > 1 && !s.cell?.typed && ruleWords[kind]}<span class="mt-0.5 block text-[11px] font-normal">{ruleWords[kind]}</span>{/if}
           </div>
         {/each}

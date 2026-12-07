@@ -341,6 +341,18 @@ export type ProgramSet = {
   distanceM?: number;
   /** v2: the coach typed this week's numbers over the rule's (canvas PG3); they stay put. */
   pinned?: boolean;
+  /** Round 2 (canvas row ST): "/side", each side. */
+  perSide?: boolean;
+  /** A drop set: this much lighter than the set before it, % ("+2 drops @-20%"). */
+  dropPct?: number;
+  /** A back-off set: this much lighter than the cell's first set, % ("@-10%"). */
+  offTopPct?: number;
+  /** Effort was typed as reps in reserve ("@2rir"); `rpe` holds 10 − RIR so everything reads one number. */
+  rir?: boolean;
+  /** A cluster set's parts ("(2+2+2)"); `reps` holds their sum. */
+  cluster?: number[];
+  /** `weight` is added to bodyweight ("BW+10"). */
+  plusBodyweight?: boolean;
 };
 
 // ── Program ───────────────────────────────────────────────────────────────────

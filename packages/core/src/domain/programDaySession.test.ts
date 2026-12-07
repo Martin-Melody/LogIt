@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProgramDay } from "./CoachProgram";
-import { programDaySession } from "./programDaySession";
+import { programDaySession, setWords } from "./programDaySession";
 import { blockGroup, supersetMembers } from "./workout";
 
 describe("coach program days", () => {
@@ -22,5 +22,13 @@ describe("coach program days", () => {
     // A group of one from the coach is left alone.
     const bike = session.blocks.find((b) => b.type === "cardio")!;
     expect(blockGroup(bike)).toBeUndefined();
+  });
+});
+
+describe("round 2 marks reach the workout", () => {
+  it("says each side, clusters and back-offs it can't put in a set row", () => {
+    expect(setWords([{ id: "a", orderIndex: 0, setType: "normal", reps: 10, perSide: true }])).toBe("Each side.");
+    expect(setWords([{ id: "a", orderIndex: 0, setType: "normal", reps: 3, rpe: 8 }, { id: "b", orderIndex: 1, setType: "normal", reps: 5, offTopPct: 10 }])).toBe("Back-off sets: 10% lighter than your first set.");
+    expect(setWords([{ id: "a", orderIndex: 0, setType: "normal", reps: 6, cluster: [2, 2, 2] }])).toMatch(/cluster of 2\+2\+2/);
   });
 });

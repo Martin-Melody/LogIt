@@ -20,6 +20,8 @@
   import { addDay, addStrengthBlock, startOfLocalDayMs, type ProgramBlock, type ProgramDay } from "@logit/core/domain/CoachProgram";
   import { applyTemplate, setLength, templateOf } from "@logit/core/domain/programBuilder";
   import { tableCell, typeCell } from "@logit/core/domain/planTable";
+  import { cellTextIn, cellWordsIn, readCell } from "@logit/core/domain/planCell";
+  import { profile } from "$lib/stores/profile.store";
   import { weekTypeOf, weekTypeLabel } from "@logit/core/domain/weekTypes";
 
   const id = $derived(page.params.id ?? "");
@@ -35,6 +37,8 @@
   let suggestions = $state<PlanSuggestion[]>([]);
   let suggestion = $state<PlanSuggestion | null>(null);
   let suggestionOpen = $state(false);
+  /** A suggestion's cell (stored in kg) in this lifter's words and unit. */
+  const suggestionWords = (text: string) => { const x = readCell(text); return x.ok ? cellWordsIn(x.sets, $profile.weightUnit).join(", ") : text; };
   const blockOf = (blockId: string) => (plan ? templateOf(plan).days.flatMap((d) => d.blocks).find((b) => b.id === blockId) : undefined);
   async function answer(s: PlanSuggestion, accept: boolean) {
     if (accept && plan) {
@@ -65,7 +69,7 @@
   let fillOpen = $state(false);
   function saveCell(text: string): string | null {
     if (!plan || !cell) return null;
-    const r = typeCell(plan, cell.block.id, cell.week, text);
+    const r = typeCell(plan, cell.block.id, cell.week, text, $profile.weightUnit);
     if (!r.ok) return r.error;
     void put(r.program as OwnPlan);
     return null;
@@ -123,7 +127,7 @@
         {@const b = blockOf(s.blockId)}
         <button type="button" class="flex items-center gap-2.5 rounded-[10px] border border-info/40 bg-info/5 px-3 py-2.5 text-left" onclick={() => { suggestion = s; suggestionOpen = true; }}>
           <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">{s.coachName.slice(0, 1)}</span>
-          <span class="flex min-w-0 flex-1 flex-col"><span class="text-sm font-medium">{s.coachName.split(" ")[0]} suggests a change</span><span class="truncate text-xs text-muted-foreground">{b?.type === "strength" ? b.exerciseName : "An exercise"} · week {s.week}: {s.text}</span></span>
+          <span class="flex min-w-0 flex-1 flex-col"><span class="text-sm font-medium">{s.coachName.split(" ")[0]} suggests a change</span><span class="truncate text-xs text-muted-foreground">{b?.type === "strength" ? b.exerciseName : "An exercise"} · week {s.week}: {suggestionWords(s.text)}</span></span>
         </button>
       {/each}
       <div class="flex gap-2">
@@ -148,7 +152,7 @@
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="text-[15px] font-semibold">{b.type === "strength" ? b.exerciseName : b.type === "cardio" ? b.activityName : b.type === "mobility" ? b.drillName : b.type === "plugin" ? b.name : "Circuit"}</span>
               {#if c}
-                <span class="mt-0.5 text-[14px] font-semibold tabular-nums {c.none ? 'font-normal text-muted-foreground' : c.typed ? 'text-foreground' : 'text-info'}">{c.text}{#if c.typed && !c.none && week > 1}<span class="ml-1 text-[11px] font-normal text-muted-foreground" aria-label="typed">✎</span>{/if}</span>
+                <span class="mt-0.5 text-[14px] font-semibold tabular-nums {c.none ? 'font-normal text-muted-foreground' : c.typed ? 'text-foreground' : 'text-info'}">{c.none ? "—" : cellWordsIn(c.sets, $profile.weightUnit).join(", ")}{#if c.typed && !c.none && week > 1}<span class="ml-1 text-[11px] font-normal text-muted-foreground" aria-label="typed">✎</span>{/if}</span>
               {/if}
             </span>
           </button>
@@ -171,7 +175,7 @@
 {#if cell && plan}
   {@const t = tableCell(plan, cell.block.id, cell.week)}
   <CellSheet open={cellOpen} onOpenChange={(v) => (cellOpen = v)} title="{cell.block.type === 'strength' ? cell.block.exerciseName : ''} · week {cell.week}"
-    subtitle={cell.week === 1 ? "Week 1: the other weeks follow it" : "This week only"} text={t?.none ? "—" : (t?.text ?? "")} onsave={saveCell}
+    subtitle={cell.week === 1 ? "Week 1: the other weeks follow it" : "This week only"} text={t?.none ? "—" : t ? cellTextIn(t.sets, $profile.weightUnit) : ""} onsave={saveCell}
     onfill={weeks.length > 1 ? () => { fill = cell!.block; fillOpen = true; } : undefined} />
 {/if}
 {#if fill && plan}
@@ -181,5 +185,5 @@
   {@const b = blockOf(suggestion.blockId)}
   {@const now = b ? tableCell(plan, b.id, suggestion.week) : null}
   <SuggestionSheet open={suggestionOpen} onOpenChange={(v) => (suggestionOpen = v)} {suggestion} exercise={b?.type === "strength" ? b.exerciseName : "An exercise"}
-    yours={now?.none ? "—" : (now?.text ?? "")} onanswer={(a) => void answer(suggestion!, a)} />
+    yours={now?.none ? "—" : now ? cellWordsIn(now.sets, $profile.weightUnit).join(", ") : ""} theirs={suggestionWords(suggestion!.text)} onanswer={(a) => void answer(suggestion!, a)} />
 {/if}

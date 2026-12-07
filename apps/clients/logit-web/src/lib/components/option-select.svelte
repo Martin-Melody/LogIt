@@ -3,7 +3,8 @@
      browser's (PRODUCT.md principle 7). An option whose value is "" (Never, Not set, Free) works
      like any other. -->
 <script lang="ts" module>
-  export type SelectOption = { value: string; label: string; group?: string; disabled?: boolean };
+  /** `hint`: a short muted word after the label in the list only (Per set shows a type's short form: RP, F). */
+  export type SelectOption = { value: string; label: string; group?: string; disabled?: boolean; hint?: string };
 </script>
 
 <script lang="ts">
@@ -42,6 +43,14 @@
   const groups = $derived([...new Set(options.map((o) => o.group ?? ""))]);
 </script>
 
+{#snippet item(o: SelectOption)}
+  {#if o.hint}
+    <Select.Item value={inner(o.value)} label={o.label} disabled={o.disabled}>{o.label}<span class="ml-auto pl-4 font-mono text-xs text-muted-foreground">{o.hint}</span></Select.Item>
+  {:else}
+    <Select.Item value={inner(o.value)} label={o.label} disabled={o.disabled} />
+  {/if}
+{/snippet}
+
 <Select.Root
   type="single"
   {disabled}
@@ -61,12 +70,12 @@
         <Select.Group>
           <Select.GroupHeading>{g}</Select.GroupHeading>
           {#each options.filter((o) => (o.group ?? "") === g) as o (o.value)}
-            <Select.Item value={inner(o.value)} label={o.label} disabled={o.disabled} />
+            {@render item(o)}
           {/each}
         </Select.Group>
       {:else}
         {#each options.filter((o) => !o.group) as o (o.value)}
-          <Select.Item value={inner(o.value)} label={o.label} disabled={o.disabled} />
+          {@render item(o)}
         {/each}
       {/if}
     {/each}
