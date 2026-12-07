@@ -42,7 +42,12 @@ Approved by Martin on 7 Dec 2026, after the program replication test. In that te
    - `inOrderNext` picks the next day after the last one done, whatever the calendar says. `programToday` uses it for in-order programs, so A/B and GZCLP rotate instead of restarting each calendar week.
    - % loads and the 5/3/1 wave work from `workFromPct`.
    - Still in `Mesocycle`: a block's running state (start, pause, season, week plans, moved sets). It points at its plan with `plan.kind = "program"`; only the table moves into the plan.
-2. **Migration.** API and phone database, dry run on a prod copy, compatibility with older apps.
+2. **Storage: convert when the editor opens.** Decided 7 Dec. With no real users yet, the risk of moving data wasn't the issue; the deciding factor was the amount of phone code that reads splits directly.
+   - Splits, blocks and coach programs stay stored as they are.
+   - The editor converts to a plan when it opens (`splitToPlan`) and back when it saves.
+   - Older apps keep syncing, and a coach reads a client's own plans from the sync that already exists.
+   - What a split can't hold yet (per-set cells: `5@65%, 5+@85%`, RPE, a row's own rule) is added to it as optional fields when the lifter's table needs them. Older apps ignore those fields and read `targets`.
+   - Moving everything to one store stays possible later, because the converter is exact both ways.
 3. **Web table.** One component for Coaching › Programs, Me › Plan and a client's Plan tab:
    - typing in cells, with what the cell reads as and errors under the cell
    - Per set, Fill the weeks, the right-click menu and keys
