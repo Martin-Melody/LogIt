@@ -4,6 +4,7 @@
 import { dayForWeek, getProgramProgress, getProgramStartMs, type CoachProgram, type ProgramDay } from "./CoachProgram";
 import { weekTypeOf, weekTypeLabel, weekTypeText, type WeekType } from "./weekTypes";
 import { stretchesOf, stretchTitle } from "./stretches";
+import { inOrderNext } from "./plan";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -33,6 +34,7 @@ const byOrder = (days: ProgramDay[]) => [...days].sort((a, b) => a.orderIndex - 
 
 /** Null unless the program is running (started and not finished). */
 export function programToday(program: CoachProgram, sessions: DoneSession[], nowMs: number): ProgramToday | null {
+  if (program.schedule === "in-order") return inOrderToday(program, sessions, nowMs);
   const progress = getProgramProgress(program, nowMs);
   const start = getProgramStartMs(program);
   if (progress.status !== "running" || start == null) return null;
@@ -60,5 +62,38 @@ export function programToday(program: CoachProgram, sessions: DoneSession[], now
     daysThisWeek: days.length,
     doneToday,
     next: open ? { day: open, atMs: nowMs } : nextWeekFirst ? { day: nextWeekFirst, atMs: weekStart + WEEK_MS } : null,
+  };
+}
+
+/** A plan run in order (docs/plan-editor.md): the next day after the last one done, whatever the calendar
+ * says. "This week" is the seven days from the start's weekday, for the weekly goal. */
+function inOrderToday(program: CoachProgram, sessions: DoneSession[], nowMs: number): ProgramToday | null {
+  const start = getProgramStartMs(program);
+  if (start == null || nowMs < start) return null;
+  const next = inOrderNext(program, sessions, start);
+  if (!next) return null;
+  const weeks = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber);
+  const week = weeks.find((w) => w.weekNumber === next.weekNumber);
+  if (!week) return null;
+  const mine = sessions.filter((s) => s.source?.kind === "program" && s.source.parentId === program.id && s.startedAtMs >= start);
+  const weekStart = start + Math.floor((nowMs - start) / WEEK_MS) * WEEK_MS;
+  const todayStart = new Date(nowMs).setHours(0, 0, 0, 0);
+  const days = byOrder(week.days).map((d) => dayForWeek(d, week.weekNumber)).filter((d) => !d.rest && d.blocks.length > 0);
+  // Days keep their ids in every week, so one week's are all of them.
+  const allDays = byOrder(week.days);
+  const wt = weekTypeOf(week);
+  const st = stretchesOf(program).find((x) => x.from <= next.weekNumber && next.weekNumber <= x.to);
+  return {
+    program,
+    weekNumber: next.weekNumber,
+    totalWeeks: weeks.length,
+    weekType: wt ? { type: wt, label: weekTypeLabel(wt), text: weekTypeText(wt) } : null,
+    stretch: st && !st.plain && st.what.kind !== "week" && st.what.kind !== "find" ? stretchTitle(st) : null,
+    // A plan that repeats doesn't end; one that doesn't is about done when its days are.
+    endsAtMs: program.repeats ? Number.MAX_SAFE_INTEGER : nowMs + Math.ceil(((next.total - next.done) / Math.max(1, days.length)) * WEEK_MS),
+    doneThisWeek: mine.filter((s) => s.startedAtMs >= weekStart).length,
+    daysThisWeek: days.length,
+    doneToday: allDays.filter((d) => mine.some((s) => s.source!.dayId === d.id && s.startedAtMs >= todayStart)),
+    next: { day: next.day, atMs: nowMs },
   };
 }

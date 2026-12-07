@@ -65,6 +65,16 @@ export type CoachProgram = {
    * `from` made before `atMs` no longer applies. */
   revertedSwaps?: { from: string; to: string; atMs: number }[];
 
+  /** One plan editor (docs/plan-editor.md): how the days fall. "weekdays" (unset, every program before
+   * Dec 2026): each calendar week has its days, the first not done is next. "in-order": one day after
+   * another whenever they train (A/B, GZCLP), a missed day waits. */
+  schedule?: "weekdays" | "in-order";
+  /** After the last week it starts again at week 1 (a split is a one-week plan that repeats). */
+  repeats?: boolean;
+  /** "Work from 90% of their max" (5/3/1's training max): every % load, and the 5/3/1 wave, works from
+   * this share of their max. Unset = the whole max (the wave's own 90%). */
+  workFromPct?: number;
+
   weeks: ProgramWeek[];
   archived: boolean;
   createdAtMs: number;
@@ -88,6 +98,10 @@ export type ProgramDay = {
   name?: string;
   /** Optional 0 (Sun)–6 (Sat) scheduling hint. */
   weekday?: number;
+  /** In order: a rest day, which takes a calendar day and has nothing to start. */
+  rest?: boolean;
+  /** In order: done on the same calendar day as the day before it (a second workout). */
+  sameDayAsPrevious?: boolean;
   /** v2: when the session usually starts, "HH:mm" (canvas Q5: "before/after training" meals
    * follow it). The client can set their own on the phone. */
   sessionTime?: string;
@@ -106,6 +120,8 @@ export type ProgramGroup = {
   /** Rest between one exercise and the next, and after each round. */
   memberRestSec?: number;
   roundRestSec?: number;
+  /** A countdown before the first round. */
+  leadInSec?: number;
   /** Builder round 2: how it moves up, like the old circuit blocks. Rounds are each member's
    * number of sets (canvas PB15/PB16). */
   progression?: "same" | "add-round" | "each";
@@ -262,6 +278,8 @@ export type ProgramStrength = {
   exerciseName: string;
   exerciseId?: string;
   note?: string;
+  /** Start on the lifter's own empty bar (a beginner's barbell lift); the sets' weight is the 20 kg fallback. */
+  emptyBar?: boolean;
   sets: ProgramSet[];
   /** Exercises the coach approves as swaps for this one. Shown first when the client taps
    * Swap, and always allowed whatever the coach's swap rule (see swaps.ts). */

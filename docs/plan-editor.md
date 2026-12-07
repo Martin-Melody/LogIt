@@ -36,10 +36,12 @@ Approved by Martin on 7 Dec 2026, after the program replication test. In that te
 ## Build order
 
 0. **Merge the training-blocks stack (#224–231)** and `fix/program-input`, so the migration converts blocks once and nothing is reworked twice.
-1. **Core.** Status: the cell parser is done.
-   - `CoachProgram` becomes the plan model, with a schedule (on weekdays / in order), an owner, week types and a training-max setting.
-   - Converters from split and from block.
-   - Today's workout follows the "in order" schedule, so A/B and GZCLP rotate instead of restarting each calendar week.
+1. **Core.** Done.
+   - `CoachProgram` is the plan model. New fields: `schedule` (on weekdays, or in order), `repeats`, `workFromPct` (training max), rest days, "same day as the day before", empty-bar starts and a group's lead-in.
+   - `plan.ts` holds `splitToPlan(split, block?)`. It keeps the split's day and exercise ids, so logged workouts and a block's typed numbers still match. A block's weeks, week types and typed numbers become the plan's weeks and pinned cells. Going back with `programWeekToSplit` gives the same split.
+   - `inOrderNext` picks the next day after the last one done, whatever the calendar says. `programToday` uses it for in-order programs, so A/B and GZCLP rotate instead of restarting each calendar week.
+   - % loads and the 5/3/1 wave work from `workFromPct`.
+   - Still in `Mesocycle`: a block's running state (start, pause, season, week plans, moved sets). It points at its plan with `plan.kind = "program"`; only the table moves into the plan.
 2. **Migration.** API and phone database, dry run on a prod copy, compatibility with older apps.
 3. **Web table.** One component for Coaching › Programs, Me › Plan and a client's Plan tab:
    - typing in cells, with what the cell reads as and errors under the cell

@@ -124,14 +124,16 @@ function planWeek(program: CoachProgram, week: ProgramWeek, block: ProgramStreng
   }
   // A hold or a carry isn't a load a rule can add to: a plank read "1, +2.5 kg each week" (round 27, J11).
   if (block.measure === "time" || block.measure === "distance" || block.measure === "reps") return { source: "words", sets: count, words: strengthSummary(block) || "As typed" };
-  const cell = planByRule(rule, block, first, r, k, ctx, count);
+  const cell = planByRule(rule, block, first, r, k, ctx, count, program.workFromPct);
   if (!wt) return cell;
   return { ...cell, sets: weekSets(wt, cell.sets), weight: weekWeight(wt, cell.weight), reps: weekReps(wt, cell.reps), ...(cell.words ? { words: `${cell.words} · ${weekTypeLabel(wt)}` } : {}) };
 }
 
-function planByRule(rule: ProgramRule, block: ProgramStrength, first: ProgramSet, r: [number, number] | null, k: number, ctx: PlanContext, count: number): PlanCell {
+function planByRule(rule: ProgramRule, block: ProgramStrength, first: ProgramSet, r: [number, number] | null, k: number, ctx: PlanContext, count: number, workFromPct?: number): PlanCell {
   const est = ctx.e1rm?.(block.exerciseName) ?? null;
-  const typed = first.weight ?? (first.percent1RM != null && est ? loadFromPercent(est, first.percent1RM) ?? undefined : undefined);
+  // "Work from 90% of their max": % loads come from that share of the max.
+  const from = workFromPct ? workFromPct / 100 : 1;
+  const typed = first.weight ?? (first.percent1RM != null && est ? loadFromPercent(est * from, first.percent1RM) ?? undefined : undefined);
   const text = repsText(first);
   switch (rule.kind) {
     case "linear": {
@@ -152,7 +154,7 @@ function planByRule(rule: ProgramRule, block: ProgramStrength, first: ProgramSet
     case "wave": {
       const wv = WAVE[k % 4]!;
       if (!est) return { source: "words", sets: count, words: `${wv.reps}s at up to ${wv.pct}% of their training max` };
-      return { source: "rule", weight: round(est * 0.9 * (wv.pct / 100)), reps: wv.reps, sets: count };
+      return { source: "rule", weight: round(est * (workFromPct ? workFromPct / 100 : 0.9) * (wv.pct / 100)), reps: wv.reps, sets: count };
     }
     case "own": {
       // A rule built from blocks plans like the built-in it's made from.
@@ -162,7 +164,7 @@ function planByRule(rule: ProgramRule, block: ProgramStrength, first: ProgramSet
       const first2 = rr ? { ...first, reps: undefined, repsMin: rr[0], repsMax: rr[1] } : first;
       const asBuiltIn: ProgramRule = rc.weightFrom === "estimate" ? { kind: "adaptive", repsInReserve: rc.repsInReserve }
         : rc.weightFrom === "last" ? { kind: "linear", stepKg: rc.increment } : { kind: "wave" };
-      return planByRule(asBuiltIn, block, first2, rr, k, ctx, rc.sets.mode === "fixed" ? rc.sets.count : count);
+      return planByRule(asBuiltIn, block, first2, rr, k, ctx, rc.sets.mode === "fixed" ? rc.sets.count : count, workFromPct);
     }
     case "plugin":
       return { source: "words", sets: count, words: `Worked out on their phone (${rule.name})` };

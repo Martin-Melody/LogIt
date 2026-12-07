@@ -1,0 +1,142 @@
+import { describe, expect, it } from "vitest";
+import type { WorkoutSplit } from "./WorkoutSplit";
+import type { Mesocycle } from "./mesocycle";
+import type { CoachProgram, ProgramStrength } from "./CoachProgram";
+import { WEEK_TYPES } from "./weekTypes";
+import { inOrderNext, planSchedule, splitToPlan } from "./plan";
+import { programWeekToSplit } from "./programToSplit";
+import { programToday } from "./programToday";
+import { planExercise } from "./programPlan";
+
+const T0 = Date.parse("2026-12-07T08:00:00");
+const DAY = 86_400_000;
+
+const rotation: WorkoutSplit = {
+  id: "split-ab", name: "A / B", archived: false, createdAtMs: 1, updatedAtMs: 2,
+  days: [
+    { id: "d-a", orderIndex: 0, name: "A", blocks: [
+      { type: "strength", id: "b-squat", orderIndex: 0, exerciseName: "Squat", exerciseId: "core_squat", targets: { sets: 5, reps: 5, weight: 60, emptyBar: true } },
+      { type: "strength", id: "b-bench", orderIndex: 1, exerciseName: "Bench Press", targets: { sets: 4, reps: 8 }, groupId: "g1" },
+      { type: "strength", id: "b-row", orderIndex: 2, exerciseName: "Barbell Row", targets: { sets: 4, reps: 8 }, groupId: "g1" },
+      { type: "mobility", id: "b-plank", orderIndex: 3, drillName: "Plank", metric: "hold", perSide: false, targets: { sets: 2, holdSec: 45 } },
+    ], groups: [{ id: "g1", rounds: 4, roundRestMs: 90_000, memberRestMs: 15_000, label: "Push pull" }] },
+    { id: "d-rest", orderIndex: 1, rest: true, blocks: [] },
+    { id: "d-b", orderIndex: 2, name: "B", blocks: [
+      { type: "strength", id: "b-dead", orderIndex: 0, exerciseName: "Deadlift", targets: { sets: 1, reps: 5 } },
+      { type: "cardio", id: "b-bike", orderIndex: 1, activityName: "Bike" },
+    ] },
+  ],
+};
+
+const strength = (p: CoachProgram, week: number, id: string) =>
+  p.weeks.find((w) => w.weekNumber === week)!.days.flatMap((d) => d.blocks).find((b) => b.id === id) as ProgramStrength;
+
+describe("a split as a plan", () => {
+  it("keeps ids, rest days, groups and targets, runs in order and repeats", () => {
+    const p = splitToPlan(rotation);
+    expect(p.id).toBe("split-ab");
+    expect(planSchedule(p)).toBe("in-order");
+    expect(p.repeats).toBe(true);
+    expect(p.weeks).toHaveLength(1);
+    const [a, rest, b] = p.weeks[0]!.days;
+    expect([a!.id, rest!.id, b!.id]).toEqual(["d-a", "d-rest", "d-b"]);
+    expect(rest!.rest).toBe(true);
+    const squat = strength(p, 1, "b-squat");
+    expect(squat.sets).toHaveLength(5);
+    expect(squat.sets[0]).toMatchObject({ setType: "normal", reps: 5, weight: 60 });
+    expect(squat.emptyBar).toBe(true);
+    // A group's rounds are its members' sets.
+    expect(strength(p, 1, "b-bench").sets).toHaveLength(4);
+    expect(strength(p, 1, "b-bench").supersetGroup).toBe("g1");
+    expect(a!.groups).toEqual([{ id: "g1", name: "Push pull", roundRestSec: 90, memberRestSec: 15 }]);
+    expect(a!.blocks.find((x) => x.id === "b-plank")).toMatchObject({ type: "mobility", sets: 2, targetSec: 45, metric: "hold" });
+  });
+
+  it("goes back to the same split", () => {
+    const back = programWeekToSplit(splitToPlan(rotation));
+    const shape = (s: WorkoutSplit) => s.days.filter((d) => !d.rest).map((d) => d.blocks.map((b) => (b.type === "strength" ? `${b.exerciseName} ${b.targets?.sets}x${b.targets?.reps}${b.targets?.weight ? `@${b.targets.weight}` : ""}${b.groupId ? " grouped" : ""}` : b.type)));
+    expect(shape(back)).toEqual(shape(rotation));
+    expect(back.days.map((d) => d.rest ?? false)).toEqual([false, true, false]);
+    expect(back.schedule).toBeUndefined();
+    expect(back.days[0]!.groups?.[0]).toMatchObject({ rounds: 4, label: "Push pull", roundRestMs: 90_000, memberRestMs: 15_000 });
+    expect(back.days[0]!.blocks[0]).toMatchObject({ targets: { emptyBar: true } });
+  });
+
+  it("a weekday split stays on its weekdays", () => {
+    const weekdays: WorkoutSplit = { ...rotation, schedule: "weekdays", days: rotation.days.filter((d) => !d.rest).map((d, i) => ({ ...d, weekday: i === 0 ? 1 : 4 })) };
+    const p = splitToPlan(weekdays);
+    expect(planSchedule(p)).toBe("weekdays");
+    expect(p.weeks[0]!.days.map((d) => d.weekday)).toEqual([1, 4]);
+  });
+});
+
+describe("a block as a plan", () => {
+  const block: Mesocycle = {
+    id: "meso-1", plan: { kind: "split", splitId: "split-ab" }, planner: { id: "build-deload" },
+    weeks: [null, null, WEEK_TYPES.heavy ?? null, WEEK_TYPES.deload],
+    startedAtMs: T0, endsWith: "ask", createdAtMs: 5, updatedAtMs: 9,
+    cells: { "3|d-a|b-squat": { sets: 3, reps: 3, weight: 80 } },
+  };
+
+  it("its weeks, their types and the numbers typed into them", () => {
+    const p = splitToPlan(rotation, block);
+    expect(p.id).toBe("meso-1");
+    expect(p.name).toBe("A / B block");
+    expect(p.weeks).toHaveLength(4);
+    expect(p.weeks[3]!.type?.kind).toBe("deload");
+    expect(p.repeats).toBeUndefined();
+    expect(p).toMatchObject({ startMode: "fixed-date", startDateMs: T0 });
+    // Week 3's typed squat: its own sets, pinned; the other weeks follow week 1.
+    expect(strength(p, 3, "b-squat").sets.map((s) => [s.reps, s.weight, s.pinned])).toEqual([[3, 80, true], [3, 80, true], [3, 80, true]]);
+    expect(strength(p, 2, "b-squat").sets).toHaveLength(5);
+    expect(strength(p, 2, "b-squat").sets.some((s) => s.pinned)).toBe(false);
+    // Same day and exercise ids in every week, as the builder needs.
+    expect(new Set(p.weeks.map((w) => w.days.map((d) => d.id).join()))).toEqual(new Set(["d-a,d-rest,d-b"]));
+  });
+});
+
+describe("in order", () => {
+  const gzclp: CoachProgram = { ...splitToPlan({ ...rotation, days: ["A1", "A2", "B1", "B2"].map((n, i) => ({ id: n, orderIndex: i, name: n, blocks: [{ type: "strength" as const, id: `x${n}`, orderIndex: 0, exerciseName: "Squat", targets: { sets: 5, reps: 3 } }] })) }), id: "gzclp" };
+  const did = (dayId: string, daysAgo: number, week?: number) => ({ startedAtMs: T0 - daysAgo * DAY, source: { kind: "program", parentId: "gzclp", dayId, ...(week ? { week: { number: week } } : {}) } });
+
+  it("the next day after the last one done, whatever the calendar says", () => {
+    expect(inOrderNext(gzclp, [])?.day.id).toBe("A1");
+    // A missed week doesn't skip B1.
+    expect(inOrderNext(gzclp, [did("A1", 20), did("A2", 18)])?.day.id).toBe("B1");
+  });
+
+  it("starts again after the last day when it repeats, and finishes when it doesn't", () => {
+    const all = [did("A1", 9), did("A2", 7), did("B1", 5), did("B2", 3)];
+    expect(inOrderNext(gzclp, all)).toMatchObject({ round: 2, done: 0 });
+    expect(inOrderNext(gzclp, all)?.day.id).toBe("A1");
+    expect(inOrderNext({ ...gzclp, repeats: false }, all)).toBeNull();
+  });
+
+  it("a plan with weeks goes through every week's days in turn", () => {
+    const twoWeeks: CoachProgram = { ...gzclp, repeats: false, lengthWeeks: 2, weeks: [gzclp.weeks[0]!, { ...gzclp.weeks[0]!, id: "w2", weekNumber: 2 }] };
+    expect(inOrderNext(twoWeeks, [did("A1", 9), did("A2", 7), did("B1", 5), did("B2", 3)])).toMatchObject({ weekNumber: 2, done: 4, total: 8 });
+    expect(inOrderNext(twoWeeks, [did("A1", 9, 2)])).toMatchObject({ weekNumber: 2, day: { id: "A2" } });
+  });
+
+  it("a coach's program in order is on Home as the next day, not this calendar week's first", () => {
+    const program: CoachProgram = { ...gzclp, startMode: "manual", clientStartedAtMs: T0 - 30 * DAY };
+    const today = programToday(program, [did("A1", 20), did("A2", 18)], T0);
+    expect(today?.next?.day.id).toBe("B1");
+    expect(today?.daysThisWeek).toBe(4);
+    expect(today?.doneThisWeek).toBe(0);
+  });
+});
+
+describe("work from a share of their max", () => {
+  it("% loads and the 5/3/1 wave use it", () => {
+    const p = splitToPlan(rotation);
+    const squat = strength(p, 1, "b-squat");
+    const pct: CoachProgram = { ...p, weeks: p.weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.id === "b-squat" ? { ...squat, sets: squat.sets.map((s) => ({ ...s, weight: undefined, percent1RM: 80 })) } : b)) })) })) };
+    const e1rm = () => 100;
+    expect(planExercise(pct, "b-squat", { e1rm })[0]?.weight).toBe(80);
+    expect(planExercise({ ...pct, workFromPct: 90 }, "b-squat", { e1rm })[0]?.weight).toBe(72.5);
+    const wave: CoachProgram = { ...pct, rule: { kind: "wave" } };
+    expect(planExercise(wave, "b-squat", { e1rm })[0]?.weight).toBe(77.5);
+    expect(planExercise({ ...wave, workFromPct: 100 }, "b-squat", { e1rm })[0]?.weight).toBe(85);
+  });
+});
