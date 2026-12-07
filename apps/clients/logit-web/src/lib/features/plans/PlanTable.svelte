@@ -269,7 +269,7 @@
     const note = text.trim();
     edit((p) => editTemplate(p, (w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === b.id && x.type === "strength" ? { ...x, note: note || undefined } : x)) })) })));
   }
-  const restOf = (b: ProgramBlock) => (b.type === "strength" ? restText(b.sets.find((s) => s.setType !== "warmup")?.restSec) : "");
+  const restOf = (b: ProgramBlock) => (b.type === "strength" ? restText([...b.sets, ...(b.byWeeks?.[0]?.sets ?? [])].find((s) => s.setType !== "warmup")?.restSec) : "");
 </script>
 
 {#snippet noMore(_label?: string)}{/snippet}

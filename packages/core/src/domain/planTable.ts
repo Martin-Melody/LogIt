@@ -57,8 +57,10 @@ export function typeCell(program: CoachProgram, blockId: string, week: number, t
   if (!read.ok) return read;
   const b = templateBlock(program, blockId);
   if (!b) return { ok: false, error: "That row isn't an exercise with sets." };
-  if (week === 1 && !read.sets.length) return { ok: false, error: "Week 1 needs its sets. To leave it out of week 1, use Only in some weeks." };
-  const sets = toProgramSets(read.sets, (week === 1 ? b : numbersAt(b, week)).sets);
+  // "—" in week 1: not in week 1, and the weeks that follow it aren't either until one is typed (a row that
+  // starts later in the program). Rest and tempo then come from the first week that has its own sets.
+  const old = (week === 1 ? b : numbersAt(b, week)).sets;
+  const sets = toProgramSets(read.sets, working(old).length ? old : (b.byWeeks?.[0]?.sets ?? old));
   return { ok: true, program: setCellSets(program, blockId, week, sets) };
 }
 

@@ -53,9 +53,16 @@ describe("the plan table", () => {
     expect(tableCell(back, "chin", 2)).toMatchObject({ text: "5×8", typed: false });
   });
 
-  it("refuses what it can't read, and an empty week 1", () => {
+  it("refuses what it can't read", () => {
     expect(typeCell(base, "ohp", 2, "5x")).toEqual({ ok: false, error: "Reps missing. Try 5x8 or 5x8-12." });
-    expect(typeCell(base, "ohp", 1, "—")).toMatchObject({ ok: false });
+  });
+
+  it("a row that starts later: — in week 1, then the week it starts", () => {
+    const p = ok(typeCell(ok(typeCell(base, "chin", 1, "—")), "chin", 3, "3x5 @20"));
+    expect([1, 2, 3, 4].map((w) => tableCell(p, "chin", w)?.text)).toEqual(["—", "—", "3×5 @ 20", "—"]);
+    const day = (w: number) => dayForWeek(p.weeks.find((x) => x.weekNumber === w)!.days[0]!, w).blocks.map((b) => b.id);
+    expect(day(1)).toEqual(["ohp"]);
+    expect(day(3)).toEqual(["ohp", "chin"]);
   });
 
   it("keeps rest and tempo when the numbers change", () => {
