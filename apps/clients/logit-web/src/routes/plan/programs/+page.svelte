@@ -89,7 +89,7 @@
 
   /** One set's prescription: "5", "8–10", "AMRAP" plus load and effort. */
   function setParts(s: ProgramSet, exerciseName: string): { reps: string; extra: string[] } {
-    const reps = s.setType === "amrap" ? "AMRAP" : s.reps != null ? String(s.reps) : s.repsMin != null || s.repsMax != null ? `${s.repsMin ?? ""}–${s.repsMax ?? ""}` : "?";
+    const reps = s.setType === "amrap" ? (s.reps != null ? `${s.reps}+` : "AMRAP") : s.reps != null ? String(s.reps) : s.repsMin != null || s.repsMax != null ? `${s.repsMin ?? ""}–${s.repsMax ?? ""}` : "?";
     const extra: string[] = [];
     if (s.weight) extra.push(kg(s.weight));
     if (s.percent1RM) {

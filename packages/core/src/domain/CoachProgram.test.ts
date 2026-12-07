@@ -173,11 +173,15 @@ describe("set targets as text", () => {
     expect(parseRepsText("8", "warmup")).toMatchObject({ setType: "warmup" });
     expect(parseRepsText("")).toMatchObject({ reps: undefined });
     expect(parseRepsText("lots")).toBeNull();
+    expect(parseRepsText("5+")).toEqual({ reps: 5, repsMin: undefined, repsMax: undefined, setType: "amrap" });
+    expect(parseRepsText("+")).toMatchObject({ setType: "amrap", reps: undefined });
   });
 
   it("writes reps back", () => {
     const base = { id: "s", orderIndex: 0, setType: "normal" as const };
     expect(repsText({ ...base, reps: 8 })).toBe("8");
+    expect(repsText({ ...base, setType: "amrap", reps: 5 })).toBe("5+");
+    expect(repsText({ ...base, setType: "amrap" })).toBe("AMRAP");
     expect(repsText({ ...base, repsMin: 8, repsMax: 10 })).toBe("8–10");
     expect(repsText({ ...base, setType: "amrap" })).toBe("AMRAP");
     expect(repsText(base)).toBe("");
