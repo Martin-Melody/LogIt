@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { roundNews, weekLine } from "@logit/core/domain/programToday";
+  import { formatWeight } from "@logit/core/domain/units";
   import BlockHome from "$lib/features/blocks/BlockHome.svelte";
   import { blockNow } from "$lib/features/blocks/blocksStore";
   import { blockTitle } from "@logit/core/domain/mesocycle";
@@ -381,9 +383,12 @@
             <h2 class="text-2xl font-bold tracking-tight">{programDayName(day)}</h2>
             <span class="shrink-0 text-[13px] text-muted-foreground">Today</span>
           </div>
-          <p class="text-[13px] text-muted-foreground">{whose} · {coached.program.name} · week {coached.weekNumber} of {coached.totalWeeks}{coached.stretch ? ` · ${coached.stretch}` : ""} · {coached.doneThisWeek} of {coached.daysThisWeek} this week</p>
+          <p class="text-[13px] text-muted-foreground">{whose} · {coached.program.name} · {weekLine(coached)}{coached.stretch ? ` · ${coached.stretch}` : ""} · {coached.doneThisWeek} of {coached.daysThisWeek} this week</p>
           {#if coached.weekType}
             <p class="flex items-center gap-2 text-[13px]"><span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold {coached.weekType.type.kind === 'deload' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{coached.weekType.label}</span><span>{coached.weekType.text}.</span></p>
+          {/if}
+          {#if roundNews(coached, (w) => formatWeight(w, $profile.weightUnit))}
+            <p class="rounded-lg bg-info/10 px-2.5 py-2 text-[13px] text-info">New round: your max went up, as the plan says. {roundNews(coached, (w) => formatWeight(w, $profile.weightUnit))}.</p>
           {/if}
         </div>
         {@render exerciseList(programLines(day), Math.max(0, day.blocks.length - SHOWN))}
@@ -404,7 +409,7 @@
           {:else}
             <h2 class="text-xl font-bold tracking-tight">This week's done</h2>
           {/if}
-          <p class="text-[13px] text-muted-foreground">{whose} · week {coached.weekNumber} of {coached.totalWeeks}{coached.stretch ? ` · ${coached.stretch}` : ""}</p>
+          <p class="text-[13px] text-muted-foreground">{whose} · {weekLine(coached)}{coached.stretch ? ` · ${coached.stretch}` : ""}</p>
           {#if coached.weekType}
             <!-- Week types (canvas PB9): the week's type once, with what it means. -->
             <p class="flex items-center gap-2 text-[13px]"><span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold {coached.weekType.type.kind === 'deload' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{coached.weekType.label}</span><span>{coached.weekType.text}.</span></p>

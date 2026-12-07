@@ -16,11 +16,13 @@
   import { getWebDeps } from "$lib/deps";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { formatWeight, fromDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
-  import { getProgramProgress, getProgramStartMs, groupLabel, groupRounds, inWeek, restText as restWords, parseRestText, restText, ruleLabel, strengthSummary, type CoachProgram, type ProgramBlock, type ProgramDay, type ProgramStrength } from "@logit/core/domain/CoachProgram";
+  import { getProgramProgress, getProgramStartMs, groupLabel, groupRounds, inWeek, numbersAt, roundsOf, restText as restWords, parseRestText, restText, ruleLabel, strengthSummary, type CoachProgram, type ProgramBlock, type ProgramDay, type ProgramStrength } from "@logit/core/domain/CoachProgram";
   import { editTemplate, setLength, templateOf } from "@logit/core/domain/programBuilder";
   import { weekTypeOf, weekTypeLabel } from "@logit/core/domain/weekTypes";
   import { cellTextIn, cellWords, readCell } from "@logit/core/domain/planCell";
   import WritingPanel from "./WritingPanel.svelte";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import * as RadioGroup from "$lib/components/ui/radio-group";
   import { clearCell, setCellSets, tableCell, typeCell, type TableCell } from "@logit/core/domain/planTable";
   import PerSetDialog from "./PerSetDialog.svelte";
   import FillWeeksDialog from "./FillWeeksDialog.svelte";
@@ -190,6 +192,36 @@
     return `Reads as ${cellWords(reading.sets, (w) => formatWeight(w, weightUnit())).join(", ")}`;
   });
   let writingOpen = $state(false);
+
+  // Repeat weeks (canvas row RW): round 2 folds open to its weeks, greyed as the week they repeat; later rounds
+  // fold into one column. A round-2 cell asks whether the change is for that round only or every round.
+  const rounds = $derived(roundsOf(program));
+  const repeating = $derived(!!program.repeats && rounds !== 1 && weeks.length > 0);
+  let round2Open = $state(false);
+  const round2 = $derived(repeating && round2Open ? weeks.map((w) => ({ abs: weeks.length + w.weekNumber, source: w.weekNumber })) : []);
+  const laterRounds = $derived(!repeating ? null : rounds == null ? (round2Open ? "Round 3 on" : "Round 2 on") : round2Open ? (rounds > 2 ? `Rounds 3–${rounds}` : null) : `Rounds 2–${rounds}`);
+  const extraCols = $derived(round2.length + (laterRounds ? 1 : 0));
+  /** Numbers typed for that week of round 2 only, in words; null when it repeats its week. */
+  function roundOwn(b: ProgramBlock, abs: number): string[] | null {
+    if (b.type !== "strength" || !b.byWeeks?.some((x) => abs >= x.weeks.from && abs <= x.weeks.to)) return null;
+    const sets = numbersAt(b, abs).sets.filter((x) => x.setType !== "warmup");
+    return sets.length ? cellWords(sets, (w) => formatWeight(w, weightUnit())) : ["—"];
+  }
+  let roundEdit = $state<{ blockId: string; abs: number; source: number; name: string; text: string; every: string; error: string | null } | null>(null);
+  let roundOpen = $state(false);
+  function openRound(b: ProgramBlock, abs: number, source: number) {
+    const own = b.type === "strength" && b.byWeeks?.some((x) => abs >= x.weeks.from && abs <= x.weeks.to);
+    const sets = b.type === "strength" ? (own ? numbersAt(b, abs).sets : (tableCell(program, b.id, source)?.sets ?? [])) : [];
+    roundEdit = { blockId: b.id, abs, source, name: blockName(b), text: sets.length ? cellTextIn(sets.filter((x) => x.setType !== "warmup"), weightUnit()) : "—", every: "this", error: null };
+    roundOpen = true;
+  }
+  function saveRound() {
+    if (!roundEdit) return;
+    const r = typeCell(program, roundEdit.blockId, roundEdit.every === "every" ? roundEdit.source : roundEdit.abs, roundEdit.text, weightUnit());
+    if (!r.ok) { roundEdit.error = r.error; return; }
+    edit(() => r.program);
+    roundOpen = false;
+  }
 
   async function open(at: At, cell: TableCell) {
     if (readonly) { suggestFor(at, cell); return; }
@@ -362,6 +394,16 @@
               {#if wt}<span class="ml-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {wt.progression === 'pauses' ? 'bg-highlight-fill/25 text-highlight' : 'bg-muted text-foreground'}">{weekTypeLabel(wt)}</span>{/if}
             </th>
           {/each}
+          {#each round2 as rw (rw.abs)}
+            <th class="min-w-[116px] border-b border-l border-border bg-muted/40 px-3 py-2.5 text-left text-xs font-medium whitespace-nowrap text-muted-foreground">
+              {#if rw.source === 1}<button type="button" class="mr-1 rounded border border-border bg-background px-1.5 text-[11px] font-medium text-foreground" onclick={() => (round2Open = false)}>Fold</button>{/if}Week {rw.abs} <span class="font-normal">· round 2</span>
+            </th>
+          {/each}
+          {#if laterRounds}
+            <th class="w-[132px] border-b border-l border-border bg-muted/40 px-3 py-2.5 text-left text-xs font-medium whitespace-nowrap text-muted-foreground">
+              {#if !round2Open}<button type="button" class="rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-foreground" aria-expanded="false" onclick={() => (round2Open = true)}>{laterRounds} ▸</button>{:else}{laterRounds}{/if}
+            </th>
+          {/if}
           <th class="w-[76px] border-b border-border px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Rest</th>
           <th class="border-b border-border px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Note</th>
           <th class="w-12 border-b border-border px-2 py-2">
@@ -372,7 +414,7 @@
       {#each days as d, di (d.id)}
         <tbody>
           <tr>
-            <td colspan={weeks.length + 4} class="border-b border-border bg-muted/40 px-3 py-1.5">
+            <td colspan={weeks.length + extraCols + 4} class="border-b border-border bg-muted/40 px-3 py-1.5">
               {#if dayMenu}
                 <ActionMenu actions={dayMenu(d, di)} label="More for {dayName(d, di)}">{#snippet children(a)}{@render dayHeader(d, di, a)}{/snippet}</ActionMenu>
               {:else}
@@ -387,7 +429,7 @@
               {#if tag?.first && b.supersetGroup}
                 {@const gid = b.supersetGroup}
                 <tr>
-                  <td colspan={weeks.length + 4} class="border-b border-border bg-muted px-3 py-1.5 text-xs text-muted-foreground">
+                  <td colspan={weeks.length + extraCols + 4} class="border-b border-border bg-muted px-3 py-1.5 text-xs text-muted-foreground">
                     {#if groupMenu && !readonly}
                       <ActionMenu actions={groupMenu(d, gid)} label="More for group {tag.letter}">
                         {#snippet children({ props })}
@@ -440,6 +482,18 @@
                     {/if}
                   </td>
                 {/each}
+                {#each round2 as rw (rw.abs)}
+                  {@const own = roundOwn(b, rw.abs)}
+                  <td class="border-b border-l border-border bg-muted/40 px-3 py-2.5 align-top">
+                    {#if b.type === "strength"}
+                      <button type="button" class="block w-full text-left text-[13px] {own ? 'font-semibold text-foreground' : 'text-muted-foreground'}" disabled={readonly}
+                        aria-label="{blockName(b)}, week {rw.abs}: {own ? own.join(', ') + ', this round only' : `as week ${rw.source}`}" onclick={() => openRound(b, rw.abs, rw.source)}>
+                        {#if own}{#each own as line, i (i)}<span class="block">{line}</span>{/each}<span class="text-[11px] font-normal text-muted-foreground">✎ this round only</span>{:else}as week {rw.source}{/if}
+                      </button>
+                    {/if}
+                  </td>
+                {/each}
+                {#if laterRounds}<td class="border-b border-l border-border bg-muted px-3 py-2.5 align-top text-[13px] text-muted-foreground">{b.type === "strength" ? "repeats" : ""}</td>{/if}
                 <td class="border-b border-border px-2 py-2 align-top">
                   {#if b.type === "strength"}
                     <input class="h-9 w-[64px] rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] tabular-nums hover:border-border focus:border-input focus:outline-none" aria-label="Rest for {b.exerciseName}" readonly={readonly} value={restOf(b)} placeholder="–" onchange={(e) => setRest(b, e.currentTarget.value)} />
@@ -455,7 +509,7 @@
             {/each}
             {#if onadd}
               <tr>
-                <td colspan={weeks.length + 4} class="border-b border-border px-3 py-2">
+                <td colspan={weeks.length + extraCols + 4} class="border-b border-border px-3 py-2">
                   <button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-dashed border-input px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground" onclick={() => onadd(d.id)}><Plus class="size-3.5" />Add to {dayName(d, di)}</button>
                 </td>
               </tr>
@@ -493,3 +547,26 @@
 {/if}
 
 <WritingPanel bind:open={writingOpen} />
+
+<Dialog.Root bind:open={roundOpen}>
+  <Dialog.Content class="sm:max-w-md">
+    {#if roundEdit}
+      <Dialog.Header>
+        <Dialog.Title>{roundEdit.name}, week {roundEdit.abs}</Dialog.Title>
+        <Dialog.Description>Week {roundEdit.abs} is week {roundEdit.source} of round 2.</Dialog.Description>
+      </Dialog.Header>
+      <label class="flex flex-col gap-1.5 text-xs text-muted-foreground">Sets
+        <input class="h-10 rounded-lg border px-3 text-sm font-semibold tabular-nums text-foreground {roundEdit.error ? 'border-destructive' : 'border-input'}" bind:value={roundEdit.text} onkeydown={(e) => { if (e.key === "Enter") saveRound(); }} />
+        {#if roundEdit.error}<span class="text-destructive">{roundEdit.error}</span>{/if}
+      </label>
+      <RadioGroup.Root bind:value={roundEdit.every} class="gap-2 text-sm" aria-label="Change it for">
+        <label class="flex items-center gap-2"><RadioGroup.Item value="this" />Only round 2 (week {roundEdit.abs})</label>
+        <label class="flex items-center gap-2"><RadioGroup.Item value="every" />Week {roundEdit.source} of every round</label>
+      </RadioGroup.Root>
+      <Dialog.Footer class="gap-2">
+        <Button variant="outline" onclick={() => (roundOpen = false)}>Cancel</Button>
+        <Button onclick={saveRound}>Save</Button>
+      </Dialog.Footer>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>

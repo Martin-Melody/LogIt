@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { WorkoutSplit } from "./WorkoutSplit";
 import type { Mesocycle } from "./mesocycle";
 import type { CoachProgram, ProgramStrength } from "./CoachProgram";
+import { dayForWeek, getProgramProgress, roundStep, weekAt } from "./CoachProgram";
+import { setLength, templateOf } from "./programBuilder";
 import { WEEK_TYPES } from "./weekTypes";
-import { asOwnPlan, blockCellsFromPlan, inOrderNext, planSchedule, splitToPlan } from "./plan";
-import { typeCell } from "./planTable";
+import { asOwnPlan, blockCellsFromPlan, inOrderNext, planSchedule, roundEstimates, splitToPlan } from "./plan";
+import { setCellSets, typeCell } from "./planTable";
 import { programWeekToSplit } from "./programToSplit";
-import { programToday } from "./programToday";
+import { programToday, weekLine } from "./programToday";
 import { planExercise } from "./programPlan";
 
 const T0 = Date.parse("2026-12-07T08:00:00");
@@ -166,5 +168,43 @@ describe("a block on a split, edited as a plan", () => {
     const back = blockCellsFromPlan(r.program, rotation);
     expect(back.ok).toBe(false);
     expect(!back.ok && back.error).toMatch(/Squat, week 2/);
+  });
+});
+
+describe("weeks that repeat (round 2, canvas row RW)", () => {
+  const three: CoachProgram = { ...setLength(splitToPlan(rotation), 3), schedule: "weekdays", repeats: true, afterLast: { times: 4, each: "step" }, startMode: "fixed-date", startDateMs: 0 };
+  const WEEK = 7 * 86_400_000;
+  it("week 5 of a 3-week plan is week 2, round 2; past round 4 it's done", () => {
+    expect(weekAt(three, 5)).toEqual({ week: 2, round: 2 });
+    expect(weekAt(three, 12)).toEqual({ week: 3, round: 4 });
+    expect(weekAt(three, 13)).toBeNull();
+    expect(getProgramProgress(three, 4 * WEEK + 1)).toEqual({ status: "running", weekNumber: 2, round: 2 });
+    expect(getProgramProgress(three, 12 * WEEK + 1)).toEqual({ status: "finished" });
+    expect(weekAt({ ...three, afterLast: {} }, 300)).not.toBeNull();
+  });
+  it("the step: lower body 5 kg, upper 2.5 kg, on the max they work from as it was at the start", () => {
+    expect(roundStep(three, "Squat")).toBe(5);
+    expect(roundStep(three, "Bench Press")).toBe(2.5);
+    const est = roundEstimates({ ...three, workFromPct: 0.9 }, 3, () => 130, () => 100);
+    expect(est("Squat")).toBeCloseTo(100 + 10 / 0.9);
+    expect(roundEstimates({ ...three, afterLast: { each: "same" } }, 3, () => 130, () => 100)("Squat")).toBe(130);
+  });
+  it("numbers typed for one round's week win over the week it repeats", () => {
+    const r = typeCell(three, "b-squat", 2, "3x3");
+    if (!r.ok) throw new Error(r.error);
+    const only5 = setCellSets(r.program, "b-squat", 5, [{ id: "x", orderIndex: 0, setType: "normal", reps: 1 }]);
+    const day = templateOf(only5).days.find((d) => d.blocks.some((b) => b.id === "b-squat"))!;
+    const sq = (abs: number) => (dayForWeek(day, 2, abs).blocks.find((b) => b.id === "b-squat") as { sets: { reps?: number }[] }).sets.map((s) => s.reps);
+    expect(sq(2)).toEqual([3, 3, 3]);
+    expect(sq(8)).toEqual([3, 3, 3]);
+    expect(sq(5)).toEqual([1]);
+  });
+});
+
+describe("Home in a later round", () => {
+  it("says the round and what went up", () => {
+    expect(weekLine({ weekNumber: 2, totalWeeks: 3, round: 2, rounds: 4 })).toBe("round 2 of 4 · week 2 of 3");
+    expect(weekLine({ weekNumber: 2, totalWeeks: 6, round: 1, rounds: 1 })).toBe("week 2 of 6");
+    expect(weekLine({ weekNumber: 1, totalWeeks: 3, round: 5, rounds: null })).toBe("round 5 · week 1 of 3");
   });
 });

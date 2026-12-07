@@ -7,7 +7,7 @@
 // decides which day is next when a plan runs in order. Storing plans in one place is the migration's job.
 
 import type { CoachProgram, ProgramBlock, ProgramDay, ProgramGroup, ProgramSet, ProgramWeek } from "./CoachProgram";
-import { dayForWeek } from "./CoachProgram";
+import { dayForWeek, roundStep } from "./CoachProgram";
 import type { BlockCell, Mesocycle } from "./mesocycle";
 import type { PlannedBlock, PlannedGroup, SplitDay, WorkoutSplit } from "./WorkoutSplit";
 import { createId } from "./ids";
@@ -186,6 +186,8 @@ export function inOrderNext(plan: CoachProgram, sessions: DoneSession[], sinceMs
     at = 0;
     round++;
   }
+  // A plan that goes round a set number of times is done after the last.
+  if (plan.afterLast?.times && round > plan.afterLast.times) return null;
   const slot = slots[at]!;
   return { weekNumber: slot.week, round, day: slot.day, done: at, total: slots.length };
 }
@@ -226,4 +228,24 @@ export function blockCellsFromPlan(plan: CoachProgram, split: WorkoutSplit): { o
     }
   }
   return { ok: true, cells };
+}
+
+/**
+ * The estimates a round plans from (docs/plan-editor.md, repeat weeks). "Raise the max by a step": the max they
+ * had when the plan started, up by the lift's step for each round after the first (5/3/1's training max).
+ * Otherwise, LogIt's own estimate as it is now. `atStart` gives the estimates from before the plan started.
+ */
+export function roundEstimates(
+  plan: Pick<CoachProgram, "afterLast" | "workFromPct">,
+  round: number,
+  now: (name: string) => number | null,
+  atStart: (name: string) => number | null,
+): (name: string) => number | null {
+  if (plan.afterLast?.each !== "step") return now;
+  // The step is on the max they work from (90% of it for 5/3/1), so the estimate moves by step ÷ that share.
+  const share = plan.workFromPct ?? 1;
+  return (name) => {
+    const base = atStart(name) ?? now(name);
+    return base == null ? null : base + (roundStep(plan, name) * (round - 1)) / share;
+  };
 }

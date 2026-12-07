@@ -22,6 +22,7 @@
   import { tableCell, typeCell } from "@logit/core/domain/planTable";
   import { cellTextIn, cellWordsIn, readCell } from "@logit/core/domain/planCell";
   import { profile } from "$lib/stores/profile.store";
+  import AfterLastSheet from "$lib/features/plans/AfterLastSheet.svelte";
   import { weekTypeOf, weekTypeLabel } from "@logit/core/domain/weekTypes";
 
   const id = $derived(page.params.id ?? "");
@@ -62,6 +63,7 @@
     void put(applyTemplate(changed, templateOf(changed)) as OwnPlan);
   }
 
+  let afterOpen = $state(false);
   // The cell being typed, and Fill the weeks for its row.
   let cell = $state<{ block: ProgramBlock; week: number } | null>(null);
   let cellOpen = $state(false);
@@ -113,7 +115,7 @@
       </div>
       <div>
         <div class="mb-1.5 flex items-center justify-between">
-          <span class="text-[11px] font-medium tracking-wide text-muted-foreground">WEEKS · {weeks.length}{plan.repeats ? ", THEN REPEAT" : ""}</span>
+          <span class="text-[11px] font-medium tracking-wide text-muted-foreground">WEEKS · {weeks.length}{plan.repeats ? (plan.afterLast?.times ? `, ${plan.afterLast.times} TIMES ROUND` : ", THEN REPEAT") : ""}</span>
           <button type="button" class="h-9 px-2 text-[13px] font-medium" onclick={() => edit((p) => setLength(p, p.weeks.length + 1) as OwnPlan)}>+ Week</button>
         </div>
         <div role="group" aria-label="Week" class="flex gap-1.5 overflow-x-auto pb-1">
@@ -121,6 +123,7 @@
             {@const wt = weekTypeOf(w)}
             <button type="button" aria-pressed={week === w.weekNumber} class="h-11 shrink-0 rounded-full border px-4 text-[13px] font-medium {week === w.weekNumber ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground'}" onclick={() => (week = w.weekNumber)}>{w.weekNumber === 1 ? "Week 1" : w.weekNumber}{wt ? ` · ${weekTypeLabel(wt)}` : ""}</button>
           {/each}
+          <button type="button" class="h-11 shrink-0 rounded-full border border-border px-4 text-[13px] font-medium text-muted-foreground" onclick={() => (afterOpen = true)}>↻ After week {weeks.length}</button>
         </div>
       </div>
       {#each suggestions as s (s.id)}
@@ -181,6 +184,7 @@
 {#if fill && plan}
   <FillSheet open={fillOpen} onOpenChange={(v) => (fillOpen = v)} program={plan} blockId={fill.id} name={fill.type === "strength" ? fill.exerciseName : ""} onfill={(p) => void put(p as OwnPlan)} />
 {/if}
+{#if plan}<AfterLastSheet open={afterOpen} onOpenChange={(v) => (afterOpen = v)} program={plan} onsave={(next) => void put({ ...plan!, repeats: next.repeats, afterLast: next.afterLast })} />{/if}
 {#if suggestion && plan}
   {@const b = blockOf(suggestion.blockId)}
   {@const now = b ? tableCell(plan, b.id, suggestion.week) : null}

@@ -2,7 +2,9 @@ import { ensureOwnBlocks } from "$lib/features/coaching/programPlugins";
 import { weekTypeOf, weekSets, weekWeight, weekReps, sessionWeek } from "@logit/core/domain/weekTypes";
 import { withStartingPlace } from "$lib/features/places/sessionPlace";
 import { getCoachProgramRepo, getWorkoutRepo } from "$lib/data/repoProvider";
-import { dayForWeek, getProgramProgress, PROGRAM_BLOCKS_THIS_APP_RUNS, ruleFor, withHandoffs, type CoachProgram, type ProgramDay } from "@logit/core/domain/CoachProgram";
+import { dayForWeek, getProgramProgress, getProgramStartMs, PROGRAM_BLOCKS_THIS_APP_RUNS, ruleFor, withHandoffs, type CoachProgram, type ProgramDay } from "@logit/core/domain/CoachProgram";
+import { roundEstimates } from "@logit/core/domain/plan";
+import { getOwnPlan } from "$lib/features/plans/ownPlans";
 import { cellFromSuggestion, estimatesFrom, lastTimeCell, type PlanCell } from "@logit/core/domain/programPlan";
 import { getSuggestion } from "@logit/core/usecases/progression/getSuggestion";
 import { getProgressionDeps } from "./progressionDeps";
@@ -59,7 +61,8 @@ export async function startSessionFromProgramDay(
   // Blocks this app can't run (newer ones, or a plugin that isn't installed) are left out;
   // the day's list says so (program data v2). The program's rule plans this week's numbers from
   // their own lifts (canvas PG3/PG4); without a rule, or before it starts, the typed ones.
-  const full = program ? await getCoachProgramRepo().getAssignedProgram(program.id).catch(() => null) : null;
+  // A coach's program, or one of their own plans (which plans its % cells the same way).
+  const full = program ? ((await getCoachProgramRepo().getAssignedProgram(program.id).catch(() => null)) ?? (await getOwnPlan(program.id).catch(() => null))) : null;
   // LogIt's own blocks the program uses (the Weight finder) come with it.
   if (full) await ensureOwnBlocks(full).catch(() => {});
   const progress = full ? getProgramProgress(full) : null;
@@ -73,10 +76,15 @@ export async function startSessionFromProgramDay(
     ? await (async () => {
         const sessions = await repo.listAllSessions();
         const estimates = estimatesFrom(sessions);
+        // A plan going round again with a step (5/3/1): from the max they had when it started, plus the steps.
+        const round = progress.round ?? 1;
+        const startMs = getProgramStartMs(full) ?? 0;
+        const atStart = estimatesFrom(sessions.filter((x) => x.startedAtMs < startMs));
+        const now = roundEstimates(full, round, (name) => estimates.get(name.trim().toLowerCase()) ?? null, (name) => atStart.get(name.trim().toLowerCase()) ?? null);
         // The coach's checked numbers from a weight-finding phase win over the raw estimates (6.9).
-        const e1rm = withHandoffs(full, (name) => estimates.get(name.trim().toLowerCase()) ?? null);
+        const e1rm = withHandoffs(full, now);
         const cells = await pluginCells(full, swapped, weekNumber, sessions).catch(() => new Map<string, PlanCell | null>());
-        return programWeekSession(full, swapped, weekNumber, { ...runOpts, e1rm, cells });
+        return programWeekSession(full, swapped, weekNumber, { ...runOpts, e1rm, cells, round });
       })()
     : programDaySession(swapped, runOpts);
   // A coach's program also keeps which coach (whose swap rule applies) and their alternatives.

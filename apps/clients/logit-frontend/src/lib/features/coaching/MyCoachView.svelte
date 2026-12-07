@@ -2,6 +2,7 @@
      Coaching's My coach tab. Invites to answer, the coach and what's going on with them, what's due, their
      program, habits and replies, then what they can see, your plan and stopping. No coach: scan or type a code. -->
 <script lang="ts">
+  import { weekLine } from "@logit/core/domain/programToday";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { ChevronRight, ScanLine } from "lucide-svelte";
@@ -275,7 +276,7 @@
         <button type="button" class={row} onclick={() => void goto(`/programs/${program!.program.id}`)}>
           <span class="min-w-0 flex-1">
             <span class="block truncate text-[15px] font-medium">{program.program.name}</span>
-            <span class="block truncate text-[13px] text-muted-foreground">Week {program.weekNumber} of {program.totalWeeks}{program.weekType ? ` · ${program.weekType.label}` : program.stretch ? ` · ${program.stretch}` : ""}{program.next ? ` · ${program.next.day.name?.trim() || "next day"} next` : ""}</span>
+            <span class="block truncate text-[13px] text-muted-foreground">{weekLine(program).replace(/^./, (c) => c.toUpperCase())}{program.weekType ? ` · ${program.weekType.label}` : program.stretch ? ` · ${program.stretch}` : ""}{program.next ? ` · ${program.next.day.name?.trim() || "next day"} next` : ""}</span>
           </span>
           <ChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
         </button>

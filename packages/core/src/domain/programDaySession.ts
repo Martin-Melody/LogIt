@@ -294,9 +294,10 @@ export function programWeekSession(
   program: CoachProgram,
   day0: ProgramDay,
   weekNumber: number,
-  opts: Omit<ProgramDayOptions, "plan" | "weekNumber" | "phase"> & { e1rm?: (name: string) => number | null; cells?: Map<string, PlanCell | null> } = {},
+  opts: Omit<ProgramDayOptions, "plan" | "weekNumber" | "phase"> & { e1rm?: (name: string) => number | null; cells?: Map<string, PlanCell | null>; round?: number } = {},
 ): WorkoutSession {
-  const day = dayForWeek(day0, weekNumber);
+  // A later round of a plan that repeats: numbers typed for that very week win (dayForWeek).
+  const day = dayForWeek(day0, weekNumber, ((opts.round ?? 1) - 1) * program.weeks.length + weekNumber);
   const base = needsPlan(program, day) ? planForWeek(program, weekNumber, { e1rm: opts.e1rm }) : null;
   const plan = base ? (id: string) => (opts.cells?.has(id) ? opts.cells.get(id)! : base(id)) : undefined;
   return programDaySession(day, { ...opts, plan, weekNumber, phase: phaseAt(program, weekNumber) });

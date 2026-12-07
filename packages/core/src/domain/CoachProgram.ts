@@ -71,6 +71,10 @@ export type CoachProgram = {
   schedule?: "weekdays" | "in-order";
   /** After the last week it starts again at week 1 (a split is a one-week plan that repeats). */
   repeats?: boolean;
+  /** Round 2 (repeat weeks, canvas row RW): with `repeats`, how many times round (absent = until they stop) and
+   * what changes each time: the same numbers, the max they work from up by a step per lift (`steps`, kg, by
+   * exercise name; absent = 2.5 kg upper body, 5 kg lower), or LogIt Adaptive from how the sets went. */
+  afterLast?: { times?: number; each?: "same" | "step" | "adaptive"; steps?: Record<string, number> };
   /** "Work from 90% of their max" (5/3/1's training max): every % load, and the 5/3/1 wave, works from
    * this share of their max. Unset = the whole max (the wave's own 90%). */
   workFromPct?: number;
@@ -675,7 +679,7 @@ export function getProgramStartMs(program: CoachProgram): number | null {
 export type ProgramProgress =
   | { status: "not-started" }
   | { status: "scheduled"; startsAtMs: number }
-  | { status: "running"; weekNumber: number }
+  | { status: "running"; weekNumber: number; round?: number }
   | { status: "finished" };
 
 export function getProgramProgress(program: CoachProgram, atMs: number = nowMs()): ProgramProgress {
@@ -684,8 +688,34 @@ export function getProgramProgress(program: CoachProgram, atMs: number = nowMs()
   const elapsedMs = atMs - start;
   if (elapsedMs < 0) return { status: "scheduled", startsAtMs: start };
   const weekIndex = Math.floor(elapsedMs / WEEK_MS);
-  if (weekIndex >= program.weeks.length) return { status: "finished" };
-  return { status: "running", weekNumber: weekIndex + 1 };
+  const at = weekAt(program, weekIndex + 1);
+  if (!at) return { status: "finished" };
+  // `weekNumber` is the program's own week (1…length), so finding the week still works; `round` says which time round.
+  return { status: "running", weekNumber: at.week, ...(at.round > 1 ? { round: at.round } : {}) };
+}
+
+/** Week `abs` counted from the start (1, 2, … past the last week): the program week it is and which time round,
+ * or null past the end. A program that repeats goes round `afterLast.times` times, or until they stop. */
+export function weekAt(program: Pick<CoachProgram, "weeks" | "repeats" | "afterLast">, abs: number): { week: number; round: number } | null {
+  const length = program.weeks.length;
+  if (abs < 1 || !length) return null;
+  if (abs <= length) return { week: abs, round: 1 };
+  if (!program.repeats) return null;
+  const round = Math.floor((abs - 1) / length) + 1;
+  if (program.afterLast?.times && round > program.afterLast.times) return null;
+  return { week: ((abs - 1) % length) + 1, round };
+}
+
+/** How many times round: 1 (no repeat), a number, or null (until they stop). */
+export function roundsOf(program: Pick<CoachProgram, "repeats" | "afterLast">): number | null {
+  return program.repeats ? (program.afterLast?.times ?? null) : 1;
+}
+
+/** The step a lift's max goes up by each round: the coach's, else 5 kg for lower body and 2.5 kg for upper. */
+export function roundStep(program: Pick<CoachProgram, "afterLast">, exerciseName: string): number {
+  const own = program.afterLast?.steps?.[exerciseName];
+  if (own != null) return own;
+  return /squat|deadlift|lunge|leg press|hip thrust|rdl|romanian|good morning|step-up|split/i.test(exerciseName) ? 5 : 2.5;
 }
 
 /** Which week the client is currently in (1-indexed), given when the program started.
@@ -911,11 +941,14 @@ export function inWeek(b: { weeks?: WeekRange }, n: number): boolean {
   return !b.weeks || (n >= b.weeks.from && n <= b.weeks.to);
 }
 
-/** The day as it is in week n: only the blocks that run that week, each with that week's numbers. */
-export function dayForWeek<D extends ProgramDay>(day: D, n: number): D {
+/** The day as it is in week n: only the blocks that run that week, each with that week's numbers. In a later round
+ * of a plan that repeats, `abs` is the week counted from the start: numbers typed for that very week (only this
+ * round) win over week n's. */
+export function dayForWeek<D extends ProgramDay>(day: D, n: number, abs = n): D {
   if (day.blocks.every((b) => inWeek(b, n) && !(b.type === "strength" && b.byWeeks?.length))) return day;
+  const at = (b: ProgramStrength) => (abs !== n && b.byWeeks?.some((x) => abs >= x.weeks.from && abs <= x.weeks.to) ? numbersAt(b, abs) : numbersAt(b, n));
   // An exercise whose week says "—" (no sets that week, the plan table) isn't in that week either.
-  return { ...day, blocks: day.blocks.filter((b) => inWeek(b, n)).map((b) => (b.type === "strength" ? numbersAt(b, n) : b)).filter((b) => b.type !== "strength" || b.sets.length > 0) };
+  return { ...day, blocks: day.blocks.filter((b) => inWeek(b, n)).map((b) => (b.type === "strength" ? at(b) : b)).filter((b) => b.type !== "strength" || b.sets.length > 0) };
 }
 
 const NUMBER_KEYS = ["sets", "rule", "warmups"] as const;

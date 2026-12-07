@@ -187,6 +187,12 @@ Harder sets are typed short too, and the cell shows them in words for your clien
 `@2rir` for reps in reserve, `1x3 @rpe8, 4x5 @-10%` for back-offs off the top set, and `@BW+10`.
 The **?** at the top of the table lists them all. Weights are in your unit.
 
+**After week N** says what happens at the end: the program ends, or starts again at week 1 a number of
+times or until they stop. Each time round can keep the same numbers, raise the max they work from by
+a step per lift (5/3/1: +2.5 kg upper body, +5 kg lower), or follow LogIt Adaptive. In the table, round
+2's weeks open greyed as the weeks they repeat; type into one to change that round only, or that week
+in every round.
+
 **Show** switches the table to the numbers a lifter gets: an example lifter (bench 80 kg; **Change
 their lifts** to change them) or any client with a copy, worked out from their lifts the way their phone
 would. On a client's copy, weeks they've done show what they did. Blue numbers come from the

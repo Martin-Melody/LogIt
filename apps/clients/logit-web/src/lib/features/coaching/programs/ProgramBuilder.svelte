@@ -21,6 +21,7 @@
   import ActionMenu from "$lib/features/commands/ActionMenu.svelte";
   import PlanTable from "$lib/features/plans/PlanTable.svelte";
   import PasteSheetDialog from "$lib/features/plans/PasteSheetDialog.svelte";
+  import AfterLastDialog, { afterLastText } from "$lib/features/plans/AfterLastDialog.svelte";
   import { addSheet } from "@logit/core/domain/planSheet";
   import RulePickerDialog from "./RulePickerDialog.svelte";
   import PluginBlockDialog from "./PluginBlockDialog.svelte";
@@ -90,6 +91,7 @@
   /** The plan table (docs/plan-editor.md); an exercise's card (Details…) for what the table can't show yet. */
   let view = $state<"table" | "days">("table");
   let pasteOpen = $state(false);
+  let afterOpen = $state(false);
   $effect(() => { if (pasteFirst) { pasteOpen = true; pasteFirst = false; } });
 
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -907,6 +909,11 @@
       <span class="w-16 text-center tabular-nums">{prog.weeks.length} {prog.weeks.length === 1 ? "week" : "weeks"}</span>
       <Button variant="outline" size="icon" class="size-7" aria-label="One week more" disabled={prog.weeks.length >= 52} onclick={() => setWeeks(prog.weeks.length + 1)}>+</Button>
     </span>
+    <!-- Repeat weeks (canvas row RW): what happens after the last week. -->
+    <span class="flex items-center gap-2">
+      <span class="text-muted-foreground">After week {prog.weeks.length}</span>
+      <Button variant="outline" size="sm" onclick={() => (afterOpen = true)}>{afterLastText(prog)}</Button>
+    </span>
     {#if mode === "copy"}
       <span class="flex items-center gap-2">
         <span class="text-muted-foreground">Starts</span>
@@ -1380,6 +1387,7 @@
 
 <PluginBlockDialog bind:open={pluginOpen} dayName={day?.name || "this day"} editing={editingPlugin} onsave={(b) => putBlock(editingPlugin, b, "plugin")} />
 
+<AfterLastDialog bind:open={afterOpen} program={prog} onsave={(next) => edit((p) => ({ ...p, repeats: next.repeats, afterLast: next.afterLast }))} />
 <PasteSheetDialog bind:open={pasteOpen} search={(q) => (index?.search(q, 6) ?? []).map((e) => ({ name: e.name, ...(e.id ? { id: e.id } : {}) }))}
   onadd={(sheet, match) => { edit((p) => addSheet(p, sheet, match, weightUnit())); view = "table"; toast.message("Added from the sheet"); }} />
 <RulePickerDialog bind:open={picking} current={pickingFor ? (pickingFor.rule ?? null) : (prog.rule ?? null)} exercise={pickingFor?.exerciseName ?? null} onpick={pickRule} />

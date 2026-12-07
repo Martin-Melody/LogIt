@@ -12,6 +12,7 @@
   import PlanTabs from "$lib/features/plan/PlanTabs.svelte";
   import PlanTable from "$lib/features/plans/PlanTable.svelte";
   import PasteSheetDialog from "$lib/features/plans/PasteSheetDialog.svelte";
+  import AfterLastDialog, { afterLastText } from "$lib/features/plans/AfterLastDialog.svelte";
   import AddToDayDialog, { type AddPick } from "$lib/features/coaching/programs/AddToDayDialog.svelte";
   import { loadPlans, savePlan } from "$lib/features/plans/plans";
   import { loadExerciseIndex, type ExerciseIndex } from "$lib/features/plan/exerciseIndex";
@@ -38,6 +39,7 @@
   // Saved as you go: the last change after a short pause.
   let timer: ReturnType<typeof setTimeout> | null = null;
   let status = $state<"saved" | "saving" | "error">("saved");
+  let afterOpen = $state(false);
   function put(next: OwnPlan, now = false) {
     plans = plans.map((p) => (p.id === next.id ? next : p));
     status = "saving";
@@ -143,6 +145,8 @@
                 <ToggleGroup.Item value={v} class="h-7 rounded-full px-3 text-[13px] data-[state=on]:border-primary! data-[state=on]:bg-primary! data-[state=on]:text-primary-foreground!">{l}</ToggleGroup.Item>
               {/each}
             </ToggleGroup.Root>
+            <span class="ml-2 text-muted-foreground">After week {plan.weeks.length}</span>
+            <Button variant="outline" size="sm" onclick={() => (afterOpen = true)}>{afterLastText(plan).replace("they stop", "I stop")}</Button>
             <span class="ml-2 text-muted-foreground">{started(plan) ? "Running on your phone since " + new Date(plan.clientStartedAtMs!).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "Start it and your phone's Home runs it"}</span>
           </div>
           <PlanTable program={plan} mode="own" edit={(fn) => edit((p) => fn(p) as OwnPlan)}
@@ -159,5 +163,6 @@
 </div>
 
 <AddToDayDialog bind:open={addOpen} dayName={dayName(plan ? templateOf(plan).days.find((d) => d.id === addDayId) : undefined)} {searchExercises} {searchActivities} {searchDrills} onadd={addPicks} range={null} onplugin={() => {}} />
+{#if plan}<AfterLastDialog bind:open={afterOpen} program={plan} who="I" onsave={(next) => put({ ...plan!, repeats: next.repeats, afterLast: next.afterLast })} />{/if}
 <PasteSheetDialog bind:open={pasteOpen} search={(q) => (index?.search(q, 6) ?? []).map((e) => ({ name: e.name, ...(e.id ? { id: e.id } : {}) }))}
   onadd={(sheet, match) => { if (plan) put(addSheet(plan, sheet, match, weightUnit()) as OwnPlan); }} />
