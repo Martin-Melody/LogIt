@@ -19,7 +19,7 @@
   import type { OwnPlan } from "@logit/core/data/planRepo";
   import { addDay, addStrengthBlock, startOfLocalDayMs, type ProgramBlock, type ProgramDay } from "@logit/core/domain/CoachProgram";
   import { applyTemplate, setLength, templateOf } from "@logit/core/domain/programBuilder";
-  import { tableCell, typeCell } from "@logit/core/domain/planTable";
+  import { otherCell, tableCell, typeCell, typeOtherCell } from "@logit/core/domain/planTable";
   import { cellTextIn, cellWordsIn, readCell } from "@logit/core/domain/planCell";
   import { profile } from "$lib/stores/profile.store";
   import AfterLastSheet from "$lib/features/plans/AfterLastSheet.svelte";
@@ -71,7 +71,7 @@
   let fillOpen = $state(false);
   function saveCell(text: string): string | null {
     if (!plan || !cell) return null;
-    const r = typeCell(plan, cell.block.id, cell.week, text, $profile.weightUnit);
+    const r = cell.block.type === "cardio" || cell.block.type === "mobility" ? typeOtherCell(plan, cell.block.id, cell.week, text) : typeCell(plan, cell.block.id, cell.week, text, $profile.weightUnit);
     if (!r.ok) return r.error;
     void put(r.program as OwnPlan);
     return null;
@@ -151,9 +151,13 @@
         </div>
         {#each byOrder(d.blocks) as b (b.id)}
           {@const c = b.type === "strength" ? tableCell(plan, b.id, week) : null}
-          <button type="button" class="flex w-full items-start gap-2 border-b border-border px-3 py-3 text-left" disabled={!c} onclick={() => { if (c) { cell = { block: b, week }; cellOpen = true; } }}>
+          {@const oc = b.type === "cardio" || b.type === "mobility" ? otherCell(plan, b.id, week) : null}
+          <button type="button" class="flex w-full items-start gap-2 border-b border-border px-3 py-3 text-left" disabled={!c && !oc} onclick={() => { if (c || oc) { cell = { block: b, week }; cellOpen = true; } }}>
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="text-[15px] font-semibold">{b.type === "strength" ? b.exerciseName : b.type === "cardio" ? b.activityName : b.type === "mobility" ? b.drillName : b.type === "plugin" ? b.name : "Circuit"}</span>
+              {#if oc}
+                <span class="mt-0.5 text-[14px] font-semibold {oc.none ? 'font-normal text-muted-foreground' : oc.typed ? 'text-foreground' : 'text-info'}">{oc.words.join(" · ")}{#if oc.typed && !oc.none && week > 1}<span class="ml-1 text-[11px] font-normal text-muted-foreground" aria-label="typed">✎</span>{/if}</span>
+              {/if}
               {#if c}
                 <span class="mt-0.5 text-[14px] font-semibold tabular-nums {c.none ? 'font-normal text-muted-foreground' : c.typed ? 'text-foreground' : 'text-info'}">{c.none ? "—" : cellWordsIn(c.sets, $profile.weightUnit).join(", ")}{#if c.typed && !c.none && week > 1}<span class="ml-1 text-[11px] font-normal text-muted-foreground" aria-label="typed">✎</span>{/if}</span>
               {/if}
@@ -177,8 +181,10 @@
 
 {#if cell && plan}
   {@const t = tableCell(plan, cell.block.id, cell.week)}
-  <CellSheet open={cellOpen} onOpenChange={(v) => (cellOpen = v)} title="{cell.block.type === 'strength' ? cell.block.exerciseName : ''} · week {cell.week}"
-    subtitle={cell.week === 1 ? "Week 1: the other weeks follow it" : "This week only"} text={t?.none ? "—" : t ? cellTextIn(t.sets, $profile.weightUnit) : ""} onsave={saveCell}
+  {@const ot = cell.block.type === "cardio" || cell.block.type === "mobility" ? otherCell(plan, cell.block.id, cell.week) : null}
+  <CellSheet open={cellOpen} onOpenChange={(v) => (cellOpen = v)} title="{cell.block.type === 'strength' ? cell.block.exerciseName : cell.block.type === 'cardio' ? cell.block.activityName : cell.block.type === 'mobility' ? cell.block.drillName : ''} · week {cell.week}"
+    kind={cell.block.type === "cardio" ? "cardio" : cell.block.type === "mobility" ? "drill" : "strength"}
+    subtitle={cell.week === 1 ? "Week 1: the other weeks follow it" : "This week only"} text={ot ? (ot.none ? "—" : ot.text) : t?.none ? "—" : t ? cellTextIn(t.sets, $profile.weightUnit) : ""} onsave={saveCell}
     onfill={weeks.length > 1 ? () => { fill = cell!.block; fillOpen = true; } : undefined} />
 {/if}
 {#if fill && plan}

@@ -28,6 +28,8 @@
   import type { RowAction } from "$lib/features/commands/commands.svelte";
   import NamePicker from "$lib/features/plan/NamePicker.svelte";
   import AddToDayDialog, { type AddPick } from "./AddToDayDialog.svelte";
+  import { loadWebLibrary, saveLibraryItem } from "$lib/features/library/libraryData";
+  import { newCardioActivity, newMobilityDrill, type LibraryItem } from "@logit/core/domain/library";
   import GroupDialog from "./GroupDialog.svelte";
   import WeekRangeDialog from "./WeekRangeDialog.svelte";
   import StretchDialog, { type StretchPack } from "./StretchDialog.svelte";
@@ -253,14 +255,25 @@
   function searchExercises(q: string) {
     return (index?.search(q, 8) ?? []).map((e) => ({ name: e.name, detail: e.primaryMuscles.slice(0, 2).join(", ") || undefined }));
   }
+  // The coach's own drills and cardio from the Library come up too (they didn't: replication test, Limber 11).
+  let ownDrills = $state<string[]>([]);
+  let ownCardio = $state<string[]>([]);
+  onMount(() => {
+    void loadWebLibrary().then((l) => {
+      ownDrills = l.entries.filter((e) => e.kind === "mobility").map((e) => e.item.name);
+      ownCardio = l.entries.filter((e) => e.kind === "cardio").map((e) => e.item.name);
+    }, () => {});
+  });
   const searchDrills = (q: string) => {
     const s = q.trim().toLowerCase();
-    return s ? BUILTIN_MOBILITY_DRILLS.filter((d) => d.name.toLowerCase().includes(s)).slice(0, 8).map((d) => ({ name: d.name, detail: d.area })) : [];
+    if (!s) return [];
+    const own = ownDrills.filter((n) => n.toLowerCase().includes(s)).map((name) => ({ name, detail: "Your library" }));
+    return [...own, ...BUILTIN_MOBILITY_DRILLS.filter((d) => d.name.toLowerCase().includes(s) && !ownDrills.includes(d.name)).map((d) => ({ name: d.name, detail: d.area }))].slice(0, 8);
   };
   const ACTIVITIES = ["Walk", "Incline walk", "Run", "Bike", "Rower", "Elliptical", "Stairs", "Swim", "Ski erg"];
   const searchActivities = (q: string) => {
     const s = q.trim().toLowerCase();
-    return s ? ACTIVITIES.filter((a) => a.toLowerCase().includes(s)).map((name) => ({ name })) : [];
+    return s ? [...new Set([...ownCardio, ...ACTIVITIES])].filter((a) => a.toLowerCase().includes(s)).map((name) => ({ name })) : [];
   };
 
   // One Add dialog for the day (canvas PB4).
@@ -279,6 +292,17 @@
     if (range && fresh.length) edit((p, w) => fresh.reduce((q, b) => P.setBlockWeeks(q, w, d, b.id, range), p));
   }
 
+  /** A name not in the library (Add's "Make it a drill"): into the coach's library, then onto the day. */
+  async function createAndAdd(kind: AddPick["kind"], name: string) {
+    const now = Date.now();
+    const item: LibraryItem = kind === "strength"
+      ? { kind: "strength", item: { id: createId("exdb"), name, notes: null, isCore: false, createdAtMs: now, primaryMuscles: [], secondaryMuscles: [], exerciseType: "normal" } }
+      : kind === "cardio" ? { kind: "cardio", item: newCardioActivity({ name }) } : { kind: "mobility", item: newMobilityDrill({ name }) };
+    if (kind === "mobility") ownDrills = [...ownDrills, name];
+    if (kind === "cardio") ownCardio = [...ownCardio, name];
+    try { await saveLibraryItem(item); } catch { toast.error(`Couldn't add "${name}" to your library; it's on the day only`); }
+    addPicks([{ kind, name }], "one");
+  }
   function addPicksAll(picks: AddPick[], as: "one" | "group" | "circuit") {
     if (!day) return;
     const into = addTo;
@@ -1397,7 +1421,7 @@
 
 <WeeksDialog bind:open={weeksOpen} program={prog} onopen={(s) => openStretch(s)} onadd={() => openStretch(null)} />
 
-<AddToDayDialog bind:open={addOpen} dayName={addTo && day ? `${P.groupLabel(day, addTo)} in ${day.name ?? "this day"}` : (day?.name ?? "this day")} {searchExercises} {searchActivities} {searchDrills} onadd={addPicks} range={editing ? editingText : null} onplugin={() => openPluginBlock(null)} />
+<AddToDayDialog bind:open={addOpen} dayName={addTo && day ? `${P.groupLabel(day, addTo)} in ${day.name ?? "this day"}` : (day?.name ?? "this day")} {searchExercises} {searchActivities} {searchDrills} onadd={addPicks} range={editing ? editingText : null} onplugin={() => openPluginBlock(null)} oncreate={createAndAdd} />
 
 {#if swapping && day}
   <!-- Canvas PX2: swap an exercise for the weeks being edited only. -->

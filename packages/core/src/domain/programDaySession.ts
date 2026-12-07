@@ -10,7 +10,9 @@
 
 import { warmupSets } from "./warmup";
 import { canRunBlock, dayForWeek, inWeek, phaseAt, restText, type CoachProgram, type ProgramBlock, type ProgramDay, type ProgramPhase, phaseBlock } from "./CoachProgram";
+import { createId } from "./ids";
 import { circuitRounds, planForWeek, type PlanCell } from "./programPlan";
+import { cardioWords } from "./planCardio";
 import { addPluginBlock, repeatLastEntry, setBlockFieldValue, updatePluginBlock, type BlockDeclaration } from "./blockPlugin";
 import {
   type WorkoutSession,
@@ -157,14 +159,16 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
         session = withCoachWords(session, { note: [block.note, setWords(working)].filter(Boolean).join(" ") || undefined, tempo: working.find((s) => s.tempo?.trim())?.tempo });
       }
     } else if (block.type === "cardio") {
-      session = withCoachWords(withPlanned(addCardioBlock(session, block.activityName), cardioPlanned(block)), { note: block.note });
+      session = withCoachWords(withPieces(withPlanned(addCardioBlock(session, block.activityName), cardioPlanned(block)), block), { note: block.note });
     } else if (block.type === "mobility") {
       // "Shoulder CARs · 5 min" (R24): one timed set of the whole time, with the hold timer.
       const forTime = !!block.minutes && !block.targetSec;
       const added = forTime
         ? addDrill(session, { ...block, metric: "hold", perSide: false }, 1, block.minutes! * 60)
         : addDrill(session, block, Math.max(1, block.sets ?? 1), block.targetSec);
-      session = withCoachWords(added.session, { note: block.note, minutes: block.minutes });
+      // Reps and ranges the set rows can't hold ("15 each side", "hold 0:30-2:00") go in the coach's words.
+      const amount = block.reps != null ? `${block.reps}${block.repsMax ? `-${block.repsMax}` : ""} reps${block.perSide ? " each side" : ""} a set.` : block.holdMaxSec ? `Hold ${restText(block.targetSec ?? 0)}-${restText(block.holdMaxSec)}${block.perSide ? " each side" : ""}.` : "";
+      session = withCoachWords(added.session, { note: [block.note, amount].filter(Boolean).join(" ") || undefined, minutes: block.minutes });
       if (block.progressionId) session = { ...session, blocks: session.blocks.map((b) => (b.id === added.blockId ? { ...b, data: { ...(b.data as MobilityBlockData), algorithmId: block.progressionId } } : b)) };
     } else if (block.type === "plugin") {
       const decl = opts.pluginBlock!(block.pluginId)!;
@@ -258,6 +262,16 @@ function withGroupRounds(day: ProgramDay, week: number): ProgramDay {
 }
 
 /** The last block added, with what the program planned for it in words. */
+/** A cardio row's pieces as the workout's intervals, ready to log (round 2): the distance or time it asks for,
+ * and the rest after it as the interval's note. */
+function withPieces(session: WorkoutSession, b: Extract<ProgramBlock, { type: "cardio" }>): WorkoutSession {
+  if (!b.pieces?.length) return session;
+  const last = session.blocks.at(-1)!;
+  const intervals = b.pieces.map((p, i) => ({ id: createId("int"), orderIndex: i, distanceM: p.distanceM ?? null, durationMs: p.durationSec != null ? p.durationSec * 1000 : null,
+    note: p.restSec ? `then ${restText(p.restSec)} rest` : null }));
+  return { ...session, blocks: [...session.blocks.slice(0, -1), { ...last, data: { ...(last.data as object), intervals } } as typeof last] };
+}
+
 function withPlanned(session: WorkoutSession, planned: string): WorkoutSession {
   if (!planned) return session;
   const last = session.blocks.at(-1)!;
@@ -266,6 +280,7 @@ function withPlanned(session: WorkoutSession, planned: string): WorkoutSession {
 
 /** "20 min · 5 km", "6 × 1:00 hard, 2:00 easy · zone 2". */
 export function cardioPlanned(b: Extract<ProgramBlock, { type: "cardio" }>): string {
+  if (b.pieces?.length) return cardioWords({ pieces: b.pieces, ...(b.target ? { target: b.target } : {}) }).join(" · ");
   const bits: string[] = [];
   if (b.intervals) bits.push(`${b.intervals.repeat} × ${restText(b.intervals.workSec)}${b.intervals.easySec ? `, ${restText(b.intervals.easySec)} easy` : ""}`);
   if (b.targetDurationSec) bits.push(`${Math.round(b.targetDurationSec / 60)} min`);

@@ -32,3 +32,12 @@ describe("round 2 marks reach the workout", () => {
     expect(setWords([{ id: "a", orderIndex: 0, setType: "normal", reps: 6, cluster: [2, 2, 2] }])).toMatch(/cluster of 2\+2\+2/);
   });
 });
+
+describe("cardio pieces and drill amounts reach the workout (round 2)", () => {
+  it("a row's pieces become its intervals, with the rest as a note", () => {
+    const s = programDaySession({ id: "d", orderIndex: 0, blocks: [{ type: "cardio", id: "c", orderIndex: 0, activityName: "Rowing machine", pieces: [{ distanceM: 500, restSec: 210 }, { distanceM: 500 }] }] });
+    const data = s.blocks[0]!.data as { intervals: { distanceM: number | null; note: string | null }[]; planned?: string };
+    expect(data.intervals.map((i) => [i.distanceM, i.note])).toEqual([[500, "then 3:30 rest"], [500, null]]);
+    expect(data.planned).toBe("2 × 500 m, 3:30 rest after each");
+  });
+});

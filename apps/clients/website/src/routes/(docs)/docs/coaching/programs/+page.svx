@@ -187,6 +187,12 @@ Harder sets are typed short too, and the cell shows them in words for your clien
 `@2rir` for reps in reserve, `1x3 @rpe8, 4x5 @-10%` for back-offs off the top set, and `@BW+10`.
 The **?** at the top of the table lists them all. Weights are in your unit.
 
+Cardio and mobility rows take cells too. Cardio lists the pieces your client logs: `8x500m /3:30`
+(rest after each), `3000m, 2500m, 2000m /5:00`, `30:00`, with how hard after **@**: `@2:05/500m`,
+`@zone2`, `@hr140-150`. Drills take `2x10/side`, `0:30-2:00/side` or `5min`. Something that isn't in
+the library can be made from **Add** (Make it an exercise, a drill or cardio), and it goes into your
+library for your other programs.
+
 **After week N** says what happens at the end: the program ends, or starts again at week 1 a number of
 times or until they stop. Each time round can keep the same numbers, raise the max they work from by
 a step per lift (5/3/1: +2.5 kg upper body, +5 kg lower), or follow LogIt Adaptive. In the table, round

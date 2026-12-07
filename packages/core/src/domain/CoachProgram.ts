@@ -1,4 +1,5 @@
 import { CORE_EXERCISES, coreExerciseById, findExerciseByName } from "./coreExercises";
+import type { CardioPiece, CardioTarget, DrillCell } from "./planCardio";
 import { formatWeight, type WeightUnit } from "./units";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { weekTypeOf, weekTypeLabel } from "./weekTypes";
@@ -252,6 +253,12 @@ export type ProgramMobility = V2Block & {
   progressionId?: string;
   /** Or a time for the whole drill, minutes ("Shoulder CARs · 5 min"). */
   minutes?: number;
+  /** Round 2 (plan table cells): reps per set ("2x10/side"), up to `repsMax` for a range, and a hold's upper end. */
+  reps?: number;
+  repsMax?: number;
+  holdMaxSec?: number;
+  /** A later week's own cell (sets 0: not that week); a week without one follows week 1. */
+  weekly?: { week: number; cell: DrillCell }[];
 };
 
 /** v2: a block from a plugin (canvas Q4): it runs its own screen in the workout. The values
@@ -323,6 +330,12 @@ export type ProgramCardio = {
   /** "Zone 2", "about 8/10". */
   effort?: string;
   note?: string;
+  /** Round 2 (canvas row TF): the pieces the client logs and how hard, from the plan table's cell ("8x500m /3:30
+   * @2:00/500m"). When set, they say what the older duration/distance/intervals fields did. */
+  pieces?: CardioPiece[];
+  target?: CardioTarget;
+  /** A later week's own cell; a week without one follows week 1. No pieces: not that week. */
+  weekly?: { week: number; pieces: CardioPiece[]; target?: CardioTarget }[];
 };
 
 export type ProgramSet = {
@@ -945,10 +958,29 @@ export function inWeek(b: { weeks?: WeekRange }, n: number): boolean {
  * of a plan that repeats, `abs` is the week counted from the start: numbers typed for that very week (only this
  * round) win over week n's. */
 export function dayForWeek<D extends ProgramDay>(day: D, n: number, abs = n): D {
-  if (day.blocks.every((b) => inWeek(b, n) && !(b.type === "strength" && b.byWeeks?.length))) return day;
+  if (day.blocks.every((b) => inWeek(b, n) && !(b.type === "strength" && b.byWeeks?.length) && !((b.type === "cardio" || b.type === "mobility") && b.weekly?.length))) return day;
   const at = (b: ProgramStrength) => (abs !== n && b.byWeeks?.some((x) => abs >= x.weeks.from && abs <= x.weeks.to) ? numbersAt(b, abs) : numbersAt(b, n));
   // An exercise whose week says "—" (no sets that week, the plan table) isn't in that week either.
-  return { ...day, blocks: day.blocks.filter((b) => inWeek(b, n)).map((b) => (b.type === "strength" ? at(b) : b)).filter((b) => b.type !== "strength" || b.sets.length > 0) };
+  const own = <T extends { week: number }>(w?: T[]) => w?.find((x) => x.week === abs) ?? w?.find((x) => x.week === n);
+  const weekOf = (b: ProgramBlock): ProgramBlock | null => {
+    if (b.type === "strength") return at(b);
+    if (b.type === "cardio") { const e = own(b.weekly); return !e ? b : e.pieces.length ? { ...b, pieces: e.pieces, ...(e.target ? { target: e.target } : { target: undefined }) } : null; }
+    if (b.type === "mobility") { const e = own(b.weekly); return !e ? b : e.cell.sets ? withDrillCell(b, e.cell) : null; }
+    return b;
+  };
+  return { ...day, blocks: day.blocks.filter((b) => inWeek(b, n)).map(weekOf).filter((b): b is ProgramBlock => !!b && (b.type !== "strength" || b.sets.length > 0)) };
+}
+
+/** A drill with a cell's numbers: sets, reps or a hold (a range keeps its upper end), each side, or minutes. */
+export function withDrillCell(b: ProgramMobility, c: DrillCell): ProgramMobility {
+  const { reps: _r, repsMax: _x, targetSec: _t, holdMaxSec: _h, minutes: _m, perSide: _p, ...rest } = b;
+  return {
+    ...rest, sets: c.sets || 1,
+    ...(c.minutes ? { minutes: c.minutes } : {}),
+    ...(c.holdSec != null ? { metric: "hold" as const, targetSec: c.holdSec, ...(c.holdMaxSec ? { holdMaxSec: c.holdMaxSec } : {}) } : {}),
+    ...(c.reps != null ? { metric: "reps" as const, reps: c.reps, ...(c.repsMax ? { repsMax: c.repsMax } : {}) } : {}),
+    ...(c.perSide ? { perSide: true } : {}),
+  };
 }
 
 const NUMBER_KEYS = ["sets", "rule", "warmups"] as const;

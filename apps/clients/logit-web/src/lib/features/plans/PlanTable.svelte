@@ -23,7 +23,8 @@
   import WritingPanel from "./WritingPanel.svelte";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as RadioGroup from "$lib/components/ui/radio-group";
-  import { clearCell, setCellSets, tableCell, typeCell, type TableCell } from "@logit/core/domain/planTable";
+  import { clearCell, otherCell, setCellSets, tableCell, typeCell, typeOtherCell, type OtherCell, type TableCell } from "@logit/core/domain/planTable";
+  import { cardioWords, drillWords, readCardioCell, readDrillCell } from "@logit/core/domain/planCardio";
   import PerSetDialog from "./PerSetDialog.svelte";
   import FillWeeksDialog from "./FillWeeksDialog.svelte";
   import { cellText as planText, planExercise, type PlanCell } from "@logit/core/domain/programPlan";
@@ -185,12 +186,16 @@
   let error = $state<string | null>(null);
   let clipboard = $state<string | null>(null);
   const same = (a: At | null, b: At) => !!a && a.blockId === b.blockId && a.week === b.week;
-  const reading = $derived(editing ? readCell(draft) : null);
-  const readingText = $derived.by(() => {
-    if (!reading?.ok) return null;
-    if (!reading.sets.length) return "Not this week";
-    return `Reads as ${cellWords(reading.sets, (w) => formatWeight(w, weightUnit())).join(", ")}`;
+  /** The row being typed: lifts, cardio or a drill take different cells (round 2). */
+  const editingKind = $derived(editing ? (days.flatMap((d) => d.blocks).find((x) => x.id === editing!.blockId)?.type ?? "strength") : "strength");
+  const reading = $derived.by(() => {
+    if (!editing) return null;
+    if (editingKind === "cardio") { const r = readCardioCell(draft); return r.ok ? { ok: true as const, words: r.cell.pieces.length ? cardioWords(r.cell).join(", ") : "" } : r; }
+    if (editingKind === "mobility") { const r = readDrillCell(draft); return r.ok ? { ok: true as const, words: r.cell.sets ? drillWords(r.cell) : "" } : r; }
+    const r = readCell(draft);
+    return r.ok ? { ok: true as const, words: r.sets.length ? cellWords(r.sets, (w) => formatWeight(w, weightUnit())).join(", ") : "" } : r;
   });
+  const readingText = $derived(reading?.ok ? (reading.words ? `Reads as ${reading.words}` : "Not this week") : null);
   let writingOpen = $state(false);
 
   // Repeat weeks (canvas row RW): round 2 folds open to its weeks, greyed as the week they repeat; later rounds
@@ -223,16 +228,17 @@
     roundOpen = false;
   }
 
-  async function open(at: At, cell: TableCell) {
-    if (readonly) { suggestFor(at, cell); return; }
+  async function open(at: At, cell: TableCell | OtherCell) {
+    if (readonly) { if ("sets" in cell) suggestFor(at, cell); return; }
     editing = at;
-    draft = cell.none ? "—" : cellTextIn(cell.sets, weightUnit());
+    draft = cell.none ? "—" : "sets" in cell ? cellTextIn(cell.sets, weightUnit()) : cell.text;
     error = null;
     await tick();
     document.getElementById(`cell-${at.blockId}-${at.week}`)?.focus();
   }
   function save(at: At, text: string): boolean {
-    const r = typeCell(program, at.blockId, at.week, text, weightUnit());
+    const kind = days.flatMap((d) => d.blocks).find((x) => x.id === at.blockId)?.type;
+    const r = kind === "cardio" || kind === "mobility" ? typeOtherCell(program, at.blockId, at.week, text) : typeCell(program, at.blockId, at.week, text, weightUnit());
     if (!r.ok) { error = r.error; return false; }
     edit(() => r.program);
     return true;
@@ -245,7 +251,7 @@
     error = null;
     if (move) {
       const next = { blockId: at.blockId, week: at.week + move };
-      const cell = tableCell(program, next.blockId, next.week);
+      const cell = tableCell(program, next.blockId, next.week) ?? otherCell(program, next.blockId, next.week);
       if (cell && next.week >= 1 && next.week <= weeks.length) void open(next, cell);
     }
   }
@@ -452,10 +458,11 @@
                 </td>
                 {#each weeks as w (w.id)}
                   {@const cell = b.type === "strength" ? tableCell(program, b.id, w.weekNumber) : null}
+                  {@const oc = b.type === "cardio" || b.type === "mobility" ? otherCell(program, b.id, w.weekNumber) : null}
                   {@const at = { blockId: b.id, week: w.weekNumber }}
                   {@const kg = kgMode && b.type === "strength" ? (plans.get(b.id)?.[w.weekNumber - 1] ?? null) : null}
                   <td class="border-b border-border px-3 py-2.5 align-top">
-                    {#if cell && same(editing, at)}
+                    {#if (cell || oc) && same(editing, at)}
                       <input id="cell-{b.id}-{w.weekNumber}" class="h-9 w-full rounded-lg border bg-background px-2.5 text-[13px] font-semibold tabular-nums outline-none {error ? 'border-destructive ring-[3px] ring-destructive/15' : 'border-info ring-[3px] ring-info/20'}"
                         aria-label="{blockName(b)}, week {w.weekNumber}" aria-invalid={!!error} aria-describedby="cell-note"
                         bind:value={draft} onkeydown={onkey} onblur={() => { if (editing && same(editing, at) && !error) commit(); }} oninput={() => (error = null)} />
@@ -475,6 +482,13 @@
                           {/if}
                         {/snippet}
                       </ActionMenu>
+                    {:else if oc}
+                      <!-- Cardio pieces and drills, in words (round 2, canvas row TF); typed black, following week 1 blue. -->
+                      <button type="button" class="-mx-2 -my-1.5 block w-[calc(100%+1rem)] rounded-lg border border-transparent px-2 py-1.5 text-left text-[13px] font-semibold leading-relaxed hover:border-border {oc.none ? 'font-normal text-muted-foreground' : oc.typed ? 'text-foreground' : 'text-info'}"
+                        aria-label="{blockName(b)}, week {w.weekNumber}: {oc.words.join(', ')}{oc.typed && w.weekNumber > 1 && !oc.none ? ', typed' : ''}" disabled={readonly}
+                        onclick={() => void open(at, oc)}>
+                        {#each oc.words as line, i (i)}<span class="block {i > 0 ? 'text-xs font-normal text-muted-foreground' : ''}">{line}{#if i === 0 && oc.typed && w.weekNumber > 1 && !oc.none}<span class="ml-1 text-[11px] font-normal text-muted-foreground" aria-hidden="true">✎</span>{/if}</span>{/each}
+                      </button>
                     {:else if inWeek(b, w.weekNumber)}
                       <span class="text-[13px] text-muted-foreground">{b.type === "strength" ? strengthSummary(b) : w.weekNumber === (b.weeks?.from ?? 1) ? "Same each week" : ""}</span>
                     {:else}

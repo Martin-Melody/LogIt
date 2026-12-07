@@ -3,7 +3,8 @@
 // follows it until something is typed into that week, which is kept as that week's own numbers (the
 // program's byWeeks), any number of sets, or "—" for not this week.
 
-import { inWeek, numbersAt, setNumbersInWeeks, type CoachProgram, type ProgramSet, type ProgramStrength } from "./CoachProgram";
+import { inWeek, numbersAt, setNumbersInWeeks, withDrillCell, type CoachProgram, type ProgramBlock, type ProgramCardio, type ProgramMobility, type ProgramSet, type ProgramStrength } from "./CoachProgram";
+import { cardioText, cardioWords, drillText, drillWords, readCardioCell, readDrillCell, type CardioCell, type DrillCell } from "./planCardio";
 import { editTemplate, templateOf } from "./programBuilder";
 import { cellText, readCell, setsToKg, type CellSet } from "./planCell";
 import type { WeightUnit } from "./units";
@@ -116,4 +117,77 @@ export function fillWeeks(program: CoachProgram, blockId: string, kind: FillKind
   for (const w of weeks) if (w > 1) p = clearCell(p, blockId, w);
   const rule = kind === "linear" ? { kind: "linear" as const, stepKg: opts.stepKg ?? 2.5 } : kind === "adaptive" ? { kind: "adaptive" as const } : null;
   return setRow(p, blockId, ({ rule: _r, ...b }) => (rule ? { ...b, rule } : { ...b, rule: { kind: "fixed" as const } }));
+}
+
+// ── Cardio and drill rows (round 2, canvas row TF) ──
+
+export type OtherCell = { text: string; words: string[]; typed: boolean; none: boolean };
+
+function templateAny(program: CoachProgram, blockId: string): ProgramBlock | undefined {
+  for (const d of templateOf(program).days) for (const b of d.blocks) if (b.id === blockId) return b;
+  return undefined;
+}
+/** A cardio row's week-1 cell: its pieces, or what the older fields said (intervals, a time, a distance). */
+export function cardioOf(b: ProgramCardio): CardioCell {
+  if (b.pieces) return { pieces: b.pieces, ...(b.target ? { target: b.target } : {}) };
+  if (b.intervals) return { pieces: Array.from({ length: b.intervals.repeat }, (_, i) => ({ durationSec: b.intervals!.workSec, ...(b.intervals!.easySec && i < b.intervals!.repeat - 1 ? { restSec: b.intervals!.easySec } : {}) })) };
+  if (b.targetDistanceM) return { pieces: [{ distanceM: b.targetDistanceM }] };
+  if (b.targetDurationSec) return { pieces: [{ durationSec: b.targetDurationSec }] };
+  return { pieces: [] };
+}
+export function drillOf(b: ProgramMobility): DrillCell {
+  return { sets: b.sets ?? 1, ...(b.perSide ? { perSide: true } : {}), ...(b.minutes && !b.targetSec ? { minutes: b.minutes } : {}),
+    ...(b.metric !== "reps" && b.targetSec != null ? { holdSec: b.targetSec, ...(b.holdMaxSec ? { holdMaxSec: b.holdMaxSec } : {}) } : {}),
+    ...(b.reps != null ? { reps: b.reps, ...(b.repsMax ? { repsMax: b.repsMax } : {}) } : {}) };
+}
+
+/** A cardio or drill row's cell in one week. Null for other rows. */
+export function otherCell(program: CoachProgram, blockId: string, week: number): OtherCell | null {
+  const b = templateAny(program, blockId);
+  if (!b) return null;
+  if (!inWeek(b, week)) return { text: "—", words: ["—"], typed: true, none: true };
+  if (b.type === "cardio") {
+    const e = week > 1 ? b.weekly?.find((x) => x.week === week) : undefined;
+    const c = e ? { pieces: e.pieces, ...(e.target ? { target: e.target } : {}) } : cardioOf(b);
+    // A row with nothing planned is "as they like", not "not this week".
+    if (!e && !c.pieces.length) return { text: "", words: ["Any"], typed: week === 1, none: false };
+    return { text: cardioText(c), words: cardioWords(c), typed: week === 1 || !!e, none: !c.pieces.length };
+  }
+  if (b.type === "mobility") {
+    const e = week > 1 ? b.weekly?.find((x) => x.week === week) : undefined;
+    const c = e?.cell ?? drillOf(b);
+    return { text: drillText(c), words: [drillWords(c)], typed: week === 1 || !!e, none: !c.sets };
+  }
+  return null;
+}
+
+/** Types a cardio or drill row's cell. Week 1 is the row; a later week keeps its own cell only when it differs. */
+export function typeOtherCell(program: CoachProgram, blockId: string, week: number, text: string): TableEdit {
+  const b = templateAny(program, blockId);
+  if (!b || (b.type !== "cardio" && b.type !== "mobility")) return { ok: false, error: "That row doesn't take a cell." };
+  const empty = /^\s*[-–—]?\s*$/.test(text);
+  if (week === 1 && empty) return { ok: false, error: "Week 1 needs something. To leave it out of week 1, use Only in some weeks." };
+  let next: ProgramBlock;
+  if (b.type === "cardio") {
+    const r = readCardioCell(text);
+    if (!r.ok) return r;
+    if (week === 1) {
+      const { intervals: _i, targetDurationSec: _d, targetDistanceM: _m, ...rest } = b;
+      next = { ...rest, pieces: r.cell.pieces, ...(r.cell.target ? { target: r.cell.target } : { target: undefined }) };
+    } else {
+      const same = cardioText(r.cell) === cardioText(cardioOf(b));
+      const weekly = (b.weekly ?? []).filter((x) => x.week !== week);
+      next = { ...b, weekly: same ? weekly : [...weekly, { week, pieces: r.cell.pieces, ...(r.cell.target ? { target: r.cell.target } : {}) }].sort((x, y) => x.week - y.week) };
+    }
+  } else {
+    const r = readDrillCell(text);
+    if (!r.ok) return r;
+    if (week === 1) next = withDrillCell(b, r.cell);
+    else {
+      const same = drillText(r.cell) === drillText(drillOf(b));
+      const weekly = (b.weekly ?? []).filter((x) => x.week !== week);
+      next = { ...b, weekly: same ? weekly : [...weekly, { week, cell: r.cell }].sort((x, y) => x.week - y.week) };
+    }
+  }
+  return { ok: true, program: editTemplate(program, (w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === blockId ? next : x)) })) })) };
 }

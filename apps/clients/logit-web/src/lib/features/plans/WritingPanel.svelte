@@ -5,6 +5,7 @@
   import * as Sheet from "$lib/components/ui/sheet";
   import { Input } from "$lib/components/ui/input";
   import { cellWords, readCell } from "@logit/core/domain/planCell";
+  import { cardioWords, drillWords, readCardioCell, readDrillCell } from "@logit/core/domain/planCardio";
   import { formatWeight } from "@logit/core/domain/units";
   import { weightUnit } from "$lib/weightUnit.svelte";
 
@@ -12,7 +13,7 @@
   let q = $state("");
 
   // [kind, what to type (one or more), a note on which sets it applies to]
-  const SECTIONS: { title: string; rows: [string, string[], string?][] }[] = [
+  const SECTIONS: { title: string; kind?: "cardio" | "drill"; rows: [string, string[], string?][] }[] = [
     { title: "Sets and reps", rows: [
       ["Straight sets", ["3x8"]],
       ["Rep range", ["3x8-12"]],
@@ -35,10 +36,22 @@
       ["Myo-reps", ["15 myo 4x5"]],
       ["Cluster sets", ["5x(2+2+2) @85%"]],
     ] },
+    { title: "Cardio", kind: "cardio", rows: [
+      ["Distance, time", ["5km", "30:00"]],
+      ["Intervals", ["8x500m /3:30"], "rest after each"],
+      ["Different pieces", ["3000m, 2500m, 2000m /5:00"]],
+      ["How hard", ["5km @2:05/500m", "30:00 @zone2", "10km @hr140-150"]],
+    ] },
+    { title: "Mobility", kind: "drill", rows: [
+      ["Reps or holds", ["2x10/side", "0:30-2:00/side"]],
+      ["The whole drill", ["5min"]],
+    ] },
     { title: "Weeks", rows: [["Not this week", ["—"]]] },
   ];
-  const shows = (t: string) => {
+  const shows = (t: string, kind?: "cardio" | "drill") => {
     if (t === "—") return "Not this week";
+    if (kind === "cardio") { const c = readCardioCell(t); return c.ok ? cardioWords(c.cell).join(", ") : ""; }
+    if (kind === "drill") { const c = readDrillCell(t); return c.ok ? drillWords(c.cell) : ""; }
     const r = readCell(t);
     return r.ok ? cellWords(r.sets, (w) => formatWeight(w, weightUnit())).join(", ") : "";
   };
@@ -52,7 +65,7 @@
       <Sheet.Description>Type the short form, the way you'd write it in a sheet. The cell shows it in words, and that's what your client reads.</Sheet.Description>
     </Sheet.Header>
     <div class="flex flex-col gap-3 px-4 pb-6">
-      <Input bind:value={q} placeholder="Search: drop, cluster, side…" aria-label="Search" />
+      <Input bind:value={q} placeholder="Search: drop, cluster, pace, side…" aria-label="Search" />
       <table class="w-full border-collapse text-[13px]">
         <thead><tr class="text-left text-xs text-muted-foreground"><th class="w-36 py-2 font-medium">Kind</th><th class="w-48 py-2 font-medium">Type</th><th class="py-2 font-medium">The cell shows</th></tr></thead>
         <tbody>
@@ -62,7 +75,7 @@
               <tr class="border-t border-border align-top">
                 <td class="py-2 pr-2">{kind}</td>
                 <td class="py-2 pr-2"><span class="flex flex-wrap gap-1">{#each typed as t (t)}<code class="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[12px] font-semibold whitespace-nowrap">{t}</code>{/each}</span></td>
-                <td class="py-2"><span class="font-semibold tabular-nums">{typed.map(shows).join(" · ")}</span>{#if note}<span class="ml-1 text-muted-foreground">· {note}</span>{/if}</td>
+                <td class="py-2"><span class="font-semibold tabular-nums">{typed.map((t) => shows(t, s.kind)).join(" · ")}</span>{#if note}<span class="ml-1 text-muted-foreground">· {note}</span>{/if}</td>
               </tr>
             {/each}
           {/each}
