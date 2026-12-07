@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { slide } from "svelte/transition";
-  import { SHARE_AREAS, pastTrainingText, type ShareArea, type Sharing } from "@logit/core/api/coachApi";
+  import { SHARE_AREAS, pastTrainingText, type PlanAccess, type ShareArea, type Sharing } from "@logit/core/api/coachApi";
+  import * as RadioGroup from "$lib/components/ui/radio-group";
   import { getWebDeps } from "$lib/deps";
 
   // The "what your coach can see" switches. Used when asking a coach (invite link), when
@@ -48,6 +49,15 @@
       </div>
     {/if}
   {/each}
+  <!-- Your own plans (docs/plan-editor.md): what this coach can do with them. -->
+  <div class="flex flex-col gap-1.5 border-t border-border py-2.5 text-[13px]">
+    <span id="share-plans">Your own plans</span>
+    <RadioGroup.Root value={sharing.plans ?? "suggest"} aria-labelledby="share-plans" {disabled} class="gap-1.5" onValueChange={(v) => onchange({ ...sharing, plans: v as PlanAccess })}>
+      {#each [["none", "Nothing"], ["see", "See them"], ["suggest", "See them and suggest changes"], ["change", "Change them"]] as [v, l] (v)}
+        <label class="flex items-center gap-2"><RadioGroup.Item value={v} />{l}</label>
+      {/each}
+    </RadioGroup.Root>
+  </div>
   <div class="flex items-center justify-between gap-2.5 border-t border-border py-2.5 text-[13px]">
     <span class="text-muted-foreground">Social posts and other messages</span>
     <span class="text-xs text-muted-foreground">Never</span>

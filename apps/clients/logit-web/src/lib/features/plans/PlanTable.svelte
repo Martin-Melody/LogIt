@@ -29,7 +29,7 @@
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
   import type { StrengthBlockData, WorkoutSession } from "@logit/core/domain/workout";
 
-  let { program, edit, mode = "library", clientId = null, preview = [], onadd, onaddday, dayMenu, rowMenu, onweekday, onrename, onrule }: {
+  let { program, edit, mode = "library", clientId = null, preview = [], onadd, onaddday, dayMenu, rowMenu, onweekday, onrename, onrule, readonly = false, onsuggest }: {
     program: CoachProgram;
     edit: (fn: (p: CoachProgram) => CoachProgram) => void;
     /** A coach's library program, one client's copy (their lifts, what they've done), or the lifter's own plan. */
@@ -46,6 +46,10 @@
     onrename?: (dayId: string, name: string) => void;
     /** A row's progression picker (Fill the weeks › A plugin's rule). */
     onrule?: (blockId: string) => void;
+    /** Someone else's plan you may only look at (a coach with See, or See and suggest). */
+    readonly?: boolean;
+    /** See and suggest: a cell's Suggest a change. */
+    onsuggest?: (s: { blockId: string; week: number; name: string; text: string }) => void;
   } = $props();
 
   type MenuArgs = { props: Record<string, unknown>; more: Snippet<[string?]> };
@@ -160,6 +164,7 @@
   });
 
   async function open(at: At, cell: TableCell) {
+    if (readonly) { suggestFor(at, cell); return; }
     editing = at;
     draft = cell.none ? "—" : cell.text;
     error = null;
@@ -208,7 +213,15 @@
     perSet = { at, title: `${name} · week ${at.week}`, sets: cell.sets };
     perSetOpen = true;
   }
+  function suggestFor(at: At, cell: TableCell, name = "") {
+    const b = days.flatMap((d) => d.blocks).find((x) => x.id === at.blockId);
+    onsuggest?.({ blockId: at.blockId, week: at.week, name: name || (b ? blockName(b) : ""), text: cell.none ? "—" : cell.text });
+  }
   function cellActions(at: At, cell: TableCell, name = ""): RowAction[] {
+    if (readonly) return [
+      ...(onsuggest ? [{ id: "suggest", label: "Suggest a change…", run: () => suggestFor(at, cell, name) }] : []),
+      { id: "copy", label: "Copy", run: () => { clipboard = cell.none ? "—" : cell.text; } },
+    ];
     return [
       { id: "type", label: "Type in the cell", run: () => void open(at, cell) },
       { id: "per-set", label: "Per set…", run: () => openPerSet(at, cell, name), disabled: cell.none ? "Not this week: type sets in the cell first" : undefined },
@@ -324,7 +337,7 @@
           <th class="w-[76px] border-b border-border px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Rest</th>
           <th class="border-b border-border px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Note</th>
           <th class="w-12 border-b border-border px-2 py-2">
-            <button type="button" class="flex h-8 w-8 items-center justify-center rounded-lg border border-dashed border-input text-muted-foreground hover:text-foreground" aria-label="Add a week" onclick={() => edit((p) => setLength(p, p.weeks.length + 1))}><Plus class="size-4" /></button>
+            {#if !readonly}<button type="button" class="flex h-8 w-8 items-center justify-center rounded-lg border border-dashed border-input text-muted-foreground hover:text-foreground" aria-label="Add a week" onclick={() => edit((p) => setLength(p, p.weeks.length + 1))}><Plus class="size-4" /></button>{/if}
           </th>
         </tr>
       </thead>
@@ -383,12 +396,12 @@
                 {/each}
                 <td class="border-b border-border px-2 py-2 align-top">
                   {#if b.type === "strength"}
-                    <input class="h-9 w-[64px] rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] tabular-nums hover:border-border focus:border-input focus:outline-none" aria-label="Rest for {b.exerciseName}" value={restOf(b)} placeholder="–" onchange={(e) => setRest(b, e.currentTarget.value)} />
+                    <input class="h-9 w-[64px] rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] tabular-nums hover:border-border focus:border-input focus:outline-none" aria-label="Rest for {b.exerciseName}" readonly={readonly} value={restOf(b)} placeholder="–" onchange={(e) => setRest(b, e.currentTarget.value)} />
                   {/if}
                 </td>
                 <td class="border-b border-border px-2 py-2 align-top">
                   {#if b.type === "strength"}
-                    <input class="h-9 w-full min-w-[160px] rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] text-muted-foreground hover:border-border focus:border-input focus:text-foreground focus:outline-none" aria-label="Note for {b.exerciseName}" value={b.note ?? ""} placeholder="Add a note" onchange={(e) => setNote(b, e.currentTarget.value)} />
+                    <input class="h-9 w-full min-w-[160px] rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] text-muted-foreground hover:border-border focus:border-input focus:text-foreground focus:outline-none" aria-label="Note for {b.exerciseName}" readonly={readonly} value={b.note ?? ""} placeholder="Add a note" onchange={(e) => setNote(b, e.currentTarget.value)} />
                   {/if}
                 </td>
                 <td class="border-b border-border"></td>

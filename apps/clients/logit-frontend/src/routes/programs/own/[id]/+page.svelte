@@ -11,6 +11,9 @@
   import ExerciseSearchInput from "$lib/components/ExerciseSearchInput.svelte";
   import CellSheet from "$lib/features/plans/CellSheet.svelte";
   import FillSheet from "$lib/features/plans/FillSheet.svelte";
+  import SuggestionSheet from "$lib/features/plans/SuggestionSheet.svelte";
+  import { planApi, type PlanSuggestion } from "@logit/core/api/planApi";
+  import { apiClient } from "@logit/core/api/client";
   import { deleteOwnPlan, getOwnPlan, saveOwnPlan } from "$lib/features/plans/ownPlans";
   import { getExerciseRepo } from "$lib/data/repoProvider";
   import type { OwnPlan } from "@logit/core/data/planRepo";
@@ -23,7 +26,24 @@
   let plan = $state<OwnPlan | null>(null);
   let loading = $state(true);
   let week = $state(1);
-  onMount(() => { void getOwnPlan(id).then((p) => (plan = p)).finally(() => (loading = false)); });
+  onMount(() => {
+    void getOwnPlan(id).then((p) => (plan = p)).finally(() => (loading = false));
+    if (apiClient.isAuthenticated()) void planApi.waiting().then((s) => (suggestions = s.filter((x) => x.planId === id)), () => {});
+  });
+
+  // A coach's suggestions on this plan (board Pro-PhoneSuggest): nothing changes until you use one.
+  let suggestions = $state<PlanSuggestion[]>([]);
+  let suggestion = $state<PlanSuggestion | null>(null);
+  let suggestionOpen = $state(false);
+  const blockOf = (blockId: string) => (plan ? templateOf(plan).days.flatMap((d) => d.blocks).find((b) => b.id === blockId) : undefined);
+  async function answer(s: PlanSuggestion, accept: boolean) {
+    if (accept && plan) {
+      const r = typeCell(plan, s.blockId, s.week, s.text);
+      if (r.ok) await put(r.program as OwnPlan);
+    }
+    suggestions = suggestions.filter((x) => x.id !== s.id);
+    void planApi.answer(s.id, accept).catch(() => {});
+  }
 
   const byOrder = <T extends { orderIndex: number }>(xs: T[]) => [...xs].sort((a, b) => a.orderIndex - b.orderIndex);
   const weeks = $derived(plan ? [...plan.weeks].sort((a, b) => a.weekNumber - b.weekNumber) : []);
@@ -99,6 +119,13 @@
           {/each}
         </div>
       </div>
+      {#each suggestions as s (s.id)}
+        {@const b = blockOf(s.blockId)}
+        <button type="button" class="flex items-center gap-2.5 rounded-[10px] border border-info/40 bg-info/5 px-3 py-2.5 text-left" onclick={() => { suggestion = s; suggestionOpen = true; }}>
+          <span class="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground" aria-hidden="true">{s.coachName.slice(0, 1)}</span>
+          <span class="flex min-w-0 flex-1 flex-col"><span class="text-sm font-medium">{s.coachName.split(" ")[0]} suggests a change</span><span class="truncate text-xs text-muted-foreground">{b?.type === "strength" ? b.exerciseName : "An exercise"} · week {s.week}: {s.text}</span></span>
+        </button>
+      {/each}
       <div class="flex gap-2">
         {#if started}
           <button type="button" class="h-11 flex-1 rounded-lg border border-border text-sm font-medium" onclick={() => { const { clientStartedAtMs: _c, ...rest } = plan!; void put(rest as OwnPlan); }}>Stop</button>
@@ -149,4 +176,10 @@
 {/if}
 {#if fill && plan}
   <FillSheet open={fillOpen} onOpenChange={(v) => (fillOpen = v)} program={plan} blockId={fill.id} name={fill.type === "strength" ? fill.exerciseName : ""} onfill={(p) => void put(p as OwnPlan)} />
+{/if}
+{#if suggestion && plan}
+  {@const b = blockOf(suggestion.blockId)}
+  {@const now = b ? tableCell(plan, b.id, suggestion.week) : null}
+  <SuggestionSheet open={suggestionOpen} onOpenChange={(v) => (suggestionOpen = v)} {suggestion} exercise={b?.type === "strength" ? b.exerciseName : "An exercise"}
+    yours={now?.none ? "—" : (now?.text ?? "")} onanswer={(a) => void answer(suggestion!, a)} />
 {/if}

@@ -779,12 +779,23 @@ public static class SyncEndpoints
         return await PushSyncRows(target, allowed, db.SyncedTrainingBlockTags, db);
     }
 
-    private static Task<IResult> PushPlans([FromBody] PushPlansRequest req, ClaimsPrincipal caller, AppDbContext db)
-        => PushSyncRows(caller.GetUserId(), req.Plans, db.SyncedPlans, db);
+    /// The lifter's own plans; with `clientId`, a coach changing a client's plan, only when that client lets them
+    /// change their plans ("change", docs/plan-editor.md).
+    private static async Task<IResult> PushPlans([FromBody] PushPlansRequest req, [FromQuery] Guid? clientId, ClaimsPrincipal caller, AppDbContext db)
+    {
+        if (clientId is null) return await PushSyncRows(caller.GetUserId(), req.Plans, db.SyncedPlans, db);
+        var relationship = await CoachAccess.ActiveRelationship(db, caller.GetUserId(), clientId.Value);
+        if (relationship is null) return Results.Forbid();
+        if (relationship.PlansAccess != "change")
+            return Results.Json(new { error = "The client hasn't let you change their plans. Suggest a change instead.", code = "not_allowed" }, statusCode: StatusCodes.Status403Forbidden);
+        // A coach can change a plan, never delete one.
+        if (req.Plans.Any(r => r.DeletedAtMs.HasValue)) return Results.BadRequest(new { error = "A coach can't delete a client's plan." });
+        return await PushSyncRows(clientId.Value, req.Plans, db.SyncedPlans, db);
+    }
 
     private static async Task<IResult> PullPlans([FromQuery] long since, [FromQuery] Guid? clientId, ClaimsPrincipal caller, AppDbContext db)
     {
-        var (userId, forbidden) = await ResolveTargetUserId(caller.GetUserId(), clientId, db, ShareArea.Workouts);
+        var (userId, forbidden) = await ResolveTargetUserId(caller.GetUserId(), clientId, db, ShareArea.Plans);
         if (forbidden is not null) return forbidden;
         return Results.Ok(new { plans = await PullSyncRows(userId, since, db.SyncedPlans) });
     }

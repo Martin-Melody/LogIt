@@ -62,6 +62,7 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<SyncedTrainingBlockTag> SyncedTrainingBlockTags => Set<SyncedTrainingBlockTag>();
     public DbSet<SyncedMesocycle> SyncedMesocycles => Set<SyncedMesocycle>();
     public DbSet<SyncedPlan> SyncedPlans => Set<SyncedPlan>();
+    public DbSet<PlanSuggestion> PlanSuggestions => Set<PlanSuggestion>();
     public DbSet<SyncedProgressionRecipe> SyncedProgressionRecipes => Set<SyncedProgressionRecipe>();
     public DbSet<SyncedWeightEntry> SyncedWeightEntries => Set<SyncedWeightEntry>();
     public DbSet<SyncedHabit> SyncedHabits => Set<SyncedHabit>();
@@ -547,6 +548,8 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
 
         model.Entity<CoachClientRelationship>(e =>
         {
+            // Existing relationships get the default too: the coach sees the client's own plans and suggests.
+            e.Property(r => r.PlansAccess).HasMaxLength(20).HasDefaultValue("suggest");
             e.HasIndex(r => new { r.CoachId, r.ClientId }).IsUnique();
             e.HasOne(r => r.Coach)
              .WithMany(u => u.CoachRelationships)
@@ -801,6 +804,16 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
             e.HasIndex(s => new { s.UserId, s.ClientId }).IsUnique();
             e.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId)
              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<PlanSuggestion>(e =>
+        {
+            e.HasIndex(s => new { s.ClientId, s.Status });
+            e.Property(s => s.PlanId).HasMaxLength(100);
+            e.Property(s => s.BlockId).HasMaxLength(100);
+            e.Property(s => s.Text).HasMaxLength(300);
+            e.Property(s => s.Note).HasMaxLength(1000);
+            e.Property(s => s.Status).HasMaxLength(20);
         });
 
         model.Entity<SyncedPlan>(e =>
