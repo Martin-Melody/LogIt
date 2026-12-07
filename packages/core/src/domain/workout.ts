@@ -181,7 +181,14 @@ export type SupersetInfo = {
   memberRestMs?: number;
   /** The countdown's get-ready before each exercise, ms. Undefined: the app default. */
   leadInMs?: number;
+  /** Round 2 (canvas row TF): a coach's group run on a clock, when its clock started, and the score. */
+  clock?: import("./CoachProgram").GroupClock;
+  clockStartedAtMs?: number;
+  score?: GroupScore;
 };
+
+/** What a timed group scored: rounds and extra reps (as many rounds as possible), or a time (for time). */
+export type GroupScore = { rounds?: number; reps?: number; timeSec?: number };
 
 /** The group settings the edit sheet changes; `null` clears one back to its default. */
 export type GroupSettingsPatch = {
@@ -189,6 +196,9 @@ export type GroupSettingsPatch = {
   roundRestMs?: number | null;
   memberRestMs?: number | null;
   leadInMs?: number | null;
+  clock?: import("./CoachProgram").GroupClock | null;
+  clockStartedAtMs?: number | null;
+  score?: GroupScore | null;
 };
 
 // Data payload for a strength (exercise + sets) block
@@ -1526,6 +1536,9 @@ export function setGroupSettings(
         if (v === null) delete next[key];
         else next[key] = Math.max(0, Math.round(v));
       }
+      if (patch.clock !== undefined) { if (patch.clock) next.clock = patch.clock; else delete next.clock; }
+      if (patch.clockStartedAtMs !== undefined) { if (patch.clockStartedAtMs != null) next.clockStartedAtMs = patch.clockStartedAtMs; else delete next.clockStartedAtMs; }
+      if (patch.score !== undefined) { if (patch.score) next.score = patch.score; else delete next.score; }
       return setBlockSuperset(b, next);
     }),
   };

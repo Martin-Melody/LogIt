@@ -32,19 +32,29 @@ export async function keepProgramAsPlan(program: CoachProgram, week?: number, op
   return split.name;
 }
 
-/** B33: a multi-week program followed as the lifter's own block: week 1 as the split, every week's sets and reps
- * kept on the block, weights from their numbers now. Starts this week. */
+/** B33, now one plan editor (docs/plan-editor.md): a multi-week program followed as the lifter's own plan, as
+ * written: every week's sets, % loads and "+" sets, weeks in order or on weekdays. Starts today; Home runs it
+ * like a coach's program. A coach's program still leads Home while one runs (decision D2). */
 export async function followProgramAsBlock(program: CoachProgram): Promise<string> {
-  const { programAsBlock } = await import("@logit/core/domain/programToSplit");
-  const { newMesocycle } = await import("@logit/core/domain/mesocycle");
-  const { saveBlock } = await import("$lib/features/blocks/blocksStore");
-  const { split, weeks, cells } = programAsBlock(program);
-  await saveSplit(split);
-  setAccountItem(KEPT(program.id), "1");
-  await splits.setActive(split.id);
-  const days = split.days.filter((d) => !d.rest).length;
-  if (days > 0) goalsStore.setWeeklyTarget(days);
+  const { getPlanRepo } = await import("$lib/data/repoProvider");
+  const { pushPlans } = await import("$lib/sync/syncService");
+  const { createId } = await import("@logit/core/domain/ids");
   const now = Date.now();
-  await saveBlock({ ...newMesocycle({ plan: { kind: "split", splitId: split.id }, template: "own", length: weeks.length, endsWith: "ask", startAtMs: now, nowMs: now }), name: program.name, weeks, cells });
+  const { coachId: _c, sourceProgramId: _s, libraryBase: _l, revertedSwaps: _r, clientStartedAtMs: _t, ...rest } = program;
+  const { asOwnPlan } = await import("@logit/core/domain/plan");
+  const own = asOwnPlan({
+    ...rest,
+    id: createId("plan"),
+    startMode: "manual" as const,
+    clientStartedAtMs: new Date(now).setHours(0, 0, 0, 0),
+    createdAtMs: now,
+    updatedAtMs: now,
+    archived: false,
+  });
+  await getPlanRepo().save(own);
+  void pushPlans();
+  setAccountItem(KEPT(program.id), "1");
+  const days = new Set(own.weeks[0]?.days.filter((d) => d.blocks.length && !d.rest).map((d) => d.id)).size;
+  if (days > 0) goalsStore.setWeeklyTarget(days);
   return program.name;
 }

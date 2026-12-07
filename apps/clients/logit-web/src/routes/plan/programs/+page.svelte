@@ -144,6 +144,26 @@
     }
   }
 
+  /** One plan editor: the program as written (every week, % loads, "+" sets) as one of your plans. */
+  async function makeMine() {
+    if (!program || busy) return;
+    busy = true;
+    actionError = null;
+    try {
+      const { savePlan } = await import("$lib/features/plans/plans");
+      const { createId } = await import("@logit/core/domain/ids");
+      const now = Date.now();
+      const { coachId: _c, sourceProgramId: _s, libraryBase: _l, revertedSwaps: _r, clientStartedAtMs: _t, ...rest } = program;
+      const { asOwnPlan } = await import("@logit/core/domain/plan");
+      const own = await savePlan(asOwnPlan({ ...rest, id: createId("plan"), startMode: "manual" as const, createdAtMs: now, updatedAtMs: now, archived: false }));
+      await goto(`/plan/plans?id=${own.id}`);
+    } catch (e) {
+      actionError = e instanceof Error ? e.message : "Couldn't make it yours.";
+    } finally {
+      busy = false;
+    }
+  }
+
   async function copyToSplit() {
     if (!program || !week || busy) return;
     busy = true;
@@ -226,7 +246,8 @@
             </div>
             <div class="flex flex-wrap items-start gap-2">
               {#if builtin}
-                <Button disabled={busy} onclick={() => void copyToSplit()}>{busy ? "Copying…" : "Copy into a split"}</Button>
+                <Button disabled={busy} onclick={() => void makeMine()}>{busy ? "Copying…" : "Make it my plan"}</Button>
+                <Button variant="outline" disabled={busy} onclick={() => void copyToSplit()}>Copy week 1 into a split</Button>
               {:else}
                 <Button variant="outline" href="/messages">Message your coach</Button>
                 {#if progress?.status === "not-started"}

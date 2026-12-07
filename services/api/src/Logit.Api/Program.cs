@@ -1,3 +1,4 @@
+using Logit.Api.Features.Plans;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
@@ -340,6 +341,7 @@ api.MapSocialSettingsEndpoints();
 api.MapDiscoverEndpoints();
 api.MapAdminEndpoints(builder.Configuration, app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Logit.Admin"));
 api.MapSyncEndpoints();
+api.MapPlanSuggestionEndpoints();
 api.MapBillingEndpoints();
 api.MapCoachEndpoints();
 api.MapCoachProfileEndpoints();

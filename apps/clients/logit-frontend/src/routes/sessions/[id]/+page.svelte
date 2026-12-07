@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { clockWords, scoreWords } from "@logit/core/domain/groupClock";
   import { isEasierWeek } from "@logit/core/domain/weekTypes";
   import { workoutWeek } from "@logit/core/domain/workout";
   import { Separator } from "$lib/components/ui/separator/index.js";
@@ -57,6 +58,7 @@
   } from "@logit/core/domain/sessionHistory";
   import {
     blockGroup,
+    supersetRoundCount,
     groupLabel,
     isContinuationSet,
     mobilitySetGroups,
@@ -133,7 +135,7 @@
   });
 
   // Runs of blocks in one group fold into one card.
-  type Item = { kind: "single"; block: SessionBlock } | { kind: "group"; id: string; label: string; blocks: SessionBlock[] };
+  type Item = { kind: "single"; block: SessionBlock } | { kind: "group"; id: string; label: string; blocks: SessionBlock[]; score?: string | null };
   const items = $derived.by((): Item[] => {
     const out: Item[] = [];
     for (let i = 0; i < blocks.length; i++) {
@@ -145,7 +147,8 @@
       const members: SessionBlock[] = [];
       while (i < blocks.length && blockGroup(blocks[i]!)?.id === g.id) members.push(blocks[i++]!);
       i--;
-      out.push({ kind: "group", id: g.id, label: groupLabel(members.length, g.label, g.kind), blocks: members });
+      // A timed group says how it ran and what it scored (round 2, canvas row TF).
+      out.push({ kind: "group", id: g.id, label: g.clock ? clockWords(g.clock, supersetRoundCount(members)) : groupLabel(members.length, g.label, g.kind), blocks: members, score: scoreWords(g.score) });
     }
     return out;
   });
@@ -485,7 +488,7 @@
         <section class="overflow-hidden rounded-xl border bg-card">
           <div class="flex items-center gap-1.5 border-b border-border bg-muted/40 px-3.5 py-2">
             <Link2 class="h-3.5 w-3.5 text-muted-foreground" />
-            <span class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{item.label}</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{item.label}</span>{#if item.score}<span class="ml-2 text-[13px] font-semibold">Scored {item.score}</span>{/if}
           </div>
           {#each item.blocks as b, i (b.id)}
             {@const change = entry.comparison?.byBlockId[b.id]}

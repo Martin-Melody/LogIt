@@ -28,11 +28,11 @@ const PREPARE: Record<string, (page: Page) => Promise<void>> = {
     await p.locator('[data-guide="programs-library"] a, [data-guide="programs-assign"]').first().click();
     await p.waitForURL(/[?&]id=/);
     const editor = p.locator('[data-guide="program-editor"]');
-    await editor.getByRole("button", { name: /^\+ Add to/ }).click();
+    await editor.getByRole("button", { name: /^\+? ?Add to Day/ }).first().click();
     await p.locator("#add-to-day-search").fill("Bench");
     await p.getByRole("dialog").getByRole("checkbox").first().click();
     await p.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
-    await expect(editor.getByRole("list", { name: "Blocks" }).locator("button[aria-expanded]").first()).toBeVisible();
+    await expect(editor.getByRole("button", { name: /^Bench Press, week 1:/ }).first()).toBeVisible();
     await p.goto("/coaching/programs?tab=swaps");
     await expect(lists.getByRole("button", { name: "+ Swap" }).first()).toBeVisible();
   },
@@ -83,10 +83,10 @@ const ACTIONS: Record<string, (page: Page) => Promise<void>> = {
     // "Send and go to {next}" when more are waiting (canvas K4).
     await p.getByRole("button", { name: /^Send and (mark reviewed|go to )/ }).click();
   },
-  // New program sets up its weeks first (canvas PW1); start building straight away.
+  // New program asks only for a name (board Web-New).
   "program.created": async (p) => {
     await p.locator('[data-guide="programs-new"]').click();
-    await p.getByRole("dialog", { name: "New program" }).getByRole("button", { name: "Start building Day 1" }).click();
+    await p.getByRole("dialog", { name: "New program" }).getByRole("button", { name: "Create" }).click();
   },
   "program.assigned": async (p) => {
     // On the list the mark is the first program: open it, then its Assign….

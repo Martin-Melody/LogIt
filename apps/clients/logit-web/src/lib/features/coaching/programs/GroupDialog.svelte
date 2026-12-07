@@ -11,7 +11,8 @@
   import NamePicker from "$lib/features/plan/NamePicker.svelte";
   import type { ExerciseIndex } from "$lib/features/plan/exerciseIndex";
   import { createId } from "@logit/core/domain/ids";
-  import { restText, parseRestText, type GroupDraft } from "@logit/core/domain/CoachProgram";
+  import { restText, parseRestText, type GroupClock, type GroupDraft } from "@logit/core/domain/CoachProgram";
+  import OptionSelect from "$lib/components/option-select.svelte";
 
   let { open = $bindable(false), dayName, draft, fallback, isNew = false, index, onsave }: {
     open?: boolean;
@@ -33,6 +34,13 @@
   let roundRest = $state("");
   let rows = $state<Row[]>([]);
   let progression = $state<GroupDraft["progression"]>("same");
+  // How it runs (round 2, canvas row TF): on rounds and rests, or on a clock.
+  let clockKind = $state<"none" | GroupClock["kind"]>("none");
+  let minutes = $state("10");
+  let every = $state("1");
+  let cap = $state("");
+  let work = $state("0:20");
+  let off = $state("0:10");
   let adding = $state(false);
   let error = $state<string | null>(null);
 
@@ -46,6 +54,13 @@
     roundRest = d.roundRestSec != null ? restText(d.roundRestSec) : "";
     rows = d.members.map((m) => ({ key: m.blockId ?? createId("gm"), blockId: m.blockId, exerciseName: m.exerciseName, exerciseId: m.exerciseId, amount: m.durationSec ? restText(m.durationSec) : m.reps != null ? `${m.reps}` : "" }));
     progression = d.progression;
+    const c = d.clock ?? null;
+    clockKind = c?.kind ?? "none";
+    minutes = c && (c.kind === "emom" || c.kind === "amrap") ? String(c.minutes) : "10";
+    every = c?.kind === "emom" ? String(c.every ?? 1) : "1";
+    cap = c?.kind === "fortime" && c.capMin ? String(c.capMin) : "";
+    work = c?.kind === "intervals" ? restText(c.workSec) : "0:20";
+    off = c?.kind === "intervals" ? restText(c.restSec) : "0:10";
     adding = false;
     error = null;
   });
@@ -72,11 +87,22 @@
     const mr = memberRest.trim() ? parseRestText(memberRest) : undefined;
     const rr = roundRest.trim() ? parseRestText(roundRest) : undefined;
     if (mr === null || rr === null) { error = "Rest: use 0:15 or 90."; return; }
-    onsave({ kind, name: name.trim() || undefined, rounds, memberRestSec: mr, roundRestSec: rr, progression, members });
+    const n = (t: string) => Math.max(1, Math.min(120, Math.round(Number(t) || 0)));
+    let clock: GroupClock | null = null;
+    if (clockKind === "emom") clock = { kind: "emom", minutes: n(minutes), ...(n(every) > 1 ? { every: n(every) } : {}) };
+    else if (clockKind === "amrap") clock = { kind: "amrap", minutes: n(minutes) };
+    else if (clockKind === "fortime") clock = { kind: "fortime", ...(cap.trim() ? { capMin: n(cap) } : {}) };
+    else if (clockKind === "intervals") {
+      const w = parseRestText(work), o = parseRestText(off);
+      if (!w || o == null) { error = "Intervals need a work and a rest time, like 0:20 and 0:10."; return; }
+      clock = { kind: "intervals", workSec: w, restSec: o };
+    }
+    onsave({ kind, name: name.trim() || undefined, rounds, memberRestSec: mr, roundRestSec: rr, progression, members, clock });
     open = false;
   }
 
   const fieldCls = "h-9 w-full rounded-[9px] border border-input bg-background px-2.5 text-[13px]";
+  const shortCls = "h-9 rounded-[9px] border border-input bg-background px-2.5 text-[13px] tabular-nums";
   const MOVES = [
     { value: "same", label: "Same every week", sub: "" },
     { value: "add-round", label: "+1 round every 2 weeks", sub: "" },
@@ -96,6 +122,29 @@
           <ToggleGroup.Item value={v} class="h-9 rounded-full px-3.5 text-[13px] data-[state=on]:border-primary! data-[state=on]:bg-primary! data-[state=on]:text-primary-foreground!">{l}</ToggleGroup.Item>
         {/each}
       </ToggleGroup.Root>
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex min-w-56 flex-col gap-1.5"><Label for="gr-clock">How it runs</Label>
+          <OptionSelect id="gr-clock" bind:value={clockKind} aria-label="How it runs" options={[
+            { value: "none", label: "Rounds, with rests" },
+            { value: "emom", label: "Every minute (EMOM)" },
+            { value: "amrap", label: "As many rounds as possible" },
+            { value: "fortime", label: "For time" },
+            { value: "intervals", label: "Intervals (Tabata)" },
+          ]} />
+        </div>
+        {#if clockKind === "emom" || clockKind === "amrap"}
+          <div class="flex flex-col gap-1.5"><Label for="gr-min">Minutes</Label><input id="gr-min" class="{shortCls} w-20" inputmode="numeric" bind:value={minutes} /></div>
+        {/if}
+        {#if clockKind === "emom"}
+          <div class="flex flex-col gap-1.5"><Label for="gr-every">Every … minutes</Label><input id="gr-every" class="{shortCls} w-20" inputmode="numeric" bind:value={every} /></div>
+        {:else if clockKind === "fortime"}
+          <div class="flex flex-col gap-1.5"><Label for="gr-cap">Time cap, minutes <span class="font-normal text-muted-foreground">optional</span></Label><input id="gr-cap" class="{shortCls} w-24" inputmode="numeric" bind:value={cap} /></div>
+        {:else if clockKind === "intervals"}
+          <div class="flex flex-col gap-1.5"><Label for="gr-work">Work</Label><input id="gr-work" class="{shortCls} w-20" bind:value={work} /></div>
+          <div class="flex flex-col gap-1.5"><Label for="gr-off">Rest</Label><input id="gr-off" class="{shortCls} w-20" bind:value={off} /></div>
+        {/if}
+      </div>
+      {#if clockKind === "amrap" || clockKind === "fortime"}<p class="-mt-2 text-xs text-muted-foreground">Scored by {clockKind === "amrap" ? "rounds + reps" : "time"}; their phone asks for it at the end.</p>{/if}
       <div class="flex flex-col gap-1.5"><Label for="gr-name">Name <span class="font-normal text-muted-foreground">optional</span></Label><Input id="gr-name" bind:value={name} placeholder={kind === "circuit" ? "Circuit" : fallback} maxlength={40} /></div>
       <div class="grid grid-cols-[auto_1fr_1fr] items-end gap-3">
         <div class="flex flex-col gap-1.5"><Label for="gr-rounds">Rounds</Label>

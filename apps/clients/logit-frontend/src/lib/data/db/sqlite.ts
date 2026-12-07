@@ -394,6 +394,15 @@ export async function createSchemaAndSeed(db: SQLiteDBConnection): Promise<void>
       PRIMARY KEY (owner_id, id)
     );
 
+    -- The lifter's own plans with weeks or per-set cells (docs/plan-editor.md): a program with no coach.
+    CREATE TABLE IF NOT EXISTS plans (
+      owner_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      data TEXT NOT NULL DEFAULT '{}',
+      created_at_ms INTEGER NOT NULL,
+      PRIMARY KEY (owner_id, id)
+    );
+
     CREATE TABLE IF NOT EXISTS algorithm_preferences (
       owner_id TEXT NOT NULL,
       algorithm_id TEXT NOT NULL,

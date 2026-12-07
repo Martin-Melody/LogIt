@@ -22,6 +22,7 @@
   import { circuitDefaultsFrom, formatRestMs } from "$lib/features/session/circuit/circuitSettings";
   import { profile } from "$lib/stores/profile.store";
   import GroupEditSheet from "./GroupEditSheet.svelte";
+  import GroupClock from "./GroupClock.svelte";
   import type { GripAction } from "$lib/features/session/blocks/types";
   import BlockHost from "$lib/features/session/blocks/BlockHost.svelte";
   import { reveal } from "$lib/transitions";
@@ -286,6 +287,9 @@
     {/if}
   {:else}
     <div transition:reveal>
+      {#if info?.clock}
+        <GroupClock info={{ ...info, clock: info.clock }} {supersetId} rounds={roundCount} onMutate={(u) => onMutate(u)} />
+      {/if}
       {#if canShowRounds}
         <div class="px-3 pb-2">
           <div class={segmentTrack} role="group" aria-label="Show {label}">

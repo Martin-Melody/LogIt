@@ -10,7 +10,9 @@
 
 import { warmupSets } from "./warmup";
 import { canRunBlock, dayForWeek, inWeek, phaseAt, restText, type CoachProgram, type ProgramBlock, type ProgramDay, type ProgramPhase, phaseBlock } from "./CoachProgram";
+import { createId } from "./ids";
 import { circuitRounds, planForWeek, type PlanCell } from "./programPlan";
+import { cardioWords } from "./planCardio";
 import { addPluginBlock, repeatLastEntry, setBlockFieldValue, updatePluginBlock, type BlockDeclaration } from "./blockPlugin";
 import {
   type WorkoutSession,
@@ -154,17 +156,19 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
             ...(set.rpe && set.setType !== "warmup" ? { targetRpe: set.rpe } : {}),
           });
         }
-        session = withCoachWords(session, { note: block.note, tempo: working.find((s) => s.tempo?.trim())?.tempo });
+        session = withCoachWords(session, { note: [block.note, setWords(working)].filter(Boolean).join(" ") || undefined, tempo: working.find((s) => s.tempo?.trim())?.tempo });
       }
     } else if (block.type === "cardio") {
-      session = withCoachWords(withPlanned(addCardioBlock(session, block.activityName), cardioPlanned(block)), { note: block.note });
+      session = withCoachWords(withPieces(withPlanned(addCardioBlock(session, block.activityName), cardioPlanned(block)), block), { note: block.note });
     } else if (block.type === "mobility") {
       // "Shoulder CARs · 5 min" (R24): one timed set of the whole time, with the hold timer.
       const forTime = !!block.minutes && !block.targetSec;
       const added = forTime
         ? addDrill(session, { ...block, metric: "hold", perSide: false }, 1, block.minutes! * 60)
         : addDrill(session, block, Math.max(1, block.sets ?? 1), block.targetSec);
-      session = withCoachWords(added.session, { note: block.note, minutes: block.minutes });
+      // Reps and ranges the set rows can't hold ("15 each side", "hold 0:30-2:00") go in the coach's words.
+      const amount = block.reps != null ? `${block.reps}${block.repsMax ? `-${block.repsMax}` : ""} reps${block.perSide ? " each side" : ""} a set.` : block.holdMaxSec ? `Hold ${restText(block.targetSec ?? 0)}-${restText(block.holdMaxSec)}${block.perSide ? " each side" : ""}.` : "";
+      session = withCoachWords(added.session, { note: [block.note, amount].filter(Boolean).join(" ") || undefined, minutes: block.minutes });
       if (block.progressionId) session = { ...session, blocks: session.blocks.map((b) => (b.id === added.blockId ? { ...b, data: { ...(b.data as MobilityBlockData), algorithmId: block.progressionId } } : b)) };
     } else if (block.type === "plugin") {
       const decl = opts.pluginBlock!(block.pluginId)!;
@@ -214,10 +218,11 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
     session = groupIntoSuperset(session, ids, g?.name, g?.kind ?? "superset");
     const first = session.blocks.find((b) => b.id === ids[0]);
     const sid = first ? blockSuperset(first)?.id : undefined;
-    if (sid && g && (g.memberRestSec != null || g.roundRestSec != null)) {
+    if (sid && g && (g.memberRestSec != null || g.roundRestSec != null || g.clock)) {
       session = setGroupSettings(session, sid, {
         ...(g.memberRestSec != null ? { memberRestMs: g.memberRestSec * 1000 } : {}),
         ...(g.roundRestSec != null ? { roundRestMs: g.roundRestSec * 1000 } : {}),
+        ...(g.clock ? { clock: g.clock } : {}),
       });
     }
   }
@@ -230,6 +235,17 @@ export function programDaySession(day0: ProgramDay, opts: ProgramDayOptions = {}
 const liftIn = (phase: { lifts?: string[] }, name: string) => !phase.lifts || phase.lifts.some((l) => l.trim().toLowerCase() === name.trim().toLowerCase());
 
 /** A group that adds a round every two weeks (6.6 r2): its members get the extra sets. */
+/** What a set row can't show (round 2 cell marks), said in the coach's words: each side, clusters, back-offs. */
+export function setWords(sets: Extract<ProgramBlock, { type: "strength" }>["sets"]): string {
+  const out: string[] = [];
+  if (sets.some((s) => s.perSide)) out.push("Each side.");
+  const cl = sets.find((s) => s.cluster?.length);
+  if (cl) out.push(`Each set is a cluster of ${cl.cluster!.join("+")} with a short rest (about 20 s) between.`);
+  const off = sets.find((s) => s.offTopPct != null && s.weight == null && s.percent1RM == null);
+  if (off) out.push(`Back-off sets: ${off.offTopPct}% lighter than your first set.`);
+  return out.join(" ");
+}
+
 function withGroupRounds(day: ProgramDay, week: number): ProgramDay {
   const extra = Math.floor((week - 1) / 2);
   const adding = new Set((day.groups ?? []).filter((g) => g.progression === "add-round").map((g) => g.id));
@@ -247,6 +263,16 @@ function withGroupRounds(day: ProgramDay, week: number): ProgramDay {
 }
 
 /** The last block added, with what the program planned for it in words. */
+/** A cardio row's pieces as the workout's intervals, ready to log (round 2): the distance or time it asks for,
+ * and the rest after it as the interval's note. */
+function withPieces(session: WorkoutSession, b: Extract<ProgramBlock, { type: "cardio" }>): WorkoutSession {
+  if (!b.pieces?.length) return session;
+  const last = session.blocks.at(-1)!;
+  const intervals = b.pieces.map((p, i) => ({ id: createId("int"), orderIndex: i, distanceM: p.distanceM ?? null, durationMs: p.durationSec != null ? p.durationSec * 1000 : null,
+    note: p.restSec ? `then ${restText(p.restSec)} rest` : null }));
+  return { ...session, blocks: [...session.blocks.slice(0, -1), { ...last, data: { ...(last.data as object), intervals } } as typeof last] };
+}
+
 function withPlanned(session: WorkoutSession, planned: string): WorkoutSession {
   if (!planned) return session;
   const last = session.blocks.at(-1)!;
@@ -255,6 +281,7 @@ function withPlanned(session: WorkoutSession, planned: string): WorkoutSession {
 
 /** "20 min · 5 km", "6 × 1:00 hard, 2:00 easy · zone 2". */
 export function cardioPlanned(b: Extract<ProgramBlock, { type: "cardio" }>): string {
+  if (b.pieces?.length) return cardioWords({ pieces: b.pieces, ...(b.target ? { target: b.target } : {}) }).join(" · ");
   const bits: string[] = [];
   if (b.intervals) bits.push(`${b.intervals.repeat} × ${restText(b.intervals.workSec)}${b.intervals.easySec ? `, ${restText(b.intervals.easySec)} easy` : ""}`);
   if (b.targetDurationSec) bits.push(`${Math.round(b.targetDurationSec / 60)} min`);
@@ -283,9 +310,10 @@ export function programWeekSession(
   program: CoachProgram,
   day0: ProgramDay,
   weekNumber: number,
-  opts: Omit<ProgramDayOptions, "plan" | "weekNumber" | "phase"> & { e1rm?: (name: string) => number | null; cells?: Map<string, PlanCell | null> } = {},
+  opts: Omit<ProgramDayOptions, "plan" | "weekNumber" | "phase"> & { e1rm?: (name: string) => number | null; cells?: Map<string, PlanCell | null>; round?: number } = {},
 ): WorkoutSession {
-  const day = dayForWeek(day0, weekNumber);
+  // A later round of a plan that repeats: numbers typed for that very week win (dayForWeek).
+  const day = dayForWeek(day0, weekNumber, ((opts.round ?? 1) - 1) * program.weeks.length + weekNumber);
   const base = needsPlan(program, day) ? planForWeek(program, weekNumber, { e1rm: opts.e1rm }) : null;
   const plan = base ? (id: string) => (opts.cells?.has(id) ? opts.cells.get(id)! : base(id)) : undefined;
   return programDaySession(day, { ...opts, plan, weekNumber, phase: phaseAt(program, weekNumber) });

@@ -331,6 +331,15 @@ export function syncApiFor(api: ApiFetcher) {
       return api.fetch(`/sync/blocks?since=${since}${clientId ? `&clientId=${clientId}` : ""}`);
     },
 
+    /** The lifter's own plans with weeks or per-set cells (docs/plan-editor.md; a coach may read a client's). */
+    pushPlans(plans: RemoteExerciseSetting[]): Promise<void> {
+      return api.fetch("/sync/plans", { method: "POST", body: JSON.stringify({ plans }) });
+    },
+
+    pullPlans(since: number, clientId?: string): Promise<{ plans: RemoteExerciseSetting[] }> {
+      return api.fetch(`/sync/plans?since=${since}${clientId ? `&clientId=${clientId}` : ""}`);
+    },
+
     pushTrainingBlocks(blocks: RemoteExerciseSetting[], clientId?: string): Promise<void> {
       return api.fetch(`/sync/training-blocks${clientId ? `?clientId=${clientId}` : ""}`, { method: "POST", body: JSON.stringify({ blocks }) });
     },

@@ -1025,7 +1025,8 @@
       const insertAt = afterSet.orderIndex + 1;
       const newDrop: SetEntry = {
         id: createId("set"),
-        setType: "dropset",
+        // Another of the same kind: a drop, a rest-pause mini-set or a myo-rep set.
+        setType: afterSet.setType === "rest-pause" || afterSet.setType === "myo-reps" ? afterSet.setType : "dropset",
         reps: 0,
         weight: afterSet.weight,
         orderIndex: insertAt,
@@ -1668,7 +1669,7 @@
             {/each}
             <div class="px-3 py-1.5">
               <button type="button" class={addButton} disabled={saving} onclick={() => handleAddDrop(group.drops[group.drops.length - 1]!.id)}>
-                <Plus class="h-3.5 w-3.5" /> Add drop
+                <Plus class="h-3.5 w-3.5" /> {group.drops.at(-1)!.setType === "rest-pause" ? "Add a mini-set" : group.drops.at(-1)!.setType === "myo-reps" ? "Add a myo set" : "Add drop"}
               </button>
             </div>
           </div>

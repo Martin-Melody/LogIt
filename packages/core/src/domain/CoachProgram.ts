@@ -1,4 +1,5 @@
 import { CORE_EXERCISES, coreExerciseById, findExerciseByName } from "./coreExercises";
+import type { CardioPiece, CardioTarget, DrillCell } from "./planCardio";
 import { formatWeight, type WeightUnit } from "./units";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { weekTypeOf, weekTypeLabel } from "./weekTypes";
@@ -65,6 +66,20 @@ export type CoachProgram = {
    * `from` made before `atMs` no longer applies. */
   revertedSwaps?: { from: string; to: string; atMs: number }[];
 
+  /** One plan editor (docs/plan-editor.md): how the days fall. "weekdays" (unset, every program before
+   * Dec 2026): each calendar week has its days, the first not done is next. "in-order": one day after
+   * another whenever they train (A/B, GZCLP), a missed day waits. */
+  schedule?: "weekdays" | "in-order";
+  /** After the last week it starts again at week 1 (a split is a one-week plan that repeats). */
+  repeats?: boolean;
+  /** Round 2 (repeat weeks, canvas row RW): with `repeats`, how many times round (absent = until they stop) and
+   * what changes each time: the same numbers, the max they work from up by a step per lift (`steps`, kg, by
+   * exercise name; absent = 2.5 kg upper body, 5 kg lower), or LogIt Adaptive from how the sets went. */
+  afterLast?: { times?: number; each?: "same" | "step" | "adaptive"; steps?: Record<string, number> };
+  /** "Work from 90% of their max" (5/3/1's training max): every % load, and the 5/3/1 wave, works from
+   * this share of their max. Unset = the whole max (the wave's own 90%). */
+  workFromPct?: number;
+
   weeks: ProgramWeek[];
   archived: boolean;
   createdAtMs: number;
@@ -88,6 +103,10 @@ export type ProgramDay = {
   name?: string;
   /** Optional 0 (Sun)–6 (Sat) scheduling hint. */
   weekday?: number;
+  /** In order: a rest day, which takes a calendar day and has nothing to start. */
+  rest?: boolean;
+  /** In order: done on the same calendar day as the day before it (a second workout). */
+  sameDayAsPrevious?: boolean;
   /** v2: when the session usually starts, "HH:mm" (canvas Q5: "before/after training" meals
    * follow it). The client can set their own on the phone. */
   sessionTime?: string;
@@ -106,10 +125,22 @@ export type ProgramGroup = {
   /** Rest between one exercise and the next, and after each round. */
   memberRestSec?: number;
   roundRestSec?: number;
+  /** A countdown before the first round. */
+  leadInSec?: number;
   /** Builder round 2: how it moves up, like the old circuit blocks. Rounds are each member's
    * number of sets (canvas PB15/PB16). */
   progression?: "same" | "add-round" | "each";
+  /** Round 2 (canvas row TF): a group run on a clock. Absent: rounds and rests as above. */
+  clock?: GroupClock;
 };
+
+/** How a timed group runs: every minute (EMOM, or every 2–3 minutes), as many rounds as possible in a time,
+ * for time with a cap, or intervals of work and rest. Rounds (for time, intervals) are each member's sets. */
+export type GroupClock =
+  | { kind: "emom"; minutes: number; every?: number }
+  | { kind: "amrap"; minutes: number }
+  | { kind: "fortime"; capMin?: number }
+  | { kind: "intervals"; workSec: number; restSec: number };
 
 /** What the group dialog edits (the old circuit dialog, for supersets too). */
 export type GroupDraft = {
@@ -119,6 +150,8 @@ export type GroupDraft = {
   memberRestSec?: number;
   roundRestSec?: number;
   progression: "same" | "add-round" | "each";
+  /** A clock it runs on (null or absent: none). */
+  clock?: GroupClock | null;
   /** In order. A member with a block id is changed; one without is added; members missing from
    * the list leave the group and stand alone. */
   members: { blockId?: string; exerciseName: string; exerciseId?: string; reps?: number; durationSec?: number }[];
@@ -232,6 +265,12 @@ export type ProgramMobility = V2Block & {
   progressionId?: string;
   /** Or a time for the whole drill, minutes ("Shoulder CARs · 5 min"). */
   minutes?: number;
+  /** Round 2 (plan table cells): reps per set ("2x10/side"), up to `repsMax` for a range, and a hold's upper end. */
+  reps?: number;
+  repsMax?: number;
+  holdMaxSec?: number;
+  /** A later week's own cell (sets 0: not that week); a week without one follows week 1. */
+  weekly?: { week: number; cell: DrillCell }[];
 };
 
 /** v2: a block from a plugin (canvas Q4): it runs its own screen in the workout. The values
@@ -262,6 +301,8 @@ export type ProgramStrength = {
   exerciseName: string;
   exerciseId?: string;
   note?: string;
+  /** Start on the lifter's own empty bar (a beginner's barbell lift); the sets' weight is the 20 kg fallback. */
+  emptyBar?: boolean;
   sets: ProgramSet[];
   /** Exercises the coach approves as swaps for this one. Shown first when the client taps
    * Swap, and always allowed whatever the coach's swap rule (see swaps.ts). */
@@ -301,6 +342,12 @@ export type ProgramCardio = {
   /** "Zone 2", "about 8/10". */
   effort?: string;
   note?: string;
+  /** Round 2 (canvas row TF): the pieces the client logs and how hard, from the plan table's cell ("8x500m /3:30
+   * @2:00/500m"). When set, they say what the older duration/distance/intervals fields did. */
+  pieces?: CardioPiece[];
+  target?: CardioTarget;
+  /** A later week's own cell; a week without one follows week 1. No pieces: not that week. */
+  weekly?: { week: number; pieces: CardioPiece[]; target?: CardioTarget }[];
 };
 
 export type ProgramSet = {
@@ -323,6 +370,18 @@ export type ProgramSet = {
   distanceM?: number;
   /** v2: the coach typed this week's numbers over the rule's (canvas PG3); they stay put. */
   pinned?: boolean;
+  /** Round 2 (canvas row ST): "/side", each side. */
+  perSide?: boolean;
+  /** A drop set: this much lighter than the set before it, % ("+2 drops @-20%"). */
+  dropPct?: number;
+  /** A back-off set: this much lighter than the cell's first set, % ("@-10%"). */
+  offTopPct?: number;
+  /** Effort was typed as reps in reserve ("@2rir"); `rpe` holds 10 − RIR so everything reads one number. */
+  rir?: boolean;
+  /** A cluster set's parts ("(2+2+2)"); `reps` holds their sum. */
+  cluster?: number[];
+  /** `weight` is added to bodyweight ("BW+10"). */
+  plusBodyweight?: boolean;
 };
 
 // ── Program ───────────────────────────────────────────────────────────────────
@@ -645,7 +704,7 @@ export function getProgramStartMs(program: CoachProgram): number | null {
 export type ProgramProgress =
   | { status: "not-started" }
   | { status: "scheduled"; startsAtMs: number }
-  | { status: "running"; weekNumber: number }
+  | { status: "running"; weekNumber: number; round?: number }
   | { status: "finished" };
 
 export function getProgramProgress(program: CoachProgram, atMs: number = nowMs()): ProgramProgress {
@@ -654,8 +713,34 @@ export function getProgramProgress(program: CoachProgram, atMs: number = nowMs()
   const elapsedMs = atMs - start;
   if (elapsedMs < 0) return { status: "scheduled", startsAtMs: start };
   const weekIndex = Math.floor(elapsedMs / WEEK_MS);
-  if (weekIndex >= program.weeks.length) return { status: "finished" };
-  return { status: "running", weekNumber: weekIndex + 1 };
+  const at = weekAt(program, weekIndex + 1);
+  if (!at) return { status: "finished" };
+  // `weekNumber` is the program's own week (1…length), so finding the week still works; `round` says which time round.
+  return { status: "running", weekNumber: at.week, ...(at.round > 1 ? { round: at.round } : {}) };
+}
+
+/** Week `abs` counted from the start (1, 2, … past the last week): the program week it is and which time round,
+ * or null past the end. A program that repeats goes round `afterLast.times` times, or until they stop. */
+export function weekAt(program: Pick<CoachProgram, "weeks" | "repeats" | "afterLast">, abs: number): { week: number; round: number } | null {
+  const length = program.weeks.length;
+  if (abs < 1 || !length) return null;
+  if (abs <= length) return { week: abs, round: 1 };
+  if (!program.repeats) return null;
+  const round = Math.floor((abs - 1) / length) + 1;
+  if (program.afterLast?.times && round > program.afterLast.times) return null;
+  return { week: ((abs - 1) % length) + 1, round };
+}
+
+/** How many times round: 1 (no repeat), a number, or null (until they stop). */
+export function roundsOf(program: Pick<CoachProgram, "repeats" | "afterLast">): number | null {
+  return program.repeats ? (program.afterLast?.times ?? null) : 1;
+}
+
+/** The step a lift's max goes up by each round: the coach's, else 5 kg for lower body and 2.5 kg for upper. */
+export function roundStep(program: Pick<CoachProgram, "afterLast">, exerciseName: string): number {
+  const own = program.afterLast?.steps?.[exerciseName];
+  if (own != null) return own;
+  return /squat|deadlift|lunge|leg press|hip thrust|rdl|romanian|good morning|step-up|split/i.test(exerciseName) ? 5 : 2.5;
 }
 
 /** Which week the client is currently in (1-indexed), given when the program started.
@@ -881,10 +966,33 @@ export function inWeek(b: { weeks?: WeekRange }, n: number): boolean {
   return !b.weeks || (n >= b.weeks.from && n <= b.weeks.to);
 }
 
-/** The day as it is in week n: only the blocks that run that week, each with that week's numbers. */
-export function dayForWeek<D extends ProgramDay>(day: D, n: number): D {
-  if (day.blocks.every((b) => inWeek(b, n) && !(b.type === "strength" && b.byWeeks?.length))) return day;
-  return { ...day, blocks: day.blocks.filter((b) => inWeek(b, n)).map((b) => (b.type === "strength" ? numbersAt(b, n) : b)) };
+/** The day as it is in week n: only the blocks that run that week, each with that week's numbers. In a later round
+ * of a plan that repeats, `abs` is the week counted from the start: numbers typed for that very week (only this
+ * round) win over week n's. */
+export function dayForWeek<D extends ProgramDay>(day: D, n: number, abs = n): D {
+  if (day.blocks.every((b) => inWeek(b, n) && !(b.type === "strength" && b.byWeeks?.length) && !((b.type === "cardio" || b.type === "mobility") && b.weekly?.length))) return day;
+  const at = (b: ProgramStrength) => (abs !== n && b.byWeeks?.some((x) => abs >= x.weeks.from && abs <= x.weeks.to) ? numbersAt(b, abs) : numbersAt(b, n));
+  // An exercise whose week says "—" (no sets that week, the plan table) isn't in that week either.
+  const own = <T extends { week: number }>(w?: T[]) => w?.find((x) => x.week === abs) ?? w?.find((x) => x.week === n);
+  const weekOf = (b: ProgramBlock): ProgramBlock | null => {
+    if (b.type === "strength") return at(b);
+    if (b.type === "cardio") { const e = own(b.weekly); return !e ? b : e.pieces.length ? { ...b, pieces: e.pieces, ...(e.target ? { target: e.target } : { target: undefined }) } : null; }
+    if (b.type === "mobility") { const e = own(b.weekly); return !e ? b : e.cell.sets ? withDrillCell(b, e.cell) : null; }
+    return b;
+  };
+  return { ...day, blocks: day.blocks.filter((b) => inWeek(b, n)).map(weekOf).filter((b): b is ProgramBlock => !!b && (b.type !== "strength" || b.sets.length > 0)) };
+}
+
+/** A drill with a cell's numbers: sets, reps or a hold (a range keeps its upper end), each side, or minutes. */
+export function withDrillCell(b: ProgramMobility, c: DrillCell): ProgramMobility {
+  const { reps: _r, repsMax: _x, targetSec: _t, holdMaxSec: _h, minutes: _m, perSide: _p, ...rest } = b;
+  return {
+    ...rest, sets: c.sets || 1,
+    ...(c.minutes ? { minutes: c.minutes } : {}),
+    ...(c.holdSec != null ? { metric: "hold" as const, targetSec: c.holdSec, ...(c.holdMaxSec ? { holdMaxSec: c.holdMaxSec } : {}) } : {}),
+    ...(c.reps != null ? { metric: "reps" as const, reps: c.reps, ...(c.repsMax ? { repsMax: c.repsMax } : {}) } : {}),
+    ...(c.perSide ? { perSide: true } : {}),
+  };
 }
 
 const NUMBER_KEYS = ["sets", "rule", "warmups"] as const;
@@ -908,7 +1016,9 @@ function withNumbers(b: ProgramStrength, e: WeekNumbers): ProgramStrength {
  * same as every week's aren't kept. */
 export function setNumbersInWeeks(b: ProgramStrength, r: WeekRange, fn: (x: ProgramStrength) => ProgramStrength): ProgramStrength {
   const next = fn(numbersFor(b, r));
-  const pick = (x: ProgramStrength) => JSON.stringify([x.sets.map(({ id: _i, ...s }) => s), x.rule ?? null, x.warmups ?? null]);
+  // Same numbers, whatever order their fields were written in (a typed cell's sets vs the built week's).
+  const sorted = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b)));
+  const pick = (x: ProgramStrength) => JSON.stringify([x.sets.map(({ id: _i, orderIndex: _o, ...s }) => sorted(s)), x.rule ? sorted(x.rule) : null, x.warmups ?? null]);
   const others: WeekNumbers[] = [];
   for (const e of b.byWeeks ?? []) {
     if (e.weeks.to < r.from || e.weeks.from > r.to) { others.push(e); continue; }
@@ -1128,7 +1238,7 @@ export function applyGroupDraft(program: CoachProgram, weekId: string, dayId: st
     rest.splice(at, 0, ...members);
     return { ...day, blocks: rest.map((b, i) => ({ ...b, orderIndex: i }) as ProgramBlock) };
   });
-  out = setGroup(out, weekId, dayId, groupId, { kind: draft.kind, name: draft.name?.trim() || undefined, memberRestSec: draft.memberRestSec, roundRestSec: draft.roundRestSec, progression: draft.progression === "same" ? undefined : draft.progression });
+  out = setGroup(out, weekId, dayId, groupId, { kind: draft.kind, name: draft.name?.trim() || undefined, memberRestSec: draft.memberRestSec, roundRestSec: draft.roundRestSec, progression: draft.progression === "same" ? undefined : draft.progression, clock: (draft.clock ?? null) as GroupClock | undefined });
   return out;
 }
 

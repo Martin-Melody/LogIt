@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { roundNews, weekLine } from "@logit/core/domain/programToday";
+  import { formatWeight } from "@logit/core/domain/units";
   import BlockHome from "$lib/features/blocks/BlockHome.svelte";
   import { blockNow } from "$lib/features/blocks/blocksStore";
   import { blockTitle } from "@logit/core/domain/mesocycle";
@@ -100,7 +102,7 @@
   let more = $state(0);
   let picking = $state(false);
   // A coach's running program leads the card (decision D2); "My own plan today" is a one-off.
-  let coached = $state<ProgramToday | null>(null);
+  let coached = $state<import("$lib/features/coaching/coachedToday").RunningProgram | null>(null);
   // The numbers the workout will start with (programTargets), not the ones typed in week 1.
   let programTarget = $state<((b: ProgramStrength) => string | null) | null>(null);
   let waiting = $state<{ program: CoachProgram; progress: ProgramProgress } | null>(null);
@@ -183,7 +185,9 @@
   }
 
   // At the start of a line, and mid-sentence, when the coach's name isn't known yet.
-  const coachName = $derived(coached ? (coachFor(coached.program.coachId)?.name ?? "Your coach") : "");
+  const coachName = $derived(coached && !coached.own ? (coachFor(coached.program.coachId)?.name ?? "Your coach") : "");
+  /** "Alex's program", or "Your plan" for the lifter's own (docs/plan-editor.md). */
+  const whose = $derived(coached?.own ? "Your plan" : `${coachName}'s program`);
   // Canvas HT1: how-tos for a new program's first week, for new lifters (or as the coach set it).
   const learning = $derived($assignedPrograms.find((p) => !p.archived && programInFirstWeek(p) && showsHowTos(p)) ?? null);
   const coachRef = $derived(coached ? (coachFor(coached.program.coachId)?.name ?? "your coach") : "");
@@ -312,7 +316,7 @@
 <Card.Root class="w-full">
   <Card.Content class="flex flex-col gap-4 pt-1">
     <!-- The lifter's own block: this week's type, a break, a coach's program, an easier week (B1, B2, B8, B9, B47, B58, B60). -->
-    <BlockHome coached={!!coached || !!ended} coachName={coachName || "your coach"} split={split ?? null} sessions={$recentSessions} />
+    <BlockHome coached={(!!coached && !coached.own) || !!ended} coachName={coachName || "your coach"} split={split ?? null} sessions={$recentSessions} />
     {#if awayDays != null && !coached && !($blockNow && $blockNow.status === "paused")}
       <!-- Back after a break (call 3): said here as well as on each exercise, before they start. -->
       <p class="rounded-lg bg-muted px-3 py-2 text-[13px]">Welcome back. It's been {awayDays >= 14 ? `${Math.round(awayDays / 7)} weeks` : `${awayDays} days`}, so today starts about 10% lighter.</p>
@@ -379,15 +383,18 @@
             <h2 class="text-2xl font-bold tracking-tight">{programDayName(day)}</h2>
             <span class="shrink-0 text-[13px] text-muted-foreground">Today</span>
           </div>
-          <p class="text-[13px] text-muted-foreground">{coachName}'s program · {coached.program.name} · week {coached.weekNumber} of {coached.totalWeeks}{coached.stretch ? ` · ${coached.stretch}` : ""} · {coached.doneThisWeek} of {coached.daysThisWeek} this week</p>
+          <p class="text-[13px] text-muted-foreground">{whose} · {coached.program.name} · {weekLine(coached)}{coached.stretch ? ` · ${coached.stretch}` : ""} · {coached.doneThisWeek} of {coached.daysThisWeek} this week</p>
           {#if coached.weekType}
             <p class="flex items-center gap-2 text-[13px]"><span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold {coached.weekType.type.kind === 'deload' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{coached.weekType.label}</span><span>{coached.weekType.text}.</span></p>
+          {/if}
+          {#if roundNews(coached, (w) => formatWeight(w, $profile.weightUnit))}
+            <p class="rounded-lg bg-info/10 px-2.5 py-2 text-[13px] text-info">New round: your max went up, as the plan says. {roundNews(coached, (w) => formatWeight(w, $profile.weightUnit))}.</p>
           {/if}
         </div>
         {@render exerciseList(programLines(day), Math.max(0, day.blocks.length - SHOWN))}
         <button type="button" class="h-[52px] rounded-xl bg-primary text-base font-semibold text-primary-foreground" onclick={() => void startProgramDay(day)}>Start {programDayName(day)}</button>
         <div class="flex gap-2">
-          <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => { choice = split ? "plan" : "empty"; choosing = true; }}>{split ? "My own plan today" : "Something else"}</button>
+          <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => { choice = split ? "plan" : "empty"; choosing = true; }}>{split && !coached.own ? "My own plan today" : "Something else"}</button>
           {#if coach}
             <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => goto(`/messages/${coach.relationshipId}`)}>Message {coach.name.split(" ")[0]}</button>
           {/if}
@@ -402,7 +409,7 @@
           {:else}
             <h2 class="text-xl font-bold tracking-tight">This week's done</h2>
           {/if}
-          <p class="text-[13px] text-muted-foreground">{coachName}'s program · week {coached.weekNumber} of {coached.totalWeeks}{coached.stretch ? ` · ${coached.stretch}` : ""}</p>
+          <p class="text-[13px] text-muted-foreground">{whose} · {weekLine(coached)}{coached.stretch ? ` · ${coached.stretch}` : ""}</p>
           {#if coached.weekType}
             <!-- Week types (canvas PB9): the week's type once, with what it means. -->
             <p class="flex items-center gap-2 text-[13px]"><span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold {coached.weekType.type.kind === 'deload' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{coached.weekType.label}</span><span>{coached.weekType.text}.</span></p>
@@ -588,7 +595,7 @@
     <p class="px-5 pb-3 text-sm text-muted-foreground">Just for today. {coachRef === "your coach" ? "Your coach" : coachRef}'s program carries on where it left off next time.</p>
     <div class="flex flex-col gap-2 px-4" role="radiogroup" aria-label="Today's workout">
       {#each [
-        { id: "program", title: programDayName(coached.next.day), detail: `${coachName}'s program · week ${coached.weekNumber}` },
+        { id: "program", title: programDayName(coached.next.day), detail: `${whose} · week ${coached.weekNumber}` },
         ...(split && ownDay ? [{ id: "plan", title: name(ownDay), detail: `My plan · ${split.name}` }] : []),
         { id: "empty", title: "Empty workout", detail: "Add exercises as you go" },
       ] as opt (opt.id)}

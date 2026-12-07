@@ -1,8 +1,9 @@
 <script lang="ts">
-  /** Splits | Programs, as links (each is its own page). */
-  let { current }: { current: "splits" | "programs" } = $props();
+  /** Splits | Your plans | Programs, as links (each is its own page). */
+  let { current }: { current: "splits" | "plans" | "programs" } = $props();
   const tabs = [
     { id: "splits", label: "Splits", href: "/plan" },
+    { id: "plans", label: "Your plans", href: "/plan/plans" },
     { id: "programs", label: "Programs", href: "/plan/programs" },
   ] as const;
 </script>

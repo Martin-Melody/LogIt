@@ -28,6 +28,9 @@ public class CoachClientRelationship
     /// (the default); set = only workouts started from then on (epoch ms), when the client turned
     /// "Your training from before" off.
     public long? WorkoutsSinceMs { get; set; }
+    /// The client's own plans (docs/plan-editor.md): "none", "see", "suggest" (the default: the coach sees them and
+    /// suggests changes the client accepts or turns down) or "change" (the coach edits them; the client can undo).
+    public string PlansAccess { get; set; } = "suggest";
 
     /// Which exercise swaps this client may make in workouts from this coach's programs
     /// (see SwapRules). Null: the coach's default (User.CoachSwapRule).

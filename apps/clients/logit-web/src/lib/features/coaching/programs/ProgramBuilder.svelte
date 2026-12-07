@@ -19,12 +19,17 @@
   import Undo2Icon from "@lucide/svelte/icons/undo-2";
   import Redo2Icon from "@lucide/svelte/icons/redo-2";
   import ActionMenu from "$lib/features/commands/ActionMenu.svelte";
-  import ProgramWeeks from "./ProgramWeeks.svelte";
+  import PlanTable from "$lib/features/plans/PlanTable.svelte";
+  import PasteSheetDialog from "$lib/features/plans/PasteSheetDialog.svelte";
+  import AfterLastDialog, { afterLastText } from "$lib/features/plans/AfterLastDialog.svelte";
+  import { addSheet } from "@logit/core/domain/planSheet";
   import RulePickerDialog from "./RulePickerDialog.svelte";
   import PluginBlockDialog from "./PluginBlockDialog.svelte";
   import type { RowAction } from "$lib/features/commands/commands.svelte";
   import NamePicker from "$lib/features/plan/NamePicker.svelte";
   import AddToDayDialog, { type AddPick } from "./AddToDayDialog.svelte";
+  import { loadWebLibrary, saveLibraryItem } from "$lib/features/library/libraryData";
+  import { newCardioActivity, newMobilityDrill, type LibraryItem } from "@logit/core/domain/library";
   import GroupDialog from "./GroupDialog.svelte";
   import WeekRangeDialog from "./WeekRangeDialog.svelte";
   import StretchDialog, { type StretchPack } from "./StretchDialog.svelte";
@@ -63,6 +68,7 @@
     onchange,
     clientId = null,
     preview = [],
+    pasteFirst = $bindable(false),
   }: {
     /** Already shaped for the builder (forBuilder). */
     program: CoachProgram;
@@ -79,10 +85,16 @@
     clientId?: string | null;
     /** Library: clients with a copy, to preview "Every week" with their lifts. */
     preview?: { clientId: string; label: string }[];
+    /** Open Paste from a sheet as soon as it opens (a new program started from a paste). */
+    pasteFirst?: boolean;
   } = $props();
 
   /** Canvas PG3: the days, or every week. */
-  let view = $state<"days" | "weeks">("days");
+  /** The plan table (docs/plan-editor.md); an exercise's card (Details…) for what the table can't show yet. */
+  let view = $state<"table" | "days">("table");
+  let pasteOpen = $state(false);
+  let afterOpen = $state(false);
+  $effect(() => { if (pasteFirst) { pasteOpen = true; pasteFirst = false; } });
 
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -243,14 +255,25 @@
   function searchExercises(q: string) {
     return (index?.search(q, 8) ?? []).map((e) => ({ name: e.name, detail: e.primaryMuscles.slice(0, 2).join(", ") || undefined }));
   }
+  // The coach's own drills and cardio from the Library come up too (they didn't: replication test, Limber 11).
+  let ownDrills = $state<string[]>([]);
+  let ownCardio = $state<string[]>([]);
+  onMount(() => {
+    void loadWebLibrary().then((l) => {
+      ownDrills = l.entries.filter((e) => e.kind === "mobility").map((e) => e.item.name);
+      ownCardio = l.entries.filter((e) => e.kind === "cardio").map((e) => e.item.name);
+    }, () => {});
+  });
   const searchDrills = (q: string) => {
     const s = q.trim().toLowerCase();
-    return s ? BUILTIN_MOBILITY_DRILLS.filter((d) => d.name.toLowerCase().includes(s)).slice(0, 8).map((d) => ({ name: d.name, detail: d.area })) : [];
+    if (!s) return [];
+    const own = ownDrills.filter((n) => n.toLowerCase().includes(s)).map((name) => ({ name, detail: "Your library" }));
+    return [...own, ...BUILTIN_MOBILITY_DRILLS.filter((d) => d.name.toLowerCase().includes(s) && !ownDrills.includes(d.name)).map((d) => ({ name: d.name, detail: d.area }))].slice(0, 8);
   };
   const ACTIVITIES = ["Walk", "Incline walk", "Run", "Bike", "Rower", "Elliptical", "Stairs", "Swim", "Ski erg"];
   const searchActivities = (q: string) => {
     const s = q.trim().toLowerCase();
-    return s ? ACTIVITIES.filter((a) => a.toLowerCase().includes(s)).map((name) => ({ name })) : [];
+    return s ? [...new Set([...ownCardio, ...ACTIVITIES])].filter((a) => a.toLowerCase().includes(s)).map((name) => ({ name })) : [];
   };
 
   // One Add dialog for the day (canvas PB4).
@@ -269,6 +292,17 @@
     if (range && fresh.length) edit((p, w) => fresh.reduce((q, b) => P.setBlockWeeks(q, w, d, b.id, range), p));
   }
 
+  /** A name not in the library (Add's "Make it a drill"): into the coach's library, then onto the day. */
+  async function createAndAdd(kind: AddPick["kind"], name: string) {
+    const now = Date.now();
+    const item: LibraryItem = kind === "strength"
+      ? { kind: "strength", item: { id: createId("exdb"), name, notes: null, isCore: false, createdAtMs: now, primaryMuscles: [], secondaryMuscles: [], exerciseType: "normal" } }
+      : kind === "cardio" ? { kind: "cardio", item: newCardioActivity({ name }) } : { kind: "mobility", item: newMobilityDrill({ name }) };
+    if (kind === "mobility") ownDrills = [...ownDrills, name];
+    if (kind === "cardio") ownCardio = [...ownCardio, name];
+    try { await saveLibraryItem(item); } catch { toast.error(`Couldn't add "${name}" to your library; it's on the day only`); }
+    addPicks([{ kind, name }], "one");
+  }
   function addPicksAll(picks: AddPick[], as: "one" | "group" | "circuit") {
     if (!day) return;
     const into = addTo;
@@ -464,12 +498,19 @@
     });
   }
 
-  function blockActions(b: ProgramBlock, i: number): RowAction[] {
-    if (!day) return [];
-    const d = day.id;
+  /** An exercise's actions on the selected day, or on any day (the plan table's rows). */
+  function blockActions(b: ProgramBlock, i: number, on: ProgramDay | null = day): RowAction[] {
+    if (!on) return [];
+    const d = on.id;
+    const blocks = [...on.blocks].sort((x, y) => x.orderIndex - y.orderIndex);
     const prev = blocks[i - 1];
     return [
-      { id: "up", label: "Move up", run: () => edit((p, w) => P.moveBlock(p, w, d, b.id, -1)), disabled: i === 0 ? "Already first" : undefined },
+      // The row's own progression (canvas Prog-Rule): the same picker as the card's Change.
+      ...(b.type === "strength" ? [{ id: "rule", label: "Progression…", run: () => { dayId = d; pickingFor = b; picking = true; } }] : []),
+      // What the table can't show yet (warm-ups, approved swaps, the gym's top, cardio and circuit settings): the
+      // exercise's card. Only while editing in the table; the card view itself has its own controls.
+      ...(view === "table" ? [{ id: "details", label: "Details…", run: () => { dayId = d; blockId = b.id; view = "days"; } }] : []),
+      { id: "up", label: "Move up", run: () => edit((p, w) => P.moveBlock(p, w, d, b.id, -1)), disabled: i === 0 ? "Already first" : undefined, separatorBefore: b.type === "strength" },
       { id: "down", label: "Move down", run: () => edit((p, w) => P.moveBlock(p, w, d, b.id, 1)), disabled: i === blocks.length - 1 ? "Already last" : undefined },
       b.supersetGroup
         ? { id: "ungroup", label: "Take out of the superset", run: () => edit((p, w) => P.leaveSuperset(p, w, d, b.id)), separatorBefore: true }
@@ -478,15 +519,15 @@
       ...(b.type === "strength" && prog.weeks.length > 1 ? [{ id: "replace-from", label: "Replace from week…", separatorBefore: true, run: () => openRange(b, "replace") }] : []),
       ...(prog.weeks.length > 1 ? [{ id: "some-weeks", label: "Only in some weeks…", ...(b.type === "strength" ? {} : { separatorBefore: true }), run: () => openRange(b, "some") }] : []),
       ...(editing && b.type === "strength" ? [{ id: "swap-weeks", label: `Swap for ${editingText.toLowerCase()}…`, separatorBefore: true, run: () => (swapping = b) }] : []),
-      { id: "dup", label: "Duplicate", run: () => duplicateBlock(b) },
+      { id: "dup", label: "Duplicate", run: () => duplicateBlock(b, on) },
       ...(editing ? [{ id: "take-out", label: `Take out of ${editingText.toLowerCase()}`, danger: true, separatorBefore: true, run: () => { const r = editing!; edit((p, w) => P.takeOutOfWeeks(p, w, d, b.id, r, createId("pblock"))); if (blockId === b.id) blockId = null; } }] : []),
       { id: "remove", label: editing ? "Remove from every week" : "Remove", danger: true, separatorBefore: !editing, run: () => { edit((p, w) => P.removeBlock(p, w, d, b.id)); if (blockId === b.id) blockId = null; } },
     ];
   }
 
-  function duplicateBlock(b: ProgramBlock) {
-    if (!day) return;
-    const d = day.id;
+  function duplicateBlock(b: ProgramBlock, on: ProgramDay | null = day) {
+    if (!on) return;
+    const d = on.id;
     const copy = structuredClone($state.snapshot(b)) as ProgramBlock;
     const nid = createId("pblock");
     edit((p) => mapTemplateDay(p, d, (dd) => {
@@ -733,7 +774,7 @@
     groupIsNew = isNew;
     groupDraft = {
       kind: g?.kind ?? "superset", name: g?.name, rounds: P.groupRounds(day, gid) || 3,
-      memberRestSec: g?.memberRestSec, roundRestSec: g?.roundRestSec, progression: g?.progression ?? "same",
+      memberRestSec: g?.memberRestSec, roundRestSec: g?.roundRestSec, progression: g?.progression ?? "same", clock: g?.clock ?? null,
       members: blocks.filter((b) => b.supersetGroup === gid).map((b) => ({ blockId: b.id, exerciseName: blockMain(b), ...amountOf(b) })),
     };
     groupOpen = true;
@@ -861,7 +902,8 @@
       <span class="mr-1 text-xs {status === 'error' ? 'text-destructive' : 'text-muted-foreground'}" role="status">{statusText}</span>
       <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!past.length} onclick={undo}><Undo2Icon class="size-4" /></Button>
       <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled={!future.length} onclick={redo}><Redo2Icon class="size-4" /></Button>
-      <Button variant="outline" size="sm" onclick={() => (view = view === "days" ? "weeks" : "days")}>{view === "days" ? "See every week" : "Back to the days"}</Button>
+      <Button variant="outline" size="sm" onclick={() => (pasteOpen = true)}>Paste from a sheet</Button>
+      {#if view === "days"}<Button variant="outline" size="sm" onclick={() => (view = "table")}>Back to the table</Button>{/if}
       {#if mode === "library" && behind.length && updateCopies}
         <Button variant="outline" size="sm" onclick={openCopies}>Update {behind.length} {behind.length === 1 ? "client" : "clients"}…</Button>
       {/if}
@@ -875,11 +917,26 @@
       <b class="font-semibold">{byStretch && !ownWeeks ? "By stretch, below" : P.ruleLabel(prog.rule, weightUnit())}</b>
       <Button variant="outline" size="sm" onclick={() => { pickingFor = null; picking = true; }}>Change</Button>
     </span>
+    <!-- One plan editor: on weekdays, or in order whenever they train (A/B, GZCLP). -->
+    <span class="flex items-center gap-2">
+      <span class="text-muted-foreground">Days</span>
+      <ToggleGroup.Root type="single" variant="outline" spacing={2} class="justify-start" value={prog.schedule ?? "weekdays"} aria-label="Days"
+        onValueChange={(v) => { if (v === "weekdays" || v === "in-order") edit((p) => ({ ...p, schedule: v })); }}>
+        {#each [["weekdays", "On weekdays"], ["in-order", "In order"]] as [v, l] (v)}
+          <ToggleGroup.Item value={v} class="h-7 rounded-full px-3 text-[13px] data-[state=on]:border-primary! data-[state=on]:bg-primary! data-[state=on]:text-primary-foreground!">{l}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
+    </span>
     <span class="flex items-center gap-2">
       <span class="text-muted-foreground">Length</span>
       <Button variant="outline" size="icon" class="size-7" aria-label="One week fewer" disabled={prog.weeks.length <= 1} onclick={() => setWeeks(prog.weeks.length - 1)}>−</Button>
       <span class="w-16 text-center tabular-nums">{prog.weeks.length} {prog.weeks.length === 1 ? "week" : "weeks"}</span>
       <Button variant="outline" size="icon" class="size-7" aria-label="One week more" disabled={prog.weeks.length >= 52} onclick={() => setWeeks(prog.weeks.length + 1)}>+</Button>
+    </span>
+    <!-- Repeat weeks (canvas row RW): what happens after the last week. -->
+    <span class="flex items-center gap-2">
+      <span class="text-muted-foreground">After week {prog.weeks.length}</span>
+      <Button variant="outline" size="sm" onclick={() => (afterOpen = true)}>{afterLastText(prog)}</Button>
     </span>
     {#if mode === "copy"}
       <span class="flex items-center gap-2">
@@ -912,8 +969,18 @@
     </div>
   </section>
 
-  {#if view === "weeks"}
-    <ProgramWeeks program={prog} {mode} {clientId} {preview} edit={(fn) => edit((p) => fn(p))} />
+  {#if view === "table"}
+    <PlanTable program={prog} {mode} {clientId} {preview} edit={(fn) => edit((p) => fn(p))}
+      onadd={(id) => { dayId = id; addTo = null; addOpen = true; }} onaddday={addDayNow}
+      dayMenu={dayActions} rowMenu={(d, b, i) => blockActions(b, i, d)}
+      onweekday={(id, wd) => edit((p, w) => P.updateDay(p, w, id, { weekday: wd ?? undefined }))}
+      onrename={(id, name) => edit((p, w) => P.updateDay(p, w, id, { name: name || undefined }))}
+      groupMenu={(gd, gid) => [
+        { id: "settings", label: "Edit…", run: () => { dayId = gd.id; openGroup(gid); } },
+        { id: "add", label: "+ Exercise to this group", run: () => { dayId = gd.id; addTo = gid; addOpen = true; } },
+        { id: "ungroup", label: "Ungroup", separatorBefore: true, run: () => edit((p, w) => P.ungroup(p, w, gd.id, gid)) },
+      ]}
+      onrule={(blockId) => { const d = days.find((x) => x.blocks.some((b) => b.id === blockId)); const b = d?.blocks.find((x) => x.id === blockId); if (d && b?.type === "strength") { dayId = d.id; pickingFor = b; picking = true; } }} />
   {:else}
   <div class="flex flex-wrap items-start gap-4">
     <!-- Days -->
@@ -1110,7 +1177,7 @@
                   {/each}
                 </ToggleGroup.Root>
               </div>
-              <p class="text-xs text-muted-foreground">{P.ruleLabel(rule, weightUnit())} picks the weights each workout from these{decides ? ", and how many sets" : ""}. See every week shows them.</p>
+              <p class="text-xs text-muted-foreground">{P.ruleLabel(rule, weightUnit())} picks the weights each workout from these{decides ? ", and how many sets" : ""}. The table shows them for an example lifter (Show).</p>
             {:else}
               <!-- Canvas PB11: Fixed plans every set. -->
               {@const top = b.sets.filter((s) => s.setType !== "warmup").sort((x, y) => x.orderIndex - y.orderIndex)[0]?.weight}
@@ -1344,6 +1411,9 @@
 
 <PluginBlockDialog bind:open={pluginOpen} dayName={day?.name || "this day"} editing={editingPlugin} onsave={(b) => putBlock(editingPlugin, b, "plugin")} />
 
+<AfterLastDialog bind:open={afterOpen} program={prog} onsave={(next) => edit((p) => ({ ...p, repeats: next.repeats, afterLast: next.afterLast }))} />
+<PasteSheetDialog bind:open={pasteOpen} search={(q) => (index?.search(q, 6) ?? []).map((e) => ({ name: e.name, ...(e.id ? { id: e.id } : {}) }))}
+  onadd={(sheet, match) => { edit((p) => addSheet(p, sheet, match, weightUnit())); view = "table"; toast.message("Added from the sheet"); }} />
 <RulePickerDialog bind:open={picking} current={pickingFor ? (pickingFor.rule ?? null) : (prog.rule ?? null)} exercise={pickingFor?.exerciseName ?? null} onpick={pickRule} />
 <StretchDialog bind:open={stretchOpen} program={prog} stretch={stretchEditing} start={stretchStart} packs={phasePacks}
   onsave={(s, replacing) => edit((p) => putStretch(p, s, () => createId("phase"), replacing))}
@@ -1351,7 +1421,7 @@
 
 <WeeksDialog bind:open={weeksOpen} program={prog} onopen={(s) => openStretch(s)} onadd={() => openStretch(null)} />
 
-<AddToDayDialog bind:open={addOpen} dayName={addTo && day ? `${P.groupLabel(day, addTo)} in ${day.name ?? "this day"}` : (day?.name ?? "this day")} {searchExercises} {searchActivities} {searchDrills} onadd={addPicks} range={editing ? editingText : null} onplugin={() => openPluginBlock(null)} />
+<AddToDayDialog bind:open={addOpen} dayName={addTo && day ? `${P.groupLabel(day, addTo)} in ${day.name ?? "this day"}` : (day?.name ?? "this day")} {searchExercises} {searchActivities} {searchDrills} onadd={addPicks} range={editing ? editingText : null} onplugin={() => openPluginBlock(null)} oncreate={createAndAdd} />
 
 {#if swapping && day}
   <!-- Canvas PX2: swap an exercise for the weeks being edited only. -->

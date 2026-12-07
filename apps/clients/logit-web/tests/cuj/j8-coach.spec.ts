@@ -47,12 +47,13 @@ test("J8 coach reviews a check-in and changes the program", async ({ journey }) 
   await step("client page");
   await tap(page.getByRole("link", { name: "Edit their copy" }).first());
   await step("their copy");
-  await tap(page.getByRole("button", { name: "Squat 3 × 5 · 60 kg" }));
-  const squat = page.getByRole("group", { name: "Squat settings" });
-  await tap(squat.getByRole("textbox", { name: "Load", exact: true }));
-  await squat.getByRole("textbox", { name: "Load", exact: true }).fill("57.5");
-  await squat.getByRole("textbox", { name: "Load", exact: true }).press("Tab");
-  for (const n of [1, 2, 3]) await expect(squat.getByRole("textbox", { name: `Set ${n} load` })).toHaveValue("57.5");
+  // The plan table: week 1's squat cell, typed with the new weight; the other weeks follow it.
+  await tap(page.getByRole("button", { name: /^Squat, week 1:/ }));
+  await page.getByRole("textbox", { name: "Squat, week 1" }).fill("3x5 @57.5");
+  await page.getByRole("textbox", { name: "Squat, week 1" }).press("Enter");
+  await tap(page.getByRole("button", { name: "Show" }));
+  await tap(page.getByRole("option", { name: "What you typed" }));
+  await expect(page.getByRole("button", { name: "Squat, week 1: 3 × 5 @ 57.5 kg" })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await step("squat changed");
 

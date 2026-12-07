@@ -30,7 +30,7 @@
   let busy = $state(false);
   async function follow() {
     busy = true;
-    try { toast(`${await followProgramAsBlock(program)} is your block now, from this week`); open = false; onchosen?.(); void goto("/blocks"); }
+    try { toast(`${await followProgramAsBlock(program)} is your plan now, from today`); open = false; onchosen?.(); void goto("/"); }
     catch { toast.error("Couldn't set it up"); } finally { busy = false; }
   }
   async function oneWeek() {

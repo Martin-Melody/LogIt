@@ -33,11 +33,15 @@ export interface Sharing {
   /** Canvas SP3: workouts from before coaching. Absent or true = shared (the default); false =
    * only workouts from when it was turned off. Only means anything while workouts are shared. */
   pastTraining?: boolean;
+  /** The client's own plans (docs/plan-editor.md): nothing, see, see and suggest (the default) or change. */
+  plans?: PlanAccess;
 }
 
-export type ShareArea = Exclude<keyof Sharing, "pastTraining">;
+export type PlanAccess = "none" | "see" | "suggest" | "change";
 
-export const SHARE_ALL: Sharing = { workouts: true, nutrition: true, bodyweight: true, habits: true, checkins: true, pastTraining: true };
+export type ShareArea = Exclude<keyof Sharing, "pastTraining" | "plans">;
+
+export const SHARE_ALL: Sharing = { workouts: true, nutrition: true, bodyweight: true, habits: true, checkins: true, pastTraining: true, plans: "suggest" };
 
 /** "214 workouts since Jan 2025": what "Your training from before" would share. */
 export function pastTrainingText(count: number, sinceMs: number | null): string {

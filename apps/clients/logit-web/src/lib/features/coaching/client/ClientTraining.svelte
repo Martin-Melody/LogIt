@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ClientOwnPlans from "./ClientOwnPlans.svelte";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { estimatesFrom, planForWeek } from "@logit/core/domain/programPlan";
   import { formatWeight } from "@logit/core/domain/units";
@@ -169,6 +170,7 @@
   <!-- B19: the client's own block, read-only, while no program of yours runs. -->
   <div class="mb-4"><ClientOwnBlock {clientId} {name} {sessions} /></div>
 {/if}
+<ClientOwnPlans {clientId} {name} access={sharing.plans ?? "suggest"} />
 {#if sharing.workouts && !loading && !error && program?.state === "running"}
   <div class="mb-4"><NextWorkoutCard {clientId} {relationshipId} {name} program={program.program} {sessions} /></div>
 {/if}

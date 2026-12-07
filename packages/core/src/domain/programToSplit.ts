@@ -29,7 +29,8 @@ export function programWeekToSplit(
   // The week as it runs: an exercise replaced from week 2 isn't in week 4 (agent round 23, T5: kept as a plan,
   // the coach's swapped-out squats came back beside their replacement).
   const days = [...(week?.days ?? [])].sort((a, b) => a.orderIndex - b.orderIndex).map((d) => dayForWeek(d, week?.weekNumber ?? 1));
-  const byWeekday = days.length > 0 && days.every((d) => d.weekday != null);
+  // A plan says how its days fall; an older program is by weekday when every day has one.
+  const byWeekday = program.schedule ? program.schedule === "weekdays" : days.length > 0 && days.every((d) => d.weekday != null);
   return {
     id: createId("split"),
     name: program.name.trim() || "Program",
@@ -54,6 +55,7 @@ function targetsFor(block: Extract<ProgramBlock, { type: "strength" }>, oneRepMa
     const reps = first.reps ?? first.repsMax ?? first.repsMin;
     if (reps && reps > 0) t.reps = reps;
   }
+  if (block.emptyBar) t.emptyBar = true;
   if (first?.weight && first.weight > 0) t.weight = first.weight;
   else if (first?.percent1RM) {
     const e1rm = oneRepMaxKg.get(block.exerciseName.trim().toLowerCase());
@@ -132,7 +134,18 @@ function toSplitDay(day: ProgramDay, orderIndex: number, byWeekday: boolean, one
     });
   }
 
-  groups.push(...[...groupIds.entries()].map(([key, id]) => ({ id, rounds: groupSets.get(key) || 3 })));
+  // The group's own settings come along: its name, circuit or superset, and its rests.
+  groups.push(...[...groupIds.entries()].map(([key, id]) => {
+    const g = day.groups?.find((x) => x.id === key);
+    return {
+      id, rounds: groupSets.get(key) || 3,
+      ...(g?.name ? { label: g.name } : {}),
+      ...(g?.kind ? { kind: g.kind } : {}),
+      ...(g?.roundRestSec != null ? { roundRestMs: g.roundRestSec * 1000 } : {}),
+      ...(g?.memberRestSec != null ? { memberRestMs: g.memberRestSec * 1000 } : {}),
+      ...(g?.leadInSec != null ? { leadInMs: g.leadInSec * 1000 } : {}),
+    };
+  }));
   return {
     id: createId("day"),
     orderIndex,
@@ -140,6 +153,8 @@ function toSplitDay(day: ProgramDay, orderIndex: number, byWeekday: boolean, one
     blocks: planned,
     ...(groups.length > 0 ? { groups } : {}),
     ...(byWeekday && day.weekday != null ? { weekday: day.weekday } : {}),
+    ...(day.rest ? { rest: true } : {}),
+    ...(!byWeekday && day.sameDayAsPrevious ? { sameDayAsPrevious: true } : {}),
   };
 }
 

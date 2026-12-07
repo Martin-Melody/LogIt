@@ -45,6 +45,13 @@ async function customExercises(): Promise<Exercise[]> {
   }
 }
 
+const ALIASES: Record<string, string> = {
+  "rdl": "romanian deadlift", "sldl": "stiff leg deadlift", "ohp": "overhead press", "bp": "bench press", "bench": "bench press",
+  "back squat": "squat", "bb squat": "squat", "squats": "squat", "deadlifts": "deadlift", "dl": "deadlift",
+  "pullup": "pull up", "pullups": "pull up", "chinup": "chin up", "chinups": "chin up", "pushup": "push up", "pushups": "push up",
+  "lat pull down": "lat pulldown", "skull crusher": "skullcrusher", "skull crushers": "skullcrusher", "facepull": "face pull",
+};
+
 const EQUIPMENT = new Set(["barbell", "dumbbell", "dumbbells", "db", "bb", "cable", "machine", "smith", "kettlebell", "kb", "band", "ez", "bar", "bodyweight"]);
 
 export async function loadExerciseIndex(sessions: WorkoutSession[]): Promise<ExerciseIndex> {
@@ -95,7 +102,8 @@ export async function loadExerciseIndex(sessions: WorkoutSession[]): Promise<Exe
       // Words in any order, hyphens as spaces: "push up" finds Push-Up, "dumbbell curl" finds Incline Dumbbell
       // Curl (rounds 27 and 28; the phone's search already did this).
       const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-      const fq = flat(q);
+      // What coaches write for the usual lifts (program replication test: "Back squat", "RDL" found nothing).
+      const fq = ALIASES[flat(q)] ?? flat(q);
       const words = fq.split(" ").filter(Boolean);
       // "triceps" finds Tricep Pushdown; "barbell shrug" finds Shrug when there's no barbell one
       // (program replication test, Dec 2026): equipment words may be missing, ranked after full matches.

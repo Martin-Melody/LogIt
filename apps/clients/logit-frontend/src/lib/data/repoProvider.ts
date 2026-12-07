@@ -53,6 +53,9 @@ import type { TrainingBlockTagRepo } from "@logit/core/data/trainingBlockTagRepo
 import { createLocalMesocycleRepo } from "$lib/data/progression/mesocycleRepo.local";
 import { createSqliteMesocycleRepo } from "$lib/data/progression/mesocycleRepo.sqlite";
 import type { MesocycleRepo } from "@logit/core/data/mesocycleRepo";
+import { createLocalPlanRepo } from "$lib/data/progression/planRepo.local";
+import { createSqlitePlanRepo } from "$lib/data/progression/planRepo.sqlite";
+import type { PlanRepo } from "@logit/core/data/planRepo";
 import { createSqliteHabitRepo } from "$lib/data/habit/habitRepo.sqlite";
 import { createLocalHabitRepo } from "$lib/data/habit/habitRepo.local";
 import type { HabitRepo } from "@logit/core/data/habitRepo";
@@ -97,6 +100,7 @@ let coachNutritionPlanRepo: AssignedNutritionPlanRepo | null = null;
 let progressionRepo: ProgressionRepo | null = null;
 let trainingBlockTagRepo: TrainingBlockTagRepo | null = null;
 let mesocycleRepo: MesocycleRepo | null = null;
+let planRepo: PlanRepo | null = null;
 let habitRepo: HabitRepo | null = null;
 let assignedHabitRepo: AssignedHabitRepo | null = null;
 let algorithmRegistry: AlgorithmRegistry | null = null;
@@ -181,6 +185,7 @@ export async function initRepos(): Promise<void> {
     progressionRepo = createSqliteProgressionRepo();
     trainingBlockTagRepo = createSqliteTrainingBlockTagRepo();
     mesocycleRepo = createSqliteMesocycleRepo();
+    planRepo = createSqlitePlanRepo();
     habitRepo = createSqliteHabitRepo();
     assignedHabitRepo = createSqliteAssignedHabitRepo();
 
@@ -219,6 +224,7 @@ export async function initRepos(): Promise<void> {
   progressionRepo = createLocalProgressionRepo();
   trainingBlockTagRepo = createLocalTrainingBlockTagRepo();
   mesocycleRepo = createLocalMesocycleRepo();
+  planRepo = createLocalPlanRepo();
   habitRepo = createLocalHabitRepo();
   assignedHabitRepo = createLocalAssignedHabitRepo();
   didInit = true;
@@ -242,6 +248,7 @@ export function resetRepos(): void {
   progressionRepo = null;
   trainingBlockTagRepo = null;
   mesocycleRepo = null;
+  planRepo = null;
   habitRepo = null;
   assignedHabitRepo = null;
 }
@@ -375,6 +382,11 @@ export function getMuscleGroupInsightAlgorithmRegistry(): MuscleGroupInsightAlgo
   if (!muscleGroupInsightAlgorithmRegistry)
     throw new Error("MuscleGroupInsightAlgorithmRegistry not initialized. Call initRepos() first.");
   return muscleGroupInsightAlgorithmRegistry;
+}
+
+export function getPlanRepo(): PlanRepo {
+  if (!planRepo) throw new Error("PlanRepo not initialized. Call initRepos() first.");
+  return planRepo;
 }
 
 export function getMesocycleRepo(): MesocycleRepo {

@@ -1,8 +1,6 @@
 <script lang="ts">
   import NewProgramDialog from "$lib/features/coaching/programs/NewProgramDialog.svelte";
-  import { putStretch, type StretchInput } from "@logit/core/domain/stretches";
   import { setLength } from "@logit/core/domain/programBuilder";
-  import { createId } from "@logit/core/domain/ids";
   import { updateCopy } from "@logit/core/domain/programBuilder";
   import { forBuilder } from "@logit/core/domain/programBuilder";
   import ProgramBuilder from "$lib/features/coaching/programs/ProgramBuilder.svelte";
@@ -147,13 +145,16 @@
 
   // Canvas PW1: New program sets up its weeks first.
   let newOpen = $state(false);
-  async function create(name = "New program", weeks = 1, stretches: StretchInput[] = []) {
+  /** Start the new program with Paste from a sheet open (board Web-New). */
+  let pasteFirst = $state(false);
+  async function create(name = "New program", start: "empty" | "paste" = "empty") {
     busy = true;
     try {
       let p = P.createCoachProgram(name);
       p = P.addDay(p, p.weeks[0].id, "Day 1");
-      if (weeks > 1) p = setLength(p, weeks);
-      for (const s of stretches) p = putStretch(p, s, () => createId("phase"));
+      // Four weeks to start; the table's + adds more, and a pasted sheet sets its own.
+      p = setLength(p, 4);
+      pasteFirst = start === "paste";
       newOpen = false;
       await getWebCoachProgramRepo().saveProgram(p);
       rows = [...rows, { program: p, recipientUserId: null }];
@@ -260,7 +261,7 @@
       {#key selected.id}
         {@const shaped = forBuilder(selected)}
         {#if shaped}
-          <ProgramBuilder bind:this={builder} program={shaped} mode="library" {copies} {swapRule} updateCopies={pushToCopies}
+          <ProgramBuilder bind:this={builder} program={shaped} mode="library" {copies} {swapRule} updateCopies={pushToCopies} bind:pasteFirst
             preview={copiesOf(selected.id).filter((r) => r.recipientUserId).map((r) => ({ clientId: r.recipientUserId!, label: nameOf(r.recipientUserId) }))}
             onchange={(p) => (rows = rows.map((r) => (r.program.id === p.id ? { ...r, program: p } : r)))} />
         {:else}
@@ -382,4 +383,4 @@
   </button>
 {/snippet}
 
-<NewProgramDialog bind:open={newOpen} {busy} oncreate={(n, w, s) => void create(n, w, s)} />
+<NewProgramDialog bind:open={newOpen} {busy} oncreate={(n, start) => void create(n, start)} />

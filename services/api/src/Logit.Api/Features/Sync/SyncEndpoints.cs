@@ -44,6 +44,9 @@ public static class SyncEndpoints
         // The lifter's own blocks (Mesocycle), like splits: Pro sync; a coach reads a client's (B19).
         group.MapPost("/blocks", PushBlocks).RequireTier(UserTier.Pro);
         group.MapGet("/blocks", PullBlocks).RequireTier(UserTier.Pro);
+        // The lifter's own plans with weeks or per-set cells (docs/plan-editor.md), like blocks.
+        group.MapPost("/plans", PushPlans).RequireTier(UserTier.Pro);
+        group.MapGet("/plans", PullPlans).RequireTier(UserTier.Pro);
 
         // Progression algorithms built from blocks.
         group.MapPost("/progression-recipes", PushProgressionRecipes).RequireTier(UserTier.Pro);
@@ -776,6 +779,27 @@ public static class SyncEndpoints
         return await PushSyncRows(target, allowed, db.SyncedTrainingBlockTags, db);
     }
 
+    /// The lifter's own plans; with `clientId`, a coach changing a client's plan, only when that client lets them
+    /// change their plans ("change", docs/plan-editor.md).
+    private static async Task<IResult> PushPlans([FromBody] PushPlansRequest req, [FromQuery] Guid? clientId, ClaimsPrincipal caller, AppDbContext db)
+    {
+        if (clientId is null) return await PushSyncRows(caller.GetUserId(), req.Plans, db.SyncedPlans, db);
+        var relationship = await CoachAccess.ActiveRelationship(db, caller.GetUserId(), clientId.Value);
+        if (relationship is null) return Results.Forbid();
+        if (relationship.PlansAccess != "change")
+            return Results.Json(new { error = "The client hasn't let you change their plans. Suggest a change instead.", code = "not_allowed" }, statusCode: StatusCodes.Status403Forbidden);
+        // A coach can change a plan, never delete one.
+        if (req.Plans.Any(r => r.DeletedAtMs.HasValue)) return Results.BadRequest(new { error = "A coach can't delete a client's plan." });
+        return await PushSyncRows(clientId.Value, req.Plans, db.SyncedPlans, db);
+    }
+
+    private static async Task<IResult> PullPlans([FromQuery] long since, [FromQuery] Guid? clientId, ClaimsPrincipal caller, AppDbContext db)
+    {
+        var (userId, forbidden) = await ResolveTargetUserId(caller.GetUserId(), clientId, db, ShareArea.Plans);
+        if (forbidden is not null) return forbidden;
+        return Results.Ok(new { plans = await PullSyncRows(userId, since, db.SyncedPlans) });
+    }
+
     private static Task<IResult> PushBlocks([FromBody] PushBlocksRequest req, ClaimsPrincipal caller, AppDbContext db)
         => PushSyncRows(caller.GetUserId(), req.Blocks, db.SyncedMesocycles, db);
 
@@ -993,6 +1017,7 @@ public record PushMealTemplatesRequest(List<SyncRowDto> Templates);
 public record PushExerciseSettingsRequest(List<SyncRowDto> Settings);
 public record PushTrainingBlocksRequest(List<SyncRowDto> Blocks);
 public record PushBlocksRequest(List<SyncRowDto> Blocks);
+public record PushPlansRequest(List<SyncRowDto> Plans);
 public record PushProgressionRecipesRequest(List<SyncRowDto> Recipes);
 public record PushWeightEntriesRequest(List<SyncRowDto> Entries);
 public record PushHabitsRequest(List<SyncRowDto> Habits);
