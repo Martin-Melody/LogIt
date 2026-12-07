@@ -80,7 +80,7 @@ test("Home's exercises open every set; changes for this workout undo, and the pl
 
   // Starting uses the swap once.
   await sheet(page).getByRole("button", { name: "Start Back" }).click();
-  await page.getByRole("button", { name: /^Start/ }).last().click().catch(() => {});
+  await page.getByRole("button", { name: /^Start/ }).last().click({ timeout: 2000 }).catch(() => {});
   await page.waitForURL(/\/session\/current/);
   await expect(page.getByText("T-Bar Row").first()).toBeVisible();
   const left = await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("day-changes")).map((k) => localStorage.getItem(k)));

@@ -36,6 +36,11 @@ export async function onboardWithStrongImport(j: J, unit: "kg" | "lb" = "kg") {
   await step("your history");
   await tap(page.getByRole("button", { name: "Keep it" }));
 
+  // B32: experienced lifters are asked about blocks; Skip is "Not now".
+  await expect(page.getByRole("heading", { name: "Train in blocks?" })).toBeVisible();
+  await step("train in blocks");
+  await tap(page.getByRole("button", { name: "Skip" }));
+
   await expect(page.getByRole("heading", { name: "Train your way" })).toBeVisible();
   await expect(page.getByRole("button", { name: /^LogIt Adaptive/ })).toHaveAttribute("aria-pressed", "true");
   await step("train your way");

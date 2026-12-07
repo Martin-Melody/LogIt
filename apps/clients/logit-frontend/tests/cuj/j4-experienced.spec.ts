@@ -32,6 +32,9 @@ test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   await expect(page.getByText("from your 205 lb × 5")).toBeVisible();
   await step("plan");
   await tap(page.getByRole("button", { name: "Continue" }));
+  await expect(page.getByRole("heading", { name: "Train in blocks?" })).toBeVisible();
+  await step("train in blocks");
+  await tap(page.getByRole("button", { name: "Skip" }));
   await expect(page.getByRole("heading", { name: "Train your way" })).toBeVisible();
   await step("train your way");
 
