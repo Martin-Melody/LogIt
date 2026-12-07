@@ -62,6 +62,8 @@
     return out.filter((g) => g.hits.length);
   });
 
+  /** A hit with exactly the name typed: no need to offer making it. */
+  const exact = $derived(groups.some((g) => g.hits.some((h) => h.name.toLowerCase() === q.trim().toLowerCase())));
   const isPicked = (kind: AddKind, name: string) => picked.some((p) => p.kind === kind && p.name === name);
   function toggle(kind: AddKind, name: string) {
     picked = isPicked(kind, name) ? picked.filter((p) => !(p.kind === kind && p.name === name)) : [...picked, { kind, name }];
@@ -73,6 +75,21 @@
     open = false;
   }
 </script>
+
+{#snippet makeIt()}
+  <div class="flex flex-col gap-2.5 rounded-[10px] border border-dashed border-input p-4 text-[13px]">
+    <span>{groups.length ? `Not here? Make "${q.trim()}" yourself.` : `Nothing called "${q.trim()}" yet.`}</span>
+    {#if oncreate}
+      <span class="flex flex-wrap gap-2">
+        {#each [["strength", "Make it an exercise"], ["mobility", "Make it a drill"], ["cardio", "Make it cardio"]] as [k, label] (k)}
+          <Button size="sm" variant={k === (filter === "mobility" || filter === "cardio" ? filter : "strength") ? "default" : "outline"} disabled={creating}
+            onclick={async () => { creating = true; try { await oncreate(k as AddKind, q.trim()); open = false; } finally { creating = false; } }}>{label}</Button>
+        {/each}
+      </span>
+      <span class="text-xs text-muted-foreground">It goes into your library, so it's there for your other programs. Add a video or a how-to later in the Library.</span>
+    {/if}
+  </div>
+{/snippet}
 
 <Dialog.Root bind:open>
   <Dialog.Content class="flex max-h-[85svh] flex-col gap-3 overflow-hidden sm:max-w-xl">
@@ -96,18 +113,7 @@
       {:else if !q.trim()}
         <p class="px-1 py-6 text-center text-[13px] text-muted-foreground">Type to search. Pick several to add them together.</p>
       {:else if !groups.length}
-        <div class="flex flex-col gap-2.5 rounded-[10px] border border-dashed border-input p-4 text-[13px]">
-          <span>Nothing called "{q.trim()}" yet.</span>
-          {#if oncreate}
-            <span class="flex flex-wrap gap-2">
-              {#each [["strength", "Make it an exercise"], ["mobility", "Make it a drill"], ["cardio", "Make it cardio"]] as [k, label] (k)}
-                <Button size="sm" variant={k === (filter === "mobility" || filter === "cardio" ? filter : "strength") ? "default" : "outline"} disabled={creating}
-                  onclick={async () => { creating = true; try { await oncreate(k as AddKind, q.trim()); open = false; } finally { creating = false; } }}>{label}</Button>
-              {/each}
-            </span>
-            <span class="text-xs text-muted-foreground">It goes into your library, so it's there for your other programs. Add a video or a how-to later in the Library.</span>
-          {/if}
-        </div>
+        {@render makeIt()}
       {:else}
         {#each groups as g (g.kind)}
           <h3 class="px-1 pb-1 pt-2 text-xs font-semibold text-muted-foreground">{g.label}</h3>
@@ -120,6 +126,7 @@
                 </label>
               </li>
             {/each}
+        {#if oncreate && !exact}<div class="mt-3">{@render makeIt()}</div>{/if}
           </ul>
         {/each}
       {/if}

@@ -96,3 +96,7 @@ The re-run left four gaps: rest-pause and drop sets need Per set for every cell,
 11. **Cardio and mobility in cells,** and making a missing exercise or drill from Add. The client's piece and hold screens.
 12. **Timed groups.** The header dialog, the client's EMOM, AMRAP, For time and interval clocks, and scores.
 13. **Re-run the 10 programs.** Target: 9 of 10 as written.
+
+Steps 8–13 are built (7 Dec 2026). The re-run: 10 of 10 as written, every cell checked (5/3/1 for Beginners 47
+fields, about 6 minutes; Shortcut to Size without Per set). Not built: a deload or test week between rounds, a rest
+countdown between cardio pieces, a beep each minute of an EMOM, and progression reading a timed group's score.

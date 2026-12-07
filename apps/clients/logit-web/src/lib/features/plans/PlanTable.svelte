@@ -334,7 +334,7 @@
   }
   function setNote(b: ProgramBlock, text: string) {
     const note = text.trim();
-    edit((p) => editTemplate(p, (w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === b.id && x.type === "strength" ? { ...x, note: note || undefined } : x)) })) })));
+    edit((p) => editTemplate(p, (w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === b.id && (x.type === "strength" || x.type === "cardio" || x.type === "mobility") ? { ...x, note: note || undefined } : x)) })) })));
   }
   const restOf = (b: ProgramBlock) => (b.type === "strength" ? restText([...b.sets, ...(b.byWeeks?.[0]?.sets ?? [])].find((s) => s.setType !== "warmup")?.restSec) : "");
 </script>
@@ -517,8 +517,8 @@
                   {/if}
                 </td>
                 <td class="border-b border-border px-2 py-2 align-top">
-                  {#if b.type === "strength"}
-                    <input class="h-9 w-full min-w-[160px] rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] text-muted-foreground hover:border-border focus:border-input focus:text-foreground focus:outline-none" aria-label="Note for {b.exerciseName}" readonly={readonly} value={b.note ?? ""} placeholder="Add a note" onchange={(e) => setNote(b, e.currentTarget.value)} />
+                  {#if b.type === "strength" || b.type === "cardio" || b.type === "mobility"}
+                    <input class="h-9 w-full min-w-[160px] rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] text-muted-foreground hover:border-border focus:border-input focus:text-foreground focus:outline-none" aria-label="Note for {blockName(b)}" readonly={readonly} value={b.note ?? ""} placeholder="Add a note" onchange={(e) => setNote(b, e.currentTarget.value)} />
                   {/if}
                 </td>
                 <td class="border-b border-border"></td>
