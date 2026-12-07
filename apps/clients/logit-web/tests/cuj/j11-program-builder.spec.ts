@@ -41,9 +41,10 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   await step("how the weeks run");
   await tap(setup.getByRole("button", { name: "Start building Day 1" }));
 
-  // Day 1, Mondays: squat 3 × 5 and bench 3 × 8.
-  await tap(page.getByRole("radio", { name: "Mon" }));
-  await tap(page.getByRole("button", { name: "+ Add to Day 1" }));
+  // Day 1, Mondays: squat 3 × 5 and bench 3 × 8, in the plan table (docs/plan-editor.md).
+  await tap(page.getByRole("button", { name: "Weekday for Day 1" }));
+  await tap(page.getByRole("option", { name: "Mon", exact: true }));
+  await tap(page.getByRole("button", { name: "Add to Day 1" }));
   const add = page.getByRole("dialog", { name: "Add to Day 1" });
   await tap(add.getByRole("textbox", { name: "Search" }));
   await add.getByRole("textbox", { name: "Search" }).fill("squat");
@@ -52,18 +53,20 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   await tap(add.getByRole("checkbox", { name: "Pick Bench Press", exact: true }));
   await step("pick exercises");
   await tap(add.getByRole("button", { name: "Add 2" }));
-  await tap(page.getByRole("button", { name: /^Squat 3 × 8/ }));
-  const squat = page.getByRole("group", { name: "Squat settings" });
-  await tap(squat.getByRole("textbox", { name: "Reps", exact: true }));
-  await squat.getByRole("textbox", { name: "Reps", exact: true }).fill("5");
+  // Week 1 is the plan the other weeks follow: the squat's cell, typed like a coach writes it.
+  await tap(page.getByRole("button", { name: /^Squat, week 1: 3×8/ }));
+  await page.getByRole("textbox", { name: "Squat, week 1" }).fill("3x5");
+  await page.getByRole("textbox", { name: "Squat, week 1" }).press("Enter");
+  await expect(page.getByRole("button", { name: "Squat, week 3: 3×5" })).toBeVisible();
   await step("day 1");
 
   // Every week's numbers, for an example lifter.
-  await tap(page.getByRole("button", { name: "See every week" }));
-  await expect(page.getByRole("cell", { name: "Squat, week 1: 3 sets, find your weights week" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Squat, week 2: 80 × 5" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Squat, week 3: 82.5 × 5" })).toBeVisible();
-  await expect(page.getByRole("cell", { name: "Bench Press, week 4: 65 × 8" })).toBeVisible();
+  await tap(page.getByRole("button", { name: "Show" }));
+  await tap(page.getByRole("option", { name: /^An example lifter/ }));
+  await expect(page.getByRole("button", { name: "Squat, week 1: 3 sets, find your weights week" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Squat, week 2: 80 × 5" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Squat, week 3: 82.5 × 5" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Bench Press, week 4: 65 × 8" })).toBeVisible();
   await step("every week");
   await tap(page.getByRole("button", { name: "Assign…" }));
   await step("assign");

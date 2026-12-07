@@ -1,0 +1,399 @@
+<!-- The plan table (docs/plan-editor.md; canvas "One plan editor", boards Main, Web-Cell, Web-Fill, Prog-Adaptive):
+     every exercise a row, every week a column, each cell that week's sets as you'd type them. Blue follows week 1
+     or the row's rule; black ✎ was typed into that week and stays. "Show" switches to the kg an example lifter or
+     a client gets (done weeks on a client's copy). Enter or a click types in a cell, Tab moves to the next week,
+     Escape cancels; right-click, ⋯ or "." for the rest. -->
+<script lang="ts">
+  import { onMount, tick, type Snippet } from "svelte";
+  import { slide } from "svelte/transition";
+  import ChevronDown from "@lucide/svelte/icons/chevron-down";
+  import Plus from "@lucide/svelte/icons/plus";
+  import { toast } from "$lib/components/ui/sonner";
+  import { Button } from "$lib/components/ui/button";
+  import OptionSelect from "$lib/components/option-select.svelte";
+  import ActionMenu from "$lib/features/commands/ActionMenu.svelte";
+  import type { RowAction } from "$lib/features/commands/commands.svelte";
+  import { getWebDeps } from "$lib/deps";
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight, fromDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { getProgramProgress, getProgramStartMs, inWeek, parseRestText, restText, ruleLabel, strengthSummary, type CoachProgram, type ProgramBlock, type ProgramDay, type ProgramStrength } from "@logit/core/domain/CoachProgram";
+  import { editTemplate, setLength, templateOf } from "@logit/core/domain/programBuilder";
+  import { weekTypeOf, weekTypeLabel } from "@logit/core/domain/weekTypes";
+  import { readCell } from "@logit/core/domain/planCell";
+  import { clearCell, setCellSets, tableCell, typeCell, type TableCell } from "@logit/core/domain/planTable";
+  import PerSetDialog from "./PerSetDialog.svelte";
+  import { cellText as planText, planExercise, type PlanCell } from "@logit/core/domain/programPlan";
+  import { relatedEstimate, type KnownLift } from "@logit/core/domain/relatedLifts";
+  import { bestWorkingSet } from "@logit/core/domain/sessionHistory";
+  import { estimated1RM } from "@logit/core/domain/oneRepMax";
+  import type { StrengthBlockData, WorkoutSession } from "@logit/core/domain/workout";
+
+  let { program, edit, mode = "library", clientId = null, preview = [], onadd, onaddday, dayMenu, rowMenu, onweekday, onrename }: {
+    program: CoachProgram;
+    edit: (fn: (p: CoachProgram) => CoachProgram) => void;
+    /** A coach's library program, or one client's copy (their lifts, what they've done). */
+    mode?: "library" | "copy";
+    clientId?: string | null;
+    /** Library: clients with a copy, to see the numbers they'd get. */
+    preview?: { clientId: string; label: string }[];
+    /** "Add to …" under a day: the page's add dialog for that day. */
+    onadd?: (dayId: string) => void;
+    onaddday?: () => void;
+    dayMenu?: (d: ProgramDay, i: number) => RowAction[];
+    rowMenu?: (d: ProgramDay, b: ProgramBlock, i: number) => RowAction[];
+    onweekday?: (dayId: string, weekday: number | null) => void;
+    onrename?: (dayId: string, name: string) => void;
+  } = $props();
+
+  type MenuArgs = { props: Record<string, unknown>; more: Snippet<[string?]> };
+  const DAY = 86_400_000;
+  const byOrder = <T extends { orderIndex: number }>(xs: T[]) => [...xs].sort((a, b) => a.orderIndex - b.orderIndex);
+  const weeks = $derived([...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber));
+  const days = $derived(byOrder(templateOf(program).days));
+  const dayName = (d: ProgramDay, i: number) => d.name?.trim() || `Day ${i + 1}`;
+  const blockName = (b: ProgramBlock) => (b.type === "strength" ? b.exerciseName : b.type === "cardio" ? b.activityName : b.type === "mobility" ? b.drillName : b.type === "plugin" ? b.name : "Circuit");
+  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const weekdayOptions = [{ value: "", label: "Any day" }, ...[1, 2, 3, 4, 5, 6, 0].map((d) => ({ value: String(d), label: WEEKDAYS[d]! }))];
+  const ordinal = (n: number) => `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
+
+  let folded = $state<Record<string, boolean>>({});
+
+  // ── Show: what was typed, or the kg someone gets ──
+  // svelte-ignore state_referenced_locally
+  let showing = $state<string>(mode === "copy" ? "client" : "typed");
+  const EXAMPLE_KEY = "logit:coach:example-lifter";
+  const EXAMPLE_DEFAULT = { "Squat": 100, "Bench Press": 80, "Deadlift": 120, "Overhead Press": 50, "Barbell Row": 75, "Barbell Curl": 40 };
+  let example = $state<Record<string, number>>(EXAMPLE_DEFAULT);
+  onMount(() => { try { const v = JSON.parse(localStorage.getItem(EXAMPLE_KEY) ?? "null"); if (v && typeof v === "object") example = { ...EXAMPLE_DEFAULT, ...v }; } catch { /* keep the default */ } });
+  function setExample(name: string, kg: number) {
+    if (!(kg > 0 && kg < 1000)) return;
+    example = { ...example, [name]: kg };
+    localStorage.setItem(EXAMPLE_KEY, JSON.stringify(example));
+  }
+  let liftsOpen = $state(false);
+  let sessions = $state<WorkoutSession[]>([]);
+  $effect(() => {
+    const who = mode === "copy" ? clientId : showing !== "typed" && showing !== "example" ? showing : null;
+    sessions = [];
+    if (!who) return;
+    void getWebDeps(who).workoutRepo.listAllSessions().then((s) => (sessions = s.filter((x) => x.endedAtMs != null)), () => {});
+  });
+  const estimates = $derived.by(() => {
+    const since = Date.now() - 84 * DAY;
+    const m = new Map<string, number>();
+    for (const s of sessions) {
+      if (s.startedAtMs < since) continue;
+      for (const b of s.blocks) {
+        if (b.type !== "strength") continue;
+        const d = b.data as StrengthBlockData;
+        const best = bestWorkingSet(d.sets);
+        if (!best || best.weight <= 0) continue;
+        const key = d.exerciseName.trim().toLowerCase();
+        m.set(key, Math.max(m.get(key) ?? 0, estimated1RM(best.weight, best.reps)));
+      }
+    }
+    return m;
+  });
+  const known = $derived.by((): KnownLift[] => {
+    if (showing === "example") return Object.entries(example).map(([name, kg]) => ({ name, e1rm: kg, weight: kg, reps: 1, atMs: 0 }));
+    return [...estimates].map(([name, kg]) => ({ name, e1rm: kg, weight: kg, reps: 1, atMs: 0 }));
+  });
+  function e1rmOf(name: string): number | null {
+    const key = name.trim().toLowerCase();
+    const own = known.find((k) => k.name.toLowerCase() === key);
+    return own ? own.e1rm : (relatedEstimate(name, known)?.e1rmKg ?? null);
+  }
+  const start = $derived(mode === "copy" ? getProgramStartMs(program) : null);
+  const nowWeek = $derived.by(() => {
+    if (mode !== "copy") return null;
+    const p = getProgramProgress(program);
+    return p.status === "running" ? p.weekNumber : null;
+  });
+  function done(weekNumber: number, block: ProgramStrength) {
+    if (start == null) return null;
+    const from = start + (weekNumber - 1) * 7 * DAY;
+    let best: { weight: number; reps: number } | null = null;
+    for (const s of sessions) {
+      if (s.startedAtMs < from || s.startedAtMs >= from + 7 * DAY || s.source?.parentId !== program.id) continue;
+      for (const b of s.blocks) {
+        if (b.type !== "strength") continue;
+        const d = b.data as StrengthBlockData;
+        if (d.exerciseName.trim().toLowerCase() !== block.exerciseName.trim().toLowerCase()) continue;
+        const set = bestWorkingSet(d.sets);
+        if (set && (!best || estimated1RM(set.weight, set.reps) > estimated1RM(best.weight, best.reps))) best = set;
+      }
+    }
+    return best;
+  }
+  const kgMode = $derived(showing !== "typed");
+  const plans = $derived.by(() => {
+    if (!kgMode) return new Map<string, (PlanCell | null)[]>();
+    const ctx = { e1rm: e1rmOf, done: mode === "copy" ? done : undefined, weightUnit: weightUnit() };
+    return new Map(days.flatMap((d) => d.blocks).filter((b) => b.type === "strength").map((b) => [b.id, planExercise(program, b.id, ctx)]));
+  });
+  const usual = (b: ProgramBlock) => (b.type === "strength" ? b.sets.filter((s) => s.setType !== "warmup").length : 0);
+  const showOptions = $derived(mode === "copy"
+    ? [{ value: "typed", label: "What you typed" }, { value: "client", label: "Their numbers" }]
+    : [{ value: "typed", label: "What you typed" }, { value: "example", label: `An example lifter: bench ${formatWeight(example["Bench Press"] ?? 0, weightUnit())}` }, ...preview.map((c) => ({ value: c.clientId, label: c.label }))]);
+  const kgClass = (c: PlanCell | null) => (!c ? "font-normal text-muted-foreground" : c.source === "done" || c.source === "pinned" ? "text-foreground" : c.source === "rule" ? "text-info" : "text-xs font-normal text-muted-foreground");
+
+  // ── Typing in a cell ──
+  type At = { blockId: string; week: number };
+  let editing = $state<At | null>(null);
+  let draft = $state("");
+  let error = $state<string | null>(null);
+  let clipboard = $state<string | null>(null);
+  const same = (a: At | null, b: At) => !!a && a.blockId === b.blockId && a.week === b.week;
+  const reading = $derived(editing ? readCell(draft) : null);
+  const readingText = $derived.by(() => {
+    if (!reading?.ok) return null;
+    const n = reading.sets.length;
+    if (!n) return "Not this week";
+    const plus = reading.sets.at(-1)?.setType === "amrap" ? ", the last as many as they can" : "";
+    return `${n} ${n === 1 ? "set" : "sets"}${plus}`;
+  });
+
+  async function open(at: At, cell: TableCell) {
+    editing = at;
+    draft = cell.none ? "—" : cell.text;
+    error = null;
+    await tick();
+    document.getElementById(`cell-${at.blockId}-${at.week}`)?.focus();
+  }
+  function save(at: At, text: string): boolean {
+    const r = typeCell(program, at.blockId, at.week, text);
+    if (!r.ok) { error = r.error; return false; }
+    edit(() => r.program);
+    return true;
+  }
+  function commit(move = 0) {
+    if (!editing) return;
+    const at = editing;
+    if (!save(at, draft)) return;
+    editing = null;
+    error = null;
+    if (move) {
+      const next = { blockId: at.blockId, week: at.week + move };
+      const cell = tableCell(program, next.blockId, next.week);
+      if (cell && next.week >= 1 && next.week <= weeks.length) void open(next, cell);
+    }
+  }
+  function onkey(e: KeyboardEvent) {
+    if (e.key === "Enter") { e.preventDefault(); commit(); }
+    else if (e.key === "Escape") { e.preventDefault(); editing = null; error = null; }
+    else if (e.key === "Tab") { e.preventDefault(); commit(e.shiftKey ? -1 : 1); }
+  }
+  function copyRight(at: At, cell: TableCell) {
+    let p = program;
+    for (let w = at.week + 1; w <= weeks.length; w++) {
+      const r = typeCell(p, at.blockId, w, cell.none ? "—" : cell.text);
+      if (r.ok) p = r.program;
+    }
+    edit(() => p);
+    toast.message(`Copied to weeks ${at.week + 1}–${weeks.length}`);
+  }
+  // Per set (board Web-Cell): one week's sets a row each.
+  let perSetOpen = $state(false);
+  let perSet = $state<{ at: At; title: string; sets: import("@logit/core/domain/CoachProgram").ProgramSet[] } | null>(null);
+  function openPerSet(at: At, cell: TableCell, name: string) {
+    perSet = { at, title: `${name} · week ${at.week}`, sets: cell.sets };
+    perSetOpen = true;
+  }
+  function cellActions(at: At, cell: TableCell, name = ""): RowAction[] {
+    return [
+      { id: "type", label: "Type in the cell", run: () => void open(at, cell) },
+      { id: "per-set", label: "Per set…", run: () => openPerSet(at, cell, name), disabled: cell.none ? "Not this week: type sets in the cell first" : undefined },
+      { id: "right", label: "Copy to the right", run: () => copyRight(at, cell), disabled: at.week < weeks.length ? undefined : "It's the last week" },
+      { id: "copy", label: "Copy", separatorBefore: true, run: () => { clipboard = cell.none ? "—" : cell.text; } },
+      { id: "paste", label: "Paste", run: () => clipboard && save(at, clipboard), disabled: clipboard ? undefined : "Nothing copied yet" },
+      { id: "clear", label: at.week === 1 ? "Clear" : "Back to week 1", run: () => edit((p) => clearCell(p, at.blockId, at.week)), disabled: at.week === 1 ? "Week 1 is the plan the others follow" : cell.typed ? undefined : "Nothing typed here" },
+    ];
+  }
+  /** What a cell shows: the typed text a line per group, or the kg it plans for someone. */
+  function shownLines(b: ProgramBlock, cell: TableCell, kg: PlanCell | null): string[] {
+    if (cell.none) return ["—"];
+    if (!kgMode) return cell.text.split(", ");
+    return [kg ? planText(kg, usual(b)) : "—"];
+  }
+  // Typed into that week (its own numbers, or pinned on the older grid): black ✎ in both views.
+  const typedMark = (cell: TableCell, kg: PlanCell | null, week: number) => !cell.none && kg?.source !== "done" && ((cell.typed && week > 1) || kg?.source === "pinned");
+
+  // ── The row's rest and note, the same every week ──
+  function setRest(b: ProgramBlock, text: string) {
+    const sec = parseRestText(text);
+    if (sec === null) { toast.error("Type rest like 2:00 or 90"); return; }
+    edit((p) => editTemplate(p, (w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === b.id && x.type === "strength" ? { ...x, sets: x.sets.map((s) => ({ ...s, restSec: sec })), byWeeks: x.byWeeks?.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s, restSec: sec })) })) } : x)) })) })));
+  }
+  function setNote(b: ProgramBlock, text: string) {
+    const note = text.trim();
+    edit((p) => editTemplate(p, (w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === b.id && x.type === "strength" ? { ...x, note: note || undefined } : x)) })) })));
+  }
+  const restOf = (b: ProgramBlock) => (b.type === "strength" ? restText(b.sets.find((s) => s.setType !== "warmup")?.restSec) : "");
+</script>
+
+{#snippet noMore(_label?: string)}{/snippet}
+
+{#snippet dayHeader(d: ProgramDay, di: number, { props, more }: MenuArgs)}
+  <div {...props} class="flex flex-wrap items-center gap-2">
+    <button type="button" class="flex size-7 items-center justify-center rounded-md hover:bg-muted" aria-expanded={!folded[d.id]} aria-label="{folded[d.id] ? 'Open' : 'Fold'} {dayName(d, di)}" onclick={() => (folded = { ...folded, [d.id]: !folded[d.id] })}>
+      <ChevronDown class="size-3.5 transition-transform {folded[d.id] ? '-rotate-90' : ''}" />
+    </button>
+    {#if onrename}
+      <input class="h-8 w-40 rounded-md border border-transparent bg-transparent px-1.5 font-semibold hover:border-border focus:border-input focus:bg-background focus:outline-none" aria-label="Name of {dayName(d, di)}" value={d.name ?? ""} placeholder={dayName(d, di)} onchange={(e) => onrename(d.id, e.currentTarget.value.trim())} />
+    {:else}<span class="font-semibold">{dayName(d, di)}</span>{/if}
+    {#if program.schedule === "in-order"}
+      <span class="text-[13px] text-muted-foreground">{ordinal(di + 1)}</span>
+    {:else if onweekday}
+      <OptionSelect size="sm" class="w-28" aria-label="Weekday for {dayName(d, di)}" value={d.weekday != null ? String(d.weekday) : ""} options={weekdayOptions} onValueChange={(v) => onweekday(d.id, v === "" ? null : Number(v))} />
+    {/if}
+    <span class="text-[13px] text-muted-foreground">{folded[d.id] ? byOrder(d.blocks).map(blockName).join(" · ") : `${d.blocks.length} ${d.blocks.length === 1 ? "exercise" : "exercises"}`}</span>
+    {#if dayMenu}<span class="ml-auto">{@render more(`More for ${dayName(d, di)}`)}</span>{/if}
+  </div>
+{/snippet}
+
+{#snippet rowName(b: ProgramBlock, { props, more }: MenuArgs)}
+  <div {...props} class="flex items-start gap-1">
+    <div class="min-w-0 flex-1">
+      <div class="font-semibold">{blockName(b)}</div>
+      {#if b.type === "strength"}
+        <span class="mt-1.5 inline-block rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">{ruleLabel(b.rule ?? program.rule ?? { kind: "fixed" }, weightUnit())}</span>
+      {:else}
+        <div class="mt-0.5 text-xs text-muted-foreground">{b.type === "cardio" ? "Cardio" : b.type === "mobility" ? "Mobility" : b.type === "plugin" ? "Plugin block" : "Circuit"}</div>
+      {/if}
+    </div>
+    {#if rowMenu}{@render more(`More for ${blockName(b)}`)}{/if}
+  </div>
+{/snippet}
+
+<div class="flex flex-col gap-3">
+  <div class="flex flex-wrap items-center gap-3 text-[13px]">
+    <span class="text-muted-foreground">Show</span>
+    <OptionSelect size="sm" bind:value={showing} aria-label="Show" class="w-72" options={showOptions} />
+    {#if showing === "example"}<Button variant="outline" size="sm" aria-expanded={liftsOpen} onclick={() => (liftsOpen = !liftsOpen)}>Change their lifts</Button>{/if}
+    {#if mode === "copy" && nowWeek}<span class="text-xs text-muted-foreground">Week {nowWeek} of {weeks.length} now</span>{/if}
+  </div>
+  {#if showing === "example" && liftsOpen}
+    <div transition:slide={{ duration: 160 }} class="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-[10px] bg-muted/60 px-4 py-3 text-[13px]">
+      <span class="text-xs text-muted-foreground">Their best estimated max; other exercises are worked out from these.</span>
+      {#each Object.entries(example) as [name, kg] (name)}
+        <label class="flex items-center gap-1.5">{name}
+          <input class="h-8 w-16 rounded-[7px] border border-input bg-background px-2 text-right tabular-nums" inputmode="decimal" value={formatWeight(kg, weightUnit(), { withUnit: false })} onchange={(e) => setExample(name, fromDisplayWeight(Number(e.currentTarget.value.replace(",", ".")), weightUnit()))} aria-label="{name}, {weightUnitLabel(weightUnit())}" /> {weightUnitLabel(weightUnit())}
+        </label>
+      {/each}
+    </div>
+  {/if}
+
+  <div class="overflow-x-auto rounded-[10px] border border-border">
+    <table class="w-full min-w-[960px] border-separate border-spacing-0 text-sm">
+      <thead>
+        <tr>
+          <th class="sticky left-0 z-10 w-[230px] border-b border-r border-border bg-background px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Exercise</th>
+          {#each weeks as w (w.id)}
+            {@const wt = weekTypeOf(w)}
+            <th class="min-w-[116px] border-b border-border px-3 py-2.5 text-left text-xs font-medium whitespace-nowrap {w.weekNumber === nowWeek ? 'text-foreground' : 'text-muted-foreground'}">
+              Week {w.weekNumber}{#if nowWeek != null && w.weekNumber < nowWeek} · done{:else if w.weekNumber === nowWeek} · now{/if}
+              {#if wt}<span class="ml-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {wt.progression === 'pauses' ? 'bg-highlight-fill/25 text-highlight' : 'bg-muted text-foreground'}">{weekTypeLabel(wt)}</span>{/if}
+            </th>
+          {/each}
+          <th class="w-[76px] border-b border-border px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Rest</th>
+          <th class="border-b border-border px-3 py-2.5 text-left text-xs font-medium text-muted-foreground">Note</th>
+          <th class="w-12 border-b border-border px-2 py-2">
+            <button type="button" class="flex h-8 w-8 items-center justify-center rounded-lg border border-dashed border-input text-muted-foreground hover:text-foreground" aria-label="Add a week" onclick={() => edit((p) => setLength(p, p.weeks.length + 1))}><Plus class="size-4" /></button>
+          </th>
+        </tr>
+      </thead>
+      {#each days as d, di (d.id)}
+        <tbody>
+          <tr>
+            <td colspan={weeks.length + 4} class="border-b border-border bg-muted/40 px-3 py-1.5">
+              {#if dayMenu}
+                <ActionMenu actions={dayMenu(d, di)} label="More for {dayName(d, di)}">{#snippet children(a)}{@render dayHeader(d, di, a)}{/snippet}</ActionMenu>
+              {:else}
+                {@render dayHeader(d, di, { props: {}, more: noMore })}
+              {/if}
+            </td>
+          </tr>
+          {#if !folded[d.id]}
+            {#each byOrder(d.blocks) as b, bi (b.id)}
+              <tr transition:slide={{ duration: 160 }}>
+                <td class="sticky left-0 z-10 border-b border-r border-border bg-background px-3 py-2.5 align-top">
+                  {#if rowMenu}
+                    <ActionMenu actions={rowMenu(d, b, bi)} label="More for {blockName(b)}">{#snippet children(a)}{@render rowName(b, a)}{/snippet}</ActionMenu>
+                  {:else}
+                    {@render rowName(b, { props: {}, more: noMore })}
+                  {/if}
+                </td>
+                {#each weeks as w (w.id)}
+                  {@const cell = b.type === "strength" ? tableCell(program, b.id, w.weekNumber) : null}
+                  {@const at = { blockId: b.id, week: w.weekNumber }}
+                  {@const kg = kgMode && b.type === "strength" ? (plans.get(b.id)?.[w.weekNumber - 1] ?? null) : null}
+                  <td class="border-b border-border px-3 py-2.5 align-top">
+                    {#if cell && same(editing, at)}
+                      <input id="cell-{b.id}-{w.weekNumber}" class="h-9 w-full rounded-lg border bg-background px-2.5 text-[13px] font-semibold tabular-nums outline-none {error ? 'border-destructive ring-[3px] ring-destructive/15' : 'border-info ring-[3px] ring-info/20'}"
+                        aria-label="{blockName(b)}, week {w.weekNumber}" aria-invalid={!!error} aria-describedby="cell-note"
+                        bind:value={draft} onkeydown={onkey} onblur={() => { if (editing && same(editing, at) && !error) commit(); }} oninput={() => (error = null)} />
+                      <div id="cell-note" class="mt-1.5 text-xs leading-snug {error ? 'text-destructive' : 'text-muted-foreground'}">{error ?? (reading && !reading.ok ? reading.error : readingText ?? "")}</div>
+                    {:else if cell}
+                      {@const lines = shownLines(b, cell, kg)}
+                      <ActionMenu actions={cellActions(at, cell, blockName(b))} label="More for {blockName(b)}, week {w.weekNumber}">
+                        {#snippet children({ props })}
+                          <button {...props} type="button" class="-mx-2 -my-1.5 block w-[calc(100%+1rem)] rounded-lg border border-transparent px-2 py-1.5 text-left text-[13px] font-semibold leading-relaxed tabular-nums hover:border-border {cell.none ? 'font-normal text-muted-foreground' : typedMark(cell, kg, w.weekNumber) || (!kgMode && cell.typed) ? 'text-foreground' : kgMode ? kgClass(kg) : 'text-info'}"
+                            aria-label="{blockName(b)}, week {w.weekNumber}: {lines.join(', ')}{kg?.source === 'done' ? ', done' : typedMark(cell, kg, w.weekNumber) ? ', typed' : ''}"
+                            onclick={() => void open(at, cell)} onkeydown={(e) => { if (e.key === "Enter") { e.preventDefault(); void open(at, cell); } }}>
+                            {#each lines as line, i (i)}<span class="block whitespace-nowrap">{line}{#if i === lines.length - 1 && typedMark(cell, kg, w.weekNumber)}<span class="ml-1 text-[11px] font-normal text-muted-foreground" aria-hidden="true">✎</span>{/if}{#if i === lines.length - 1 && kg?.source === "done"}<span class="ml-1 text-[10px] font-normal text-muted-foreground">done</span>{/if}</span>{/each}
+                          </button>
+                        {/snippet}
+                      </ActionMenu>
+                    {:else if inWeek(b, w.weekNumber)}
+                      <span class="text-[13px] text-muted-foreground">{b.type === "strength" ? strengthSummary(b) : w.weekNumber === (b.weeks?.from ?? 1) ? "Same each week" : ""}</span>
+                    {:else}
+                      <span class="text-[13px] text-muted-foreground">—</span>
+                    {/if}
+                  </td>
+                {/each}
+                <td class="border-b border-border px-2 py-2 align-top">
+                  {#if b.type === "strength"}
+                    <input class="h-9 w-[64px] rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] tabular-nums hover:border-border focus:border-input focus:outline-none" aria-label="Rest for {b.exerciseName}" value={restOf(b)} placeholder="–" onchange={(e) => setRest(b, e.currentTarget.value)} />
+                  {/if}
+                </td>
+                <td class="border-b border-border px-2 py-2 align-top">
+                  {#if b.type === "strength"}
+                    <input class="h-9 w-full min-w-[160px] rounded-lg border border-transparent bg-transparent px-1.5 text-[13px] text-muted-foreground hover:border-border focus:border-input focus:text-foreground focus:outline-none" aria-label="Note for {b.exerciseName}" value={b.note ?? ""} placeholder="Add a note" onchange={(e) => setNote(b, e.currentTarget.value)} />
+                  {/if}
+                </td>
+                <td class="border-b border-border"></td>
+              </tr>
+            {/each}
+            {#if onadd}
+              <tr>
+                <td colspan={weeks.length + 4} class="border-b border-border px-3 py-2">
+                  <button type="button" class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-dashed border-input px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground" onclick={() => onadd(d.id)}><Plus class="size-3.5" />Add to {dayName(d, di)}</button>
+                </td>
+              </tr>
+            {/if}
+          {/if}
+        </tbody>
+      {/each}
+    </table>
+  </div>
+  {#if onaddday}
+    <button type="button" class="inline-flex h-9 items-center gap-1.5 self-start rounded-lg border border-dashed border-input px-3 text-[13px] font-medium text-muted-foreground hover:text-foreground" onclick={onaddday}><Plus class="size-3.5" />Add a day</button>
+  {/if}
+  <div class="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-muted-foreground">
+    {#if kgMode}
+      {#if mode === "copy"}<span>done: what they lifted</span>{/if}
+      <span><span class="font-semibold text-info">Blue</span>: worked out by the progression; moves as they train</span>
+      <span><span class="font-semibold text-foreground">Black ✎</span>: typed by you; stays</span>
+    {:else}
+      <span><span class="font-semibold text-info">Blue</span>: follows week 1 or the row's rule</span>
+      <span><span class="font-semibold text-foreground">Black ✎</span>: typed into that week, it stays</span>
+      <span>—: not this week</span>
+    {/if}
+    <span>Type like 3x8-12, 3x5+ @75%, 5@65%, 5+@85%</span>
+    <span><kbd class="rounded border border-b-2 border-border px-1 text-[11px]">Enter</kbd> type · <kbd class="rounded border border-b-2 border-border px-1 text-[11px]">Tab</kbd> next week · right-click for more</span>
+  </div>
+</div>
+
+{#if perSet}
+  <PerSetDialog bind:open={perSetOpen} title={perSet.title} sets={perSet.sets} onsave={(sets) => { const at = perSet!.at; edit((p) => setCellSets(p, at.blockId, at.week, sets)); }} />
+{/if}

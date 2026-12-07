@@ -58,9 +58,17 @@ export function typeCell(program: CoachProgram, blockId: string, week: number, t
   const b = templateBlock(program, blockId);
   if (!b) return { ok: false, error: "That row isn't an exercise with sets." };
   if (week === 1 && !read.sets.length) return { ok: false, error: "Week 1 needs its sets. To leave it out of week 1, use Only in some weeks." };
-  return { ok: true, program: setRow(program, blockId, (x) => week === 1
-    ? { ...x, sets: [...x.sets.filter((s) => s.setType === "warmup"), ...toProgramSets(read.sets, x.sets)] }
-    : setNumbersInWeeks(x, { from: week, to: week }, (y) => ({ ...y, sets: toProgramSets(read.sets, y.sets) }))) };
+  const sets = toProgramSets(read.sets, (week === 1 ? b : numbersAt(b, week)).sets);
+  return { ok: true, program: setCellSets(program, blockId, week, sets) };
+}
+
+/** A week's working sets exactly (Per set: types, RPE, rest, tempo). Week 1 changes the base; a later week
+ * keeps its own. Warm-ups stay as they are. */
+export function setCellSets(program: CoachProgram, blockId: string, week: number, sets: ProgramSet[]): CoachProgram {
+  const ordered = sets.map((s, i) => ({ ...s, orderIndex: i }));
+  return setRow(program, blockId, (x) => week === 1
+    ? { ...x, sets: [...x.sets.filter((s) => s.setType === "warmup"), ...ordered] }
+    : setNumbersInWeeks(x, { from: week, to: week }, (y) => ({ ...y, sets: ordered })));
 }
 
 /** A later week's own numbers taken away: it follows week 1 (or the rule) again. */

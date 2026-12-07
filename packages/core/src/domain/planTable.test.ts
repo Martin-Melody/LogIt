@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clearCell, tableCell, typeCell } from "./planTable";
+import { clearCell, setCellSets, tableCell, typeCell } from "./planTable";
 import { splitToPlan } from "./plan";
 import { setLength } from "./programBuilder";
 import { dayForWeek, type CoachProgram } from "./CoachProgram";
@@ -62,5 +62,14 @@ describe("the plan table", () => {
     const withRest: CoachProgram = { ...base, weeks: base.weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.type === "strength" ? { ...b, sets: b.sets.map((s) => ({ ...s, restSec: 180, tempo: "3-1-1-0" })) } : b)) })) })) };
     const p = ok(typeCell(withRest, "ohp", 1, "3x3 @85%"));
     expect(tableCell(p, "ohp", 1)?.sets.every((s) => s.restSec === 180 && s.tempo === "3-1-1-0")).toBe(true);
+  });
+
+  it("Per set keeps what the text can't say: set types, rest and tempo per set", () => {
+    const sets = tableCell(base, "ohp", 2)!.sets.map((s, i) => ({ ...s, reps: 5, rpe: 7 + i, restSec: 120 + i * 30, setType: i === 2 ? ("dropset" as const) : s.setType }));
+    const p = setCellSets(base, "ohp", 2, sets);
+    const c = tableCell(p, "ohp", 2)!;
+    expect(c.typed).toBe(true);
+    expect(c.sets.map((s) => [s.rpe, s.restSec, s.setType])).toEqual([[7, 120, "normal"], [8, 150, "normal"], [9, 180, "dropset"]]);
+    expect(tableCell(p, "ohp", 3)?.typed).toBe(false);
   });
 });

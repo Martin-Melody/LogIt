@@ -19,7 +19,7 @@
   import Undo2Icon from "@lucide/svelte/icons/undo-2";
   import Redo2Icon from "@lucide/svelte/icons/redo-2";
   import ActionMenu from "$lib/features/commands/ActionMenu.svelte";
-  import ProgramWeeks from "./ProgramWeeks.svelte";
+  import PlanTable from "$lib/features/plans/PlanTable.svelte";
   import RulePickerDialog from "./RulePickerDialog.svelte";
   import PluginBlockDialog from "./PluginBlockDialog.svelte";
   import type { RowAction } from "$lib/features/commands/commands.svelte";
@@ -82,7 +82,8 @@
   } = $props();
 
   /** Canvas PG3: the days, or every week. */
-  let view = $state<"days" | "weeks">("days");
+  /** The plan table (docs/plan-editor.md), or the older day-by-day cards for what the table can't do yet. */
+  let view = $state<"table" | "days">("table");
 
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -464,12 +465,16 @@
     });
   }
 
-  function blockActions(b: ProgramBlock, i: number): RowAction[] {
-    if (!day) return [];
-    const d = day.id;
+  /** An exercise's actions on the selected day, or on any day (the plan table's rows). */
+  function blockActions(b: ProgramBlock, i: number, on: ProgramDay | null = day): RowAction[] {
+    if (!on) return [];
+    const d = on.id;
+    const blocks = [...on.blocks].sort((x, y) => x.orderIndex - y.orderIndex);
     const prev = blocks[i - 1];
     return [
-      { id: "up", label: "Move up", run: () => edit((p, w) => P.moveBlock(p, w, d, b.id, -1)), disabled: i === 0 ? "Already first" : undefined },
+      // The row's own progression (canvas Prog-Rule): the same picker as the card's Change.
+      ...(b.type === "strength" ? [{ id: "rule", label: "Progression…", run: () => { dayId = d; pickingFor = b; picking = true; } }] : []),
+      { id: "up", label: "Move up", run: () => edit((p, w) => P.moveBlock(p, w, d, b.id, -1)), disabled: i === 0 ? "Already first" : undefined, separatorBefore: b.type === "strength" },
       { id: "down", label: "Move down", run: () => edit((p, w) => P.moveBlock(p, w, d, b.id, 1)), disabled: i === blocks.length - 1 ? "Already last" : undefined },
       b.supersetGroup
         ? { id: "ungroup", label: "Take out of the superset", run: () => edit((p, w) => P.leaveSuperset(p, w, d, b.id)), separatorBefore: true }
@@ -478,15 +483,15 @@
       ...(b.type === "strength" && prog.weeks.length > 1 ? [{ id: "replace-from", label: "Replace from week…", separatorBefore: true, run: () => openRange(b, "replace") }] : []),
       ...(prog.weeks.length > 1 ? [{ id: "some-weeks", label: "Only in some weeks…", ...(b.type === "strength" ? {} : { separatorBefore: true }), run: () => openRange(b, "some") }] : []),
       ...(editing && b.type === "strength" ? [{ id: "swap-weeks", label: `Swap for ${editingText.toLowerCase()}…`, separatorBefore: true, run: () => (swapping = b) }] : []),
-      { id: "dup", label: "Duplicate", run: () => duplicateBlock(b) },
+      { id: "dup", label: "Duplicate", run: () => duplicateBlock(b, on) },
       ...(editing ? [{ id: "take-out", label: `Take out of ${editingText.toLowerCase()}`, danger: true, separatorBefore: true, run: () => { const r = editing!; edit((p, w) => P.takeOutOfWeeks(p, w, d, b.id, r, createId("pblock"))); if (blockId === b.id) blockId = null; } }] : []),
       { id: "remove", label: editing ? "Remove from every week" : "Remove", danger: true, separatorBefore: !editing, run: () => { edit((p, w) => P.removeBlock(p, w, d, b.id)); if (blockId === b.id) blockId = null; } },
     ];
   }
 
-  function duplicateBlock(b: ProgramBlock) {
-    if (!day) return;
-    const d = day.id;
+  function duplicateBlock(b: ProgramBlock, on: ProgramDay | null = day) {
+    if (!on) return;
+    const d = on.id;
     const copy = structuredClone($state.snapshot(b)) as ProgramBlock;
     const nid = createId("pblock");
     edit((p) => mapTemplateDay(p, d, (dd) => {
@@ -861,7 +866,7 @@
       <span class="mr-1 text-xs {status === 'error' ? 'text-destructive' : 'text-muted-foreground'}" role="status">{statusText}</span>
       <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!past.length} onclick={undo}><Undo2Icon class="size-4" /></Button>
       <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled={!future.length} onclick={redo}><Redo2Icon class="size-4" /></Button>
-      <Button variant="outline" size="sm" onclick={() => (view = view === "days" ? "weeks" : "days")}>{view === "days" ? "See every week" : "Back to the days"}</Button>
+      <Button variant="outline" size="sm" onclick={() => (view = view === "table" ? "days" : "table")}>{view === "table" ? "Day by day" : "Back to the table"}</Button>
       {#if mode === "library" && behind.length && updateCopies}
         <Button variant="outline" size="sm" onclick={openCopies}>Update {behind.length} {behind.length === 1 ? "client" : "clients"}…</Button>
       {/if}
@@ -874,6 +879,16 @@
       <span class="text-muted-foreground">{byStretch ? (ownWeeks ? "Progression for the other weeks" : "Progression") : "Progression for every exercise"}</span>
       <b class="font-semibold">{byStretch && !ownWeeks ? "By stretch, below" : P.ruleLabel(prog.rule, weightUnit())}</b>
       <Button variant="outline" size="sm" onclick={() => { pickingFor = null; picking = true; }}>Change</Button>
+    </span>
+    <!-- One plan editor: on weekdays, or in order whenever they train (A/B, GZCLP). -->
+    <span class="flex items-center gap-2">
+      <span class="text-muted-foreground">Days</span>
+      <ToggleGroup.Root type="single" variant="outline" spacing={2} class="justify-start" value={prog.schedule ?? "weekdays"} aria-label="Days"
+        onValueChange={(v) => { if (v === "weekdays" || v === "in-order") edit((p) => ({ ...p, schedule: v })); }}>
+        {#each [["weekdays", "On weekdays"], ["in-order", "In order"]] as [v, l] (v)}
+          <ToggleGroup.Item value={v} class="h-7 rounded-full px-3 text-[13px] data-[state=on]:border-primary! data-[state=on]:bg-primary! data-[state=on]:text-primary-foreground!">{l}</ToggleGroup.Item>
+        {/each}
+      </ToggleGroup.Root>
     </span>
     <span class="flex items-center gap-2">
       <span class="text-muted-foreground">Length</span>
@@ -912,8 +927,12 @@
     </div>
   </section>
 
-  {#if view === "weeks"}
-    <ProgramWeeks program={prog} {mode} {clientId} {preview} edit={(fn) => edit((p) => fn(p))} />
+  {#if view === "table"}
+    <PlanTable program={prog} {mode} {clientId} {preview} edit={(fn) => edit((p) => fn(p))}
+      onadd={(id) => { dayId = id; addTo = null; addOpen = true; }} onaddday={addDayNow}
+      dayMenu={dayActions} rowMenu={(d, b, i) => blockActions(b, i, d)}
+      onweekday={(id, wd) => edit((p, w) => P.updateDay(p, w, id, { weekday: wd ?? undefined }))}
+      onrename={(id, name) => edit((p, w) => P.updateDay(p, w, id, { name: name || undefined }))} />
   {:else}
   <div class="flex flex-wrap items-start gap-4">
     <!-- Days -->
