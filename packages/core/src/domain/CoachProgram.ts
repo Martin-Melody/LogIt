@@ -927,7 +927,9 @@ function withNumbers(b: ProgramStrength, e: WeekNumbers): ProgramStrength {
  * same as every week's aren't kept. */
 export function setNumbersInWeeks(b: ProgramStrength, r: WeekRange, fn: (x: ProgramStrength) => ProgramStrength): ProgramStrength {
   const next = fn(numbersFor(b, r));
-  const pick = (x: ProgramStrength) => JSON.stringify([x.sets.map(({ id: _i, ...s }) => s), x.rule ?? null, x.warmups ?? null]);
+  // Same numbers, whatever order their fields were written in (a typed cell's sets vs the built week's).
+  const sorted = (o: object) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b)));
+  const pick = (x: ProgramStrength) => JSON.stringify([x.sets.map(({ id: _i, orderIndex: _o, ...s }) => sorted(s)), x.rule ? sorted(x.rule) : null, x.warmups ?? null]);
   const others: WeekNumbers[] = [];
   for (const e of b.byWeeks ?? []) {
     if (e.weeks.to < r.from || e.weeks.from > r.to) { others.push(e); continue; }

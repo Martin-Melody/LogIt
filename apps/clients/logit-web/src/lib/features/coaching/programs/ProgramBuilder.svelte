@@ -20,6 +20,8 @@
   import Redo2Icon from "@lucide/svelte/icons/redo-2";
   import ActionMenu from "$lib/features/commands/ActionMenu.svelte";
   import PlanTable from "$lib/features/plans/PlanTable.svelte";
+  import PasteSheetDialog from "$lib/features/plans/PasteSheetDialog.svelte";
+  import { addSheet } from "@logit/core/domain/planSheet";
   import RulePickerDialog from "./RulePickerDialog.svelte";
   import PluginBlockDialog from "./PluginBlockDialog.svelte";
   import type { RowAction } from "$lib/features/commands/commands.svelte";
@@ -84,6 +86,7 @@
   /** Canvas PG3: the days, or every week. */
   /** The plan table (docs/plan-editor.md), or the older day-by-day cards for what the table can't do yet. */
   let view = $state<"table" | "days">("table");
+  let pasteOpen = $state(false);
 
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -866,6 +869,7 @@
       <span class="mr-1 text-xs {status === 'error' ? 'text-destructive' : 'text-muted-foreground'}" role="status">{statusText}</span>
       <Button variant="ghost" size="icon" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!past.length} onclick={undo}><Undo2Icon class="size-4" /></Button>
       <Button variant="ghost" size="icon" aria-label="Redo" title="Redo (Ctrl Shift Z)" disabled={!future.length} onclick={redo}><Redo2Icon class="size-4" /></Button>
+      <Button variant="outline" size="sm" onclick={() => (pasteOpen = true)}>Paste from a sheet</Button>
       <Button variant="outline" size="sm" onclick={() => (view = view === "table" ? "days" : "table")}>{view === "table" ? "Day by day" : "Back to the table"}</Button>
       {#if mode === "library" && behind.length && updateCopies}
         <Button variant="outline" size="sm" onclick={openCopies}>Update {behind.length} {behind.length === 1 ? "client" : "clients"}…</Button>
@@ -1363,6 +1367,8 @@
 
 <PluginBlockDialog bind:open={pluginOpen} dayName={day?.name || "this day"} editing={editingPlugin} onsave={(b) => putBlock(editingPlugin, b, "plugin")} />
 
+<PasteSheetDialog bind:open={pasteOpen} search={(q) => (index?.search(q, 6) ?? []).map((e) => ({ name: e.name, ...(e.id ? { id: e.id } : {}) }))}
+  onadd={(sheet, match) => { edit((p) => addSheet(p, sheet, match)); view = "table"; toast.message("Added from the sheet"); }} />
 <RulePickerDialog bind:open={picking} current={pickingFor ? (pickingFor.rule ?? null) : (prog.rule ?? null)} exercise={pickingFor?.exerciseName ?? null} onpick={pickRule} />
 <StretchDialog bind:open={stretchOpen} program={prog} stretch={stretchEditing} start={stretchStart} packs={phasePacks}
   onsave={(s, replacing) => edit((p) => putStretch(p, s, () => createId("phase"), replacing))}
