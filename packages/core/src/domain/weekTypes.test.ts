@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { WEEK_TYPES, weekReps, weekSets, weekTypeOf, weekTypeText, weekWeight } from "./weekTypes";
+import { isEasierWeek, sessionWeek, WEEK_TYPES, weekReps, weekSets, weekTypeOf, weekTypeText, weekWeight } from "./weekTypes";
 import { planExercise } from "./programPlan";
 import { setWeekType } from "./programBuilder";
 import type { CoachProgram } from "./CoachProgram";
@@ -37,5 +37,17 @@ describe("week types", () => {
     const [a, b] = planExercise(p, "b");
     expect(b?.weight).toBe(Math.round(((a!.weight! + 2.5) * 1.05) / 2.5) * 2.5);
     expect(b?.reps).toBe("3");
+  });
+});
+
+describe("sessionWeek and isEasierWeek", () => {
+  it("keeps the week on the workout, and only deload-like weeks count as easier", () => {
+    expect(sessionWeek(WEEK_TYPES.deload, 5, 5)).toEqual({ number: 5, of: 5, kind: "deload", name: "Deload", progression: "pauses" });
+    expect(sessionWeek(null, 2)).toEqual({ number: 2, kind: "normal", name: "Normal", progression: "moves" });
+    expect(isEasierWeek(sessionWeek(WEEK_TYPES.deload, 5))).toBe(true);
+    expect(isEasierWeek(sessionWeek(WEEK_TYPES.find, 1))).toBe(false);
+    expect(isEasierWeek(sessionWeek(WEEK_TYPES.test, 4))).toBe(false);
+    expect(isEasierWeek({ kind: "own", progression: "pauses" })).toBe(true);
+    expect(isEasierWeek(undefined)).toBe(false);
   });
 });

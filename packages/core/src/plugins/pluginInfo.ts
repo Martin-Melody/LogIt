@@ -34,6 +34,9 @@ export const CODE_FAMILIES: ReadonlySet<string> = new Set([
   "nutrition-algorithm",
   "nutrition-analytics",
   "card-pack",
+  "block-planner",
+  "week-planner",
+  "season-planner",
 ]);
 
 export function isCodeFamily(family: string): boolean {
@@ -58,6 +61,9 @@ export const FAMILY_LABELS: Record<string, string> = {
   "phase-pack": "Starting phase",
   "howto-pack": "How-to pack",
   "muscle-group-insight": "Muscle insight",
+  "block-planner": "Block planner",
+  "week-planner": "Week planner",
+  "season-planner": "Season planner",
 };
 
 export function familyLabel(family: string): string {
@@ -73,6 +79,9 @@ export const FAMILY_ENTRY: Record<string, { entry: string; method: string }> = {
   "nutrition-algorithm": { entry: "algorithm", method: "computeTargets" },
   "nutrition-analytics": { entry: "analytics", method: "compute" },
   "card-pack": { entry: "cards", method: "compute" },
+  "block-planner": { entry: "planner", method: "planWeeks" },
+  "week-planner": { entry: "planner", method: "planWeek" },
+  "season-planner": { entry: "planner", method: "planSeason" },
 };
 
 export type GetsLine = { label: string; detail: string };

@@ -24,6 +24,8 @@
   import Confetti from "./Confetti.svelte";
   import { getWorkoutRepo } from "$lib/data/repoProvider";
   import { getSuggestion } from "@logit/core/usecases/progression/getSuggestion";
+  import { lighterBlockFor } from "@logit/core/domain/trainingBlockTag";
+  import { loadLighterTags } from "$lib/features/lighter/lighterBlocks";
   import { formatPrescription } from "$lib/features/session/planFormat";
   import type { WorkoutRepo } from "@logit/core/data/workoutRepo";
   import CountUp from "./CountUp.svelte";
@@ -67,6 +69,8 @@
     withToday.listRecentSessions = async (o) => [done, ...(await repo.listRecentSessions(o)).filter((x) => x.id !== session.id)];
     const deps = { ...getProgressionDeps(), workoutRepo: withToday };
     const out: { name: string; text: string; change: string | null; up: boolean }[] = [];
+    // A lift on a lighter block is planned at its % next time too: say so, not a green "+12.5" (round 29).
+    const tags = await loadLighterTags().catch(() => []);
     for (const ex of exercises.slice(0, 6)) {
       const working = ex.sets.filter((x) => x.setType !== "warmup").length;
       const s = await getSuggestion({ id: ex.exerciseId, name: ex.exerciseName }, deps, { sets: working }).catch(() => null);
@@ -78,7 +82,11 @@
       const change = today > 0 && first.weight > 0
         ? Math.abs(diff) < 0.01 ? "same weight" : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
         : null;
-      out.push({ name: ex.exerciseName, text: formatPrescription(s.sets, weightUnit, !!s.bodyweightLoad), change, up: diff > 0.01 });
+      const lighter = lighterBlockFor(tags, { id: ex.exerciseId, name: ex.exerciseName }, Date.now());
+      const text = formatPrescription(s.sets, weightUnit, !!s.bodyweightLoad);
+      out.push(lighter
+        ? { name: ex.exerciseName, text: `${lighter.pct}% of ${text}`, change: null, up: false }
+        : { name: ex.exerciseName, text, change, up: diff > 0.01 });
     }
     nextTime = out;
   }

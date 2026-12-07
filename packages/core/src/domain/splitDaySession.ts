@@ -33,6 +33,8 @@ export type SplitDaySession = {
   ownSetsByBlockId: Record<string, number>;
   /** The workout group each planned group became, by planned group id. */
   groupIdByPlannedId: Record<string, string>;
+  /** The workout block each planned block became, by planned block id. */
+  blockIdByPlannedId: Record<string, string>;
 };
 
 export function splitDaySession(
@@ -100,7 +102,7 @@ export function splitDaySession(
     });
   }
 
-  return { session, targetsByBlockId, roundsByBlockId, ownSetsByBlockId, groupIdByPlannedId };
+  return { session, targetsByBlockId, roundsByBlockId, ownSetsByBlockId, groupIdByPlannedId, blockIdByPlannedId: sessionIdByPlannedId };
 }
 
 /**

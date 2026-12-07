@@ -8,6 +8,7 @@ import { estimated1RM } from "./oneRepMax";
 import { CORE_EXERCISES, coreExerciseById, findExerciseByName } from "./coreExercises";
 import type { MuscleGroup } from "./exercise";
 import type { ProgramDay, ProgramStrength } from "./CoachProgram";
+import type { SessionWeek } from "./weekTypes";
 import type { PlannedBlock, PlannedGroup, SplitDay, WorkoutSplit } from "./WorkoutSplit";
 import { plannedBlockName } from "./WorkoutSplit";
 import { dayNumber as splitDayNumber, splitDayName } from "./splitSchedule";
@@ -86,6 +87,7 @@ export function sourceFromSplitDay(
   split: Pick<WorkoutSplit, "id" | "name" | "days">,
   day: SplitDay,
   planned?: WorkoutSession,
+  week?: SessionWeek,
 ): SessionSource {
   const n = splitDayNumber(split, day.id);
   return {
@@ -96,6 +98,7 @@ export function sourceFromSplitDay(
     dayName: splitDayName(split, day),
     ...(n != null ? { dayNumber: n } : {}),
     ...(planned ? { plan: planSnapshot(planned) } : {}),
+    ...(week ? { week } : {}),
   };
 }
 
@@ -103,6 +106,7 @@ export function sourceFromProgramDay(
   program: { id: string; name: string; coachId?: string },
   day: Pick<ProgramDay, "id" | "name" | "orderIndex"> & { blocks?: ProgramDay["blocks"] },
   planned?: WorkoutSession,
+  week?: SessionWeek,
 ): SessionSource {
   return {
     kind: "program",
@@ -113,6 +117,7 @@ export function sourceFromProgramDay(
     dayName: day.name?.trim() || `Day ${day.orderIndex + 1}`,
     dayNumber: day.orderIndex + 1,
     ...(planned ? { plan: withAlternatives(planSnapshot(planned), day.blocks ?? []) } : {}),
+    ...(week ? { week } : {}),
   };
 }
 

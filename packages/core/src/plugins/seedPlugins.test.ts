@@ -82,3 +82,27 @@ describe("roster adherence", () => {
     expect(view.subtitle).toBe("1 of 2 on plan this week");
   });
 });
+
+describe("Volume ramp (block planner)", () => {
+  it("adds a set a week, then a deload", async () => {
+    const out = await call("app.getlogit.volume-ramp", "planner", "planWeeks", { length: 6, deload: "planned", preferences: { step: 1 } });
+    expect(out.weeks.map((w: { kind: string; setsDelta?: number } | null) => (w ? `${w.kind}${w.setsDelta ?? ""}` : "normal"))).toEqual(["normal", "own1", "own2", "own3", "own4", "deload"]);
+  });
+});
+
+describe("Lagging muscle (week planner)", () => {
+  it("gives the muscle furthest behind its sets, on its biggest lifts", async () => {
+    const lifts = [{ key: "d1|rdl", exercise: "Romanian Deadlift", day: "Tue", sets: 3, muscles: ["hamstrings"] }, { key: "d2|lc", exercise: "Leg Curl", day: "Fri", sets: 2, muscles: ["hamstrings"] }, { key: "d1|lr", exercise: "Lateral Raise", day: "Tue", sets: 3, muscles: ["shoulders"] }];
+    const out = await call("app.getlogit.lagging-muscle", "planner", "planWeek", { week: { number: 2, of: 5 }, lifts, lastWeek: { hamstrings: 4, shoulders: 7 }, aims: { hamstrings: { lo: 8, hi: 12 }, shoulders: { lo: 8, hi: 12 } }, maxPerMuscle: 2, preferences: { sets: 2 } });
+    expect(out.changes).toEqual([{ muscle: "hamstrings", delta: 2, why: "Hamstrings is furthest behind, 4 of 8 last week", at: ["d1|rdl", "d2|lc"] }]);
+  });
+});
+
+describe("Long build (season planner)", () => {
+  it("takes as much Build as fits and peaks in two weeks", async () => {
+    const out = await call("app.getlogit.long-build", "planner", "planSeason", { weeks: 15, aim: { kind: "date" }, preferences: { strength: 3 } });
+    expect(out.parts).toEqual({ build: 9, strength: 3, peak: 2, meet: 1 });
+    const short = await call("app.getlogit.long-build", "planner", "planSeason", { weeks: 7, aim: { kind: "date" }, preferences: {} });
+    expect(short.parts).toEqual({ build: 0, strength: 4, peak: 2, meet: 1 });
+  });
+});

@@ -539,6 +539,20 @@
     "orSampleCoach": false
   },
   {
+    "method": "GET",
+    "route": "/sync/blocks",
+    "plan": "Pro",
+    "orActivelyCoached": false,
+    "orSampleCoach": false
+  },
+  {
+    "method": "POST",
+    "route": "/sync/blocks",
+    "plan": "Pro",
+    "orActivelyCoached": false,
+    "orSampleCoach": false
+  },
+  {
     "method": "POST",
     "route": "/sync/charts",
     "plan": "Pro",

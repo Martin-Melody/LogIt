@@ -40,6 +40,10 @@ export type GoalView = {
   progress: number;
   /** Exercise link, when there is one. */
   exerciseId?: string;
+  /** Deload weeks left out of the points (canvas B21). */
+  easierWeeksLeftOut?: number;
+  /** Their sessions, drawn hollow (B21). */
+  easierPoints?: GoalPoint[];
 };
 
 export const BODYWEIGHT_GOAL_KEY = "bodyweight";
@@ -113,6 +117,8 @@ export function goalViewFromSeries(goal: Goal, series: GoalSeries, nowMs = Date.
     deadlineMs,
     progress: progressOf(start, current, target, series.achievedAtMs != null),
     exerciseId: goal.target.type === "count" ? undefined : goal.target.exerciseId,
+    ...(series.easierWeeksLeftOut ? { easierWeeksLeftOut: series.easierWeeksLeftOut } : {}),
+    ...(series.easierPoints ? { easierPoints: series.easierPoints } : {}),
   };
 }
 

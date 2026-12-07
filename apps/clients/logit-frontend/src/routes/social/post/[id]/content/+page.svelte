@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CopyBlockSheet from "$lib/features/blocks/CopyBlockSheet.svelte";
   import { profile } from "$lib/stores/profile.store";
   import { formatWeight } from "@logit/core/domain/units";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
@@ -132,6 +133,7 @@
     return (c.days ?? []).map((d: number) => DAYS[d]).join(", ");
   }
 
+  let copyBlock = $state(false);
   async function copyToMine() {
     if (copying || !copyable || !payload || !source) return;
     copying = true;
@@ -149,6 +151,9 @@
         toast[applied ? "success" : "error"](
           applied ? "Widget enabled on your profile" : "That widget isn't available on your device",
         );
+      } else if (source.type === "Split" && (payload as { block?: unknown }).block) {
+        // B17: a split shared with its block asks what to copy.
+        copyBlock = true;
       } else if (source.type === "Split") {
         await copySplitToMine(payload as unknown as CopyableSplit);
         toast.success("Split added to your splits");
@@ -339,3 +344,7 @@
     </div>
   {/if}
 </div>
+
+{#if copyBlock && payload && source}
+  <CopyBlockSheet bind:open={copyBlock} payload={payload as unknown as CopyableSplit} from={`@${source.authorUsername}`} />
+{/if}

@@ -28,7 +28,12 @@
   import type { Habit } from "@logit/core/domain/habit";
   import { localProfileWidgetRegistry } from "$lib/features/profileWidgets/localProfileWidgetRegistry";
   import { localWidgetRegistry } from "$lib/features/widgets/localWidgetRegistry";
-  import type { WorkoutSession } from "@logit/core/domain/workout";
+  import { workoutWeek, type WorkoutSession } from "@logit/core/domain/workout";
+  import { isEasierWeek } from "@logit/core/domain/weekTypes";
+  import { blockTitle, currentBlock } from "@logit/core/domain/mesocycle";
+  import { blockSoFar } from "@logit/core/domain/blockReview";
+  import { loadBlocks } from "$lib/features/blocks/blocksStore";
+  import { loadReview } from "$lib/features/blocks/review";
   import { getExercises } from "@logit/core/domain/workout";
   import { formatDuration, durationMs as calcDuration } from "@logit/core/domain/time";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
@@ -37,7 +42,9 @@
   import { isRecipeAlgorithmId, RECIPE_ID_PREFIX, toSharedRecipe } from "@logit/core/domain/progressionRecipe";
   import { getProgressionRecipe } from "@logit/core/usecases/progression/progressionRecipes";
 
-  const { open, onclose, onposted, prefillSession, prefillAlgorithmId } = $props<{
+  const { open, onclose, onposted, prefillSession, prefillAlgorithmId, prefillBlockId } = $props<{
+    /** B16: share a finished block (from its page's "Share how it went"). */
+    prefillBlockId?: string | null;
     open: boolean;
     onclose: () => void;
     onposted?: (post: ApiPost) => void;
@@ -46,7 +53,7 @@
     prefillAlgorithmId?: string | null;
   }>();
 
-  type AttachmentType = "none" | "workout" | "pr" | "split" | "exercise" | "algorithm" | "widget" | "habit";
+  type AttachmentType = "none" | "workout" | "pr" | "split" | "exercise" | "algorithm" | "widget" | "habit" | "block";
 
   // ── Form state ───────────────────────────────────────────────────────────────
 
@@ -120,7 +127,10 @@
     selectedAlgo = null;
     selectedWidgetId = null;
     selectedHabitId = null;
-    if (prefillSession) {
+    if (prefillBlockId) {
+      selectedSession = null;
+      attachmentType = "block";
+    } else if (prefillSession) {
       selectedSession = prefillSession;
       attachmentType = "workout";
     } else {
@@ -199,9 +209,18 @@
         const dur = selectedSession.endedAtMs
           ? calcDuration(selectedSession.startedAtMs, selectedSession.endedAtMs)
           : 0;
+        // B16: the block week it was in, and each lift's top set.
+        const w = workoutWeek(selectedSession);
+        const blk = w?.blockId ? (await loadBlocks()).find((b) => b.id === w.blockId) : null;
+        const unit = get(profile).weightUnit;
         return JSON.stringify({
           duration: dur,
-          exercises: exs.map((ex) => ({ name: ex.exerciseName, sets: ex.sets.length })),
+          exercises: exs.map((ex) => {
+            const done = ex.sets.filter((x) => x.completed && x.setType !== "warmup");
+            const top = done[0];
+            return { name: ex.exerciseName, sets: ex.sets.length, ...(top ? { top: `${done.length} × ${top.reps}${top.weight > 0 ? ` · ${formatWeight(top.weight, unit)}` : ""}` } : {}) };
+          }),
+          ...(w && w.kind !== undefined ? { week: { number: w.number, ...(w.of ? { of: w.of } : {}), name: w.name, ...(isEasierWeek(w) ? { easy: true } : {}), ...(blk ? { block: blockTitle(blk, selectedSession.source?.parentName) } : {}) } } : {}),
         });
       }
       case "pr": {
@@ -257,6 +276,13 @@
           })),
           schedule: full.schedule,
           customExercises: [...customExercises.values()],
+          // B17: the block it's run as, so a copy can bring its weeks too.
+          ...(await (async () => {
+            // The block it's on now (a season's later blocks start after it), else its latest.
+            const mine = (await loadBlocks()).filter((x) => x.plan.kind === "split" && x.plan.splitId === full.id && x.startedAtMs && !x.deletedAtMs);
+            const b = currentBlock(mine, Date.now()) ?? mine.sort((x, y) => (y.startedAtMs ?? 0) - (x.startedAtMs ?? 0))[0];
+            return b ? { block: { ...(b.name ? { name: b.name } : {}), planner: b.planner.id, weeks: b.weeks, endsWith: b.endsWith } } : {};
+          })()),
         });
       }
       case "exercise": {
@@ -302,6 +328,15 @@
           tone: selectedHabit.tone,
         });
       }
+      case "block": {
+        // B16: a finished block, how it went.
+        if (!prefillBlockId) return undefined;
+        const r = await loadReview(prefillBlockId);
+        if (!r) return undefined;
+        const so = blockSoFar(r.block, r.sessions, 4);
+        return JSON.stringify({ title: blockTitle(r.block, r.split?.name), ...(r.split ? { splitName: r.split.name } : {}), weeks: r.block.weeks.length, workouts: so.sessions,
+          ...(r.split ? { planned: r.split.days.filter((d) => !d.rest).length * r.block.weeks.length } : {}), lifts: so.lifts.map((l) => ({ name: l.name, changeKg: l.changeKg })) });
+      }
       default:
         return undefined;
     }
@@ -317,6 +352,7 @@
       algorithm: "Algorithm",
       widget: "Widget",
       habit: "Habit",
+      block: "Block",
     };
     return map[attachmentType];
   }
@@ -425,8 +461,12 @@
         </p>
       {/if}
 
+      {#if attachmentType === "block"}
+        <!-- B16: a finished block goes with the post as a card. -->
+        <p class="flex items-center gap-2 rounded-xl border border-border px-3 py-2 text-[13px]"><Paperclip class="size-3.5 shrink-0" />Your block, how it went: weeks, workouts and your main lifts</p>
+      {/if}
       <!-- Attachment: collapsed by default so a plain post is the norm -->
-      {#if !prefillSession && !showAttach && attachmentType === "none"}
+      {#if !prefillSession && !prefillBlockId && !showAttach && attachmentType === "none"}
         <button
           type="button"
           class="self-start flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground rounded-full border border-border px-3 py-1.5 shrink-0"
@@ -437,7 +477,7 @@
       {/if}
 
       <!-- Attachment type pills (hidden if prefill locks to workout) -->
-      {#if !prefillSession && (showAttach || attachmentType !== "none")}
+      {#if !prefillSession && !prefillBlockId && (showAttach || attachmentType !== "none")}
         <div class="flex gap-1.5 overflow-x-auto pb-1 shrink-0 -mx-4 px-4">
           {#each ATTACHMENT_TYPES as { type, label, icon: Icon } (type)}
             <button

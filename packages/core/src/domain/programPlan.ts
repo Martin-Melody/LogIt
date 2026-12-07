@@ -102,8 +102,10 @@ function planWeek(program: CoachProgram, week: ProgramWeek, block: ProgramStreng
   const count = sets.length;
   const done = ctx.done?.(week.weekNumber, block);
   if (done) return { source: "done", weight: done.weight, reps: String(done.reps), sets: count };
+  // A number the coach typed keeps its weight and reps, but the week still sets how many: a deload's half
+  // (round 29: typing a lighter weight into a deload week brought back all its sets).
   const pinned = sets.find((s) => s.pinned);
-  if (pinned) return { source: "pinned", weight: pinned.weight, reps: repsText(pinned), sets: count };
+  if (pinned) return { source: "pinned", weight: pinned.weight, reps: repsText(pinned), sets: weekSets(weekTypeOf(week), count) };
   if (!first) return { source: "words", sets: 0, words: "No working sets" };
 
   // A circuit that moves by its own setting (same every week, or a round every two weeks) keeps

@@ -20,7 +20,7 @@
     Trophy,
     TrendingUp,
     TrendingDown,
-    Target,
+    Target, CalendarRange,
     ThumbsUp,
     Pin,
     Users as UsersIcon,
@@ -263,8 +263,20 @@
     return n.postId ? `/social/post/${n.postId}` : `/social/${n.actor.username}`;
   }
 
+  // B12, B27: answer "Time for an easier week?" from the inbox.
+  let answered = $state(new Set<string>());
+  async function deloadAnswer(n: Extract<LocalNotification, { kind: "block" }>, yes: boolean) {
+    const { loadBlocks, saveBlock } = await import("$lib/features/blocks/blocksStore");
+    const { deloadNextWeek } = await import("@logit/core/domain/mesocycle");
+    const b = (await loadBlocks()).find((x) => x.id === n.blockId);
+    if (b) await saveBlock(yes ? deloadNextWeek(b, n.week ?? 1, Date.now()) : { ...b, deloadSnoozedUntil: Date.now() + 7 * 86_400_000 });
+    answered = new Set([...answered, n.id]);
+    toast(yes ? "Next week is a deload" : "Asks again in a week");
+  }
+
   function localTarget(n: LocalNotification) {
     if (n.kind === "goal") return `/progress/goals/${n.goalId}`;
+    if (n.kind === "block") return `/blocks/${n.blockId}`;
     return n.exerciseId ? `/exercises/${n.exerciseId}` : null;
   }
 
@@ -396,6 +408,8 @@
                   <Trophy class="h-4 w-4" />
                 {:else if n.kind === "goal"}
                   <Target class="h-4 w-4" />
+                {:else if n.kind === "block"}
+                  <CalendarRange class="h-4 w-4" />
                 {:else if n.change.kind === "deload"}
                   <TrendingDown class="h-4 w-4" />
                 {:else}
@@ -408,6 +422,15 @@
                   <p class="mt-0.5 text-xs text-muted-foreground">{prText(n)}</p>
                 {:else if n.kind === "goal"}
                   <p class="text-sm leading-snug"><span class="font-semibold">Goal reached</span> · {n.exerciseName}</p>
+                {:else if n.kind === "block"}
+                  <p class="text-sm font-semibold leading-snug">{n.exerciseName}</p>
+                  <p class="mt-0.5 text-xs text-muted-foreground">{n.text}</p>
+                  {#if n.action === "deload" && !answered.has(n.id)}
+                    <span class="mt-2 flex gap-2">
+                      <span role="button" tabindex="0" class="inline-flex h-9 items-center rounded-lg bg-muted px-3 text-[13px] font-medium" onclick={(e) => { e.stopPropagation(); void deloadAnswer(n, true); }} onkeydown={(e) => { if (e.key === "Enter") { e.stopPropagation(); void deloadAnswer(n, true); } }}>Make it a deload</span>
+                      <span role="button" tabindex="0" class="inline-flex h-9 items-center rounded-lg border border-border px-3 text-[13px] font-medium" onclick={(e) => { e.stopPropagation(); void deloadAnswer(n, false); }} onkeydown={(e) => { if (e.key === "Enter") { e.stopPropagation(); void deloadAnswer(n, false); } }}>Not yet</span>
+                    </span>
+                  {/if}
                 {:else}
                   <p class="text-sm leading-snug">
                     <span class="font-semibold">{n.exerciseName}</span>

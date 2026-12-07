@@ -1,6 +1,8 @@
 import { estimated1RM } from "./oneRepMax";
+import { weekBucket } from "./time";
 import type { ExerciseHistoryEntry } from "./progression";
-import type { SetEntry } from "./workout";
+import type { SetEntry, WorkoutSession } from "./workout";
+import { exerciseHistoryFrom } from "./exerciseHistory";
 
 /**
  * Goals the lifter sets for themself, and how far along they are. A goal stores only what
@@ -56,7 +58,17 @@ export type GoalSeries = {
   /** When the goal was first actually met (a logged set, not an estimate), or null. */
   achievedAtMs: number | null;
   unit: "kg" | "reps" | "sessions";
+  /** Weeks planned easier (deloads) left out of the points; they still count for reaching it. */
+  easierWeeksLeftOut?: number;
+  /** Those weeks' sessions, drawn hollow on the chart (B21). */
+  easierPoints?: GoalPoint[];
 };
+
+/** Deload weeks' sessions aren't the trend (canvas B21): how many weeks were left out. */
+function easierWeeks(history: ExerciseHistoryEntry[]): { easierWeeksLeftOut?: number } {
+  const weeks = new Set(history.filter((e) => e.easierWeek).map((e) => weekBucket(e.performedAtMs)));
+  return weeks.size ? { easierWeeksLeftOut: weeks.size } : {};
+}
 
 function entryTime(e: ExerciseHistoryEntry): number {
   return e.performedAtMs;
@@ -67,7 +79,7 @@ export function liftGoalSeries(
   history: ExerciseHistoryEntry[],
   goal: { weightKg: number; reps: number },
 ): GoalSeries {
-  const points: GoalPoint[] = [];
+  const points: GoalPoint[] = [], easy: GoalPoint[] = [];
   let achievedAtMs: number | null = null;
   for (const e of [...history].sort((a, b) => entryTime(a) - entryTime(b))) {
     let best: number | null = null;
@@ -78,23 +90,23 @@ export function liftGoalSeries(
       const est = estimateWeightForReps(s.weight, s.reps, goal.reps);
       if (best == null || est > best) best = est;
     }
-    if (best != null) points.push({ tMs: entryTime(e), value: Math.round(best * 10) / 10 });
+    if (best != null) (e.easierWeek ? easy : points).push({ tMs: entryTime(e), value: Math.round(best * 10) / 10 });
   }
-  return { points, achievedAtMs, unit: "kg" };
+  return { points, achievedAtMs, unit: "kg", ...easierWeeks(history), ...(easy.length ? { easierPoints: easy } : {}) };
 }
 
 /** Per session: the most reps in one working set. */
 export function repsGoalSeries(history: ExerciseHistoryEntry[], goal: { reps: number }): GoalSeries {
-  const points: GoalPoint[] = [];
+  const points: GoalPoint[] = [], easy: GoalPoint[] = [];
   let achievedAtMs: number | null = null;
   for (const e of [...history].sort((a, b) => entryTime(a) - entryTime(b))) {
     const reps = e.sets.filter(isWorkingSet).map((s) => s.reps);
     if (reps.length === 0) continue;
     const best = Math.max(...reps);
     if (achievedAtMs == null && best >= goal.reps) achievedAtMs = entryTime(e);
-    points.push({ tMs: entryTime(e), value: best });
+    (e.easierWeek ? easy : points).push({ tMs: entryTime(e), value: best });
   }
-  return { points, achievedAtMs, unit: "reps" };
+  return { points, achievedAtMs, unit: "reps", ...easierWeeks(history), ...(easy.length ? { easierPoints: easy } : {}) };
 }
 
 /** Running total from `startMs`: one point per session with the total after it. */
@@ -376,4 +388,15 @@ export function liftGoalPace(
   const neededPerWeekKg = Math.max(0, (goal.weightKg - currentKg) / weeksLeft);
   const onPace = projection.status === "ready" || ratePerWeekKg >= neededPerWeekKg;
   return { pace: onPace ? "on_pace" : "behind", currentKg, neededPerWeekKg, ratePerWeekKg };
+}
+
+/** A lift's estimated max now and its weekly gain: the same trend a 1-rep goal draws (B21, B35, B37), so the
+ * goal page, the season pages and meet week's openers agree. Easier weeks are left out. Null with no sets. */
+export function liftTrend(sessions: readonly WorkoutSession[], name: string, nowMs: number): { nowKg: number; perWeekKg: number } | null {
+  const { points } = liftGoalSeries(exerciseHistoryFrom(sessions, { name }, { includeExcluded: true }), { weightKg: Infinity, reps: 1 });
+  if (!points.length) return null;
+  const trend = robustTrend(recentPoints(points, nowMs, 84, 4));
+  // Under 4 sessions there's no pace yet: the last estimate, standing still.
+  if (!trend || points.length < 4) return { nowKg: points.at(-1)!.value, perWeekKg: 0 };
+  return { nowKg: Math.round(trend.valueAt(nowMs) * 10) / 10, perWeekKg: Math.max(0, trend.slopePerMs * WEEK_MS) };
 }

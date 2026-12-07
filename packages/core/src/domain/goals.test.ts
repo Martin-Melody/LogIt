@@ -188,3 +188,15 @@ describe("mergeGoals", () => {
     ]);
   });
 });
+
+describe("deload weeks in a goal's series", () => {
+  it("leaves deload weeks out of the points, still counts them for reaching it, and says how many", () => {
+    const easy = (e: ExerciseHistoryEntry): ExerciseHistoryEntry => ({ ...e, easierWeek: true });
+    const history = [entry(0, [set(100, 5)]), easy(entry(7, [set(100, 3)])), entry(14, [set(105, 5)]), easy(entry(21, [set(120, 1)]))];
+    const s = liftGoalSeries(history, { weightKg: 120, reps: 1 });
+    expect(s.points.map((p) => p.tMs)).toEqual([T0, T0 + 14 * DAY]);
+    expect(s.achievedAtMs).toBe(T0 + 21 * DAY);
+    expect(s.easierWeeksLeftOut).toBe(2);
+    expect(liftGoalSeries(history.filter((e) => !e.easierWeek), { weightKg: 120, reps: 1 }).easierWeeksLeftOut).toBeUndefined();
+  });
+});

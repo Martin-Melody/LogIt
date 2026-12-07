@@ -5,6 +5,9 @@
 </script>
 
 <script lang="ts">
+  import { ChevronRight } from "lucide-svelte";
+  import { workoutWeek } from "@logit/core/domain/workout";
+  import { sessionWeekType } from "@logit/core/domain/weekTypes";
   import { planText } from "@logit/core/domain/planText";
   import WorkingWeight from "$lib/features/howto/WorkingWeight.svelte";
   import { showsHowTos } from "$lib/features/howto/howtos";
@@ -293,6 +296,12 @@
       const group = light.tagId ? lighterGroups($lighterTags, Date.now()).find((g) => g.tags.some((t) => t.id === light.tagId)) : null;
       return { ...base, progressGoal: undefined, change: { kind: "deload" as const, text: group ? `${light.pct}% · ${groupLabel(group)}` : `${light.pct}% today`,
         detail: `Planned ${formatWeight(light.fromKg, $profile.weightUnit)}. A lighter day won't lower your next plan.` } };
+    }
+    // The coach's numbers: say whose, not the app's own "Why 60 × 6?" next to their 45 × 8 (round 29).
+    if (base && coachWeights) {
+      const who = $currentSession?.source?.coachId ? coachFor($currentSession.source.coachId)?.name : undefined;
+      return { ...base, progressGoal: undefined, reasoning: undefined, label: undefined,
+        change: { kind: "repeat" as const, text: who ? `${who}'s plan` : "Your coach's plan", detail: `${who ?? "Your coach"} set these numbers for this week.` } };
     }
     const ch = base?.change;
     if (!base || !ch || !["increase", "reps", "deload"].includes(ch.kind)) return base;
@@ -667,7 +676,11 @@
     try {
       const session = get(currentSession) ?? undefined;
       const machine = place ? exerciseData?.machines.find((m) => m.id === exerciseData?.defaultMachineId) : undefined;
-      suggestion = await getSuggestion({ id: exerciseId, name }, getProgressionDeps(), undefined, session, undefined, undefined, { machine });
+      // The program week it's in (a deload plans half the sets), as when the workout started.
+      const week = session ? workoutWeek(session) : undefined;
+      // A block's week on a split or free workout changes what's planned (B2, B48); a coach's program plans its own.
+      const weekType = week && session?.source?.kind !== "program" ? sessionWeekType(week) : null;
+      suggestion = await getSuggestion({ id: exerciseId, name }, getProgressionDeps(), undefined, session, undefined, undefined, { machine, ...(week ? { week, weekType } : {}) });
     } catch {
       suggestion = null;
     }
@@ -1472,6 +1485,13 @@
   {/snippet}
   {#snippet notice()}
     <CoachWords words={data.coach} coachName={sessionCoach?.name} rpe={coachRpe} />
+    {#if data.weekPlan}
+      <!-- B31: the week planner changed this lift's sets this week. -->
+      <a href="/progress/weekly-sets" class="mx-3 my-1.5 flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-[13px]">
+        <span class="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold">{data.weekPlan.delta > 0 ? "+" : "−"}{Math.abs(data.weekPlan.delta)} set{Math.abs(data.weekPlan.delta) === 1 ? "" : "s"}</span>
+        <span class="flex-1">Week plan: {data.weekPlan.why}</span><ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+      </a>
+    {/if}
     {#if unknownTop}
       <!-- Canvas EQ2: a prompt, not a new screen; the machine editor they already have. -->
       <div transition:reveal class="mx-3 my-2 flex flex-col gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5">
@@ -1596,6 +1616,7 @@
               rpe={lead.rpe ?? null}
               targetRpe={coachRpe == null ? lead.targetRpe : undefined}
               prev={prevLeadSets[group.leadNum - 1] ?? null}
+              added={lead.added ?? false}
               target={lead.target ?? null}
               optionsOpen={optionsSetId === lead.id}
               focusReps={focusSetId === lead.id}

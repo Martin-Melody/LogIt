@@ -1,3 +1,4 @@
+import { weekSuggestedSets, type WeekType } from "../../domain/weekTypes";
 import type { ProgressionAlgorithm, ProgressionGoalInput, ProgressionInput, ProgressionOutput, PrecedingExercise, ExerciseHistoryEntry } from "../../domain/progression";
 import { liftGoalPace, sameExercise, type Goal } from "../../domain/goals";
 import { getExerciseProgressionSettings, getMuscleSetTargets, resolveAlgorithmId } from "./exerciseProgressionSettings";
@@ -49,7 +50,7 @@ export async function getSuggestion(
   algorithmOverride?: ProgressionAlgorithm,
   /** The machine this is done on today (from the place you're at), when known. Weights are
    * rounded to its settings and start from the last time on it (rebaseForMachine). */
-  options?: { machine?: Machine; week?: ProgressionInput["week"] },
+  options?: { machine?: Machine; week?: ProgressionInput["week"]; weekType?: WeekType | null },
 ): Promise<ProgressionOutput | null> {
   const { progressionRepo, workoutRepo, exerciseRepo, algorithmRegistry: registry } = deps;
   // "Start on the empty bar" is the lifter's own bar, not a fixed 20 kg (21.46).
@@ -278,6 +279,15 @@ export async function getSuggestion(
       ...(output.reasoning.summary ?? []).map((l) => l.replace(/( × \d+) (today|on [^.,]+)/, "$1")),
     ] } };
   }
+
+  // A week that pauses the progression (a deload) has nothing to beat: "Beat these reps and your plan goes up"
+  // read wrong next to "the progression pauses" (round 29).
+  if (options?.week?.progression === "pauses" && output.progressGoal) {
+    output = { ...output, progressGoal: undefined, change: { kind: "deload", text: `${options.week.name} week`, detail: "Easier on purpose; the plan picks up after it." } };
+  }
+
+  // A block's week on a split workout (B2): LogIt applies its change unless the progression handles weeks itself.
+  if (options?.weekType && !algorithm.readsWeekTypes) output = { ...output, sets: weekSuggestedSets(options.weekType, output.sets, { exercise, e1rmKg: estimate?.kg ?? null }) };
 
   // Every algorithm's "Why?" says how a goal on this exercise is going.
   if (goal && output.reasoning) {

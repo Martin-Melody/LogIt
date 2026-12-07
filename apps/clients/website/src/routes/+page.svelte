@@ -11,12 +11,12 @@
       n: "01",
       label: "Plan",
       title: "Open the app and today is ready.",
-      text: "Set up your split once. LogIt keeps it in order, knows which day is next, and fills in every set's weight and reps from your current strength, not just last time's numbers.",
+      text: "Set up your split once. LogIt keeps it in order, knows which day is next, and fills in every set's weight and reps from your current strength, not just last time's numbers. Run it in blocks of a few weeks, or plan a season back from a meet.",
       points: [
         "Splits in order or on set weekdays, with rest days and two-a-days",
-        "Built-in programs: full body, upper/lower, PPL, 5×5",
+        "Blocks with a deload at the end, and seasons that peak on the day",
         "Weekly sets per muscle, tuned to what works for you",
-        "Your own progression rule per lift, built from blocks",
+        "Built-in programs: full body, upper/lower, PPL, 5×5",
       ],
       screen: { name: "home", alt: "Home screen: quick start for Day 4, Lower B, today's plan and recent sessions" },
     },
@@ -69,6 +69,7 @@
 
   const faq = [
     { q: "Do I need an account?", a: "No. Everything works on your phone without one. A free account backs up your phone and adds the social feed; Pro adds sync between phones and the web dashboard." },
+    { q: "Can I train in blocks or peak for a meet?", a: "If you want to. Run your split as a block of a few weeks with a deload at the end, or plan a season back from a meet or a date: Build, Strength, Peak and a meet week. Nothing needs one; a split works on its own." },
     { q: "What's free and what's paid?", a: "The whole app is free on your phone, with no limits and no ads. You pay only if you want us to host sync and the dashboard (Pro) or to coach clients (Studio)." },
     { q: "How do I cancel?", a: `In the Play Store: ${PLAY_CANCEL_PATH.replace("Play Store › ", "")}.` },
     { q: "Where is my data kept?", a: "On your phone. With an account it's also backed up on our servers in the EU (Pro keeps several devices in sync). You can export it or delete your account any time." },

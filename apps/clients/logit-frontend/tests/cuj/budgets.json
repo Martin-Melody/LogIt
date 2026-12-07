@@ -45,7 +45,7 @@
     "maxWords": 274
   },
   "J4": {
-    "taps": 50,
+    "taps": 51,
     "fields": 11,
     "chars": 23,
     "screens": 5,
@@ -54,7 +54,7 @@
     "maxWords": 283
   },
   "J5": {
-    "taps": 133,
+    "taps": 134,
     "fields": 12,
     "chars": 68,
     "screens": 7,

@@ -322,6 +322,15 @@ export function syncApiFor(api: ApiFetcher) {
     },
 
     /** Training blocks (lighter for a while): the lifter's own, or with clientId a coach's for a client. */
+    /** The lifter's own blocks (Mesocycle rows; a coach may read a client's). */
+    pushBlocks(blocks: RemoteExerciseSetting[]): Promise<void> {
+      return api.fetch("/sync/blocks", { method: "POST", body: JSON.stringify({ blocks }) });
+    },
+
+    pullBlocks(since: number, clientId?: string): Promise<{ blocks: RemoteExerciseSetting[] }> {
+      return api.fetch(`/sync/blocks?since=${since}${clientId ? `&clientId=${clientId}` : ""}`);
+    },
+
     pushTrainingBlocks(blocks: RemoteExerciseSetting[], clientId?: string): Promise<void> {
       return api.fetch(`/sync/training-blocks${clientId ? `?clientId=${clientId}` : ""}`, { method: "POST", body: JSON.stringify({ blocks }) });
     },

@@ -1,0 +1,98 @@
+---
+title: Blocks and deloads
+---
+
+<script>
+  import FeatureFacts from "$lib/docs/using/FeatureFacts.svelte";
+</script>
+
+<FeatureFacts id="blocks" />
+
+A block is a few weeks of training with a shape: usually some weeks that build, then an easier week
+(a **deload**) so the hard weeks keep working. Your split stays exactly as it is; the block only adds
+weeks around it. It's optional: you can train without one.
+
+## Run your split as a block
+
+Open your split and tap **Run as a block**. Pick a shape:
+
+- **Build and deload**: weeks that build, then a deload. The default.
+- **Strength**: weeks that build, a heavy week (load +5%, 2 fewer reps), then a deload.
+- **Find weights first**: a week to work up to the weights that fit, then weeks that build and a deload.
+- **Your own**: choose each week.
+
+Choose how many weeks, whether the deload is planned, comes when you need it, or is off, and what happens
+when the block ends: ask you, or start again. Tap a week to change what it does.
+
+## What a week changes
+
+The week's type changes what's planned for every exercise that week. A deload is half the sets at the
+same weights; the progression pauses, so the week after plans from the week before, and deload workouts
+never count as a step back in your charts, goals or Sets this week. **Your own** week lets you set the
+sets, load (% of the plan, % of your max, or RPE), exact reps, back-off sets and which lifts it's for.
+
+## With no split
+
+Train however you like and still take an easier week: Home offers one after five busy weeks, or start a
+block from Progress › Blocks. With no split, the week's type applies to whatever you log.
+
+## Breaks and coaches
+
+After 10 days without a workout the block waits for you. When you're back, pick up where you were, ease
+back in with an Intro week first, or end it. While a coach's program runs, your own block waits and is
+offered back when the program ends.
+
+## How a block went
+
+Progress › Blocks lists your blocks with each one's main lift change, and compares two side by side.
+Open one to see the workouts each week and your main lifts from the first weeks to the last (deload
+weeks left out).
+
+## At a block's end
+
+The block's page shows how it went: workouts, your main lifts from the first weeks to the last, records,
+and muscles that got fewer sets than usual. **What worked** puts each muscle's sets a week next to what its
+main lift did, against the block before. **Next block's sets** follows from that: a muscle where more sets
+helped gets one more, one where more didn't goes back, never more than your limit, which you set in Settings › Sets. Use
+them, keep last block's, or switch on "Do this automatically from now on"; automatic changes show on Home
+with why and Undo.
+
+## Deload when you need it
+
+Pick **Deload when needed** (or "When I need it" for the deload) and no week is set aside: Home asks when two
+of the block's main lifts stop moving, or after six weeks. Make next week a deload, or Not yet.
+
+## Week by week
+
+During a block, LogIt looks at last week's sets at the start of each week. A muscle under the bottom of its aim gets a set or two on its lifts; one well over the top gives one back from an accessory. Only on days you already train, never in an easier week. The lift says so in the workout, a set it added is marked **Added**, and Sets this week (in Progress) shows the changes with Undo this week.
+
+If a lift hasn't moved in a while and another lift for the same muscle has, Sets this week offers to move one set across. It asks once per lift per block.
+
+Both can be turned off in Settings › Sets. There, **Week planner** swaps LogIt's way for a week planner plugin (like Lagging muscle, which gives sets only to the muscle furthest behind). Its changes still stay inside your limits and on lifts you already do.
+
+## Following a program
+
+A coach's program whose weeks differ can be followed as your own block when it ends: every week's sets and reps as written, with weights from your numbers now. Or copy one week into a split instead.
+
+## Seasons
+
+A season is blocks in a row, ending on the day that matters: a meet in one of your groups, a lift goal with a date, or any date. In Blocks, tap Plan a season (or Train for it on an event you're going to). LogIt plans back from the date: Peak last (heavy work, a heavy single two weeks out, then a taper), Strength before it, Build before that if there's room, and meet week at the end with a single at each opener. The block you're in now ends first.
+
+Under **How the season is planned** you can pick a season planner plugin instead (like Long build: as much Build as fits, then a short Strength block). If its plan doesn't fit the weeks there are, LogIt's is used and it says so.
+
+Home says how far away the day is; the season's page shows where you are and, for a lift goal, where the lift is heading. Easier weeks don't count against the pace: the goal's chart shades deloads and the taper, draws their sessions hollow, and leaves them out of the pace. In meet week, Home suggests openers, second and third attempts from your expected max. On the web (Pro), Plan shows the season on a timeline: drag a block's edge (or use − and +) to make it longer or shorter, or drag the Strength block to move it earlier or later; the others re-fit to the date, and the expected max moves as you drag.
+
+## Planners
+
+A planner fills a block's weeks. LogIt's: Build and deload, Strength, Find weights first, Deload when needed,
+5/3/1 waves and Your own. Planner plugins (like Volume ramp) add more; on the web you can try any of them on
+your own past blocks first. Week planner and season planner plugins work the same way, picked in Settings ›
+Sets and in Plan a season. On the web, **Try on my history** shows what a week planner would have changed in a
+past week of yours (next to what did run), and what a season planner would plan for one of your seasons (next to
+yours and LogIt's).
+
+## On the web (Pro)
+
+**Plan** shows the block week by week: drag where stretches of weeks end, pick several weeks and set
+their type at once, type your own number into any week (it stays put, and your phone's workout uses it),
+and draft the next block before this one ends. The Overview has a Block widget.

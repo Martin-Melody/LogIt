@@ -32,7 +32,7 @@
       {:else if kind === "split" && data.activeSplit}
         {@render head("Training")}
         <div class="rounded-xl border border-border bg-card px-3.5 py-3">
-          <p class="text-[15px] font-medium">{data.activeSplit.name}</p>
+          <p class="flex items-center justify-between gap-2 text-[15px] font-medium">{data.activeSplit.name}{#if data.activeSplit.block}<span class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold">Week {data.activeSplit.block.number} of {data.activeSplit.block.of}</span>{/if}</p>
           <ul class="mt-1.5 flex flex-col gap-1">
             {#each data.activeSplit.days as day, i (i)}
               <li class="flex items-center justify-between gap-2 text-[13px]">

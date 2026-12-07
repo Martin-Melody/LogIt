@@ -38,6 +38,7 @@
     focusWeight = false,
     label = null,
     lastPrefix = "",
+    added = false,
   } = $props<{
     setNumber?: number;
     setType?: string;
@@ -71,6 +72,8 @@
     label?: string | null;
     /** Before last time, e.g. the exercise's name in a round. */
     lastPrefix?: string;
+    /** This week's plan added the set (B31): "Added" where last time goes. */
+    added?: boolean;
   }>();
 
   const meta = $derived(setTypeMeta(setType));
@@ -200,10 +203,10 @@
   <!-- Last time, for this set -->
   <span
     class="h-10 min-w-0 truncate text-left text-[13px] leading-10 tabular-nums text-muted-foreground"
-    aria-label={lastText ? `${setName}, last time ${lastText}` : `${setName}, nothing last time`}
+    aria-label={`${setName}${added ? ", added this week" : ""}, ${lastText ? `last time ${lastText}` : "nothing last time"}`}
     data-testid="set-last"
   >
-    {#if lastPrefix}<span class="text-foreground/80">{lastPrefix}</span>{#if lastText} · {/if}{/if}{lastText}
+    {#if added}<span class="mr-1 rounded bg-muted px-1 py-0.5 text-[11px] font-semibold text-foreground">Added</span>{/if}{#if lastPrefix}<span class="text-foreground/80">{lastPrefix}</span>{#if lastText} · {/if}{/if}{lastText}
   </span>
 
   <!-- Weight -->

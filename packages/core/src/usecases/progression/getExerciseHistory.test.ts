@@ -59,4 +59,21 @@ describe("getExerciseHistory", () => {
     const all = await getExerciseHistory({ name: "Bench" }, deps([s]), { includeExcluded: true });
     expect(all.history[0]!.sets).toHaveLength(2);
   });
+
+  it("leaves out a deload week's workout, keeps a Find your weights week, and marks deload sets when every set counts", async () => {
+    const week = (kind: "deload" | "find" | "test", progression: "moves" | "pauses") => ({ number: 4, of: 5, kind, name: kind, progression });
+    const at = (ms: number, kg: number, w?: ReturnType<typeof week>) => {
+      let s = createSession(ms);
+      s = addExercise(s, { exerciseName: "Bench" });
+      s = addSet(s, s.blocks[0]!.id, { weight: kg, reps: 5 });
+      s = finishSession(s, ms + 1000);
+      return w ? { ...s, source: { kind: "program" as const, parentId: "p", parentName: "P", dayId: "d", dayName: "Day 1", week: w } } : s;
+    };
+    const sessions = [at(1000, 100), at(10_000, 100, week("deload", "pauses")), at(20_000, 90, week("find", "pauses")), at(30_000, 102.5, week("test", "moves"))];
+
+    const { history } = await getExerciseHistory({ name: "Bench" }, deps(sessions));
+    expect(history.map((h) => h.sets[0]!.weight)).toEqual([100, 90, 102.5]);
+    const all = await getExerciseHistory({ name: "Bench" }, deps(sessions), { includeExcluded: true });
+    expect(all.history.map((h) => h.easierWeek ?? false)).toEqual([false, true, false, false]);
+  });
 });

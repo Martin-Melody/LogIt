@@ -214,12 +214,7 @@
         <ExerciseSearchInput placeholder="e.g. Bench Press" onConfirm={(sel) => (exercise = sel)} />
       {/if}
       {#if hint}<p class="text-xs text-muted-foreground">{hint}</p>{/if}
-      {#if alreadyThere && nowShown != null}
-        <div class="mt-1 flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs">
-          <span>That's about where you are now.</span>
-          <button type="button" class="h-9 shrink-0 rounded-md border border-border bg-background px-3 font-medium" onclick={() => (weight = trimWeight(nowShown + step))}>Aim for {trimWeight(nowShown + step)} {weightUnitLabel(unit)}</button>
-        </div>
-      {/if}
+
     </div>
 
     <div class="flex items-end gap-3">
@@ -235,6 +230,13 @@
         <input class="{input} w-20" inputmode="numeric" placeholder={kind === "reps" ? "20" : "1"} bind:value={reps} />
       </label>
     </div>
+    <!-- Under the fields, not between them: it appeared mid-typing and moved Reps from under the finger (round 29). -->
+    {#if alreadyThere && nowShown != null}
+        <div class="flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs">
+          <span>That's about where you are now.</span>
+          <button type="button" class="h-9 shrink-0 rounded-md border border-border bg-background px-3 font-medium" onclick={() => (weight = trimWeight(nowShown + step))}>Aim for {trimWeight(nowShown + step)} {weightUnitLabel(unit)}</button>
+        </div>
+      {/if}
   {/if}
 
   {#if kind !== "bodyweight"}

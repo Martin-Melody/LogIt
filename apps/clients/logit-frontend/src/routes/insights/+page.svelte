@@ -7,6 +7,8 @@
   import { back } from "$lib/navigation";
   import { ChevronRight, Lock } from "lucide-svelte";
   import { QUESTIONS, type InsightAnswer, type InsightRange } from "@logit/core/domain/insights";
+  import { PART_LABEL, seasonIds, seasonView } from "@logit/core/domain/season";
+  import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
   import { getInsightAnswers } from "@logit/core/usecases/insights/getInsightAnswers";
   import { phoneInsightDeps, rememberRange, savedRange } from "$lib/features/insights/insightsDeps";
   import { drawCharts, insightCharts, type DrawnChart } from "$lib/features/insights/charts.svelte";
@@ -38,6 +40,7 @@
 
   onMount(() => void insightCharts.sync(true));
   onMount(() => setTimeout(() => replayTour("phone.insights"), 400));
+  void loadBlocks();
 </script>
 
 <div class="flex flex-col gap-3 p-3 pb-32">
@@ -62,6 +65,19 @@
         </span>
         {#if !locked}<ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{/if}
       </a>
+    {/each}
+    {#each seasonIds($blocks) as id (id)}
+      {@const sv = seasonView($blocks, id, Date.now())}
+      {#if sv && sv.weeksToGo > 0 && sv.parts.some((p) => p.status !== "done")}
+        <!-- A season running: is it on track? (blocks phase 6) -->
+        <a href="/blocks/season/{id}" class="flex min-h-14 items-center gap-2.5 border-t border-border py-2.5">
+          <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span class="text-xs text-muted-foreground">Am I on track for {sv.aim.kind === "event" ? `the ${sv.aim.title.toLowerCase().replace(/^the /, "")}` : sv.aim.kind === "goal" ? sv.aim.text : "my date"}?</span>
+            <span class="text-sm font-semibold">{sv.week ? `Week ${sv.week} of ${sv.of}` : "Not started"}{sv.now ? `, ${PART_LABEL[sv.now].toLowerCase()}` : ""} · {sv.weeksToGo} to go</span>
+          </span>
+          <ChevronRight class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </a>
+      {/if}
     {/each}
   </section>
 

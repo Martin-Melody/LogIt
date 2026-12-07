@@ -21,7 +21,7 @@
       price: PRICES.pro.monthly,
       per: "/ month",
       yearly: `or ${PRICES.pro.yearly} a year · first ${PRICES.pro.trialDays} days free`,
-      items: ["Everything in Free", "Sync between all your phones", "The web dashboard at app.getlogit.app", "Deeper charts: e1RM, volume, nutrition against performance"],
+      items: ["Everything in Free", "Sync between all your phones", "The web dashboard at app.getlogit.app", "Deeper charts: e1RM, volume, nutrition against performance", "Blocks and seasons on a timeline, and every block compared"],
       cta: "app",
       featured: true,
     },

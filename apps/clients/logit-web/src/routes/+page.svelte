@@ -113,6 +113,11 @@
       data = await loadOverview(clientId ?? undefined);
       // Your own Overview opens arranged for your goal, until you rearrange it (W4).
       if (!clientId) layout.useGoal(data.trainingGoal);
+      // A block on now puts its widget on your Overview once (B49); after that it's yours to keep or remove.
+      if (!clientId && data.block && !localStorage.getItem("logit:overview:blockAdded")) {
+        localStorage.setItem("logit:overview:blockAdded", "1");
+        if (!layout.slots.some((x) => x.id === "block")) { layout.add("block"); layout.setOrder(["block"]); }
+      }
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't load your training.";
     }

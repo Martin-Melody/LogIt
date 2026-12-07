@@ -945,3 +945,103 @@ brought to"):**
 **Still open:** the "Next time" weights on a coach's Linear program read from week 1's typed weight (Conor's page: "Next
 time 75 × 8" after 80 × 8); sample usernames read like codes (`@sample.niamh.78527a7a0bbc`); the coach's own Social
 account starts private (approved default, but a coach may want to be found).
+
+## Round 29 — agent testers on lighter blocks, deload weeks and the training-blocks mock-ups (2026-12-04)
+
+Two parts. **A:** agents using what's built (main f7b06f1a plus PR #224, phase 1 of training blocks) on a local
+hosted-mode API, screenshots in and taps out: Tom (coached client, Free, 4 weeks into a 6-week program with a
+deload in week 5), his coach Niamh (web) and Aoife (Pro, her own 3-day split, 3 weeks of history). The clock
+moved per visit (Sat 5 Dec → Mon 7 Dec deload → Mon 14 Dec), each visit a fresh agent. **B:** five agents shown the
+training-blocks mock-ups as app screens (results in the plan doc's "Agent testers on the mock-ups").
+
+| Who | Ease per task |
+|---|---|
+| Tom v1 (goal, sets this week, Monday) | 6 · 4 · 4 |
+| Niamh v1 (Tom's RDLs lighter, what he'll see) | 3 · 2 |
+| Aoife v1 (pressing lighter for 2 weeks, workout) | 3 · 5 |
+| Tom v2 (deload week, workout, sets) | 4 · 4 · 3 |
+| Aoife v2 (bad day, ask less, finish early) | 6 · 5 · 5 · 6 |
+| Tom v3 (back to normal, squats, goal) | 5 · 3 · 2 |
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| 29.1 | Tom | Finishing a coach's program day early saved the unticked RDL sets as done (60 × 8, never ticked), with a PR; the finish screen said they were left out | Program-day sets come filled in (no target), so `dropUnloggedPlannedSets` kept them; in a program workout an unticked working set is dropped | fixed (fix/round-29) |
+| 29.2 | Tom | Home said "70% of 45 kg" for his RDL; the workout planned 45 kg, not lighter | `lightenProgramDay` applies lighter blocks when a program day starts | fixed |
+| 29.3 | Tom, Aoife | "Next time" (finish screen, Home's Progression card) ignored lighter blocks: "Overhead Press 40 kg +12.5" mid shoulder block | Both say "70% of …" while a block is on | fixed |
+| 29.4 | Tom, Niamh | A number the coach typed into the deload week brought back all 3 sets ("half the sets" said otherwise) | Typed cells keep the week's set count | fixed |
+| 29.5 | Tom | The program page listed 3 × 5 under "Deload · half the sets" | Week type applied to the listed set count | fixed |
+| 29.6 | Tom | In the deload week every lift said "Beat these reps and your plan goes up" | No progress goal in a week that pauses; says "Deload week: easier on purpose" | fixed |
+| 29.7 | Aoife, Tom | A two-week lighter block read "Week 1 of 3" | `blockWeeks` counts the end day once | fixed |
+| 29.8 | Aoife | Start in the "See every set" sheet only closed the sheet | The day was read after closing cleared it | fixed |
+| 29.9 | Aoife | Back on an exercise's ⋯ menu left the whole workout | Dropdown menus register with the back stack | fixed |
+| 29.10 | (me) | Setting an active split never reached the server until something else changed the profile | `setActiveSplit` pushes the profile | fixed |
+| 29.11 | Aoife, Niamh | "Lighter for a while" is hard to find: on the phone only in one exercise's settings and the "See every set" sheet (Settings search for "lighter"/"injury" finds nothing; Progress's "Injured or away?" doesn't lead there); on the web at the bottom of the client's Training tab, not on the program or exercise ⋯ menus | Settings › Workout › Lighter for a while (and Settings search: lighter, injury, sore…), a Lighter button by "Injured or away?", and "Lighten some lifts…" on the web program's ⋯ menu | fixed |
+| 29.12 | Niamh | No preview of the client's next workout on the web; "See every week" doesn't show a lighter block's share | – | for Martin |
+| 29.13 | Tom | The "Why?" sheet in a program workout explains the progression's own plan ("Why 60 × 6?") while the set is the coach's (45 × 8) | In a coach's workout the card says "Niamh's plan" instead of the app's own Why | fixed |
+| 29.14 | Tom, Niamh | Streak and "this week" use 3 days for a coached client whose program has 2: no streak after 4 full weeks | The weekly target follows a coach's program days, once per program (as onboarding does for a starter plan) | fixed |
+| 29.15 | Tom | Sets this week showed Triceps 0 after a week with bench press (Bench lists triceps) | – | to investigate |
+| 29.16 | Aoife | On a lighter day the effort question never comes (by design: lighter sets don't count), but nothing says so | The Today's effort note says a lighter day won't ask how hard its sets were | fixed |
+| 29.17 | Tom | A coach's lighter block opens in a sheet that looks editable ("Ask them to change or end it" above live-looking fields) | A coach's block shows dimmed, not as live fields | fixed |
+| 29.18 | Niamh | A week-6 number she typed in "See every week" came back reverted | – | to reproduce |
+| 29.19 | Tom, Aoife | An "Invite a friend" sheet right after saving a workout | As designed (canvas T3): offered once, after the first workout; each test visit was a fresh phone | kept |
+| 29.20 | Aoife | Default end of a lighter block is 4 weeks out | Two weeks by default, phone and web | fixed |
+
+Artefacts, not logged: Aoife's 35 kg overhead press history and the 40 × 5 plans (my seed, no rep ranges); "since
+4 Dec" / "19h ago" (server real time); Tom's goal vanishing (he's Free, profile sync is Pro, and restarting the
+driver was a new phone); a frozen workout timer (my first clock); the coach's lighter tag not reaching Tom's phone
+until I cleared its pull mark (the phone asks "since" by its moved clock, the server stamps real time; a phone
+clock running fast could do the same for a few minutes in real life, worth a look).
+
+### Round 29 re-test (2026-12-04, #224 + #225 built together)
+
+Fresh agents, the same people and tasks, after the fixes and Martin's go-ahead on my suggestions.
+
+| Who, task | Before | After |
+|---|---|---|
+| Niamh: Tom's RDLs lighter | 3 | 6 (first re-test 1: the ⋯ menu landed on Overview; fixed) |
+| Niamh: what Tom gets Monday | 2 | 2 (needs the next-workout view, mock-up B62) |
+| Aoife: pressing lighter / workout | 3 · 5 | 5 · 5 |
+| Tom: deload week (what's different · workout · sets) | 4 · 4 · 3 | 5 · 6 · 4 |
+| Tom: after the deload (weights · finish early · goal) | 5 · 3 · 2 | 5 · 6 · 5 |
+
+Confirmed in the app: the active split reaches the server; a program day's deload halves a typed lift's sets;
+the lighter share reaches the workout (40 kg) and builds back (85% in week 6); unticked sets are left out on
+finishing early; the week after a deload plans from week 4 (70 kg); the goal says "Left out 1 deload week".
+
+Fixed during the re-test: "Lighten some lifts…" opens on the Training tab; its button says Lighten (was "Tag
+it"); the week picker doesn't repeat itself; Home's next-time numbers say "· week 6" when they're next week's;
+the streak follows a coach's days from the program's start; a coach's lighter block has no × on its lifts; a
+deload week's workout says "lighter on purpose" (was "−1,078 kg" in warning colour, on #224); exercise search
+puts the exact name first; the goal form's hint sits under the fields.
+
+Still open: a coach can't see the client's next workout (B62, needs approval); Sets this week scores a coached
+client against the general aims, not the coach's plan; the finish screen's estimate (82.5) and the goal's (85)
+differ; Back in the browser harness isn't Android's back, so 29.9 needs checking on a phone.
+
+### Round 29 boards, re-shown to fresh testers (2026-12-06, after the round-3 board fixes)
+
+The same five people and tasks as board round 3, fresh agents, on the fixed boards (canvas v84).
+
+| Who | Round 3 | Re-run |
+|---|---|---|
+| Dev (easier week · week 5 · run again · what changes sets) | 6 · 6 · 7 · 5 | task 4: 5 |
+| Jess (easier week · hurt wrist) | 5 · 5 | task 2: 5 |
+| Ciara (plan to the meet · own week · meet week) | 6 · 4 · 3 | 6 · 5 · 5 |
+| Ronan (next block · season length · what worked) | 3 · 6 · 4 | 5 · 4 · 5 |
+| Niamh (Tom's phone · what Tom gets) | 6 · 5 | 6 · 5 |
+
+Most of what's left is numbers and dates that disagree between mock boards (Ronan's season dates against his
+Overview, Dev's block called Build on one board and Strength on another). The built app computes them from one
+source, so those don't carry over. What did apply to the built app, fixed on #231:
+
+- Own week (Ciara): "Same" beside a "−2" stepper read as a contradiction; a line now says what they make
+  together ("The planned sets, then 2 fewer on each lift").
+- Lighter for a while (Niamh): "building back to 100% by 19 Dec" while week 6 shows 85%; now "full weight after 19 Dec".
+- After a coach's program (Niamh): "Carry on … as your own plan" didn't say who sets the weights; it does now.
+- Web blocks (Ronan): "Best block per week, all lifts" didn't say how; it now gives the kilos per training week
+  and that one lift can have done better elsewhere.
+- Week plan (Dev): the Turn off toast used a third name ("Week changes"); it uses the setting's name.
+
+Still open, design calls: the injury sheet leads with "left out of charts" while Jess wanted it lighter (the
+lighter option is the secondary button); the web charts have no y-axis (Ronan); the web season page is only
+reached from the block card on Plan (Ronan didn't find it); "Time for a workout" doesn't say what it does to sets (Dev).

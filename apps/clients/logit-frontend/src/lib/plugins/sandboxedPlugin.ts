@@ -28,6 +28,9 @@ export const SANDBOXED_FAMILIES: ReadonlySet<PluginFamily> = new Set([
   "nutrition-algorithm",
   "nutrition-analytics",
   "widget",
+  "block-planner",
+  "week-planner",
+  "season-planner",
 ]);
 
 export function isSandboxedFamily(family: PluginFamily): boolean {
@@ -35,7 +38,7 @@ export function isSandboxedFamily(family: PluginFamily): boolean {
 }
 
 function defaultEntry(family: PluginFamily): string {
-  return family === "widget" ? "widget" : "algorithm";
+  return family === "widget" ? "widget" : family.endsWith("-planner") ? "planner" : "algorithm";
 }
 
 export type { BundleMeta };

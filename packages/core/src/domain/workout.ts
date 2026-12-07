@@ -132,6 +132,8 @@ export type SetEntry = {
   target?: SetTarget | null;
   /** A coach's target effort for this set (R22), shown as "@8" until they log their own. */
   targetRpe?: number;
+  /** Added by this week's plan (B31), not the split: the set row says "Added". */
+  added?: true;
 };
 
 export type SetTarget = {
@@ -199,6 +201,8 @@ export type StrengthBlockData = {
   sets: SetEntry[];
   superset?: SupersetInfo;
   coach?: CoachWords;
+  /** The week planner added (or took) sets on this lift this week (B31): how many, and why. */
+  weekPlan?: { delta: number; why: string };
 };
 
 export type CardioInterval = {
@@ -309,6 +313,9 @@ export type WorkoutSession = {
   /** Last change (finished, edited): with two devices, sync keeps the newer copy. Older
    * sessions don't have it; their end time stands in (sessionChangedAtMs). */
   updatedAtMs?: number;
+  /** A free workout's week in the lifter's block with no plan (B48); split and program workouts keep theirs
+   * on source.week. Read either with workoutWeek(). */
+  week?: import("./weekTypes").SessionWeek;
   blocks: SessionBlock[];
   excludeFromProgression?: boolean;
   /** Free-text note for the whole session ("slept badly", "great energy"). */
@@ -345,6 +352,8 @@ export type SessionSource = {
    * days of the program start with `to` instead of `from`, until the coach keeps it or puts
    * it back. */
   lastingSwaps?: LastingSwap[];
+  /** The program (or block) week this workout was in. Older workouts don't have it. */
+  week?: import("./weekTypes").SessionWeek;
 };
 
 export type LastingSwap = { from: string; to: string; toId?: string; reason?: string; atMs: number };
@@ -835,15 +844,20 @@ export function applySetPlan(
 
 /** Planned sets left untouched at the end of a workout weren't done — drop them. */
 export function dropUnloggedPlannedSets(session: WorkoutSession): WorkoutSession {
+  // A coach's program day fills each set with the plan's numbers (no target, reps already in), so an
+  // unticked one looked logged: finishing early saved them as done, with a PR (round 29). There, a working
+  // set nobody ticked wasn't done.
+  const fromProgram = session.source?.kind === "program";
+  const unlogged = (s: SetEntry) => isUnloggedPlannedSet(s) || (fromProgram && !s.completed && s.setType !== "warmup");
   return {
     ...session,
     blocks: session.blocks.map((b) => {
       if (b.type !== "strength") return b;
       const data = b.data as StrengthBlockData;
-      if (!data.sets.some(isUnloggedPlannedSet)) return b;
+      if (!data.sets.some(unlogged)) return b;
       const sets = [...data.sets]
         .sort((x, y) => x.orderIndex - y.orderIndex)
-        .filter((s) => !isUnloggedPlannedSet(s))
+        .filter((s) => !unlogged(s))
         .map((s, i) => ({ ...s, orderIndex: i }));
       return { ...b, data: { ...data, sets } };
     }),
@@ -1864,4 +1878,9 @@ export function clearOtherRests(session: WorkoutSession, keepSetId: string): Wor
     return { ...block, data: { ...data, sets } };
   });
   return changed ? { ...session, blocks } : session;
+}
+
+/** The block or program week a workout was in: source.week, or a free workout's own (B48). */
+export function workoutWeek(s: Pick<WorkoutSession, "source" | "week">): import("./weekTypes").SessionWeek | undefined {
+  return s.source?.week ?? s.week;
 }

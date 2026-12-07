@@ -3,6 +3,8 @@
      client tagged themselves show too (when they share their workouts), so the coach knows why numbers dropped. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { page } from "$app/state";
+  import { replaceState } from "$app/navigation";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as ToggleGroup from "$lib/components/ui/toggle-group/index.js";
   import { Button } from "$lib/components/ui/button";
@@ -20,7 +22,8 @@
   import type { TrainingBlockTag, TrainingBlockTagReason } from "@logit/core/domain/trainingBlockTag";
   import { groupLabel, lighterGroups, lighterTags, type LighterGroup } from "@logit/core/domain/lighterGroups";
 
-  const { clientId, name }: { clientId: string; name: string } = $props();
+  // onchange: the next workout above plans with these, so it reloads (B62).
+  const { clientId, name, onchange }: { clientId: string; name: string; onchange?: () => void } = $props();
 
   let tags = $state<TrainingBlockTag[] | null>(null);
   let failed = $state(false);
@@ -51,7 +54,7 @@
   }
   function what(g: LighterGroup): string {
     const lifts = g.allLifts ? "Every lift" : g.lifts.map((l) => l.name).join(", ");
-    const ramp = g.rampToFull && g.endMs !== undefined ? `, building back to 100% by ${fmt(g.endMs)}` : g.endMs !== undefined ? ` until ${fmt(g.endMs)}` : ", until they're back";
+    const ramp = g.rampToFull && g.endMs !== undefined ? `, building back up: full weight after ${fmt(g.endMs)}` : g.endMs !== undefined ? ` until ${fmt(g.endMs)}` : ", until they're back";
     return `${lifts} at ${g.loadPct}%${ramp}`;
   }
 
@@ -69,6 +72,7 @@
       await push(g.tags.map((t) => ({ ...t, endMs: Math.max(t.startMs + 1, now), updatedAtMs: now })));
       toast.success(`${groupLabel(g)} ended. ${name}'s plans are back to full.`);
       await load();
+      onchange?.();
     } catch (e) { toast.error(e instanceof Error ? e.message : "Couldn't end it"); }
   }
 
@@ -85,18 +89,26 @@
   let pct = $state("70");
   let startIso = $state(isoOf(Date.now()));
   let untilBack = $state(false);
-  let endIso = $state(isoOf(Date.now() + 28 * 86_400_000));
+  let endIso = $state(isoOf(Date.now() + 14 * 86_400_000));
   let ramp = $state(true);
   let busy = $state(false);
   let error = $state<string | null>(null);
   let index = $state<ExerciseIndex | null>(null);
+
+  // From the program's ⋯ menu (round 29: Niamh looked there first): ?lighter=new opens the form once.
+  $effect(() => {
+    if (page.url.searchParams.get("lighter") !== "new") return;
+    openForm(null);
+    const u = new URL(page.url); u.searchParams.delete("lighter");
+    replaceState(u, {});
+  });
 
   function openForm(g: LighterGroup | null) {
     editing = g;
     reason = g?.reason ?? "injury"; note = g?.note ?? ""; scope = g?.allLifts ? "all" : "some";
     lifts = g ? [...g.lifts] : []; pct = String(g?.loadPct ?? 70);
     startIso = isoOf(g?.startMs ?? Date.now()); untilBack = g ? g.endMs === undefined : false;
-    endIso = isoOf(g?.endMs ?? Date.now() + 28 * 86_400_000); ramp = g ? g.rampToFull : true; error = null;
+    endIso = isoOf(g?.endMs ?? Date.now() + 14 * 86_400_000); ramp = g ? g.rampToFull : true; error = null;
     open = true;
     if (!index) void loadExerciseIndex([]).then((i) => (index = i), () => {});
   }
@@ -117,6 +129,7 @@
       toast.success(`${name}'s ${scope === "all" ? "lifts" : lifts.length === 1 ? lifts[0]!.name : `${lifts.length} lifts`} at ${pct}%. Their phone plans with it from the next sync.`);
       open = false;
       await load();
+      onchange?.();
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't save it";
     } finally {
@@ -210,7 +223,7 @@
     </div>
     <Dialog.Footer>
       <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
-      <Button disabled={busy} onclick={() => void save()}>{editing ? "Save" : "Tag it"}</Button>
+      <Button disabled={busy} onclick={() => void save()}>{editing ? "Save" : "Lighten"}</Button>
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>

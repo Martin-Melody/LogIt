@@ -23,6 +23,7 @@
   import { Trash, Check, X, Plus, GripVertical, Play, Ellipsis, Copy, Moon, CalendarPlus, Trash2 } from "lucide-svelte";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
+  import SplitBlockCard from "$lib/features/blocks/SplitBlockCard.svelte";
   import { cn } from "$lib/utils.js";
   import {
     addRestDay,
@@ -460,6 +461,9 @@
         </div>
       {/if}
     </div>
+
+    <!-- The block on this split (B3, B6). -->
+    <SplitBlockCard {split} />
 
     <!-- Days section header -->
     <div class="flex items-center justify-between px-3 py-2 border-b border-border" data-guide="split-detail-days">

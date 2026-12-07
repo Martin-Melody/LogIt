@@ -4,6 +4,7 @@ import type { PlannedBlock, PlannedCardio, PlannedGroup, PlannedMobility, Planne
 import { createId } from "./ids";
 import { nowMs } from "./time";
 import { loadFromPercent } from "./oneRepMax";
+import { weekTypeOf } from "./weekTypes";
 
 /**
  * One week of a program as a split the lifter owns and can change: the "Copy into a split"
@@ -140,4 +141,40 @@ function toSplitDay(day: ProgramDay, orderIndex: number, byWeekday: boolean, one
     ...(groups.length > 0 ? { groups } : {}),
     ...(byWeekday && day.weekday != null ? { weekday: day.weekday } : {}),
   };
+}
+
+/**
+ * A multi-week program followed as the lifter's own block (training blocks B33): week 1 as the split, and each
+ * week's own sets and reps as the block's typed numbers, so it runs as written. Weights are left out: they come
+ * from the lifter's numbers now, not from when the program was written.
+ */
+export function programAsBlock(program: CoachProgram): { split: WorkoutSplit; weeks: (import("./weekTypes").WeekType | null)[]; cells: Record<string, { sets?: number; reps?: number }> } {
+  const weeks = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber);
+  const strip = (s: WorkoutSplit): WorkoutSplit => ({ ...s, days: s.days.map((d) => ({ ...d, blocks: d.blocks.map((b) => (b.type === "strength" && b.targets?.weight != null ? { ...b, targets: { ...b.targets, weight: undefined } } : b)) })) });
+  const split = strip(programWeekToSplit(program, weeks[0]));
+  const cells: Record<string, { sets?: number; reps?: number }> = {};
+  weeks.forEach((w, i) => {
+    const s = programWeekToSplit(program, w);
+    split.days.forEach((day, d) => {
+      const other = s.days[d];
+      if (!other) return;
+      for (const b of day.blocks) {
+        if (b.type !== "strength") continue;
+        const o = other.blocks.find((x) => x.type === "strength" && x.exerciseName === b.exerciseName) as PlannedStrength | undefined;
+        if (!o?.targets) continue;
+        const t = o.targets;
+        if (i > 0 || t.sets !== b.targets?.sets || t.reps !== b.targets?.reps) cells[`${i + 1}|${day.id}|${b.id}`] = { ...(t.sets ? { sets: t.sets } : {}), ...(t.reps ? { reps: t.reps } : {}) };
+      }
+    });
+  });
+  return { split, weeks: weeks.map((w) => weekTypeOf(w)), cells };
+}
+
+/** Whether a program's weeks differ (so copying one week into a split would lose the rest). */
+export function programWeeksDiffer(program: CoachProgram): boolean {
+  const { cells, weeks } = programAsBlock(program);
+  const byWeek = new Map<number, string[]>();
+  for (const [k, v] of Object.entries(cells)) { const w = Number(k.split("|")[0]); byWeek.set(w, [...(byWeek.get(w) ?? []), `${k.slice(k.indexOf("|"))}=${v.sets}x${v.reps}`]); }
+  const sig = (w: number) => (byWeek.get(w) ?? []).sort().join(",");
+  return weeks.some((t) => t) || weeks.some((_, i) => i > 0 && sig(i + 1) !== sig(1));
 }

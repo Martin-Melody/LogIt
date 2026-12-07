@@ -367,6 +367,8 @@
           <Command.Item value="Log my weight" onSelect={() => go("/nutrition/weight")}><ScaleIcon class="text-muted-foreground" />Log my weight</Command.Item>
           <Command.Item value="Add a habit" onSelect={() => go("/habits")}><CircleCheckIcon class="text-muted-foreground" />Add a habit</Command.Item>
           <Command.Item value="Plan next week" onSelect={() => go("/plan")}><CalendarDaysIcon class="text-muted-foreground" />Plan next week</Command.Item>
+          <Command.Item value="Run my split as a block" onSelect={() => go("/plan?tab=now")}><CalendarDaysIcon class="text-muted-foreground" />Run my split as a block</Command.Item>
+          <Command.Item value="Plan the next block" onSelect={() => go("/plan?tab=next&next=1")}><CalendarDaysIcon class="text-muted-foreground" />Plan the next block</Command.Item>
           <Command.Item value="New post" onSelect={() => go("/social")}><PenSquareIcon class="text-muted-foreground" />New post</Command.Item>
           <Command.Item value="New message" onSelect={() => go("/social/messages")}><MessageCircleIcon class="text-muted-foreground" />New message</Command.Item>
         </Command.Group>

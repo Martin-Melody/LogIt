@@ -45,7 +45,7 @@ test.describe("settings", () => {
     await bypass(page);
     await page.goto("/settings#sec-session");
     await expect(page).toHaveURL(/\/settings\/workout$/);
-    await expect(page.getByText("Collapse blocks by default")).toBeVisible();
+    await expect(page.getByText("Collapse exercises by default")).toBeVisible();
   });
 
   test("on a wide screen the list stays beside the open page", async ({ page }) => {
@@ -57,6 +57,6 @@ test.describe("settings", () => {
     await page.getByRole("link", { name: "Workout", exact: true }).click();
     await expect(page).toHaveURL(/\/settings\/workout$/);
     await expect(page.getByRole("link", { name: "Workout", exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByText("Collapse blocks by default")).toBeVisible();
+    await expect(page.getByText("Collapse exercises by default")).toBeVisible();
   });
 });

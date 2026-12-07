@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { isEasierWeek } from "@logit/core/domain/weekTypes";
+  import { workoutWeek } from "@logit/core/domain/workout";
   import { Separator } from "$lib/components/ui/separator/index.js";
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -103,6 +105,8 @@
 
   const vsLast = $derived.by(() => {
     if (!entry || !previous || !session?.endedAtMs || !previous.session.endedAtMs) return null;
+    // A deload week is lighter on purpose: not "−1,078 kg" in warning colour (round 29).
+    if (isEasierWeek(workoutWeek(session))) return { volume: null, up: false, time: null, what: "", easier: `${session.source!.week!.name} week: lighter on purpose.` };
     const dv = entry.volumeKg - previous.volumeKg;
     const dt = (session.endedAtMs - session.startedAtMs) - (previous.session.endedAtMs - previous.session.startedAtMs);
     // An imported workout with no duration ends when it starts: no time comparison.
@@ -113,6 +117,7 @@
       up: dv > 0,
       time: mins >= 1 ? `${mins} min ${dt < 0 ? "quicker" : "longer"}` : null,
       what: `${previous.title} (${dayLabel(previous.session.startedAtMs)})`,
+      easier: null as string | null,
     };
   });
 
@@ -440,7 +445,9 @@
         </div>
       </div>
 
-      {#if vsLast && (vsLast.volume || vsLast.time)}
+      {#if vsLast?.easier}
+        <p class="border-t border-border pt-2.5 text-xs text-muted-foreground">{vsLast.easier}</p>
+      {:else if vsLast && (vsLast.volume || vsLast.time)}
         <p class="border-t border-border pt-2.5 text-xs text-muted-foreground">
           {#if vsLast.volume}<span class="font-semibold {vsLast.up ? 'text-success' : 'text-warning'}">{vsLast.volume}</span>{/if}{vsLast.volume && vsLast.time ? ` and ${vsLast.time}` : vsLast.time ?? ""}{` than last ${vsLast.what}`}
         </p>

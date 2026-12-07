@@ -112,7 +112,10 @@ function isPluginFamily(v: unknown): v is PluginFamily {
     v === "nutrition-algorithm" ||
     v === "nutrition-analytics" ||
     v === "muscle-group-insight" ||
-    v === "workout-block"
+    v === "workout-block" ||
+    v === "block-planner" ||
+    v === "week-planner" ||
+    v === "season-planner"
   );
 }
 

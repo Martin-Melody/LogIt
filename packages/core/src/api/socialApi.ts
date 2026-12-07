@@ -23,6 +23,8 @@ export interface PublicSplitDay {
 export interface PublicActiveSplit {
   name: string;
   days: PublicSplitDay[];
+  /** The block it's run as, when there is one (training blocks: "Week 3 of 5"). */
+  block?: { number: number; of: number; name?: string } | null;
 }
 
 export interface PublicPersonalRecord {
@@ -123,7 +125,7 @@ export interface ApiProfile {
 
 export type FollowStatus = "none" | "requested" | "following";
 
-export type PostType = "Text" | "WorkoutSession" | "PersonalRecord" | "Split" | "Exercise" | "Algorithm" | "Widget" | "Habit";
+export type PostType = "Text" | "WorkoutSession" | "PersonalRecord" | "Split" | "Exercise" | "Algorithm" | "Widget" | "Habit" | "Block";
 
 export interface ApiPost {
   id: string;

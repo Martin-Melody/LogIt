@@ -25,6 +25,9 @@ const BUNDLED_BUNDLE_FAMILIES = new Set<PluginManifest["family"]>([
   "exercise-pack",
   "mobility-pack",
   "muscle-group-insight",
+  "block-planner",
+  "week-planner",
+  "season-planner",
 ]);
 
 const INSTALLED_STORAGE_KEY = "logit:plugins:installed:v1";

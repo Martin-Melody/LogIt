@@ -385,6 +385,15 @@ export async function createSchemaAndSeed(db: SQLiteDBConnection): Promise<void>
     CREATE INDEX IF NOT EXISTS idx_training_block_tags_exercise
       ON training_block_tags(owner_id, exercise_key);
 
+    -- The lifter's own blocks (training blocks plan, Mesocycle): JSON per block, newest wins on sync.
+    CREATE TABLE IF NOT EXISTS mesocycles (
+      owner_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      data TEXT NOT NULL DEFAULT '{}',
+      created_at_ms INTEGER NOT NULL,
+      PRIMARY KEY (owner_id, id)
+    );
+
     CREATE TABLE IF NOT EXISTS algorithm_preferences (
       owner_id TEXT NOT NULL,
       algorithm_id TEXT NOT NULL,

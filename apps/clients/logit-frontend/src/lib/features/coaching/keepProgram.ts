@@ -31,3 +31,20 @@ export async function keepProgramAsPlan(program: CoachProgram, week?: number, op
   }
   return split.name;
 }
+
+/** B33: a multi-week program followed as the lifter's own block: week 1 as the split, every week's sets and reps
+ * kept on the block, weights from their numbers now. Starts this week. */
+export async function followProgramAsBlock(program: CoachProgram): Promise<string> {
+  const { programAsBlock } = await import("@logit/core/domain/programToSplit");
+  const { newMesocycle } = await import("@logit/core/domain/mesocycle");
+  const { saveBlock } = await import("$lib/features/blocks/blocksStore");
+  const { split, weeks, cells } = programAsBlock(program);
+  await saveSplit(split);
+  setAccountItem(KEPT(program.id), "1");
+  await splits.setActive(split.id);
+  const days = split.days.filter((d) => !d.rest).length;
+  if (days > 0) goalsStore.setWeeklyTarget(days);
+  const now = Date.now();
+  await saveBlock({ ...newMesocycle({ plan: { kind: "split", splitId: split.id }, template: "own", length: weeks.length, endsWith: "ask", startAtMs: now, nowMs: now }), name: program.name, weeks, cells });
+  return program.name;
+}

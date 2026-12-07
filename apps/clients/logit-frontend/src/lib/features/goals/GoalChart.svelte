@@ -13,12 +13,18 @@
     toDisplay = (v: number) => v,
     unitLabel = "",
     nowMs = Date.now(),
+    easySpans = [],
+    untilMs,
   }: {
     view: GoalView;
     /** Stored value (kg, reps…) → the number shown. */
     toDisplay?: (v: number) => number;
     unitLabel?: string;
     nowMs?: number;
+    /** Deloads, a taper (B21): shaded, their sessions hollow, kept out of the pace. */
+    easySpans?: { fromMs: number; toMs: number; label: string }[];
+    /** Show the chart up to this day (a season's date), with the pace carried on to it. */
+    untilMs?: number;
   } = $props();
 
   const W = 340;
@@ -43,10 +49,12 @@
     if (p.eta) xs.push(p.eta.lateMs ?? p.band.at(-1)?.tMs ?? p.eta.likelyMs, p.eta.likelyMs);
     else if (p.line.length) xs.push(p.line.at(-1)!.tMs);
     if (view.deadlineMs) xs.push(view.deadlineMs);
+    if (untilMs && untilMs > nowMs) xs.push(untilMs);
     const x0 = Math.min(...xs);
     const x1 = Math.max(...xs, x0 + 14 * DAY);
 
-    const ys = [view.target, ...shown.map((q) => q.value)];
+    const easy = (view.easierPoints ?? []).filter((q) => q.tMs >= historyFrom);
+    const ys = [view.target, ...shown.map((q) => q.value), ...easy.map((q) => q.value)];
     for (const b of p.band) ys.push(b.low, b.high);
     for (const l of p.line) ys.push(l.value);
     const yMin = Math.min(...ys);
@@ -90,6 +98,8 @@
       // Past ~40 sessions the dots just blur into a thick line.
       dots: shown.length <= 40 ? shown.map((q) => ({ cx: X(q.tMs), cy: Y(q.value) })) : [],
       bandPath,
+      easyDots: easy.map((q) => ({ cx: X(q.tMs), cy: Y(q.value) })),
+      spans: easySpans.filter((b) => b.toMs > x0 && b.fromMs < x1).map((b) => ({ x: X(Math.max(b.fromMs, x0)), w: X(Math.min(b.toMs, x1)) - X(Math.max(b.fromMs, x0)), label: b.label })),
       projection,
       bridge,
       targetY: Y(view.target),
@@ -121,6 +131,10 @@
     {/each}
 
     <g clip-path="url(#goal-plot-{view.key})">
+      <!-- weeks easier on purpose (B21) -->
+      {#each model.spans as b, i (i)}
+        <rect x={b.x} y={M.top} width={b.w} height={H - M.top - M.bottom} class="fill-amber-500/10"><title>{b.label}</title></rect>
+      {/each}
       <!-- likely range -->
       {#if model.bandPath}
         <path d={model.bandPath} class="fill-primary/15" />
@@ -140,6 +154,9 @@
       <path d={model.historyPath} fill="none" class="stroke-primary" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" />
       {#each model.dots as d, i (i)}
         <circle cx={d.cx} cy={d.cy} r="2.2" class="fill-primary" />
+      {/each}
+      {#each model.easyDots as d, i (i)}
+        <circle cx={d.cx} cy={d.cy} r="2.6" class="fill-background stroke-amber-500" stroke-width="1.25" />
       {/each}
 
       <!-- projection -->

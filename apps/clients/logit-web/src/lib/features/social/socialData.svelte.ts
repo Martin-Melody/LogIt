@@ -178,8 +178,17 @@ export async function copySplit(p: SharedSplit): Promise<CopyResult> {
     return item.item.id;
   });
   await saveSplit(split, null);
+  // B17: a split shared with its block brings the block as a draft on the copy.
+  let blockNote = "";
+  if (p.block?.weeks?.length) {
+    const { newMesocycle, nextMonday } = await import("@logit/core/domain/mesocycle");
+    const { saveBlock } = await import("$lib/features/blocks/blocks");
+    const now = Date.now();
+    await saveBlock({ ...newMesocycle({ plan: { kind: "split", splitId: split.id }, template: p.block.planner, length: p.block.weeks.length, endsWith: p.block.endsWith, startAtMs: null, nowMs: now }), weeks: p.block.weeks, ...(p.block.name ? { name: p.block.name } : {}), plannedStartMs: nextMonday(now) });
+    blockNote = " Its block is a draft in Plan.";
+  }
   const extra = added.length ? ` ${added.join(", ")} ${added.length === 1 ? "was" : "were"} added to your library.` : "";
-  return { message: `Copied as "${split.name}".${extra}`, href: `/plan?id=${split.id}` };
+  return { message: `Copied as "${split.name}".${extra}${blockNote}`, href: `/plan?id=${split.id}` };
 }
 
 export async function copyLibrary(p: SharedLibraryItem): Promise<CopyResult> {

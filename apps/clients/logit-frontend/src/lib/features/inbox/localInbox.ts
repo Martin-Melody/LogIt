@@ -16,7 +16,9 @@ export type LocalNotification =
   | (Base & { kind: "pr"; prKind: "weight" | "reps"; weightKg: number; reps: number })
   | (Base & { kind: "progression"; change: ProgressionChange })
   /** A goal reached. `exerciseName` holds the goal's title. */
-  | (Base & { kind: "goal"; goalId: string });
+  | (Base & { kind: "goal"; goalId: string })
+  /** The lifter's own block (B27): a deload week coming, or the block done. `exerciseName` holds the title. */
+  | (Base & { kind: "block"; blockId: string; text: string; /** "deload": Make it a deload / Not yet (B12). */ action?: "deload"; week?: number });
 
 export type LocalNotificationKind = LocalNotification["kind"];
 
@@ -113,6 +115,13 @@ function createLocalInbox() {
     add(items: LocalNotification[]) {
       if (items.length === 0) return;
       set([...items, ...read()].sort((a, b) => b.createdAtMs - a.createdAtMs));
+    },
+    /** Add one with a stable id unless it's already there (or was removed). */
+    addOnce(item: LocalNotification) {
+      const seenKey = `logit:inbox:seen:${item.id}`;
+      if (typeof localStorage !== "undefined" && localStorage.getItem(seenKey)) return;
+      if (typeof localStorage !== "undefined") localStorage.setItem(seenKey, "1");
+      set([item, ...read()].sort((a, b) => b.createdAtMs - a.createdAtMs));
     },
     markAllRead() {
       const items = read();

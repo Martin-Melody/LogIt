@@ -16,6 +16,8 @@
     { id: "off", label: "Off", text: "Never asks. A set done as planned counts as about 1 rep left." },
   ];
   import { profile } from "$lib/stores/profile.store";
+  import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
+  import { groupLabel, lighterGroups, lighterTags, loadLighterTags, type LighterGroup } from "$lib/features/lighter/lighterBlocks";
   import { isNativePlatform } from "$lib/platform/isNative";
   import { SET_TYPE_META } from "@logit/core/domain/workout";
   import { BETWEEN_EXERCISES_KEY, GET_READY_KEY, circuitDefaultsFrom } from "$lib/features/session/circuit/circuitSettings";
@@ -59,16 +61,21 @@
   });
 
   const numberInput = "h-10 w-16 rounded-md border bg-background px-2 text-right text-sm focus:outline-none focus:ring-1 focus:ring-ring";
+  // Lighter for a while, where people looked for it (round 29: Settings search for "lighter" or "injury" found nothing).
+  void loadLighterTags();
+  const blocksOn = $derived(lighterGroups($lighterTags, Date.now()).filter((g) => g.pctNow != null));
+  let lighterOpen = $state(false);
+  let editing = $state<LighterGroup | null>(null);
 </script>
 
 <SettingsPage title="Workout">
   <SettingsSection title="During a workout">
     <label id="collapse-blocks" class="{settingRow} cursor-pointer">
       <span class="flex flex-1 flex-col gap-0.5">
-        <span class="text-[15px] font-medium">Collapse blocks by default</span>
+        <span class="text-[15px] font-medium">Collapse exercises by default</span>
         <span class="text-[13px] text-muted-foreground">Exercise blocks start collapsed.</span>
       </span>
-      <Switch checked={$profile.blocksCollapsedByDefault} label="Collapse blocks by default"
+      <Switch checked={$profile.blocksCollapsedByDefault} label="Collapse exercises by default"
         onchange={() => profile.save({ blocksCollapsedByDefault: !$profile.blocksCollapsedByDefault })} />
     </label>
     <!-- Mock-up "How hard was that?" (3 Dec): the switch became three choices. -->
@@ -87,6 +94,21 @@
       </p>
     </div>
   </SettingsSection>
+
+  <SettingsSection id="lighter" title="Lighter for a while" note="Sore or coming back from an injury: some lifts, or all, planned lighter for a few weeks, then back up. Your plan itself doesn't change.">
+    {#each blocksOn as g (g.id)}
+      <button type="button" class="{settingRow} text-left" onclick={() => { editing = g; lighterOpen = true; }}>
+        <span class="flex flex-1 flex-col gap-0.5">
+          <span class="text-[15px] font-medium">{groupLabel(g)}</span>
+          <span class="text-[13px] text-muted-foreground">{g.allLifts ? "Every lift" : g.lifts.map((l) => l.name).join(", ")} at {g.pctNow}%{g.setBy ? ` · from ${g.setBy.name}` : ""}</span>
+        </span>
+      </button>
+    {/each}
+    <div class="px-3 py-2.5">
+      <button type="button" class="h-11 w-full rounded-[10px] border border-input text-sm font-medium" onclick={() => { editing = null; lighterOpen = true; }}>Keep some lifts lighter…</button>
+    </div>
+  </SettingsSection>
+  <LighterBlockSheet open={lighterOpen} onOpenChange={(v) => { lighterOpen = v; if (!v) editing = null; }} group={editing} />
 
   <!-- Canvas EQ4: the kit that goes in your bag. -->
   <SettingsSection id="what-you-bring" title="What you bring" note="Your coach sees this list. The stack pin and dip belt change your plans.">

@@ -43,7 +43,7 @@ test("90% in the preview starts the workout lighter, and the workout menu puts i
   await page.screenshot({ path: "test-results/effort-preview.png" });
   await expect(page.getByRole("button", { name: "See every set of Back" })).toContainText("72.5 kg × 6 / 6 / 6");
   await sheet.getByRole("button", { name: "Start Back" }).click();
-  await page.getByRole("button", { name: /^Start/ }).last().click().catch(() => {});
+  await page.getByRole("button", { name: /^Start/ }).last().click({ timeout: 2000 }).catch(() => {});
 
   await expect(page).toHaveURL(/\/session\/current/);
   await expect.poll(() => planned(page)).toEqual([72.5, 72.5, 72.5]);

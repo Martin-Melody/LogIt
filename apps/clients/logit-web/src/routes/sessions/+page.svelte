@@ -35,6 +35,11 @@
   import { sessionVolumeKg } from "$lib/features/overview/overviewData";
   import { blockLighter, sessionEffort } from "@logit/core/domain/lighter";
   import { groupLabel } from "@logit/core/domain/lighterGroups";
+  import OptionSelect from "$lib/components/option-select.svelte";
+  import { loadBlocks } from "$lib/features/blocks/blocks";
+  import { blockSessions } from "@logit/core/domain/blockReview";
+  import { blockTitle, type Mesocycle } from "@logit/core/domain/mesocycle";
+  import { workoutWeek } from "@logit/core/domain/workout";
   import { syncApi } from "@logit/core/api/syncApi";
   import type { TrainingBlockTag } from "@logit/core/domain/trainingBlockTag";
 
@@ -54,6 +59,8 @@
   let loading = $state(true);
   let error = $state<string | null>(null);
   let query = $state("");
+  let myBlocks = $state<Mesocycle[]>([]);
+  let blockFilter = $state("all");
   // "Post it to my feed" from a session's menu opens the composer with it attached.
   let posting = $state(false);
   let postId = $state<string | undefined>(undefined);
@@ -65,6 +72,8 @@
     try {
       const all = await getWebDeps(clientId ?? undefined).workoutRepo.listAllSessions();
       sessions = all.filter((s) => s.endedAtMs != null).sort((a, b) => b.startedAtMs - a.startedAtMs);
+      // Your blocks (B50): sessions grouped by block and week, each with its week.
+      void loadBlocks(clientId ?? undefined).then((b) => (myBlocks = b), () => {});
       // Lighter blocks, to say which one a lighter exercise was in (mock-up "How hard was that?", board 9).
       void syncApi.pullTrainingBlocks(0, clientId ?? undefined).then(({ blocks }) => {
         blockTags = new Map(blocks.flatMap((r) => {
@@ -93,9 +102,50 @@
     if (weekIso === lastWeek) return "Last week";
     return `Week of ${new Date(weekIso + "T12:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
   }
+  // Each session's block and week (B50): saved on it, or for older ones, done in the block's dates on its split.
+  const inBlock = $derived.by(() => {
+    const m = new Map<string, { block: Mesocycle; week: number }>();
+    for (const b of myBlocks) {
+      if (!b.startedAtMs) continue;
+      for (const x of blockSessions(b, sessions)) {
+        const w = workoutWeek(x);
+        m.set(x.id, { block: b, week: w?.blockId === b.id ? w.number : Math.floor((x.startedAtMs - b.startedAtMs) / (7 * 86_400_000)) + 1 });
+      }
+    }
+    return m;
+  });
+  const fmtDay = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  function weekTag(s: WorkoutSession): { text: string; easy: boolean } | null {
+    const w = workoutWeek(s);
+    const easy = !!w && w.progression === "pauses" && w.kind !== "find";
+    const b = inBlock.get(s.id);
+    if (easy) return { text: w!.name, easy };
+    if (b) return { text: `Week ${b.week}`, easy: false };
+    return w ? { text: `Week ${w.number}${w.kind !== "normal" ? ` · ${w.name}` : ""}`, easy: false } : null;
+  }
+  const blockOptions = $derived([{ value: "all", label: "All blocks" }, ...myBlocks.filter((b) => b.startedAtMs).sort((a, b) => (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0)).map((b) => ({ value: b.id, label: blockTitle(b) })), { value: "none", label: "No block" }]);
+  const shown = $derived(blockFilter === "all" ? filtered : filtered.filter((x) => (blockFilter === "none" ? !inBlock.has(x.id) : inBlock.get(x.id)?.block.id === blockFilter)));
   const groups = $derived.by(() => {
     const out: { label: string; items: WorkoutSession[] }[] = [];
-    for (const s of filtered) {
+    if (myBlocks.length) {
+      const seen = new Set<string>();
+      for (const s of shown) {
+        const b = inBlock.get(s.id);
+        let label = "No block";
+        if (b) {
+          const first = !seen.has(b.block.id);
+          seen.add(b.block.id);
+          label = first ? `${blockTitle(b.block)} · ${b.block.endedAtMs ? `ended ${fmtDay(b.block.endedAtMs)}` : `week ${b.week} of ${b.block.weeks.length}`}` : `Week ${b.week}`;
+          const last = out.at(-1);
+          if (last && !first && last.items.some((x) => inBlock.get(x.id)?.block.id === b.block.id && inBlock.get(x.id)?.week === b.week)) { last.items.push(s); continue; }
+        }
+        const last = out.at(-1);
+        if (last?.label === label) last.items.push(s);
+        else out.push({ label, items: [s] });
+      }
+      return out;
+    }
+    for (const s of shown) {
       const label = weekLabel(weekStartIso(localDateIso(new Date(s.startedAtMs))));
       const last = out.at(-1);
       if (last?.label === label) last.items.push(s);
@@ -144,6 +194,7 @@
   <header class="flex flex-wrap items-center justify-between gap-3">
     <h1 class="text-[26px] font-bold tracking-tight">Sessions</h1>
     <div>
+      {#if myBlocks.length}<div class="mr-2 inline-block w-44 align-middle"><OptionSelect options={blockOptions} bind:value={blockFilter} /></div>{/if}
       <label for="session-search" class="sr-only">Search sessions</label>
       <input id="session-search" type="search" placeholder="Search exercise or workout" bind:value={query}
         class="h-9 w-64 max-w-full rounded-[10px] border border-input bg-card px-3 text-sm focus:outline-none focus:ring-1 focus:ring-ring" />
@@ -160,7 +211,7 @@
     <div class="flex flex-wrap items-start gap-4">
       <nav aria-label="Sessions" data-guide="sessions-list" class="flex max-h-[calc(100svh-9rem)] flex-[1_1_300px] flex-col overflow-y-auto rounded-[10px] border border-border bg-card p-1.5">
         {#if groups.length === 0}<p class="p-4 text-sm text-muted-foreground">No sessions match “{query}”.</p>{/if}
-        {#each groups as g (g.label)}
+        {#each groups as g, gi (g.label + gi)}
           <p class="px-3.5 pt-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{g.label}</p>
           {#each g.items as s (s.id)}
             {@const prCount = prs.get(s.id)?.length ?? 0}
@@ -175,7 +226,8 @@
                 <span class="truncate text-sm font-semibold">{sessionTitle(s)}</span>
                 {#if prCount > 0}<span class="shrink-0 rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold text-warning">{prCount} PR{prCount === 1 ? "" : "s"}</span>{/if}
               </span>
-              <span class="text-xs text-muted-foreground">{dateLine(s)}{minutes(s) ? ` · ${minutes(s)} min` : ""} · {tonnes(sessionVolumeKg(s))}</span>
+              <span class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{dateLine(s)}{minutes(s) ? ` · ${minutes(s)} min` : ""} · {tonnes(sessionVolumeKg(s))}
+                {#if weekTag(s)}{@const t = weekTag(s)!}<span class="rounded px-1.5 py-0.5 text-[11px] font-semibold {t.easy ? 'bg-warning/15 text-warning' : 'border border-border'}">{t.text}</span>{/if}</span>
             </button>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger aria-label="More for {sessionTitle(s)}"

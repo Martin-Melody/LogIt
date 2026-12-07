@@ -1,7 +1,7 @@
 // What a social post's attachment carries (its payloadJson) and how it becomes the reader's
 // own split, library item or habit ("Copy to mine"). Shared by the phone and the web so a
 // post made on one copies the same way on the other. Saving is the caller's job.
-import { formatWeight, type WeightUnit } from "./units";
+import { formatWeight, formatWeightChange, type WeightUnit } from "./units";
 import { createId } from "./ids";
 import { nowMs } from "./time";
 import type { Exercise, ExerciseType, Machine, MuscleGroup } from "./exercise";
@@ -74,7 +74,15 @@ export type SharedSplit = {
   /** Full definitions of every non-LogIt exercise the split uses, so a reader who doesn't have
    * one by that name gets a real copy. LogIt's exercises have the same id everywhere. */
   customExercises: SharedExercise[];
+  /** The block it's run as (training blocks B17): its weeks, so Copy to mine can bring them too. */
+  block?: SharedBlockPlan;
 };
+
+/** A block's shape, without its dates (B17). */
+export type SharedBlockPlan = { name?: string; planner: string; weeks: (import("./weekTypes").WeekType | null)[]; endsWith: "ask" | "repeat" };
+
+/** A finished block (B16 "Strength block done"): how it went. */
+export type SharedBlockDone = { title: string; splitName?: string; weeks: number; workouts: number; planned?: number; lifts: { name: string; changeKg: number }[] };
 
 export type SharedHabit = {
   name: string;
@@ -84,7 +92,12 @@ export type SharedHabit = {
   tone?: HabitTone;
 };
 
-export type SharedWorkout = { duration?: number; exercises?: { name: string; sets: number }[] };
+export type SharedWorkout = {
+  duration?: number;
+  exercises?: { name: string; sets: number; top?: string }[];
+  /** The block week it was in (B16 "Week 3 of 5"), and the block's name. */
+  week?: { number: number; of?: number; name: string; easy?: boolean; block?: string };
+};
 export type SharedPr = { exerciseName: string; weight?: number; unit?: string; reps?: number };
 
 // ── Building payloads ─────────────────────────────────────────────────────────
@@ -284,8 +297,10 @@ export function attachmentSummary(type: string, payloadJson: string | null): { l
       const exs: { name: string; sets: number }[] = Array.isArray(p.exercises) ? p.exercises : [];
       const mins = p.duration ? `${Math.round(p.duration / 60000)} min` : "";
       const count = exs.length ? `${exs.length} exercise${exs.length === 1 ? "" : "s"}` : "";
+      // B16: the block week it was in.
+      const wk = p.week && typeof p.week.number === "number" ? (p.week.easy ? p.week.name : `Week ${p.week.number}${p.week.of ? ` of ${p.week.of}` : ""}`) : "";
       return {
-        label: "Workout",
+        label: wk ? `Workout · ${p.week.block ? `${p.week.block}, ` : ""}${wk}` : "Workout",
         title: [mins, count].filter(Boolean).join(" · ") || "Workout",
         detail: exs.map((e) => `${e.name} (${e.sets})`).join(" · "),
       };
@@ -296,7 +311,7 @@ export function attachmentSummary(type: string, payloadJson: string | null): { l
       if (!p.name) return null;
       const days: { name?: string; blocks?: unknown[]; rest?: boolean }[] = Array.isArray(p.days) ? p.days : [];
       return {
-        label: "Split",
+        label: p.block && Array.isArray(p.block.weeks) ? `Split · with a ${p.block.weeks.length}-week block` : "Split",
         title: p.name,
         detail: days.filter((d) => !d.rest).map((d, i) => `${d.name || `Day ${i + 1}`}${d.blocks?.length ? ` (${d.blocks.length})` : ""}`).join(" · "),
       };
@@ -314,6 +329,8 @@ export function attachmentSummary(type: string, payloadJson: string | null): { l
       return p.name ? { label: "Widget", title: p.name, detail: p.description ?? "" } : null;
     case "Habit":
       return p.name ? { label: "Habit", title: p.name, detail: cadenceText(p.cadence) } : null;
+    case "Block":
+      return p.title ? { label: "Block done", title: `${p.title} done`, detail: (Array.isArray(p.lifts) ? p.lifts : []).map((l: { name: string; changeKg: number }) => `${l.name} ${l.changeKg ? formatWeightChange(l.changeKg, "kg") : "same"}`).join(" · ") } : null;
     default:
       return null;
   }

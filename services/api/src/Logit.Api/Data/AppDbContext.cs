@@ -60,6 +60,7 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<SyncedMealTemplate> SyncedMealTemplates => Set<SyncedMealTemplate>();
     public DbSet<SyncedExerciseSetting> SyncedExerciseSettings => Set<SyncedExerciseSetting>();
     public DbSet<SyncedTrainingBlockTag> SyncedTrainingBlockTags => Set<SyncedTrainingBlockTag>();
+    public DbSet<SyncedMesocycle> SyncedMesocycles => Set<SyncedMesocycle>();
     public DbSet<SyncedProgressionRecipe> SyncedProgressionRecipes => Set<SyncedProgressionRecipe>();
     public DbSet<SyncedWeightEntry> SyncedWeightEntries => Set<SyncedWeightEntry>();
     public DbSet<SyncedHabit> SyncedHabits => Set<SyncedHabit>();
@@ -786,6 +787,14 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
         });
 
         model.Entity<SyncedTrainingBlockTag>(e =>
+        {
+            e.HasIndex(s => new { s.UserId, s.SyncedAt });
+            e.HasIndex(s => new { s.UserId, s.ClientId }).IsUnique();
+            e.HasOne(s => s.User).WithMany().HasForeignKey(s => s.UserId)
+             .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<SyncedMesocycle>(e =>
         {
             e.HasIndex(s => new { s.UserId, s.SyncedAt });
             e.HasIndex(s => new { s.UserId, s.ClientId }).IsUnique();

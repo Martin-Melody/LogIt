@@ -60,6 +60,9 @@ A bundle is **one file, no `import` statements** — build with
 | `nutrition-algorithm` | `{ id, name, description, defaultPreferences?, preferencesSchema?, computeTargets(input) }` |
 | `nutrition-analytics` | `{ id, name, description, metricDefinitions, compute(input) }` |
 | `widget` | `{ id, name, description, needs: string[], compute(input) }` |
+| `block-planner` | `{ id, name, description, defaultPreferences?, preferencesSchema?, planWeeks(input) }` (export it as `planner`) |
+| `week-planner` | `{ id, name, description, defaultPreferences?, preferencesSchema?, planWeek(input) }` (export it as `planner`) |
+| `season-planner` | `{ id, name, description, defaultPreferences?, preferencesSchema?, planSeason(input) }` (export it as `planner`) |
 
 ## Input / output types
 
@@ -69,6 +72,22 @@ A bundle is **one file, no `import` statements** — build with
 - **Analytics** — `@logit/core/domain/analytics`: `AnalyticsInput`, `AnalyticsOutput`
 - **Nutrition algorithm** — `@logit/core/domain/nutritionAlgorithm`
 - **Nutrition analytics** — `@logit/core/domain/nutritionAnalytics`
+- **Block planner** — `planWeeks({ length, deload, preferences })` returns `{ weeks, reasoning? }`: one entry per week,
+  `null` for a normal week or a `WeekType` from `@logit/core/domain/weekTypes` (`setsTimes`, `setsDelta`, `loadPct`,
+  `repsDelta`, `reps`, `rpe`, `pctOfMax`, `lastSetAmrap`, `backoff`, `lifts`, `progression`). `deload` is `"planned"`,
+  `"when-needed"` or `"off"`. See `app.getlogit.volume-ramp` for a short example.
+- **Week planner** — runs at the start of each block week that isn't easier on purpose.
+  `planWeek({ week: { number, of }, lifts, lastWeek, aims, maxPerMuscle, preferences })`: `lifts` is the split's lifts
+  (`{ key, exercise, day, sets, muscles }`), `lastWeek` the hard sets each muscle got last week, `aims` each muscle's
+  `{ lo, hi }`. Return `{ changes: [{ muscle, delta, why, at: [key] }] }`: each lift in `at` gets one set more
+  (`delta` above 0) or fewer. LogIt drops anything that isn't a lift on the split, goes past `maxPerMuscle` for a
+  muscle, or would leave a lift under one set. See `app.getlogit.lagging-muscle`.
+- **Season planner** — plans a season's blocks back from its date.
+  `planSeason({ weeks, aim, fromMs, dateMs, logit, preferences })`: `weeks` is the whole season, meet week included;
+  `logit` is how LogIt would split it. Return `{ parts: { build, strength, peak, meet }, weeks?: { build?, strength?,
+  peak? }, reasoning? }`. The parts must be whole weeks that add up to `weeks`, with `meet` 1; a part's `weeks`
+  (as in a block planner) is used when it's that part's length. Otherwise LogIt plans the season itself. See
+  `app.getlogit.long-build`.
 - **Widget** — `@logit/core/plugins/widgetView`: `WidgetInput`, `WidgetView`, `WidgetNode`, `WidgetAction`
 - **Reasoning** — `@logit/core/domain/reasoning`: `Reasoning`, `ReasoningConfidence` — the optional
   "show your work" shape a progression algorithm can attach (required for muscle group insight);

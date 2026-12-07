@@ -10,6 +10,7 @@
   import { toast } from "$lib/components/ui/sonner";
   import { pluginsApi, type HostedRegistryEntry, type MyPlugin, type ServedManifest } from "@logit/core/api/pluginsApi";
   import { FAMILY_LABELS, familyLabel, getsSummary } from "@logit/core/plugins/pluginInfo";
+  import { BLOCK_PLANNERS } from "@logit/core/domain/mesocycle";
   import { plugins } from "$lib/features/plugins/pluginData.svelte";
   import CommunitySwitch from "$lib/features/plugins/CommunitySwitch.svelte";
   import InstallDialog from "$lib/features/plugins/InstallDialog.svelte";
@@ -41,7 +42,18 @@
     ["mobility-pack", "Mobility packs"],
     ["program-pack", "Program packs"],
     ["workout-block", "Workout blocks"],
+    ["block-planner", "Block planners"],
+    ["week-planner", "Week planners"],
+    ["season-planner", "Season planners"],
   ];
+  // B55: LogIt's own block planners are built in (nothing to install), shown with the plugin ones.
+  const builtinPlanners = BLOCK_PLANNERS.filter((p) => p.id !== "own" && p.id !== "build-deload");
+  const PLANNERS = ["block-planner", "week-planner", "season-planner"];
+  // LogIt's own week and season planners, there for anyone (nothing to install).
+  const builtinOther: Record<string, { id: string; label: string; text: string }> = {
+    "week-planner": { id: "week", label: "LogIt's week planner", text: "A muscle under its aim last week gets a set or two on its main lift; one well over gives one back" },
+    "season-planner": { id: "season", label: "LogIt's season planner", text: "Peak 2–3 weeks, Strength up to 5, Build the rest, back from the day" },
+  };
 
   const shown = $derived.by(() => {
     const q = query.trim().toLowerCase();
@@ -105,6 +117,7 @@
 
   const btn = "inline-flex h-8 items-center gap-1.5 rounded-[9px] border border-border px-3 text-xs font-medium whitespace-nowrap";
   const btnPri = "inline-flex h-8 items-center gap-1.5 rounded-[9px] bg-primary px-3 text-xs font-semibold whitespace-nowrap text-primary-foreground disabled:opacity-50";
+  const btnSec = "inline-flex h-8 items-center justify-center gap-1.5 rounded-[9px] border border-border px-3 text-xs font-medium whitespace-nowrap hover:bg-muted";
 </script>
 
 <div class="flex flex-col gap-4">
@@ -153,7 +166,27 @@
         {plugins.catalog.length === 0 ? "No plugins have been listed yet. Build the first one?" : "Nothing matches that."}
       </p>
     {:else}
+      {#if PLANNERS.includes(family) || family === "all"}<p class="text-xs text-muted-foreground">Anything that plans your training can be tried on your own history first.</p>{/if}
       <div class="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
+        {#if family === "block-planner"}
+          {#each builtinPlanners as b (b.id)}
+            <article class="flex flex-col gap-2.5 rounded-[10px] border border-border bg-card px-[18px] py-4">
+              <div class="flex items-start justify-between gap-2"><div><span class="block text-sm font-semibold">{b.label}</span><span class="text-xs text-muted-foreground">Block planner · built in, nothing to install</span></div><span class="rounded-md border border-border px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">LogIt</span></div>
+              <p class="m-0 text-[13px] leading-normal text-muted-foreground">{b.text}. On your phone and here.</p>
+              <div class="mt-auto flex flex-col gap-2">
+                <a href="/plugins/try/{encodeURIComponent(`builtin:${b.id}`)}" class={btnSec}>Try on my history</a>
+                <a href="/plan?tab=next&next=1&planner={b.id}" class={btnSec}>Use for my next block</a>
+              </div>
+            </article>
+          {/each}
+        {:else if builtinOther[family]}
+          {@const b = builtinOther[family]!}
+          <article class="flex flex-col gap-2.5 rounded-[10px] border border-border bg-card px-[18px] py-4">
+            <div class="flex items-start justify-between gap-2"><div><span class="block text-sm font-semibold">{b.label}</span><span class="text-xs text-muted-foreground">{familyLabel(family)} · built in, nothing to install</span></div><span class="rounded-md border border-border px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">LogIt</span></div>
+            <p class="m-0 text-[13px] leading-normal text-muted-foreground">{b.text}. On your phone and here.</p>
+            <div class="mt-auto flex flex-col gap-2"><a href="/plugins/try/{encodeURIComponent(`builtin:${b.id}`)}" class={btnSec}>Try on my history</a></div>
+          </article>
+        {/if}
         {#each shown as e (e.id)}
           {@const have = plugins.get(e.id)}
           <article class="flex flex-col gap-2.5 rounded-[10px] border border-border bg-card px-[18px] py-4">
@@ -169,8 +202,10 @@
                 <!-- Programs coaches copy into their own: nothing to install. -->
                 <a href="/coaching/programs?start=community" class={btnPri}>Open in Programs</a>
               {:else if have && have.manifest.version === e.version}
+                {#if PLANNERS.includes(e.family)}<a href="/plugins/try/{encodeURIComponent(e.id)}" class={btnSec}>Try on my history</a>{/if}
                 <span class="text-xs text-muted-foreground">Installed</span>
               {:else}
+                {#if PLANNERS.includes(e.family)}<a href="/plugins/try/{encodeURIComponent(e.id)}" class={btnSec}>Try on my history</a>{/if}
                 <button type="button" disabled={busyId === e.id} onclick={() => openInstall(e)} class={btnPri}>{have?.source === "draft" ? "Install published" : have ? "Update" : "Install"}</button>
               {/if}
             </div>

@@ -41,6 +41,9 @@ public static class SyncEndpoints
         // A coached Free client gets them too, since their coach can set one.
         group.MapPost("/training-blocks", PushTrainingBlocks).RequireTier(UserTier.Pro, orActivelyCoached: true);
         group.MapGet("/training-blocks", PullTrainingBlocks).RequireTier(UserTier.Pro, orActivelyCoached: true);
+        // The lifter's own blocks (Mesocycle), like splits: Pro sync; a coach reads a client's (B19).
+        group.MapPost("/blocks", PushBlocks).RequireTier(UserTier.Pro);
+        group.MapGet("/blocks", PullBlocks).RequireTier(UserTier.Pro);
 
         // Progression algorithms built from blocks.
         group.MapPost("/progression-recipes", PushProgressionRecipes).RequireTier(UserTier.Pro);
@@ -606,7 +609,7 @@ public static class SyncEndpoints
     // last-write-wins by UpdatedAtMs, tombstone via DeletedAtMs, pull cursor on SyncedAt.
 
     private static async Task<IResult> PushSyncRows<T>(
-        Guid userId, List<SyncRowDto> rows, DbSet<T> set, AppDbContext db)
+        Guid userId, List<SyncRowDto> rows, DbSet<T> set, AppDbContext db, bool retried = false)
         where T : class, ISyncedClientRow, new()
     {
         if (rows.Count == 0) return Results.NoContent();
@@ -652,7 +655,16 @@ public static class SyncEndpoints
         }
 
         if (toInsert.Count > 0) set.AddRange(toInsert);
-        await db.SaveChangesAsync();
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException) when (!retried && toInsert.Count > 0)
+        {
+            // Two pushes inserting the same new row at once: the other got there first. Once more, as updates.
+            db.ChangeTracker.Clear();
+            return await PushSyncRows(userId, rows, set, db, retried: true);
+        }
         return Results.NoContent();
     }
 
@@ -762,6 +774,16 @@ public static class SyncEndpoints
             return owner is null;
         }).ToList();
         return await PushSyncRows(target, allowed, db.SyncedTrainingBlockTags, db);
+    }
+
+    private static Task<IResult> PushBlocks([FromBody] PushBlocksRequest req, ClaimsPrincipal caller, AppDbContext db)
+        => PushSyncRows(caller.GetUserId(), req.Blocks, db.SyncedMesocycles, db);
+
+    private static async Task<IResult> PullBlocks([FromQuery] long since, [FromQuery] Guid? clientId, ClaimsPrincipal caller, AppDbContext db)
+    {
+        var (userId, forbidden) = await ResolveTargetUserId(caller.GetUserId(), clientId, db, ShareArea.Workouts);
+        if (forbidden is not null) return forbidden;
+        return Results.Ok(new { blocks = await PullSyncRows(userId, since, db.SyncedMesocycles) });
     }
 
     private static async Task<IResult> PullTrainingBlocks(
@@ -970,6 +992,7 @@ public record PushFavoritesRequest(List<SyncRowDto> Favorites);
 public record PushMealTemplatesRequest(List<SyncRowDto> Templates);
 public record PushExerciseSettingsRequest(List<SyncRowDto> Settings);
 public record PushTrainingBlocksRequest(List<SyncRowDto> Blocks);
+public record PushBlocksRequest(List<SyncRowDto> Blocks);
 public record PushProgressionRecipesRequest(List<SyncRowDto> Recipes);
 public record PushWeightEntriesRequest(List<SyncRowDto> Entries);
 public record PushHabitsRequest(List<SyncRowDto> Habits);

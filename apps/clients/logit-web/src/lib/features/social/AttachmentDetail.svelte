@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatWeightChange } from "@logit/core/domain/units";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { toast } from "$lib/components/ui/sonner";
   import {
@@ -43,7 +44,7 @@
 
   const label = $derived(
     type === "Exercise" ? (p?.kind === "cardio" ? "Cardio" : p?.kind === "mobility" ? "Mobility" : "Exercise")
-    : ({ WorkoutSession: "Workout", PersonalRecord: "Personal record", Split: "Split", Algorithm: "Algorithm", Widget: "Widget", Habit: "Habit" } as Record<string, string>)[type] ?? "",
+    : ({ WorkoutSession: "Workout", PersonalRecord: "Personal record", Split: "Split", Algorithm: "Algorithm", Widget: "Widget", Habit: "Habit", Block: "Block done" } as Record<string, string>)[type] ?? "",
   );
   const trainingDays = $derived(type === "Split" ? ((p?.days ?? []) as SharedSplit["days"]).filter((d) => !d.rest) : []);
   const splitLine = $derived.by(() => {
@@ -64,7 +65,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
       <span>
         <span class="text-[11px] font-semibold uppercase tracking-wide {type === 'PersonalRecord' ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground'}">{label}</span>
-        <span class="mt-0.5 block text-lg font-bold">{type === "PersonalRecord" ? p.exerciseName : type === "WorkoutSession" ? `${Math.round((p.duration ?? 0) / 60000)} min` : p.name}</span>
+        <span class="mt-0.5 block text-lg font-bold">{type === "PersonalRecord" ? p.exerciseName : type === "WorkoutSession" ? `${Math.round((p.duration ?? 0) / 60000)} min` : type === "Block" ? `${p.title} done` : p.name}</span>
         {#if splitLine}<span class="text-xs text-muted-foreground">{splitLine}</span>{/if}
       </span>
       {#if !isOwn && (target === "split" || target === "library" || target === "habit") && !copied}
@@ -89,11 +90,18 @@
         {/each}
       </div>
     {:else if type === "WorkoutSession"}
+      {#if p.week}<p class="text-[13px]"><span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold {p.week.easy ? 'bg-warning/15 text-warning' : 'bg-muted'}">{p.week.easy ? p.week.name : `Week ${p.week.number}${p.week.of ? ` of ${p.week.of}` : ""}`}</span> {p.week.block ?? ""}</p>{/if}
       <ul class="divide-y divide-border rounded-lg border border-border">
         {#each (p.exercises ?? []) as ex, i (i)}
-          <li class="flex justify-between px-3.5 py-2 text-[13px]"><span>{ex.name}</span><span class="text-muted-foreground">{ex.sets} set{ex.sets === 1 ? "" : "s"}</span></li>
+          <li class="flex justify-between px-3.5 py-2 text-[13px]"><span>{ex.name}</span><span class="text-muted-foreground">{ex.top ?? `${ex.sets} set${ex.sets === 1 ? "" : "s"}`}</span></li>
         {/each}
       </ul>
+    {:else if type === "Block"}
+      <p class="text-[13px] text-muted-foreground">{p.splitName ? `${p.splitName} · ` : ""}{p.weeks} weeks · {p.workouts}{p.planned ? ` of ${p.planned}` : ""} workouts</p>
+      <ul class="divide-y divide-border rounded-lg border border-border">
+        {#each (p.lifts ?? []) as l, i (i)}<li class="flex justify-between px-3.5 py-2 text-[13px]"><span>{l.name}</span><span class="rounded bg-muted px-1.5 text-[11px] font-semibold">{l.changeKg ? formatWeightChange(l.changeKg, weightUnit()) : "Same"}</span></li>{/each}
+      </ul>
+      <p class="text-xs text-muted-foreground">Estimated max, start of the block to the end.</p>
     {:else if type === "PersonalRecord"}
       <p class="text-sm text-muted-foreground">{prText(p.weight, p.unit, p.reps)}</p>
     {:else if type === "Exercise"}
