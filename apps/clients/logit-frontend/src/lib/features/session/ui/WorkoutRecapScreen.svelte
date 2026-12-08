@@ -288,10 +288,10 @@
         <ul class="overflow-hidden rounded-xl border border-border bg-card">
           {#each nextTime as line (line.name)}
             {@const best = prs.some((p) => p.exerciseName === line.name && p.kind !== "first")}
-            <li class="flex items-center gap-2.5 border-t border-border px-3.5 py-2.5 text-sm first:border-t-0">
-              <span class="min-w-0 truncate">{line.name}</span>
-              {#if best}<span class={tagClass("warn")}>Best</span>{/if}
-              <span class="ml-auto shrink-0 tabular-nums"><span class="font-semibold text-info">{line.text}</span>{#if line.change}<span class="ml-1.5 text-[13px] {line.up ? 'text-success' : 'text-muted-foreground'}">{line.change}</span>{/if}</span>
+            <!-- Name, then the plan on its own line: on one line a long plan (dips, 4 mixed sets) pushed the name to "J…" (Martin, 2026-12-08). -->
+            <li class="border-t border-border px-3.5 py-2.5 text-sm first:border-t-0">
+              <span class="flex items-center gap-2.5"><span class="min-w-0 truncate">{line.name}</span>{#if best}<span class={tagClass("warn")}>Best</span>{/if}</span>
+              <span class="mt-0.5 block tabular-nums"><span class="font-semibold text-info">{line.text}</span>{#if line.change}<span class="ml-1.5 whitespace-nowrap text-[13px] {line.up ? 'text-success' : 'text-muted-foreground'}">{line.change}</span>{/if}</span>
             </li>
           {/each}
         </ul>

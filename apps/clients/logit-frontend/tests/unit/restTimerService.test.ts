@@ -22,7 +22,8 @@ vi.mock("@capacitor/local-notifications", () => ({
     cancel,
   },
 }));
-vi.mock("$lib/features/sound/sounds", () => ({ playSound: vi.fn() }));
+const playSound = vi.fn();
+vi.mock("$lib/features/sound/sounds", () => ({ playSound }));
 
 const profileStore = writable({ restDefaults: { normal: 60_000 } as Record<string, number | undefined> });
 vi.mock("$lib/stores/profile.store", () => ({ profile: profileStore }));
@@ -74,6 +75,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(1_000_000);
   toast.mockReset();
+  playSound.mockClear();
   localStorage.clear();
   mutate.mockClear();
   visibility = "visible";
@@ -108,6 +110,21 @@ describe("rest timer", () => {
     expect(restOf()).toBeNull();
     await advance(120_000);
     expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it("ticks at 10 seconds left, then 3, 2, 1, then chimes (Martin, 2026-12-08)", async () => {
+    sessionStore.set(workout(Date.now()));
+    await advance(50_000);
+    expect(playSound.mock.calls.map((c) => c[0])).toEqual(["warn"]);
+    await advance(10_000);
+    expect(playSound.mock.calls.map((c) => c[0])).toEqual(["warn", "count", "count", "count", "rest"]);
+  });
+
+  it("no countdown sounds while the app is in the background", async () => {
+    sessionStore.set(workout(Date.now()));
+    await setVisibility("hidden");
+    await advance(60_000);
+    expect(playSound).not.toHaveBeenCalled();
   });
 
   it("a rest that ended before a reload is cleared without a toast", async () => {

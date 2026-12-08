@@ -94,9 +94,13 @@ let ctxRef: AudioContext | null = null;
 let masterOut: AudioNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
 
+// Android can suspend the audio when the app is paused, and only a tap may wake it. Taps are silent by default,
+// so nothing did: the rest countdown stayed quiet until the next PR (Martin, 2026-12-08). Any tap wakes it now.
+if (typeof window !== "undefined") window.addEventListener("pointerdown", () => void audio(), { capture: true, passive: true });
+
 function audio(): AudioContext | null {
   if (ctxRef) {
-    if (ctxRef.state === "suspended") void ctxRef.resume();
+    if (ctxRef.state !== "running") void ctxRef.resume().catch(() => {});
     return ctxRef;
   }
   const Ctor = typeof window !== "undefined" ? (window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext) : undefined;

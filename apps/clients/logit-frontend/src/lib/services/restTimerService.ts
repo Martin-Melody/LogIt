@@ -27,9 +27,10 @@ import { playSound } from "$lib/features/sound/sounds";
  * background (timers pause there), so the phone notification has already alerted. */
 const LATE_MS = 2_000;
 
-type Scheduled = { endsAtMs: number; timeoutId: ReturnType<typeof setTimeout>; warnId?: ReturnType<typeof setTimeout> };
-/** "10 seconds left": one soft Iron tick (rests longer than 20 s only). */
-const WARN_MS = 10_000;
+type Scheduled = { endsAtMs: number; timeoutId: ReturnType<typeof setTimeout>; cueIds: ReturnType<typeof setTimeout>[] };
+/** "10 seconds left": one soft Iron tick, then 3, 2, 1 like the circuit countdown. Each only when the rest
+ * is over twice as long (no 10-second tick on a 15-second rest). */
+const CUES: [msLeft: number, sound: "warn" | "count"][] = [[10_000, "warn"], [3_000, "count"], [2_000, "count"], [1_000, "count"]];
 const scheduled = new Map<string, Scheduled>();
 let started = false;
 
@@ -67,7 +68,7 @@ function reconcile(session: WorkoutSession | null): void {
   for (const [setId, entry] of scheduled) {
     if (live.has(setId)) continue;
     clearTimeout(entry.timeoutId);
-    if (entry.warnId) clearTimeout(entry.warnId);
+    entry.cueIds.forEach(clearTimeout);
     scheduled.delete(setId);
     void cancelOsNotification(setId);
   }
@@ -77,7 +78,7 @@ function reconcile(session: WorkoutSession | null): void {
     if (existing?.endsAtMs === rest.endsAtMs) continue;
     if (existing) {
       clearTimeout(existing.timeoutId);
-      if (existing.warnId) clearTimeout(existing.warnId);
+      existing.cueIds.forEach(clearTimeout);
     }
 
     if (rest.endsAtMs <= now) {
@@ -92,14 +93,10 @@ function reconcile(session: WorkoutSession | null): void {
       const late = Date.now() - rest.endsAtMs > LATE_MS;
       void finish(rest, { alert: !late && !inBackground() });
     }, rest.endsAtMs - now);
-    const warnAt = rest.endsAtMs - WARN_MS;
-    const warnId = rest.endsAtMs - rest.startedAtMs > 2 * WARN_MS && warnAt > now
-      ? setTimeout(() => {
-          if (typeof document === "undefined" || document.visibilityState !== "hidden") playSound("warn");
-        }, warnAt - now)
-      : undefined;
+    const cueIds = CUES.filter(([left]) => rest.endsAtMs - rest.startedAtMs > 2 * left && rest.endsAtMs - left > now)
+      .map(([left, sound]) => setTimeout(() => !inBackground() && playSound(sound), rest.endsAtMs - left - now));
     if (!existing) void askForRestAlertsOnce();
-    scheduled.set(rest.setId, { endsAtMs: rest.endsAtMs, timeoutId, warnId });
+    scheduled.set(rest.setId, { endsAtMs: rest.endsAtMs, timeoutId, cueIds });
     // A rest started or moved while the app is in the background (e.g. from a widget).
     if (inBackground()) void scheduleOsNotification(rest.setId, rest.endsAtMs);
     else void cancelOsNotification(rest.setId);
