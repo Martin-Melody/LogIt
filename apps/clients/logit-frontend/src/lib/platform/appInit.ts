@@ -9,6 +9,7 @@ import { splits } from "$lib/stores/splits.store";
 import { exercisesStore } from "$lib/stores/exercises.store";
 import { setupKeyboard } from "./keyboard";
 import { setupNativeShell } from "./nativeShell";
+import { finishWebSplash, startWebSplash } from "./splash";
 import { syncAll, reloadLastSyncedAt } from "$lib/sync/syncService";
 import { log, captureGlobalErrors } from "@logit/core/platform/log";
 import { startCrashReports } from "./crashReports";
@@ -92,6 +93,7 @@ export async function appInit(): Promise<void> {
   try {
     await initRepos();
     log.debug("app", "Local database ready", { ms: Date.now() - started });
+    startWebSplash();
 
     // Auth check runs in background — never blocks startup; sync follows if authenticated
     authStore.init()
@@ -129,9 +131,10 @@ export async function appInit(): Promise<void> {
     appReady.set(true);
     log.debug("app", "Startup finished", { ms: Date.now() - started });
     // Runs even if startup failed, so the native splash always yields to the
-    // web layer (the error screen included) rather than hanging.
-    setupNativeShell().catch((e) =>
-      log.warn("app", "Native shell setup failed (continuing)", e),
-    );
+    // web layer (the error screen included) rather than hanging. After the app's
+    // splash is gone, so the system bars only take the app's colours then.
+    void finishWebSplash()
+      .then(setupNativeShell)
+      .catch((e) => log.warn("app", "Native shell setup failed (continuing)", e));
   }
 }

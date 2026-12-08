@@ -1,4 +1,6 @@
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+const AppSettings = registerPlugin<{ setWindowBackground(o: { color: string }): Promise<void> }>("AppSettings");
 
 let didSetup = false;
 
@@ -7,7 +9,7 @@ let didSetup = false;
  * keep the status bar styled to match the current theme, and make the Android
  * hardware back button behave (navigate back, exit at the root).
  *
- * Safe to call on web — it no-ops. Called from appInit() after the first render.
+ * Safe to call on web — it no-ops. Called from appInit() once the app's splash is gone.
  */
 export async function setupNativeShell(): Promise<void> {
   if (didSetup) return;
@@ -21,7 +23,9 @@ export async function setupNativeShell(): Promise<void> {
 async function hideSplash(): Promise<void> {
   try {
     const { SplashScreen } = await import("@capacitor/splash-screen");
-    await SplashScreen.hide({ fadeOutDuration: 200 });
+    // Normally already hidden by startWebSplash (lib/platform/splash.ts) at the start of startup;
+    // this is the backstop if that didn't run.
+    await SplashScreen.hide({ fadeOutDuration: 150 });
   } catch {
     // plugin not present / already hidden
   }
@@ -37,6 +41,8 @@ async function syncStatusBar(): Promise<void> {
       if (Capacitor.getPlatform() === "android") {
         // Dark value is --background from layout.css (oklch 0.145 0.01 260).
         await StatusBar.setBackgroundColor({ color: dark ? "#080A0E" : "#FFFFFF" });
+        // Behind the navigation bar too (it was launcher black for the splash, MainActivity).
+        await AppSettings.setWindowBackground({ color: dark ? "#080A0E" : "#FFFFFF" }).catch(() => {});
       }
     };
 

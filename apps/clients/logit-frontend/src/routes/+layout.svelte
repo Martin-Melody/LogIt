@@ -97,6 +97,9 @@
 
   onNavigate((navigation) => {
     if (!document.startViewTransition) return;
+    // Not under the splash (app.html): the first redirect runs while Android's splash still covers the
+    // page, so the browser snapshots a blank page and shows that over everything, splash included.
+    if (document.getElementById("splash")) return;
     // Same page, only the query changed (Feed's Following/Discover/Forum): no cross-fade,
     // or the whole screen, header and avatars included, flickers on every tab tap.
     if (navigation.from && navigation.to && navigation.from.url.pathname === navigation.to.url.pathname) return;

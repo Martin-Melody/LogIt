@@ -139,7 +139,7 @@ A cool slate monochrome (hue 260, almost no chroma), with four meaning colours a
 - **Chalk** (`foreground`): main text and the numbers you've logged.
 
 ### Meaning colours
-- **Plan Blue** (`plan-blue`, the theme's `--info`): a number the app planned for you and you haven't changed yet. It shows as a blue placeholder in the kg and reps boxes and turns white once you type over it. Also the edge of a box that was re-planned mid-workout.
+- **Plan Blue** (`plan-blue`, the theme's `--info`): a number the app planned for you and you haven't changed yet. It shows as a blue placeholder in the kg and reps boxes and turns white once you type over it. Also the edge of a box that was re-planned mid-workout. Also the top plate of the LogIt mark (`packages/ui/src/Logo.svelte`, three plates stacked slightly off-centre): the one plate in colour, the rest in the app's greys.
 - **Done Green** (`done-green`, `--success`): done days on the week strip, a successful save, the answer row after a set.
 - **Record Amber** (`record-amber`, `--highlight` / `--warning`): personal records, trophies, favourites, the streak flame, and warnings (a lighter plan).
 - **Delete Red** (`destructive`): delete and discard only.

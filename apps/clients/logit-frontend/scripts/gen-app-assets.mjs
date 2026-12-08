@@ -1,34 +1,96 @@
-// Generates the @capacitor/assets source images in ./assets from the LogIt staircase mark
-// (../../../../scripts/brand-mark.png — the canonical raster, shared with gen-favicons.mjs
-// so mobile and web can't drift apart the way they did before).
+// Every app image made from the LogIt mark (../../../../scripts/brandMark.mjs, shared with
+// gen-favicons.mjs so mobile and web can't drift apart):
+// - ./assets: the @capacitor/assets sources (launcher icons, Android 11-and-older splash);
+// - Android res written directly: the themed (monochrome) icon, the notification icon and the
+//   Android 12+ splash icon, which @capacitor/assets doesn't make;
+// - store/play: the Play Store and developer-page icons.
 //
 //   node scripts/gen-app-assets.mjs
-//   npx @capacitor/assets generate --android --ios
+//   npx @capacitor/assets generate --android
+//   node scripts/gen-app-assets.mjs   (again: the generator rewrites the adaptive-icon XML)
 //
 // Re-run whenever the mark changes. Outputs are committed.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { backgroundColor, backgroundFill, composedOnBg } from "../../../../scripts/brandMark.mjs";
+import {
+  CHALK, WORDMARK, backgroundFill, iconOnBlack, launcherForeground, launcherMonochrome, notificationIcon, wordSplash,
+} from "../../../../scripts/brandMark.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const outDir = join(here, "..", "assets");
-mkdirSync(outDir, { recursive: true });
+const app = join(here, "..");
+const res = join(app, "android", "app", "src", "main", "res");
+const write = (path, data) => {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, data);
+  console.log("wrote", path.slice(app.length + 1));
+};
 
-const BG = await backgroundColor();
+// The splash shows the name alone (the plates fall in once the app's own splash, src/app.html, takes
+// over). WORD_DP is the name's width on screen; app.html draws it at the same size and spot.
+const WORD_DP = WORDMARK.w; // used by the legacy splash below and, via K, the 12+ one
+// Legacy splash.png is CENTER_CROPped from 2732 px; about 4.7 px per dp on a phone (measured with
+// the old mark: 451 px showed as 96 dp).
+const LEGACY_PX_PER_DP = 4.7;
 
-const jobs = [
-  // @capacitor/assets adds its own padding (legacy icons) and a 16.7% inset
-  // (adaptive foreground), so the source marks are drawn large here.
-  { file: "icon-only.png",       make: () => composedOnBg({ size: 1024, markFrac: 0.78, bg: BG }) },
-  { file: "icon-foreground.png", make: () => composedOnBg({ size: 1024, markFrac: 0.74, bg: null }) },
-  { file: "icon-background.png", make: () => backgroundFill(1024) },
-  { file: "splash.png",          make: () => composedOnBg({ size: 2732, markFrac: 0.19, bg: BG }) },
-  { file: "splash-dark.png",     make: () => composedOnBg({ size: 2732, markFrac: 0.19, bg: BG }) },
-  { file: "logo.png",            make: () => composedOnBg({ size: 1024, markFrac: 0.78, bg: BG }) },
-];
+const assets = join(app, "assets");
+write(join(assets, "icon-only.png"), await iconOnBlack(1024, 0.6));
+write(join(assets, "icon-foreground.png"), await launcherForeground(1024)); // @capacitor/assets input only
+write(join(assets, "icon-background.png"), await backgroundFill(1024));
+write(join(assets, "logo.png"), await iconOnBlack(1024, 0.6));
+for (const f of ["splash.png", "splash-dark.png"]) write(join(assets, f), await wordSplash(2732, WORD_DP * LEGACY_PX_PER_DP));
 
-for (const j of jobs) {
-  writeFileSync(join(outDir, j.file), await j.make());
-  console.log("wrote", j.file);
+// Adaptive icon layers at the full 108 dp per density. @capacitor/assets makes its foreground at
+// 48 dp and lets Android stretch it, which blurs it; these overwrite its copies.
+const MIPMAP = { ldpi: 0.75, mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+for (const [d, k] of Object.entries(MIPMAP)) {
+  write(join(res, `mipmap-${d}`, "ic_launcher_foreground.png"), await launcherForeground(Math.round(108 * k)));
+  write(join(res, `mipmap-${d}`, "ic_launcher_monochrome.png"), await launcherMonochrome(Math.round(108 * k))); // themed icon, Android 13+
 }
+for (const name of ["ic_launcher", "ic_launcher_round"]) {
+  write(
+    join(res, "mipmap-anydpi-v26", `${name}.xml`),
+    `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
+</adaptive-icon>`,
+  );
+}
+
+// Notification icon: 24 dp, white on transparent (Android uses only its outline).
+for (const [d, k] of Object.entries(MIPMAP)) {
+  if (d !== "ldpi") write(join(res, `drawable-${d}`, "ic_stat_logit.png"), await notificationIcon(24 * k));
+}
+
+// Android 12+ splash icon: the name, centred. Android draws this 432-unit canvas into 288 dp (no icon
+// background), so the name is drawn 1.5 times as big to come out at WORD_DP (measured on the emulator).
+const C = 432, K = 432 / 288;
+write(
+  join(res, "drawable", "splash_icon.xml"),
+  `<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+ splash: the name LogIt alone, centred (scripts/brandMark.mjs WORDMARK, Inter Bold).
+     The app's own splash (src/app.html) draws it at the same size and spot, then drops the plates in
+     above it. Generated by scripts/gen-app-assets.mjs; don't hand-edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="${C}dp"
+    android:height="${C}dp"
+    android:viewportWidth="${C}"
+    android:viewportHeight="${C}">
+    <group
+        android:scaleX="${K}"
+        android:scaleY="${K}"
+        android:translateX="${((C - WORDMARK.w * K) / 2).toFixed(2)}"
+        android:translateY="${((C - WORDMARK.h * K) / 2).toFixed(2)}">
+        <path
+            android:fillColor="${CHALK.toUpperCase()}"
+            android:pathData="${WORDMARK.d}" />
+    </group>
+</vector>
+`,
+);
+
+const store = join(app, "store", "play");
+write(join(store, "icon-512.png"), await iconOnBlack(512, 0.6));
+write(join(store, "developer-icon-512.png"), await iconOnBlack(512, 0.6));
