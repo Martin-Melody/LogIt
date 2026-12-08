@@ -18,7 +18,7 @@
     "maxWords": 258
   },
   "J2": {
-    "taps": 41,
+    "taps": 42,
     "fields": 3,
     "chars": 4,
     "screens": 6,
@@ -27,7 +27,7 @@
     "maxWords": 289
   },
   "J3": {
-    "taps": 62,
+    "taps": 63,
     "fields": 0,
     "chars": 0,
     "screens": 4,
@@ -36,7 +36,7 @@
     "maxWords": 274
   },
   "J3-lb": {
-    "taps": 64,
+    "taps": 65,
     "fields": 0,
     "chars": 0,
     "screens": 6,
@@ -45,7 +45,7 @@
     "maxWords": 274
   },
   "J4": {
-    "taps": 51,
+    "taps": 52,
     "fields": 11,
     "chars": 23,
     "screens": 5,
@@ -54,7 +54,7 @@
     "maxWords": 283
   },
   "J5": {
-    "taps": 134,
+    "taps": 140,
     "fields": 12,
     "chars": 68,
     "screens": 7,

@@ -26,6 +26,8 @@ async function seed(page: Page) {
 async function firstSet(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: "Start Back" }).click();
+  // Today's plan first (Martin, 2026-12-08).
+  await page.getByRole("button", { name: "Start workout" }).click();
   await expect(page).toHaveURL(/\/session\/current/);
   await page.getByRole("button", { name: "Mark complete" }).first().click();
 }

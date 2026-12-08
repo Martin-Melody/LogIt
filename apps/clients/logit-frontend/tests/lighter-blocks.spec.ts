@@ -41,6 +41,8 @@ test("a block on the row: Home says so, plans 70%, and the workout says why", as
   await page.screenshot({ path: "test-results/lighter-home.png" });
 
   await page.getByRole("button", { name: "Start Back" }).click();
+  // Today's plan first (Martin, 2026-12-08).
+  await page.getByRole("button", { name: "Start workout" }).click();
   await expect(page).toHaveURL(/\/session\/current/);
   await expect(page.getByTestId("reason-line").first()).toContainText("70% · Left shoulder");
   await expect(page.getByTestId("reason-line").first()).toContainText("Planned 82.5 kg");

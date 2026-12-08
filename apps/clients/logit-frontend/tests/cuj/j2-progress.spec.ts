@@ -6,7 +6,7 @@
 // Bench in the file: 60 kg × 5 ×3 on 19 Oct, +2.5 kg a week, 72.5 × 5 ×3 on 23 Nov. Estimates are Epley
 // (weight × (1 + reps / 30)) shown to the app's 0.25 kg: 72.5 × 5 → 84.58 → "84.5 kg"; 75 × 5 → "87.5 kg".
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout } from "./support/lifter";
+import { at, closeTour, doWorkout, throughPlan } from "./support/lifter";
 import { onboardWithStrongImport } from "./support/onboarding";
 import type { Page } from "@playwright/test";
 
@@ -46,7 +46,8 @@ test("J2 progress you can trust", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: "Start Push" }));
-  // Straight into the workout (21.14); its tour opens a moment after.
+  // Today's plan, then the workout; its tour opens a moment after.
+  await throughPlan(journey);
   await expect(page).toHaveURL(/\/session\/current/);
   await closeTour(journey, 3000);
 

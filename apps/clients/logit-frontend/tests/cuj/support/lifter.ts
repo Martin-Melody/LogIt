@@ -21,6 +21,18 @@ export async function closeTour({ page, tap }: J, waitMs = 1500) {
 }
 
 /**
+ * After a Start button on Home: Today's plan, then Start workout (Martin wants to look first, 2026-12-08).
+ * A day with nothing planned to show (a first workout) goes straight in.
+ */
+export async function throughPlan({ page, tap }: J) {
+  await page.waitForURL(/\/session\/(plan|current)/);
+  const start = page.getByRole("button", { name: "Start workout" });
+  await Promise.race([page.waitForURL(/\/session\/current/), expect(start).toBeEnabled({ timeout: 15_000 })]);
+  if (!/\/session\/current/.test(page.url())) await tap(start);
+  await expect(page).toHaveURL(/\/session\/current/);
+}
+
+/**
  * `weights`: what the lifter types where nothing is planned, by exercise ("*" for any other).
  * Does every planned set the way a lifter would: keeps the planned weight and reps, types a weight only
  * where nothing is planned (dumbbells on a first workout), answers the effort question, then Finish.

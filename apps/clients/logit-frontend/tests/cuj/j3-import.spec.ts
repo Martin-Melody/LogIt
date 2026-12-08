@@ -1,7 +1,7 @@
 // J3: an experienced lifter imports six weeks from Strong and trains their first week in LogIt
 // (docs/quality-plan.md; flows F0.3, F1.1). The first weights must come from the import, not from zero.
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout, kgOnScreen } from "./support/lifter";
+import { at, closeTour, doWorkout, kgOnScreen, throughPlan } from "./support/lifter";
 import { onboardWithStrongImport } from "./support/onboarding";
 import type { Page } from "@playwright/test";
 
@@ -28,8 +28,10 @@ test(lb ? "J3-lb experienced lifter imports Strong in lb and trains a week" : "J
     await page.goto("/");
     await closeTour(journey);
     await tap(page.getByRole("button", { name: /^Start Push/ }));
+    await throughPlan(journey);
   } else {
     await tap(page.getByRole("button", { name: "Start Push now" }));
+    await throughPlan(journey);
   }
   await expect(page).toHaveURL(/\/session\/current/);
   // Last time in Strong: bench 72.5 × 5 ×3.
@@ -57,8 +59,7 @@ test(lb ? "J3-lb experienced lifter imports Strong in lb and trains a week" : "J
     await step(`home ${day.slice(0, 10)}`);
     await closeTour(journey);
     await tap(page.getByRole("button", { name: `Start ${name}` }));
-    // Straight into the workout (21.14).
-    await expect(page).toHaveURL(/\/session\/current/);
+    await throughPlan(journey);
     await step(`workout ${name}`);
     await expect(page.getByRole("button", { name: new RegExp(`^${lift} — open details`) })).toContainText(new RegExp(`Last time ${last}`));
     await noKg(page);
