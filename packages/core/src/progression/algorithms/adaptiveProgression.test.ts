@@ -63,6 +63,26 @@ describe("LogIt Adaptive", () => {
     expect(logged.sets[0]!.weight).toBeGreaterThanOrEqual(100);
   });
 
+  it("doesn't ask again for sets that just fell short (Martin's incline curls, 2026-12-08)", async () => {
+    const done = (daysAgo: number, pairs: [number, number][], targets: [number, number][]) => {
+      const e = entry(daysAgo, pairs);
+      e.sets.forEach((x, i) => (x.target = { weight: targets[i]![0], reps: targets[i]![1] }));
+      return e;
+    };
+    const history = [
+      done(5, [[20, 9], [17.5, 9], [17.5, 5], [15, 5]], [[20, 9], [17.5, 8], [17.5, 8], [15, 8]]),
+      done(7, [[20, 8], [20, 6], [20, 4], [15, 8]], [[20, 5], [20, 7], [20, 5], [15, 8]]),
+      done(12, [[22.5, 4], [20, 6], [17.5, 8], [15, 7]], [[22.5, 5], [20, 5], [17.5, 8], [15, 7]]),
+      done(14, [[20, 9], [17.5, 9], [17.5, 7], [15, 6]], [[20, 5], [17.5, 8], [17.5, 6], [15, 5]]),
+    ];
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history, plannedTargets: { sets: 4 } }));
+    // Was 20 × 10, 20 × 8, 17.5 × 8, 17.5 × 8: set 2 rounded 7.5 reps up, and sets 3 and 4 ignored the 5s.
+    expect(out.sets.map((x) => [x.weight, x.reps])).toEqual([[20, 10], [17.5, 8], [15, 8], [12.5, 8]]);
+    const why = out.reasoning?.summary?.join(" ");
+    expect(why).toMatch(/Sets 3 and 4 fell short last time/);
+    expect(why).not.toMatch(/well under what you can do/);
+  });
+
   it("says so after three sessions short of the plan, and not before (decision D4, bug hunt 10.2)", async () => {
     const short = (daysAgo: number) => {
       const e = entry(daysAgo, [[100, 5], [100, 4], [100, 4]]);

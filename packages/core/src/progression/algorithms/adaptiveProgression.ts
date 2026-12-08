@@ -342,7 +342,8 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   // set under the range came out lighter first, so 185 × 5 planned 155 × 4, 155 × 3, 150 × 3 (round 27, J4).
   const perSet = drop.learned ? drop.drop : 0;
   for (let i = 0; i < setCount; i++) {
-    const reps = Math.round(aimReps - perSet * i);
+    // Rounded down: 10 reps less a 2.5 drop is 7.5, and planning 8 asked more than the usual drop allows.
+    const reps = Math.floor(aimReps - perSet * i + 1e-9);
     if (reps >= lo) {
       sets.push({ reps, weight: i === 0 && pushGoal ? startWeight + step : startWeight, setType: "normal" });
     } else {
@@ -368,6 +369,25 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     for (let i = 1; i < sets.length; i++) sets[i] = { ...sets[i]!, reps: sets[0]!.reps };
   }
 
+  // A set that fell short of its plan last time is planned at most one rep past what it did there, so a plan
+  // just missed isn't asked again: after 20 × 9, 17.5 × 9, 17.5 × 5, 15 × 5, sets 3 and 4 came back at
+  // 17.5 × 8 because the estimate said they'd go (Martin, 2026-12-08). A set is never heavier than the one before.
+  const cappedSets: number[] = [];
+  for (let i = 0; i < sets.length; i++) {
+    const done = lastWorking[i];
+    const s = sets[i]!;
+    if (i > 0 && s.weight > sets[i - 1]!.weight) sets[i] = { ...s, weight: sets[i - 1]!.weight };
+    if (!done?.target || done.reps >= done.target.reps) continue;
+    const shown = done.weight * (1 + (done.reps + 1) / 30);
+    const canDo = (w: number) => Math.floor(30 * (shown / w - 1) + 1e-9);
+    const reps = sets[i]!.reps as number; // always a number here: ranges are only for a first time
+    let w = sets[i]!.weight;
+    if (canDo(w) >= reps) continue;
+    while (canDo(w) < lo && w - step > 0) w -= step;
+    sets[i] = { ...sets[i]!, weight: w, reps: Math.max(1, Math.min(reps, canDo(w))) };
+    cappedSets.push(i + 1);
+  }
+
   // How today compares with last time's heaviest working set.
   const lastTop = lastWorking.length > 0 ? Math.max(...lastWorking.map((s) => s.weight)) : null;
   const diff = lastTop === null ? 0 : startWeight - lastTop;
@@ -388,7 +408,8 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
 
   const rangeText = lo === hi ? `${lo} reps` : `${lo}–${hi} reps`;
   const effortText = rir === 0 ? "close to failure" : `with ${rir} ${rir === 1 ? "rep" : "reps"} left in the tank`;
-  const lightSets = lastWorking.filter((s) => s.weight < topWeight * 0.9);
+  const shortSet = (s: (typeof lastWorking)[number]) => !!s.target && s.reps < s.target.reps;
+  const lightSets = lastWorking.filter((s) => s.weight < topWeight * 0.9 && !shortSet(s) && !sets.some((x) => Math.abs(x.weight - s.weight) < 0.01));
   const summary = [
     `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}, from ${formatWeight(estimate.from.weight, unit, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${whenLabel(estimate.from.performedAtMs, now)}.`,
     ...(estimate.layoff ? ["It's been over three weeks since you trained this, so the estimate is taken 5% lower."] : []),
@@ -398,6 +419,9 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
       ? `Your reps usually drop by about ${drop.drop} a set, so the sets aim for ${sets.map((s) => s.reps).join(", ")}.`
       : `Every set aims for ${sets.map((s) => s.reps).join(", ")} until LogIt has seen how much your reps drop from set to set; beat it and the next set goes up.`,
     ...(dropped ? [`A set that would fall under ${lo} reps comes down a little in weight instead.`] : []),
+    ...(cappedSets.length
+      ? [`${cappedSets.length === 1 ? "Set" : "Sets"} ${cappedSets.length === 1 ? cappedSets[0] : `${cappedSets.slice(0, -1).join(", ")} and ${cappedSets.at(-1)}`} fell short last time, so ${cappedSets.length === 1 ? "it's" : "they're"} planned at about one rep more than ${cappedSets.length === 1 ? "it" : "they"} managed.`]
+      : []),
     ...(discount > 0
       ? [`${Math.round(discount * 100)}% lighter today because earlier exercises already worked the same muscles, going by how your reps drop when you do this later in a workout.`]
       : []),

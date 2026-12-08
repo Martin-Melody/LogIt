@@ -191,6 +191,8 @@
     </div>
   {/if}
 
+  <!-- Straight in from a Start button: only "Starting…", not the plan flashing up for a second (Martin, 2026-12-08). -->
+  {#if !going || error}
   <div class="flex-1 pb-32">
     {#if !plan && !error}
       <p class="px-3 py-6 text-sm text-muted-foreground">Working out today's numbers…</p>
@@ -233,4 +235,5 @@
       {starting ? "Starting…" : "Start workout"}
     </Button>
   </div>
+  {/if}
 </div>
