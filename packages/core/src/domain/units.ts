@@ -91,6 +91,14 @@ export function formatBodyweight(kg: number, unit: WeightUnit): string {
   return `${toDisplayWeight(kg, unit).toFixed(1)} ${LABEL[unit]}`;
 }
 
+/** One weigh-in as the scale read it: up to two decimals, at least one ("82.0", "82.35", "181.4 lb").
+ * Not for the trend, which is an estimate and stays at formatBodyweight's one decimal. */
+export function formatWeighIn(kg: number, unit: WeightUnit, opts: { withUnit?: boolean } = {}): string {
+  const two = toDisplayWeight(kg, unit).toFixed(2);
+  const num = two.endsWith("0") ? two.slice(0, -1) : two;
+  return opts.withUnit === false ? num : `${num} ${LABEL[unit]}`;
+}
+
 /**
  * A load that may be relative to bodyweight. With `bodyweight`, 0 is "BW",
  * −25 is "BW−25" (assisted) and 10 is "BW+10" (added weight); the unit is
