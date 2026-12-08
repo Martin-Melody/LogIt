@@ -3,7 +3,7 @@
 // through an exercise, then trains at a hotel gym. Weights must fit whichever machine is in use, and the lift
 // stays one history.
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout } from "./support/lifter";
+import { at, closeTour, doWorkout, throughPlan } from "./support/lifter";
 import { onboardWithStrongImport } from "./support/onboarding";
 import type { Locator, Page } from "@playwright/test";
 
@@ -54,6 +54,7 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Push/ }));
+  await throughPlan(journey);
   await expect(page).toHaveURL(/\/session\/current/);
   await closeTour(journey);
   await tap(page.getByRole("button", { name: "Expand exercise" }).nth(1));
@@ -74,6 +75,7 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Legs/ }));
+  await throughPlan(journey);
   await doWorkout(journey, { effort: "2" });
   await tap(page.getByRole("button", { name: "Save workout" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/session"));
@@ -84,6 +86,7 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Pull/ }));
+  await throughPlan(journey);
   await expect(page).toHaveURL(/\/session\/current/);
   // Deadlift and row first, as planned, until the lat pulldown is up.
   for (let i = 0; i < 12 && !(await page.getByRole("button", { name: "Add the machine you use" }).isVisible()); i++) {
@@ -141,6 +144,7 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Push/ }));
+  await throughPlan(journey);
   const where = page.getByRole("dialog", { name: "Where are you today?" });
   await expect(where).toBeVisible();
   await step("where are you today");
@@ -162,6 +166,7 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Legs/ }));
+  await throughPlan(journey);
   const whereWed = page.getByRole("dialog", { name: "Where are you today?" });
   if (await whereWed.waitFor({ timeout: 1500 }).then(() => true, () => false)) {
     await tap(whereWed.getByRole("radio", { name: /My gym/ }));
@@ -177,6 +182,7 @@ test("J5 machine taken and another gym", async ({ journey }) => {
   await page.goto("/");
   await closeTour(journey);
   await tap(page.getByRole("button", { name: /^Start Pull/ }));
+  await throughPlan(journey);
   const where2 = page.getByRole("dialog", { name: "Where are you today?" });
   if (await where2.waitFor({ timeout: 1500 }).then(() => true, () => false)) {
     await tap(where2.getByRole("radio", { name: /My gym/ }));

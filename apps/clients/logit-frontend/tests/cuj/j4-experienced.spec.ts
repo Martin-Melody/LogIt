@@ -2,7 +2,7 @@
 // F0.2, F1.1). In lb, so the journeys cover both units: every weight planned must be one an lb bar or rack can
 // make, and nothing the lifter sees may say kg.
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout, kgOnScreen } from "./support/lifter";
+import { at, closeTour, doWorkout, kgOnScreen, throughPlan } from "./support/lifter";
 
 test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   const { page, step, tap } = journey;
@@ -40,7 +40,7 @@ test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
 
   // The first workout, planned from the typed lifts in 5 lb steps (205 × 5 ≈ 239 lb max).
   await tap(page.getByRole("button", { name: "Start Upper A now" }));
-  await expect(page).toHaveURL(/\/session\/current/);
+  await throughPlan(journey);
   await expect(page.getByRole("button", { name: /^Why this weight\? From your best lift/ })).toBeVisible();
   for (const n of [1, 2, 3]) {
     const planned = Number(await page.getByRole("textbox", { name: `Set ${n} weight (lb)` }).getAttribute("placeholder"));
@@ -75,7 +75,7 @@ test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   expect(await kgOnScreen(page)).toEqual([]);
   await step("home monday");
   await tap(page.getByRole("button", { name: /^Start Lower A/ }));
-  // Straight into the workout (21.14).
+  await throughPlan(journey);
   await expect(page).toHaveURL(/\/session\/current/);
   expect(await kgOnScreen(page)).toEqual([]);
   await step("lower a");

@@ -1,7 +1,7 @@
 // J7: a client from the coach's code to week 1 of the program (docs/quality-plan.md; flows F0.5, F4.3). The
 // client does everything on the phone; the coach's side (say yes, send a program) is done on the server.
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout, phoneUnit } from "./support/lifter";
+import { at, closeTour, doWorkout, phoneUnit, throughPlan } from "./support/lifter";
 import { acceptRequest, askCoachOnPhone, createCoach, newName, sendProgram } from "./support/coach";
 
 test("J7 client: coach's code to week 1", async ({ journey }) => {
@@ -37,7 +37,7 @@ test("J7 client: coach's code to week 1", async ({ journey }) => {
   await expect(page.getByRole("heading", { name: "Lower", exact: true }).first()).toBeVisible();
   await step("home monday");
   await tap(page.getByRole("button", { name: /^Start Lower/ }));
-  if (await page.getByRole("heading", { name: "Today's plan" }).isVisible().catch(() => false)) await tap(page.getByRole("button", { name: "Start workout" }));
+  await throughPlan(journey);
   await expect(page).toHaveURL(/\/session\/current/);
   await expect(page.getByText("Brace, then sit between your hips.")).toBeVisible();
   // The coach's 60 kg, in the client's own unit (lb under a US locale).
@@ -61,7 +61,7 @@ test("J7 client: coach's code to week 1", async ({ journey }) => {
   await expect(page.getByText(/1 of 2 this week/)).toBeVisible();
   await step("home thursday");
   await tap(page.getByRole("button", { name: /^Start Upper/ }));
-  if (await page.getByRole("heading", { name: "Today's plan" }).isVisible().catch(() => false)) await tap(page.getByRole("button", { name: "Start workout" }));
+  await throughPlan(journey);
   await doWorkout(journey, { effort: "2" });
   await tap(page.getByRole("button", { name: "Save workout" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/session"));

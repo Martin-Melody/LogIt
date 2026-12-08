@@ -2,7 +2,7 @@
 // Clean phone on a Sunday evening → onboarding → first workout → "when will you train" → Home →
 // Monday, Wednesday, Friday from the plan → the next Monday. Nothing is seeded: every value comes from the screens.
 import { test, expect } from "./support/journey";
-import { at, closeTour, doWorkout, kgOnScreen, phoneUnit, switchToLb } from "./support/lifter";
+import { at, closeTour, doWorkout, kgOnScreen, phoneUnit, switchToLb, throughPlan } from "./support/lifter";
 
 // Twice: in the units the phone starts in (kg; lb under a US locale), and switched to lb in Settings before
 // starting (onboarding doesn't ask).
@@ -42,9 +42,11 @@ for (const unit of ["kg", "lb"] as const) {
       );
       await closeTour(journey);
       await tap(page.getByRole("button", { name: /^Start Full Body A/ }));
+      await throughPlan(journey);
       await expect(page).toHaveURL(/\/session\/current/);
     } else {
       await tap(page.getByRole("button", { name: "Start Full Body A now" }));
+      await throughPlan(journey);
     }
     await expect(page.getByText(lb ? "Start with the empty bar: 45 lb" : "Start with the empty bar: 20 kg")).toBeVisible();
     // Only Home's tour starts by itself (Martin, 2026-12-01): the workout opens straight to the sets.
@@ -99,7 +101,7 @@ for (const unit of ["kg", "lb"] as const) {
       await step(`home ${day.slice(0, 10)}`);
       await closeTour(journey);
       await tap(page.getByRole("button", { name: `Start ${name}` }));
-      // Straight into the workout: the day was on the button (21.14).
+      await throughPlan(journey);
       await expect(page).toHaveURL(/\/session\/current/);
       await step(`workout ${name}`);
       await noKg(page);

@@ -39,7 +39,7 @@ export async function startEmptyWorkout(): Promise<void> {
 }
 
 /**
- * Start today's planned day (through the plan screen, which plans it), or open the running workout.
+ * Open today's plan (Martin wants to look before starting, 2026-12-08), or the running workout.
  * With no active split (or no day in it) the plan to start lives on the splits page.
  */
 export async function startPlannedWorkout(): Promise<void> {
@@ -60,8 +60,6 @@ export async function startPlannedWorkout(): Promise<void> {
     const toRecord = getScheduleMode() === "original" ? scheduled : day;
     const params = new URLSearchParams({ split: split.id, day: day.id });
     if (toRecord) params.set("record", toRecord.id);
-    // Straight into the workout: the day was on the button pressed (21.14). The plan screen plans and starts it.
-    params.set("go", "1");
     await goto(`/session/plan?${params}`);
     return;
   }

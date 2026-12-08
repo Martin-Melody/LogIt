@@ -32,8 +32,6 @@
 
   // From "Replace your current workout?": the running draft is discarded on Start.
   const replacing = $derived(page.url.searchParams.get("replace") === "1");
-  // From a Start button that showed the day already (21.14): plan it and start, no second look.
-  const going = $derived(page.url.searchParams.get("go") === "1");
 
   let day = $state<SplitDay | null>(null);
   let split: WorkoutSplit | null = null;
@@ -137,7 +135,7 @@
       if (!day) throw new Error("That split day no longer exists.");
       plan = await planSplitDay(day, { splitId: splitId ?? undefined });
       // No progression algorithm picked: nothing to preview, just start.
-      if (going || Object.keys(plan.suggestions).length === 0) await start();
+      if (Object.keys(plan.suggestions).length === 0) await start();
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't plan this workout";
     }
@@ -171,16 +169,14 @@
 <div class="flex min-h-dvh flex-col">
   <PageHeader>
     <BackButton onclick={() => back("/")} />
-    <h1 class="page-title">{going && !error ? "Starting" : "Today's plan"}</h1>
+    <h1 class="page-title">Today's plan</h1>
   </PageHeader>
 
   {#if error}
     <p class="border-b border-border px-3 py-2 text-sm text-destructive">{error}</p>
   {/if}
 
-  {#if going && !error}
-    <p class="px-6 py-10 text-center text-sm text-muted-foreground" role="status">Starting {day?.name ?? "your workout"}…</p>
-  {:else if day}
+  {#if day}
     <div class="border-b border-border px-3 pb-3 pt-4">
       <h2 class="text-xl font-bold">{day.name ?? "Workout"}</h2>
       {#if plan}
@@ -191,8 +187,6 @@
     </div>
   {/if}
 
-  <!-- Straight in from a Start button: only "Starting…", not the plan flashing up for a second (Martin, 2026-12-08). -->
-  {#if !going || error}
   <div class="flex-1 pb-32">
     {#if !plan && !error}
       <p class="px-3 py-6 text-sm text-muted-foreground">Working out today's numbers…</p>
@@ -235,5 +229,4 @@
       {starting ? "Starting…" : "Start workout"}
     </Button>
   </div>
-  {/if}
 </div>
