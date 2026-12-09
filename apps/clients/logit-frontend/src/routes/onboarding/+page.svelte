@@ -454,8 +454,9 @@
   {#if step === 0}
     <div class="flex flex-col flex-1 items-center justify-center gap-9 px-8 text-center" in:fade={{ duration: 150 }}>
       <div class="flex flex-col items-center gap-4">
-        <div class="h-16 w-16 rounded-2xl bg-primary flex items-center justify-center text-primary-foreground">
-          <Logo size={36} />
+        <!-- The app icon as it is on the home screen, the same in both themes. -->
+        <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#0e0e10] text-[#e1e5eb]">
+          <Logo size={30} tone="dark" />
         </div>
         <div>
           <h1 class="text-3xl font-bold tracking-tight">LogIt</h1>

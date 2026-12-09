@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Plan Blue, behind the LogIt icon in a notification (pushes; local ones set it in capacitor.config.ts). -->
+    <color name="notification_accent">#00bcff</color>
+</resources>

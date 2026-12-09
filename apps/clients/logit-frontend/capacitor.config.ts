@@ -24,16 +24,16 @@ const config: CapacitorConfig = {
       // Held until the web layer calls SplashScreen.hide() (see lib/platform/nativeShell.ts),
       // so users never see a white flash between the native splash and the app.
       launchAutoHide: false,
-      backgroundColor: "#1D2035",
+      backgroundColor: "#0e0e10", // the mark's launcher black (res/values/ic_launcher_background.xml)
       androidScaleType: "CENTER_CROP",
       showSpinner: false,
       splashFullScreen: true,
       splashImmersive: false,
     },
     LocalNotifications: {
-      // App-branded status-bar icon (white dumbbell) instead of the generic bell.
+      // The LogIt plates (scripts/brandMark.mjs, small cut) instead of the generic bell, on Plan Blue.
       smallIcon: "ic_stat_logit",
-      iconColor: "#5C6BC0",
+      iconColor: "#00BCFF",
     },
   },
 };

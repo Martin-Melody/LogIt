@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Must match the LogIt staircase mark's background (scripts/brand-mark.png) —
-         update this whenever the mark's background color changes. Also reused as the
-         Android 12+ splash screen background (styles.xml) so the OS-native splash and the
-         mark's own baked-in background are the same tone, not two different ones. -->
+    <!-- Launcher black, the LogIt mark's background (scripts/brandMark.mjs BG): the adaptive
+         icon's background layer and the Android 12+ splash background (styles.xml), so the
+         icon, the system splash and the app's own splash (src/app.html) are one colour. -->
     <color name="ic_launcher_background">#0e0e10</color>
 </resources>

@@ -140,7 +140,7 @@
 <div class="flex min-h-screen flex-wrap bg-background">
   <section class="flex min-w-0 flex-[1_1_420px] flex-col justify-center gap-5 bg-[#0f172a] px-[max(24px,6%)] py-14 text-slate-50 max-md:hidden">
     <div class="flex items-center gap-2.5">
-      <Logo size={32} />
+      <Logo size={28} tone="dark" />
       <span class="text-lg font-bold">LogIt</span>
     </div>
     <h1 class="max-w-[18ch] text-4xl font-bold leading-tight">Your training, on a bigger screen.</h1>

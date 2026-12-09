@@ -5,8 +5,206 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>LogIt</title>
 		%sveltekit.head%
+		<style>
+			/* LogIt's own splash. Android's splash (res/drawable/splash_icon.xml) shows the name alone; this draws
+			   the same name at the same size and spot, so when the app hides that one nothing moves. Then the
+			   plates drop in above it (and a pencil, which clips the stack and lands beside it), the blue plate
+			   wobbles like Euler's disk while the app loads, and when the app is ready (lib/platform/splash.ts)
+			   it spins down flat and this fades into the app. In a browser, or with reduced motion, it's the
+			   finished picture, still. */
+			#splash { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: #0e0e10; transition: opacity 220ms ease-out; }
+			#splash.out { opacity: 0; pointer-events: none; }
+			/* Android centres the name on the whole screen; this page starts under the status bar, so it goes up
+			   by about a sixth of the space the system bars take (status bar ≈ ⅔ of it, gesture bar ≈ ⅓).
+			   Measured on a 412×915 phone: 12 px. */
+			#splash .name { position: relative; transform: translateY(var(--splash-shift, 0px)); }
+			#splash .word { display: block; }
+			#splash .stack { position: absolute; left: 50%; bottom: calc(100% + 2px); width: min(46vw, 210px); transform: translateX(-50%); overflow: visible; }
+			/* Plates: each speeds up as it falls (from 200 units up) and bounces 9 units; the blue one lands on
+			   its edge already spinning, so no bounce. --lead covers Android's splash fading out. */
+			#splash { --lead: 150ms; }
+			#splash.wait .p, #splash.wait .sh { opacity: 0; }
+			#splash.go .p { animation: splash-drop 560ms var(--lead) both; }
+			#splash.go .p2 { animation-delay: calc(var(--lead) + 120ms); }
+			#splash.go .p3 { animation: splash-edge 380ms calc(var(--lead) + 240ms) both; }
+			#splash.go .sh { animation: splash-shadow 380ms var(--lead) both; transform-box: fill-box; transform-origin: center; }
+			@keyframes splash-drop {
+				0% { transform: translateY(-200px); opacity: 0; animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+				8% { opacity: 1; }
+				67.9% { transform: translateY(0); animation-timing-function: cubic-bezier(.25, .6, .4, 1); }
+				83.9% { transform: translateY(-9px); animation-timing-function: cubic-bezier(.6, 0, .8, .4); }
+				100% { transform: translateY(0); opacity: 1; }
+			}
+			@keyframes splash-edge {
+				0% { transform: translateY(-200px); opacity: 0; animation-timing-function: cubic-bezier(.55, 0, 1, .45); }
+				12% { opacity: 1; }
+				100% { transform: translateY(0); opacity: 1; }
+			}
+			@keyframes splash-shadow { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: .55; } }
+		</style>
 	</head>
 	<body data-sveltekit-preload-data="hover">
 		<div style="display: contents">%sveltekit.body%</div>
+		<div id="splash" aria-hidden="true">
+			<div class="name">
+				<!-- The mark (scripts/brandMark.mjs MAIN, here 1 unit right and 17 down), the blue plate drawn by the script. -->
+				<svg class="stack" viewBox="0 0 256 256">
+					<ellipse class="sh" cx="122" cy="196" rx="84" ry="14" fill="#000" opacity=".55" />
+					<g class="p p1"><path d="M40 170V192A80 25.6 0 0 0 200 192V170Z" fill="#5a6068" /><ellipse cx="120" cy="170" rx="80" ry="25.6" fill="#8f959e" /></g>
+					<g class="p p2"><path d="M58 134V156A80 25.6 0 0 0 218 156V134Z" fill="#8f959e" /><ellipse cx="138" cy="134" rx="80" ry="25.6" fill="#b4bac3" /></g>
+					<g class="p p3"><path class="side" fill="#0090c8" /><path class="top" fill="#00bcff" /><path class="hole" fill="#0e0e10" /></g>
+					<g class="pencil" opacity="0"><g transform="scale(0.46) translate(-135 -246)"><rect x="64" y="239" width="14" height="14" rx="5" fill="#5a6068" /><rect x="72" y="239" width="12" height="14" fill="#8f959e" /><rect x="84" y="239" width="96" height="14" fill="#e1e5eb" /><rect x="84" y="244" width="96" height="4" fill="#b4bac3" /><path d="M180 239L200 246L180 253Z" fill="#b4bac3" /><path d="M194 244L206 246L194 248Z" fill="#5a6068" /></g></g>
+				</svg>
+				<!-- "LogIt" in Inter Bold as outlines (brandMark.mjs WORDMARK), so it matches Android's splash exactly. -->
+				<svg class="word" width="77.32" height="32.07" viewBox="0 0 77.32 32.07"><path fill="#e1e5eb" d="M15.74 24.74L0 24.74L0 0L5.06 0L5.06 20.54L15.74 20.54L15.74 24.74ZM26.56 25.10L26.56 25.10Q23.77 25.10 21.73 23.90Q19.69 22.69 18.58 20.54Q17.48 18.39 17.48 15.54L17.48 15.54Q17.48 12.65 18.58 10.50Q19.69 8.35 21.73 7.15Q23.77 5.94 26.56 5.94L26.56 5.94Q29.36 5.94 31.40 7.15Q33.43 8.35 34.54 10.50Q35.64 12.65 35.64 15.54L35.64 15.54Q35.64 18.39 34.54 20.54Q33.43 22.69 31.40 23.90Q29.36 25.10 26.56 25.10ZM26.56 21.18L26.56 21.18Q27.89 21.18 28.78 20.44Q29.68 19.71 30.13 18.42Q30.58 17.13 30.58 15.52L30.58 15.52Q30.58 13.88 30.13 12.60Q29.68 11.32 28.78 10.59Q27.89 9.86 26.56 9.86L26.56 9.86Q25.23 9.86 24.34 10.59Q23.45 11.32 23.01 12.60Q22.56 13.88 22.56 15.52L22.56 15.52Q22.56 17.13 23.01 18.42Q23.45 19.71 24.34 20.44Q25.23 21.18 26.56 21.18ZM46.51 32.07L46.51 32.07Q44.19 32.07 42.46 31.48Q40.73 30.90 39.65 29.87Q38.58 28.84 38.16 27.53L38.16 27.53L42.44 26.33Q42.68 26.84 43.17 27.33Q43.66 27.82 44.47 28.14Q45.28 28.46 46.48 28.46L46.48 28.46Q48.39 28.46 49.47 27.58Q50.56 26.71 50.56 24.87L50.56 24.87L50.56 21.45L50.18 21.45Q49.85 22.20 49.22 22.89Q48.59 23.59 47.57 24.03Q46.54 24.47 45.03 24.47L45.03 24.47Q42.94 24.47 41.23 23.49Q39.52 22.51 38.50 20.50Q37.48 18.49 37.48 15.42L37.48 15.42Q37.48 12.29 38.52 10.18Q39.55 8.07 41.27 7.01Q42.99 5.94 45.05 5.94L45.05 5.94Q46.61 5.94 47.67 6.47Q48.74 6.99 49.39 7.78Q50.05 8.57 50.38 9.30L50.38 9.30L50.59 9.30L50.59 6.18L55.49 6.18L55.49 24.59Q55.49 27.09 54.34 28.75Q53.18 30.41 51.16 31.24Q49.13 32.07 46.51 32.07ZM46.59 20.69L46.59 20.69Q47.87 20.69 48.76 20.05Q49.65 19.42 50.11 18.24Q50.58 17.05 50.58 15.39L50.58 15.39Q50.58 13.75 50.11 12.52Q49.65 11.29 48.76 10.61Q47.87 9.93 46.59 9.93L46.59 9.93Q45.28 9.93 44.39 10.63Q43.51 11.34 43.05 12.57Q42.59 13.80 42.59 15.39L42.59 15.39Q42.59 17.02 43.05 18.20Q43.51 19.39 44.40 20.04Q45.30 20.69 46.59 20.69ZM59.01 0L64.07 0L64.07 24.74L59.01 24.74L59.01 0ZM65.80 6.18L76.80 6.18L76.80 9.98L65.80 9.98L65.80 6.18ZM68.35 19.74L68.35 1.76L73.33 1.76L73.33 19.31Q73.33 20.19 73.72 20.61Q74.11 21.03 75.03 21.03L75.03 21.03Q75.31 21.03 75.82 20.96Q76.34 20.88 76.60 20.82L76.60 20.82L77.32 24.55Q76.49 24.80 75.66 24.90Q74.84 25 74.10 25L74.10 25Q71.31 25 69.83 23.64Q68.35 22.28 68.35 19.74L68.35 19.74Z" /></svg>
+			</div>
+		</div>
+		<script>
+			(function () {
+				var el = document.getElementById("splash");
+				// Only inside the Android app (Capacitor's bridge is there before the page runs); a browser's
+				// toolbars would throw the sum off.
+				if (window.androidBridge) el.style.setProperty("--splash-shift", -(screen.height - innerHeight) / 6 + "px");
+				var svg = el.querySelector(".stack"), CX = 122, RIM = 218;
+				var animate = !!window.androidBridge && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+				// The blue plate as a real disc: tilt a, spinning round at angle phi, in the same 3/4 view as the others.
+				var R = 80, SE = 0.32, CE = Math.sqrt(1 - SE * SE), TH = 22 / CE, BASE_Y = 120, N = 64;
+				var LEAD = 150, LAND = 620, IMPACT = 260, SPIN_DOWN = 1200, TILT = (12 * Math.PI) / 180, REV = 1.6;
+				function hull(pts) {
+					pts.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+					function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+					var lo = [], up = [], i, p;
+					for (i = 0; i < pts.length; i++) { p = pts[i]; while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+					for (i = pts.length - 1; i >= 0; i--) { p = pts[i]; while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+					return lo.slice(0, -1).concat(up.slice(0, -1));
+				}
+				function d(pts) { return "M" + pts.map(function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); }).join("L") + "Z"; }
+				var side = svg.querySelector(".side"), top = svg.querySelector(".top"), hole = svg.querySelector(".hole");
+				function drawDisc(a, phi, lift) {
+					var ca = Math.cos(a), sa = Math.sin(a), cp = Math.cos(phi), sp = Math.sin(phi);
+					var n = [sa * cp, ca, sa * sp], u = [ca * cp, -sa, ca * sp], v = [-sp, 0, cp], bh = R * sa + lift;
+					function rim(r, h) {
+						var out = [];
+						for (var i = 0; i < N; i++) {
+							var t = (2 * Math.PI * i) / N, c = Math.cos(t), s = Math.sin(t);
+							var x = r * (u[0] * c + v[0] * s) + h * n[0], y = bh + r * (u[1] * c + v[1] * s) + h * n[1], z = r * (u[2] * c + v[2] * s) + h * n[2];
+							out.push([CX + x, BASE_Y - y * CE + z * SE]);
+						}
+						return out;
+					}
+					var t = rim(R, TH);
+					side.setAttribute("d", d(hull(rim(R, 0).concat(t))));
+					top.setAttribute("d", d(t));
+					hole.setAttribute("d", d(rim(16, TH + 0.1)));
+				}
+
+				// Tilt, spin and lift t ms after the plates start falling. readyAt: when the app said it's ready.
+				var readyAt = Infinity;
+				function pose(t) {
+					if (t < LAND) return { a: TILT, rev: 0.5, lift: 0 }; // in the air: tilted, turning slowly
+					var spinStart = Math.max(readyAt, LAND + IMPACT), r, s;
+					if (t < spinStart) {
+						// Landing on its edge knocks it a little steeper and speeds the wobble up, then it holds.
+						r = Math.min(1, (t - LAND) / IMPACT);
+						return { a: TILT * (1 + 0.3 * Math.sin(Math.PI * r) * (1 - r * 0.5)), rev: 0.5 + (REV - 0.5) * (1 - Math.pow(1 - r, 3)), lift: 0 };
+					}
+					s = (t - spinStart) / SPIN_DOWN;
+					if (s < 1) {
+						var a = TILT * Math.cbrt(1 - s); // flattens slowly, then all at once, spinning faster
+						return { a: a, rev: REV * Math.min(4.5, Math.sqrt(TILT / Math.max(a, 1e-3))), lift: 0 };
+					}
+					r = (t - spinStart - SPIN_DOWN) / 180; // the rattle as it lands flat
+					return { a: 0, rev: 0, lift: r < 1 ? 2.5 * Math.abs(Math.sin(r * Math.PI * 3)) * (1 - r) : 0, done: r >= 1 };
+				}
+
+				// The pencil falls point-first and clips the middle plate's rim; from there it's a falling rod
+				// (gravity, spin, bounces off the floor end by end, friction) until it lies still beside the stack.
+				var P_START = 260, P_FALL = 300, G = 0.005, P_LEN = 142 * 0.46, FLOOR = 217, path = null;
+				function simulate() {
+					var x = RIM - 11, y = 104, th = (70 * Math.PI) / 180, vx = 0.17, vy = -0.12, w = 0.0065;
+					var I = (P_LEN * P_LEN) / 12, h = P_LEN / 2, out = [], E = 0.45, MU = 0.45;
+					for (var i = 0; i < 2500; i++) {
+						vy += G; x += vx; y += vy; th += w;
+						for (var k = 0; k < 2; k++) {
+							var sgn = k ? -1 : 1, rx = sgn * h * Math.cos(th), ry = sgn * h * Math.sin(th), depth = y + ry - FLOOR;
+							if (depth > 0) {
+								y -= depth;
+								var vpy = vy + w * rx, vpx = vx - w * ry;
+								if (vpy > 0) {
+									var j = ((1 + E) * vpy) / (1 + (rx * rx) / I);
+									vy -= j; w -= (rx * j) / I;
+									var jt = Math.max(-MU * j, Math.min(MU * j, -vpx / (1 + (ry * ry) / I)));
+									vx += jt; w -= (ry * jt) / I;
+								}
+							}
+						}
+						out.push([x, y, (th * 180) / Math.PI]);
+						var lying = Math.abs(Math.sin(th)) < 0.02 && FLOOR - y < 0.5;
+						if (lying && Math.abs(vx) + Math.abs(vy) + Math.abs(w) * h < 0.004) break;
+						if (lying) { vx *= 0.97; w *= 0.9; } // sliding to a stop
+					}
+					return out;
+				}
+				var pencil = svg.querySelector(".pencil");
+				function drawPencil(t) {
+					var p;
+					if (t < P_START) return pencil.setAttribute("opacity", 0);
+					var u = (t - P_START) / P_FALL;
+					if (u < 1) p = [RIM - 30 + 19 * u, -120 + 224 * u * u, 60 + 10 * u];
+					else { path = path || simulate(); p = path[Math.min(path.length - 1, Math.floor(t - P_START - P_FALL))]; }
+					pencil.setAttribute("opacity", 1);
+					pencil.setAttribute("transform", "translate(" + p[0].toFixed(1) + " " + p[1].toFixed(1) + ") rotate(" + p[2].toFixed(1) + ")");
+				}
+
+				var started = false, done = false, t0 = 0, last = 0, phi = 0, onGone = null;
+				function finish() {
+					if (done) return;
+					done = true;
+					el.classList.add("out");
+					setTimeout(function () { el.remove(); if (onGone) onGone(); }, 240);
+				}
+				function frame(now) {
+					var t = now - t0 - LEAD, dt = Math.max(0, t - last), p = pose(t);
+					last = t;
+					phi += (2 * Math.PI * p.rev * dt) / 1000;
+					drawDisc(p.a, phi, p.lift);
+					drawPencil(t);
+					if (p.done) finish();
+					else if (!done) requestAnimationFrame(frame);
+				}
+				function go() {
+					if (!animate || started) return;
+					started = true;
+					el.classList.remove("wait");
+					el.classList.add("go");
+					t0 = performance.now();
+					last = -LEAD;
+					requestAnimationFrame(frame);
+				}
+				window.logitSplash = {
+					go: go,
+					// The app is ready: spin down, fade, then gone(). Before go() (startup failed early, or a
+					// browser) there's nothing moving, so it just fades.
+					ready: function (gone) {
+						onGone = gone || null;
+						if (done) return gone && gone();
+						if (!started) return finish();
+						readyAt = Math.max(0, performance.now() - t0 - LEAD);
+					},
+				};
+				if (animate) { el.classList.add("wait"); drawDisc(TILT, 0, 0); }
+				else { drawDisc(0, 0, 0); drawPencil(1e6); }
+				// Once the database exists (src/lib/platform/splash.ts sets this), start now, while the app
+				// loads, not after. The first launch creates it, which the animation would slow past its timeout.
+				var early = false;
+				try { early = localStorage.getItem("logit.splashEarly") === "1"; } catch (e) {}
+				if (animate && early) {
+					go();
+					try { window.Capacitor.Plugins.SplashScreen.hide({ fadeOutDuration: 150 }).catch(function () {}); } catch (e) {}
+				}
+				setTimeout(finish, 20000); // never leave the app stuck behind it
+			})();
+		</script>
 	</body>
 </html>

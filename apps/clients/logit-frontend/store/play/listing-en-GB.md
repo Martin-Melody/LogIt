@@ -78,6 +78,6 @@ https://getlogit.app/privacy
 
 ## Graphics
 - App icon: `icon-512.png` (512 × 512)
-- Feature graphic: `feature-graphic.png` (1024 × 500), made from `feature-graphic.html`
+- Feature graphic: `feature-graphic.png` (1024 × 500), made from `feature-graphic.html` (screenshot it at 1024 × 500)
 - Phone screenshots: `phone-screenshots/01-workout.png` … `06-habits.png` (1080 × 1920),
   made by `make-screenshots.mjs` (see `phone-screenshots/README.md`)

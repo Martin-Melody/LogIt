@@ -25,7 +25,7 @@
 <footer class="border-t border-border bg-sidebar px-4 py-11 sm:px-6">
   <div class="mx-auto flex max-w-[1080px] flex-wrap justify-between gap-9 text-sm">
     <div class="flex flex-col gap-2.5">
-      <span class="flex items-center gap-2 text-base font-semibold text-foreground"><Logo size={22} strokeWidth={1.8} />LogIt</span>
+      <span class="flex items-center gap-2 text-base font-semibold text-foreground"><Logo size={22} />LogIt</span>
       <a href="mailto:{CONTACT_EMAIL}" class="text-muted-foreground hover:text-foreground">{CONTACT_EMAIL}</a>
     </div>
     <div class="flex flex-wrap gap-x-14 gap-y-8">
