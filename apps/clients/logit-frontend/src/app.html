@@ -195,6 +195,14 @@
 				};
 				if (animate) { el.classList.add("wait"); drawDisc(TILT, 0, 0); }
 				else { drawDisc(0, 0, 0); drawPencil(1e6); }
+				// Once the database exists (src/lib/platform/splash.ts sets this), start now, while the app
+				// loads, not after. The first launch creates it, which the animation would slow past its timeout.
+				var early = false;
+				try { early = localStorage.getItem("logit.splashEarly") === "1"; } catch (e) {}
+				if (animate && early) {
+					go();
+					try { window.Capacitor.Plugins.SplashScreen.hide({ fadeOutDuration: 150 }).catch(function () {}); } catch (e) {}
+				}
 				setTimeout(finish, 20000); // never leave the app stuck behind it
 			})();
 		</script>
