@@ -13,6 +13,7 @@ import { usesBodyweightLoad } from "../../domain/exercise";
 import type { Reasoning, ReasoningConfidence } from "../../domain/reasoning";
 import { BREAK_MS, ESTIMATE_SESSIONS, ESTIMATE_WINDOW_MS, MAX_REPS_FOR_ESTIMATE, repsLeft, setEstimateKg } from "../../domain/strengthEstimate";
 import { nowMs } from "../../domain/time";
+import { shortBy } from "../../domain/workout";
 import { MAX_FATIGUE_DISCOUNT, calibrateSensitivity, computeFatigueScore } from "../fatigue";
 import { linearProgression } from "./linearProgression";
 import { STARTING_LIFT_SESSION_ID } from "../../domain/startingLift";
@@ -127,6 +128,11 @@ function roundTo(weight: number, step: number): number {
   return Math.max(0, Math.round(weight / step + 1e-9) * step);
 }
 
+/** "a", "a and b", "a, b and c". */
+function listText(items: string[]): string {
+  return items.length < 2 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
 function whenLabel(ms: number, now: number): string {
   const days = Math.floor((now - ms) / DAY_MS);
   const d = new Date(ms);
@@ -193,15 +199,49 @@ export function setToSetDrop(history: ExerciseHistoryEntry[]): { drop: number; s
   return { drop: Math.max(0, Math.min(3, Math.round(mean * 2) / 2)), samples: drops.length, learned: true };
 }
 
+/** Sessions read for how much strength each later set keeps, and how many must have had a set number. */
+const SHARE_SESSIONS = 8;
+const MIN_SHARE_SAMPLES = 3;
+
 /**
- * How many of the latest sessions in a row fell short of their planned reps on a working
- * set. Stops at a session that made them all, or one with nothing planned.
+ * How much of the first working set's strength (Epley, reps left counted) each later set keeps, from this
+ * lifter's recent sessions: the middle value per set number once 3+ sessions had it, never more than the set
+ * before. Strength, not reps: two reps fewer at 20 kg is a smaller drop than two fewer at 15 kg, so "reps drop
+ * 2 a set" planned 17.5 × 8 for an incline curl set 3 that had never done more than 6 there (Martin,
+ * 2026-12-10). Index 0 is 1; null for a set number not seen often enough.
+ */
+export function setShares(history: ExerciseHistoryEntry[], count: number): (number | null)[] {
+  const seen: number[][] = Array.from({ length: count }, () => []);
+  for (const h of history.slice(0, SHARE_SESSIONS)) {
+    const sets = workingSetsOf(h);
+    if (sets.length < 2) continue;
+    const kg = (s: (typeof sets)[number]) => setEstimateKg(s.weight, s.reps, repsLeft(s.rpe));
+    const first = kg(sets[0]!);
+    for (let i = 1; i < Math.min(sets.length, count); i++) seen[i]!.push(kg(sets[i]!) / first);
+  }
+  const shares: (number | null)[] = [1];
+  let before = 1;
+  for (let i = 1; i < count; i++) {
+    const v = [...seen[i]!].sort((a, b) => a - b);
+    if (v.length < MIN_SHARE_SAMPLES) { shares.push(null); continue; }
+    const mid = v.length % 2 ? v[(v.length - 1) / 2]! : (v[v.length / 2 - 1]! + v[v.length / 2]!) / 2;
+    before = Math.min(before, mid);
+    shares.push(before);
+  }
+  return shares;
+}
+
+/**
+ * How many of the latest sessions in a row fell a rep or more short on the first working set. Only the
+ * first: later sets' plans depend on how tiring the sets before them were, and a plan that got that wrong
+ * read as four sessions short and suggested a deload to someone still beating their sets (Martin,
+ * 2026-12-10). Stops at a session that made it, or one with nothing planned.
  */
 export function sessionsShortOfPlan(history: ExerciseHistoryEntry[]): number {
   let n = 0;
   for (const h of history) {
-    const planned = workingSetsOf(h).filter((s) => s.target && s.target.reps > 0);
-    if (planned.length === 0 || !planned.some((s) => s.reps < s.target!.reps)) break;
+    const first = workingSetsOf(h)[0];
+    if (!first?.target || !(first.target.reps > 0) || (shortBy(first) ?? 0) < 1 - 1e-9) break;
     n++;
   }
   return n;
@@ -341,7 +381,43 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   // Until this lifter's own drop is known the sets don't plan one at all (below): planned with the usual drop, a
   // set under the range came out lighter first, so 185 × 5 planned 155 × 4, 155 × 3, 150 × 3 (round 27, J4).
   const perSet = drop.learned ? drop.drop : 0;
+  const shares = setShares(input.history, setCount);
+  // Today's first-set strength, less what earlier exercises took.
+  const todayKg = estimate.kg * (1 - discount);
+  let sharesUsed = false;
   for (let i = 0; i < setCount; i++) {
+    const share = i > 0 ? shares[i] : null;
+    if (share != null) {
+      // This set keeps `share` of the first set's strength: the reps that leaves at the first set's weight
+      // (no more than the first set's), else the heaviest lighter weight that still makes the range.
+      sharesUsed = true;
+      // At a weight this set number has done lately, at most one rep past its best there: the estimate is the
+      // best set of recent sessions, so a share of it planned 15 × 12 for a set 3 that had made 9 there.
+      const recentAt = (w: number) => Math.max(0, ...input.history.slice(0, SHARE_SESSIONS).map((h) => {
+        const s = workingSetsOf(h)[i];
+        return s && Math.abs(s.weight - w) < 0.01 ? s.reps : 0;
+      }));
+      const repsAtShare = (w: number) => {
+        const can = Math.floor(30 * ((todayKg * share) / w - 1) + 1e-9) - rir;
+        const best = recentAt(w);
+        return best > 0 ? Math.min(can, best + 1) : can;
+      };
+      const firstReps = sets[0]!.reps as number;
+      const here = Math.min(firstReps, repsAtShare(startWeight));
+      if (here >= lo) {
+        sets.push({ reps: here, weight: startWeight, setType: "normal", share });
+        continue;
+      }
+      let w = startWeight - step;
+      while (w - step > 0 && repsAtShare(w) < lo) w -= step;
+      // Never lighter than this set last time when it made the range's fewest reps there (see below).
+      const done = lastWorking[i];
+      const shown = done && done.reps >= lo && !discount ? Math.min(done.weight, startWeight) : 0;
+      const weight = Math.max(w, shown);
+      dropped = true;
+      sets.push({ reps: Math.max(lo, Math.min(hi, repsAtShare(weight))), weight, setType: "normal", share });
+      continue;
+    }
     // Rounded down: 10 reps less a 2.5 drop is 7.5, and planning 8 asked more than the usual drop allows.
     const reps = Math.floor(aimReps - perSet * i + 1e-9);
     if (reps >= lo) {
@@ -365,7 +441,9 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   // Until this lifter's own drop is known, every set at the same weight aims for the first
   // set's reps; a short set re-plans the rest live, which is how the drop gets learned. A planned 10/9/8 read as "it expects me to get
   // worse" (agent round 23; Martin 2026-12-01). The weight stays what the usual drop allows.
-  if (!drop.learned && sets.length > 1 && sets.every((x) => Math.abs(x.weight - sets[0]!.weight) < 0.01)) {
+  // The first set keeps all of its own strength: the workout re-plans from it too.
+  if (sharesUsed) sets[0] = { ...sets[0]!, share: 1 };
+  if (!drop.learned && !sharesUsed && sets.length > 1 && sets.every((x) => Math.abs(x.weight - sets[0]!.weight) < 0.01)) {
     for (let i = 1; i < sets.length; i++) sets[i] = { ...sets[i]!, reps: sets[0]!.reps };
   }
 
@@ -415,7 +493,9 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     ...(estimate.layoff ? ["It's been over three weeks since you trained this, so the estimate is taken 5% lower."] : []),
     ...(fromStartingLift ? ["It's your first session from the best lift you entered, so it's planned about 10% lighter. From the next one, your own sets plan it."] : []),
     `For ${rangeText} ${effortText}, that's about ${fmtKg(topWeight)}.`,
-    drop.learned
+    sharesUsed
+      ? `Your later sets usually keep about ${listText(sets.slice(1).filter((s) => s.share != null).map((s) => `${Math.round(s.share! * 100)}%`))} of your first set's strength, so the sets aim for ${sets.map((s) => `${formatWeight(s.weight, unit, { withUnit: false })} × ${s.reps}`).join(", ")}.`
+      : drop.learned
       ? `Your reps usually drop by about ${drop.drop} a set, so the sets aim for ${sets.map((s) => s.reps).join(", ")}.`
       : `Every set aims for ${sets.map((s) => s.reps).join(", ")} until LogIt has seen how much your reps drop from set to set; beat it and the next set goes up.`,
     ...(dropped ? [`A set that would fall under ${lo} reps comes down a little in weight instead.`] : []),

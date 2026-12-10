@@ -132,6 +132,9 @@ export type SuggestedSet = {
   weight: number;
   setType?: SetType;
   note?: string;
+  /** How much of the first set's strength this set is planned to keep (Adaptive, once learned). The
+   * workout re-plans the next sets from the one just done with it. */
+  share?: number;
 };
 
 /**
@@ -197,6 +200,7 @@ export function suggestionToPlan(output: ProgressionOutput, machineId?: string |
     setType: s.setType,
     note: s.note,
     machineId,
+    ...(s.share != null ? { share: s.share } : {}),
   }));
 }
 

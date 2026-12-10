@@ -4,6 +4,7 @@ import { nowMs } from "./time";
 import { effectiveLoadKg, getLoadMode, type LoadMode } from "./bodyweight";
 import type { ExerciseType } from "./exercise";
 import { estimated1RM, repsAtLoad } from "./oneRepMax";
+import { repsLeft } from "./strengthEstimate";
 
 export const DEFAULT_REST_MS = 90_000;
 
@@ -146,6 +147,9 @@ export type SetTarget = {
   /** The latest re-plan and why, so "Keep the plan" and "Use lighter" can swap between it and
    * `planned` (useReplan). The set's reps and weight are whichever one is in use. */
   replanned?: { reps: number; weight: number; why: ReplanReason };
+  /** How much of the first set's strength this set was planned to keep (Adaptive's learned
+   * set-to-set drop). A finished set re-plans the ones after it from what it actually did. */
+  share?: number;
 };
 
 export type ReplanReason = "short" | "over" | "order" | "easy";
@@ -693,11 +697,19 @@ export function replanAfterSet(
     const short = shortBy(done);
     if (short === null || Math.abs(short) < SHORT_SET_REPS - 0.01) return undoShortReplans(sorted, data);
     const over = short < 0;
-    const ratio = estimated1RM(done.weight, done.reps) / estimated1RM(t.weight, t.reps);
+    const planRatio = estimated1RM(done.weight, done.reps) / estimated1RM(t.weight, t.reps);
+    // Strength this set showed, for the sets planned with a share of it.
+    const doneKg = estimated1RM(done.weight, done.reps + repsLeft(done.rpe));
     const next = new Map<string, SetEntry>();
     for (const set of sorted) {
       if (set.orderIndex <= done.orderIndex || !isUntouchedPlannedSet(set) || !(set.target!.weight > 0)) continue;
       const current = set.target!;
+      // With shares, from what this set did: set 2 beating 17.5 × 8 with 10 scaled set 3 up to 17.5 × 10 when
+      // a set 3 keeps about 90% of a set 2, and a set 3 missing that cut set 4 for the plan's mistake (Martin,
+      // 2026-12-10). Without, the whole plan scales by how far off this set was.
+      const ratio = t.share && current.share ? (doneKg * current.share) / t.share / estimated1RM(current.weight, current.reps) : planRatio;
+      // Each re-plan only goes the way this set went: the label says "short, so lighter" or "beat it, so up".
+      if (over ? ratio <= 1 : ratio >= 1) continue;
       const worth = current.weight * ratio;
       let weight = loads.round(worth);
       // Up never rounds past what the set was worth (unless it was lifted): 155 lb × 14 (11 planned) is ~166 lb, and the stack's 175 was too far (3 Dec).
@@ -845,7 +857,7 @@ export function applySetPlan(
       note: p.note,
       orderIndex: kept.length + i,
       machineId: p.machineId ?? undefined,
-      target: { reps: p.reps, weight: p.weight, ...(p.repsMax !== undefined ? { repsMax: p.repsMax } : {}) },
+      target: { reps: p.reps, weight: p.weight, ...(p.repsMax !== undefined ? { repsMax: p.repsMax } : {}), ...(p.share != null ? { share: p.share } : {}) },
     }));
     const sets = [...kept, ...added].map((s, i) => ({ ...s, orderIndex: i }));
     return { ...data, sets };
