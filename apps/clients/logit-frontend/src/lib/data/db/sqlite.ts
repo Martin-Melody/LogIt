@@ -706,6 +706,8 @@ async function migrateExerciseLibraryFields(db: SQLiteDBConnection): Promise<voi
     "ALTER TABLE exercises ADD COLUMN cues TEXT NULL",
     "ALTER TABLE exercises ADD COLUMN equipment TEXT NULL",
     "ALTER TABLE exercises ADD COLUMN updated_at_ms INTEGER NULL",
+    // 2026-12: your own video link (it was dropped on save); built-ins fall back to the bank's.
+    "ALTER TABLE exercises ADD COLUMN video_url TEXT NULL",
   ]) {
     try {
       await db.run(sql, []);
