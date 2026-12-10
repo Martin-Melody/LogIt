@@ -688,6 +688,7 @@ export async function createSchemaAndSeed(db: SQLiteDBConnection): Promise<void>
   await migrateFoodCacheNutrients(db);
   await seedExercises(db);
   await seedLibraryBank(db);
+  await applyBankFixes(db);
 }
 
 // Nutrients (2026-11): fibre, sugar, sat fat, salt, vitamins and minerals of a cached
@@ -728,6 +729,34 @@ export async function seedLibraryBank(db: SQLiteDBConnection): Promise<void> {
       [ex.id, ex.name, JSON.stringify(ex.primaryMuscles), JSON.stringify(ex.secondaryMuscles), ex.exerciseType ?? "normal"],
     );
   }
+  await db.run(`INSERT INTO meta(key, value) VALUES(?, '1') ON CONFLICT(key) DO UPDATE SET value = '1'`, [key]);
+}
+
+/**
+ * Seeding never changes a row that's there, so a fix to a built-in in the bank needs this to
+ * reach phones (2026-12: Pull-Up, Dips, Plank and Hanging Leg Raise had no bodyweight type;
+ * Hip Adduction was tagged glutes). Only rows still on the old value change, so your own
+ * edits stay. Runs once.
+ */
+export async function applyBankFixes(db: SQLiteDBConnection): Promise<void> {
+  const key = "library_bank_fixes_2026_12";
+  const done = await db.query(`SELECT 1 FROM meta WHERE key = ?`, [key]);
+  if ((done.values?.length ?? 0) > 0) return;
+  for (const ex of CORE_EXERCISES) {
+    if (!ex.exerciseType || ex.exerciseType === "normal") continue;
+    await db.run(
+      `UPDATE exercises SET exercise_type = ? WHERE id = ? AND is_core = 1 AND (exercise_type IS NULL OR exercise_type = 'normal')`,
+      [ex.exerciseType, ex.id],
+    );
+  }
+  await db.run(
+    `UPDATE exercises SET primary_muscles = '["adductors"]' WHERE id = 'core_hip_adduction' AND is_core = 1 AND primary_muscles = '["glutes"]'`,
+    [],
+  );
+  await db.run(
+    `UPDATE exercises SET secondary_muscles = '["back","hamstrings","adductors"]' WHERE id = 'core_sumo_deadlift' AND is_core = 1 AND secondary_muscles = '["back","hamstrings"]'`,
+    [],
+  );
   await db.run(`INSERT INTO meta(key, value) VALUES(?, '1') ON CONFLICT(key) DO UPDATE SET value = '1'`, [key]);
 }
 
@@ -992,7 +1021,7 @@ const CORE_EXERCISE_DATA: CoreExerciseData[] = [
   { name: "JM Press",               primary: ["triceps"],            secondary: ["chest"] },
   { name: "T-Bar Row",              primary: ["back"],               secondary: ["biceps", "shoulders"] },
   { name: "Hip Abduction",          primary: ["glutes"],             secondary: [] },
-  { name: "Hip Adduction",          primary: ["glutes"],             secondary: [] },
+  { name: "Hip Adduction",          primary: ["adductors"],             secondary: [] },
   { name: "Machine Back Extension", primary: ["back", "glutes"],     secondary: ["hamstrings"] },
   { name: "Dips",                   primary: ["chest", "triceps"],   secondary: ["shoulders"] },
 ];
