@@ -1,4 +1,5 @@
 import type { Equipment, Exercise, ExerciseType, MuscleGroup } from "./exercise";
+import { CORE_VIDEOS } from "./coreVideos";
 
 /**
  * LogIt's strength bank: the exercises every account has. The phone seeds them into its
@@ -33,6 +34,7 @@ function ex(
     equipment,
     cues,
     ...(extra.exerciseType ? { exerciseType: extra.exerciseType } : {}),
+    ...(CORE_VIDEOS[id] ? { videoUrl: CORE_VIDEOS[id] } : {}),
   };
 }
 

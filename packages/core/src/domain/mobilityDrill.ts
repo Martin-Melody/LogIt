@@ -1,5 +1,6 @@
 import type { MobilityMetric } from "./workout";
 import type { LibraryMedia } from "./exercise";
+import { CORE_VIDEOS } from "./coreVideos";
 
 /**
  * Body areas a mobility drill targets. Deliberately its own vocabulary rather
@@ -82,7 +83,7 @@ export function mobilityDrillSlug(name: string): string {
  * progressively overload (loaded end-range work, long isometric holds, joint
  * prep). Doubles as the default autocomplete source for the Mobility block.
  */
-export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
+export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = ([
   {
     id: "core:couch-stretch",
     name: "Couch Stretch",
@@ -513,7 +514,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
     notes: null,
     isCore: true,
   },
-];
+] as MobilityDrill[]).map((d) => (CORE_VIDEOS[d.id] ? { ...d, media: [{ kind: "video", url: CORE_VIDEOS[d.id]! }] } : d));
 
 export function findBuiltinMobilityDrill(nameOrId: string): MobilityDrill | undefined {
   const q = nameOrId.toLowerCase().trim();

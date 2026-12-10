@@ -5,6 +5,7 @@ import { CORE_MISTAKES } from "./coreMistakes";
 import { BUILTIN_CARDIO } from "./cardioActivity";
 import { BUILTIN_MOBILITY_DRILLS } from "./mobilityDrill";
 import { parseVideoLink } from "./howTo";
+import { CORE_VIDEOS } from "./coreVideos";
 
 describe("the exercise bank", () => {
   it("has unique ids and names", () => {
@@ -31,6 +32,13 @@ describe("the exercise bank", () => {
       ...[...BUILTIN_CARDIO, ...BUILTIN_MOBILITY_DRILLS].flatMap((e) => (e.media ?? []).filter((m) => m.kind === "video").map((m) => m.url)),
     ];
     expect(links.filter((u) => !parseVideoLink(u))).toEqual([]);
+  });
+
+  it("has a video for every lift and drill, and none for an id that's gone", () => {
+    expect(CORE_EXERCISES.filter((e) => !e.videoUrl).map((e) => e.name)).toEqual([]);
+    expect(BUILTIN_MOBILITY_DRILLS.filter((d) => !d.media?.length).map((d) => d.name)).toEqual([]);
+    const ids = new Set([...CORE_EXERCISES, ...BUILTIN_CARDIO, ...BUILTIN_MOBILITY_DRILLS].map((e) => e.id));
+    expect(Object.keys(CORE_VIDEOS).filter((id) => !ids.has(id))).toEqual([]);
   });
 
   it("names everything in Title Case", () => {

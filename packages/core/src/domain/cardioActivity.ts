@@ -1,4 +1,5 @@
 import type { LibraryMedia } from "./exercise";
+import { CORE_VIDEOS } from "./coreVideos";
 
 /**
  * What a cardio activity is logged with. Every cardio interval can hold a time and a
@@ -21,7 +22,8 @@ export type CardioActivity = {
 };
 
 function act(id: string, name: string, measures: CardioMeasure, cues: string[], notes: string | null = null): CardioActivity {
-  return { id, name, measures, cues, notes, isCore: true };
+  const video = CORE_VIDEOS[id];
+  return { id, name, measures, cues, notes, isCore: true, ...(video ? { media: [{ kind: "video" as const, url: video }] } : {}) };
 }
 
 /** LogIt's cardio list. Ids are permanent (`cardio:<slug>`). */
