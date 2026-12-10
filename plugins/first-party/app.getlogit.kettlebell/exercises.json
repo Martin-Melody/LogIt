@@ -3,7 +3,7 @@
   "pluginId": "app.getlogit.kettlebell",
   "exercises": [
     {
-      "name": "Kettlebell swing",
+      "name": "Kettlebell Swing",
       "primaryMuscles": [
         "glutes",
         "hamstrings"
@@ -15,7 +15,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "One-arm kettlebell swing",
+      "name": "One-Arm Kettlebell Swing",
       "primaryMuscles": [
         "glutes",
         "hamstrings"
@@ -27,7 +27,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell snatch",
+      "name": "Kettlebell Snatch",
       "primaryMuscles": [
         "glutes",
         "shoulders"
@@ -40,7 +40,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell clean",
+      "name": "Kettlebell Clean",
       "primaryMuscles": [
         "glutes",
         "hamstrings"
@@ -52,7 +52,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell clean and press",
+      "name": "Kettlebell Clean and Press",
       "primaryMuscles": [
         "shoulders",
         "glutes"
@@ -64,7 +64,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell jerk",
+      "name": "Kettlebell Jerk",
       "primaryMuscles": [
         "shoulders",
         "quads"
@@ -75,7 +75,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell long cycle",
+      "name": "Kettlebell Long Cycle",
       "primaryMuscles": [
         "shoulders",
         "glutes"
@@ -88,7 +88,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Turkish get-up",
+      "name": "Turkish Get-Up",
       "primaryMuscles": [
         "core",
         "shoulders"
@@ -100,7 +100,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Goblet squat",
+      "name": "Goblet Squat",
       "primaryMuscles": [
         "quads",
         "glutes"
@@ -111,7 +111,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell front squat",
+      "name": "Kettlebell Front Squat",
       "primaryMuscles": [
         "quads",
         "glutes"
@@ -122,7 +122,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell overhead press",
+      "name": "Kettlebell Overhead Press",
       "primaryMuscles": [
         "shoulders"
       ],
@@ -133,7 +133,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell push press",
+      "name": "Kettlebell Push Press",
       "primaryMuscles": [
         "shoulders",
         "quads"
@@ -144,7 +144,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell windmill",
+      "name": "Kettlebell Windmill",
       "primaryMuscles": [
         "core"
       ],
@@ -155,7 +155,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell halo",
+      "name": "Kettlebell Halo",
       "primaryMuscles": [
         "shoulders"
       ],
@@ -165,7 +165,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell gorilla row",
+      "name": "Kettlebell Gorilla Row",
       "primaryMuscles": [
         "back"
       ],
@@ -176,7 +176,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell single-leg deadlift",
+      "name": "Kettlebell Single-Leg Deadlift",
       "primaryMuscles": [
         "hamstrings",
         "glutes"
@@ -187,7 +187,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell suitcase carry",
+      "name": "Kettlebell Suitcase Carry",
       "primaryMuscles": [
         "core",
         "forearms"
@@ -198,7 +198,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell rack carry",
+      "name": "Kettlebell Rack Carry",
       "primaryMuscles": [
         "core"
       ],
@@ -209,7 +209,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell bottoms-up press",
+      "name": "Kettlebell Bottoms-Up Press",
       "primaryMuscles": [
         "shoulders"
       ],
@@ -220,7 +220,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell thruster",
+      "name": "Kettlebell Thruster",
       "primaryMuscles": [
         "quads",
         "shoulders"
@@ -232,7 +232,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Kettlebell complex (clean, squat, press)",
+      "name": "Kettlebell Complex (Clean, Squat, Press)",
       "primaryMuscles": [
         "quads",
         "shoulders"

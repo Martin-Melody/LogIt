@@ -37,7 +37,7 @@
     session: WorkoutSession;
     /** "Finish Upper". */
     title?: string;
-    /** What's planned but not done, left out of what's saved ("Thoracic rotation", "1 set of Overhead Press"). */
+    /** What's planned but not done, left out of what's saved ("Thoracic Rotation", "1 set of Overhead Press"). */
     skipped?: string[];
     /** The note typed here, saved with the workout. */
     onNote?: (note: string) => void | Promise<void>;
