@@ -54,6 +54,7 @@ function parseBlockData(type: string, dataJson: string): unknown {
                 reps: Number(s.target.reps),
                 weight: Number(s.target.weight),
                 ...(s.target.repsMax != null ? { repsMax: Number(s.target.repsMax) } : {}),
+                ...(Number(s.target.share) > 0 ? { share: Number(s.target.share) } : {}),
               },
             }
           : {}),

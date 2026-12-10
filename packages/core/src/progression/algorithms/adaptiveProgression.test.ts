@@ -77,15 +77,17 @@ describe("LogIt Adaptive", () => {
     ];
     const out = await adaptiveProgression.suggest(input({ exercise: CURL, history, plannedTargets: { sets: 4 } }));
     // Was 20 × 10, 20 × 8, 17.5 × 8, 17.5 × 8: set 2 rounded 7.5 reps up, and sets 3 and 4 ignored the 5s.
-    expect(out.sets.map((x) => [x.weight, x.reps])).toEqual([[20, 10], [17.5, 8], [15, 8], [12.5, 8]]);
+    // Later sets from how much strength each keeps (91%, 85%, 71% here), one rep past what set 2 did at 17.5
+    // (2026-12-10); set 3 still capped by last time's 5.
+    expect(out.sets.map((x) => [x.weight, x.reps])).toEqual([[20, 10], [17.5, 10], [15, 8], [12.5, 12]]);
     const why = out.reasoning?.summary?.join(" ");
-    expect(why).toMatch(/Sets 3 and 4 fell short last time/);
+    expect(why).toMatch(/Set 3 fell short last time/);
     expect(why).not.toMatch(/well under what you can do/);
   });
 
   it("says so after three sessions short of the plan, and not before (decision D4, bug hunt 10.2)", async () => {
     const short = (daysAgo: number) => {
-      const e = entry(daysAgo, [[100, 5], [100, 4], [100, 4]]);
+      const e = entry(daysAgo, [[100, 4], [100, 4], [100, 4]]);
       e.sets.forEach((x) => (x.target = { reps: 5, weight: 100 }));
       return e;
     };
@@ -93,6 +95,41 @@ describe("LogIt Adaptive", () => {
     expect(two.notes).toBeUndefined();
     const three = await adaptiveProgression.suggest(input({ history: [short(2), short(5), short(9)], plannedTargets: { sets: 3, reps: 5 } }));
     expect(three.notes).toMatch(/Short of the plan 3 sessions running/);
+  });
+
+  it("doesn't call it a stall when only later sets missed (Martin's curls, 2026-12-10)", async () => {
+    // The first set made its aim every time; sets 3 and 4 missed plans that asked too much of a tired set.
+    const later = (daysAgo: number) => {
+      const e = entry(daysAgo, [[100, 5], [100, 4], [100, 2]]);
+      e.sets.forEach((x) => (x.target = { reps: 5, weight: 100 }));
+      return e;
+    };
+    const out = await adaptiveProgression.suggest(input({ history: [later(2), later(5), later(9), later(12)], plannedTargets: { sets: 3, reps: 5 } }));
+    expect(out.notes).toBeUndefined();
+  });
+
+  it("lighter later sets stay on the machine's step even from a weight off it (J5, 7 kg stack)", async () => {
+    // 32 kg last time (another gym's stack), this machine goes up in 7s.
+    const history = [1, 3, 5, 8].map((d) => entry(d, [[32, 10], [32, 7], [32, 5]]));
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history, plannedTargets: { sets: 3 }, incrementOverride: 7 }));
+    for (const s of out.sets.slice(1)) if (s.weight !== out.sets[0]!.weight) expect(s.weight % 7).toBe(0);
+    expect(out.sets.some((s) => s.weight !== out.sets[0]!.weight)).toBe(true);
+  });
+
+  it("plans later sets from the strength each usually keeps, not a set number of reps (Martin's curls, 2026-12-10)", async () => {
+    // His sessions before 10 Dec: set 3 at 17.5 kg never made more than 8, at 15 kg it made 9.
+    const history = [
+      entry(2, [[20, 9], [20, 5], [15, 9], [15, 8]]),
+      entry(4, [[20, 9], [17.5, 9], [17.5, 5], [15, 5]]),
+      entry(9, [[20, 8], [20, 6], [20, 4], [15, 8]]),
+      entry(11, [[22.5, 4], [20, 6], [17.5, 8], [15, 7]]),
+      entry(16, [[20, 9], [17.5, 9], [17.5, 7], [15, 6]]),
+    ];
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history, plannedTargets: { sets: 4 } }));
+    // Was 20 × 9, 17.5 × 8, 17.5 × 8, 15 × 8: "reps drop 2.5 a set" made set 3 at 17.5 look like 8.
+    expect(out.sets.map((x) => [x.weight, x.reps])).toEqual([[20, 9], [17.5, 10], [15, 10], [15, 8]]);
+    expect(out.sets.every((x) => x.share! > 0 && x.share! <= 1)).toBe(true);
+    expect(out.reasoning?.summary?.join(" ")).toMatch(/keep about 9\d%, 8\d% and 7\d% of your first set's strength/);
   });
 
   it("adds reps before weight to bodyweight work (decision D4, bug hunt 4.17)", async () => {
