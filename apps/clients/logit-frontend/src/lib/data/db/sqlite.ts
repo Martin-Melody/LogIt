@@ -722,11 +722,13 @@ export async function seedLibraryBank(db: SQLiteDBConnection): Promise<void> {
   const key = `library_bank_v${LIBRARY_BANK_VERSION}`;
   const done = await db.query(`SELECT 1 FROM meta WHERE key = ?`, [key]);
   if ((done.values?.length ?? 0) > 0) return;
-  for (const ex of CORE_EXERCISES) {
+  // 100 rows a statement: one bridge call each instead of one per exercise, under SQLite's old 999-variable limit.
+  for (let i = 0; i < CORE_EXERCISES.length; i += 100) {
+    const batch = CORE_EXERCISES.slice(i, i + 100);
     await db.run(
       `INSERT OR IGNORE INTO exercises(id, name, notes, is_core, created_at_ms, primary_muscles, secondary_muscles, exercise_type)
-       VALUES(?, ?, NULL, 1, 0, ?, ?, ?)`,
-      [ex.id, ex.name, JSON.stringify(ex.primaryMuscles), JSON.stringify(ex.secondaryMuscles), ex.exerciseType ?? "normal"],
+       VALUES ${batch.map(() => "(?, ?, NULL, 1, 0, ?, ?, ?)").join(", ")}`,
+      batch.flatMap((ex) => [ex.id, ex.name, JSON.stringify(ex.primaryMuscles), JSON.stringify(ex.secondaryMuscles), ex.exerciseType ?? "normal"]),
     );
   }
   await db.run(`INSERT INTO meta(key, value) VALUES(?, '1') ON CONFLICT(key) DO UPDATE SET value = '1'`, [key]);

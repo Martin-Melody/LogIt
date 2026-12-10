@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { createNodeSqliteDb } from "./support/nodeSqliteDb";
 import { applyBankFixes, createSchemaAndSeed } from "$lib/data/db/sqlite";
+import { CORE_EXERCISES } from "@logit/core/domain/coreExercises";
 
 const one = async (db: ReturnType<typeof createNodeSqliteDb>, id: string) =>
   (await db.query(`SELECT exercise_type, primary_muscles FROM exercises WHERE id = ?`, [id])).values![0];
@@ -13,6 +14,9 @@ describe("applyBankFixes", () => {
     expect((await one(db, "core_dips")).exercise_type).toBe("bodyweight");
     expect((await one(db, "core_pull_up")).exercise_type).toBe("bodyweight");
     expect((await one(db, "core_hip_adduction")).primary_muscles).toBe('["adductors"]');
+    const ids = (await db.query(`SELECT id FROM exercises WHERE is_core = 1`, [])).values!.map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining(CORE_EXERCISES.map((e) => e.id)));
+    expect((await one(db, "core_assisted_dip")).exercise_type).toBe("assisted");
   });
 
   it("fixes rows still on the old value, keeps your own edits", async () => {
