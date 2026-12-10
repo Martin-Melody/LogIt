@@ -154,6 +154,7 @@ const MUSCLE_LABEL: Record<MuscleGroup, string> = {
   calves: "Calves",
   core: "Core",
   forearms: "Forearms",
+  adductors: "Adductors",
 };
 
 /** "Legs", "Push", "Chest & Back"… from working sets per muscle; null when there are none. */
@@ -162,7 +163,7 @@ export function nameFromMuscles(counts: Partial<Record<MuscleGroup, number>>): s
   const total = (Object.keys(MUSCLE_LABEL) as MuscleGroup[]).reduce((n, m) => n + c(m), 0);
   if (total <= 0) return null;
   const share = (...ms: MuscleGroup[]) => ms.reduce((n, m) => n + c(m), 0) / total;
-  const legs = share("quads", "hamstrings", "glutes", "calves");
+  const legs = share("quads", "hamstrings", "glutes", "calves", "adductors");
   if (legs >= 0.7) return "Legs";
   if (share("biceps", "triceps", "forearms") >= 0.7) return "Arms";
   if (share("core") >= 0.7) return "Core";

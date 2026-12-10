@@ -173,7 +173,7 @@
   // ── Sets per muscle ─────────────────────────────────────────────────────────
   const MUSCLE_NAMES: Record<MuscleGroup, string> = {
     chest: "Chest", back: "Back", shoulders: "Shoulders", biceps: "Biceps", triceps: "Triceps", quads: "Quads",
-    hamstrings: "Hamstrings", glutes: "Glutes", calves: "Calves", core: "Core", forearms: "Forearms",
+    hamstrings: "Hamstrings", glutes: "Glutes", calves: "Calves", core: "Core", forearms: "Forearms", adductors: "Adductors",
   };
   const muscles = $derived.by(() => {
     const { byMuscle, uncounted } = plannedSetsByMuscle(split, (b) => index.get(b.exerciseName)?.primaryMuscles);

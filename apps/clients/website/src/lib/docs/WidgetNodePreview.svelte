@@ -21,6 +21,7 @@
     calves: ["calves-gastroc-medial-left", "calves-soleus-left", "calves-gastroc-medial-right", "calves-soleus-right"],
     core: ["abs-upper-left", "abs-upper-right", "abs-lower-left", "abs-lower-right", "obliques-left", "obliques-right"],
     forearms: ["forearm-left", "forearm-right"],
+    adductors: ["adductors-left", "adductors-right"],
   };
   const idToGroup = new Map<string, string>();
   for (const [g, ids] of Object.entries(MUSCLE_ID_MAP)) for (const id of ids) idToGroup.set(id, g);
