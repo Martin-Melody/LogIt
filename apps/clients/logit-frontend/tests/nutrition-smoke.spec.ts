@@ -127,7 +127,7 @@ test("nutrition personal flow", async ({ page }) => {
   // ── Weight trend ──
   await page.goto("/nutrition/weight");
   await expect(page.getByRole("heading", { name: "Weight" })).toBeVisible();
-  await expect(page.locator("svg[aria-label='Bodyweight trend']")).toBeVisible();
+  await expect(page.locator("svg[aria-label^='Bodyweight trend']")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/06-weight-trend.png`, fullPage: true });
 
   // ── Custom food ──

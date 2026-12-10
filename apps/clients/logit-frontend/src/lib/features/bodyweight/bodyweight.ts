@@ -3,11 +3,11 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
 import { profile } from "$lib/stores/profile.store";
 import { getExerciseRepo, getNutritionRepo } from "$lib/data/repoProvider";
 import { pushWeightEntry } from "$lib/sync/syncService";
-import { createWeightEntry, localDateIso } from "@logit/core/domain/nutrition";
+import { createWeightEntry, localDateIso, type WeightEntry } from "@logit/core/domain/nutrition";
 import { getLoadMode, makeBodyweightLookup, type BodyweightLookup } from "@logit/core/domain/bodyweight";
 import type { ExerciseType } from "@logit/core/domain/exercise";
 import { getSessionVolumeKg, type WorkoutSession } from "@logit/core/domain/workout";
-import { displayToKg, kgToDisplay, type WeightUnit } from "$lib/features/nutrition/nutrition";
+import { displayToKg, kgToDisplay, latestWeight, type WeightUnit } from "$lib/features/nutrition/nutrition";
 
 /**
  * The lifter's bodyweight for bodyweight-exercise volume (pull-ups at BW, dips at
@@ -41,18 +41,43 @@ export async function hasBodyweight(): Promise<boolean> {
   return (await loadBodyweightLookup())(Date.now()) != null;
 }
 
-/** Log today's weigh-in (the weight log and the profile both get it). */
-export async function saveBodyweight(value: number, unit: WeightUnit): Promise<void> {
+/** Log a weigh-in for a day (today unless given). A day that already has one gets it replaced;
+ * `replaced` is what was there, so the caller can offer Undo. */
+export async function saveBodyweight(
+  value: number,
+  unit: WeightUnit,
+  dateIso = localDateIso(),
+): Promise<{ entry: WeightEntry; replaced: WeightEntry | null }> {
   const kg = displayToKg(value, unit);
-  const repo = getNutritionRepo();
-  const today = localDateIso();
-  const existing = (await repo.listWeightEntries()).find((e) => e.dateIso === today && !e.deletedAtMs);
-  const entry = existing ? { ...existing, weightKg: kg, updatedAtMs: Date.now() } : createWeightEntry(today, kg);
-  await repo.saveWeightEntry(entry);
+  const replaced = (await getNutritionRepo().listWeightEntries()).find((e) => e.dateIso === dateIso && !e.deletedAtMs) ?? null;
+  const entry = replaced ? { ...replaced, weightKg: kg, updatedAtMs: Date.now() } : createWeightEntry(dateIso, kg);
+  await putWeightEntry(entry);
+  return { entry, replaced };
+}
+
+/** Save a weigh-in exactly as given (an edit, an Undo). Sync, the profile weight and the
+ * bodyweight lookup all follow, so every way of changing the log goes through here or removeWeightEntry. */
+export async function putWeightEntry(entry: WeightEntry): Promise<void> {
+  await getNutritionRepo().saveWeightEntry(entry);
   pushWeightEntry(entry);
-  const profileUnit = (get(profile).weightUnit ?? "kg") as WeightUnit;
-  profile.save({ weight: Math.round(kgToDisplay(kg, profileUnit) * 10) / 10 });
+  await afterWeightChange();
+}
+
+export async function removeWeightEntry(entry: WeightEntry): Promise<void> {
+  await getNutritionRepo().deleteWeightEntry(entry.id);
+  const now = Date.now();
+  pushWeightEntry({ ...entry, deletedAtMs: now, updatedAtMs: now });
+  await afterWeightChange();
+}
+
+/** The profile weight follows the newest weigh-in, so screens without the log show something sane. */
+async function afterWeightChange(): Promise<void> {
   cached = null;
+  const latest = latestWeight(await getNutritionRepo().listWeightEntries());
+  if (latest) {
+    const profileUnit = (get(profile).weightUnit ?? "kg") as WeightUnit;
+    profile.save({ weight: Math.round(kgToDisplay(latest.weightKg, profileUnit) * 100) / 100 });
+  }
   void import("$lib/features/profileWidgets/publicProfileSync").then((m) => m.syncOwnProfile());
 }
 
