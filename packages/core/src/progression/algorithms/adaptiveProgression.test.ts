@@ -108,6 +108,14 @@ describe("LogIt Adaptive", () => {
     expect(out.notes).toBeUndefined();
   });
 
+  it("lighter later sets stay on the machine's step even from a weight off it (J5, 7 kg stack)", async () => {
+    // 32 kg last time (another gym's stack), this machine goes up in 7s.
+    const history = [1, 3, 5, 8].map((d) => entry(d, [[32, 10], [32, 7], [32, 5]]));
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history, plannedTargets: { sets: 3 }, incrementOverride: 7 }));
+    for (const s of out.sets.slice(1)) if (s.weight !== out.sets[0]!.weight) expect(s.weight % 7).toBe(0);
+    expect(out.sets.some((s) => s.weight !== out.sets[0]!.weight)).toBe(true);
+  });
+
   it("plans later sets from the strength each usually keeps, not a set number of reps (Martin's curls, 2026-12-10)", async () => {
     // His sessions before 10 Dec: set 3 at 17.5 kg never made more than 8, at 15 kg it made 9.
     const history = [

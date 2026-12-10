@@ -408,7 +408,9 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
         sets.push({ reps: here, weight: startWeight, setType: "normal", share });
         continue;
       }
-      let w = startWeight - step;
+      // The next weight below on the step grid: a start off the grid (a weight used last time) stepped by 7
+      // planned 25 kg on a 7 kg stack (J5).
+      let w = (Math.ceil(startWeight / step - 1e-9) - 1) * step;
       while (w - step > 0 && repsAtShare(w) < lo) w -= step;
       // Never lighter than this set last time when it made the range's fewest reps there (see below).
       const done = lastWorking[i];
