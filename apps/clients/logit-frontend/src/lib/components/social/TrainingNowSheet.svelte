@@ -43,7 +43,7 @@
       class="flex h-11 items-center justify-center gap-2 rounded-lg bg-primary text-[15px] font-semibold text-primary-foreground transition-opacity disabled:opacity-60">
       <ThumbsUp class="size-[18px]" />{state === "sent" ? `Cheered ${friend.displayName} on` : `Cheer ${friend.displayName} on`}
     </button>
-    <button type="button" class="h-11 rounded-lg border border-border text-sm font-medium" onclick={() => { onclose(); void goto(`/social/${friend.username}`); }}>View profile</button>
+    <button type="button" class="h-11 rounded-lg border border-border text-sm font-medium" onclick={() => { const href = `/social/${friend.username}`; onclose(); void goto(href); }}>View profile</button>
     <p class="text-[13px] leading-snug text-muted-foreground">{friend.displayName} gets a small "is cheering you on" and a light buzz; nothing to reply to.</p>
   </div>
 </BottomSheet>

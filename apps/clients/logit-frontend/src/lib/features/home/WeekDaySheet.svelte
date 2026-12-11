@@ -269,7 +269,8 @@
     {:else if slot.state === "done"}
       <p class="text-sm text-muted-foreground">Done that day.</p>
       {#if sessionId}
-        <button type="button" class="h-11 rounded-lg border border-border text-sm font-medium" onclick={() => { onClose(); void goto(`/sessions/${sessionId}`); }}>Open the workout</button>
+        <!-- The link is read before closing: closing clears the slot, and with it sessionId (it went to /sessions/null). -->
+        <button type="button" class="h-11 rounded-lg border border-border text-sm font-medium" onclick={() => { const href = `/sessions/${sessionId}`; onClose(); void goto(href); }}>Open the workout</button>
       {/if}
     {:else}
       {#if day}
