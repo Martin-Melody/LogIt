@@ -37,31 +37,35 @@ const weekOf = (b: Mesocycle, s: WorkoutSession) => workoutWeek(s)?.blockId === 
 export function blockSoFar(b: Mesocycle, all: readonly WorkoutSession[], maxLifts = 4): BlockSoFar {
   const done = blockSessions(b, all);
   const workouts = b.weeks.map((_, i) => done.filter((s) => weekOf(b, s) === i + 1).length);
-  // Normal weeks only, in order; the first two against the last two.
-  const normal = done.filter((s) => !isEasierWeek(workoutWeek(s)));
-  const weeks = [...new Set(normal.map((s) => weekOf(b, s)))].sort((a, c) => a - c);
-  const first = new Set(weeks.slice(0, 2));
-  const last = new Set(weeks.slice(-2));
-  const best = new Map<string, { start: number; now: number; count: number }>();
+  // Normal weeks only. Each lift's first two weeks against its last two (four weeks or more), else its first
+  // week against its latest, else (still in its first week) its first workout against its latest, so a lift
+  // shows movement as soon as it's done twice rather than when a week ends.
+  const normal = done.filter((s) => !isEasierWeek(workoutWeek(s))).sort((a, c) => a.startedAtMs - c.startedAtMs);
+  const hits = new Map<string, { week: number; e: number }[]>();
   for (const s of normal) {
-    const w = weekOf(b, s);
+    const week = weekOf(b, s);
     for (const ex of loggedExercises(s)) {
       const top = bestWorkingSet(ex.sets);
       if (!top || top.weight <= 0) continue;
-      const e = estimated1RM(top.weight, top.reps);
-      const cur = best.get(ex.exerciseName) ?? { start: 0, now: 0, count: 0 };
-      if (first.has(w)) cur.start = Math.max(cur.start, e);
-      if (last.has(w)) cur.now = Math.max(cur.now, e);
-      cur.count++;
-      best.set(ex.exerciseName, cur);
+      hits.set(ex.exerciseName, [...(hits.get(ex.exerciseName) ?? []), { week, e: estimated1RM(top.weight, top.reps) }]);
     }
   }
   const round = (kg: number) => Math.round(kg / 2.5) * 2.5;
-  const lifts = [...best.entries()]
-    .filter(([, v]) => v.start > 0 && v.now > 0 && weeks.length >= 2)
-    .sort((a, c) => c[1].count - a[1].count)
+  const lifts = [...hits.entries()].flatMap(([name, h]) => {
+    const weeks = [...new Set(h.map((x) => x.week))].sort((a, c) => a - c);
+    let start: number, now: number;
+    if (weeks.length >= 2) {
+      const n = weeks.length >= 4 ? 2 : 1;
+      const first = new Set(weeks.slice(0, n)), last = new Set(weeks.slice(-n));
+      start = Math.max(...h.filter((x) => first.has(x.week)).map((x) => x.e));
+      now = Math.max(...h.filter((x) => last.has(x.week)).map((x) => x.e));
+    } else if (h.length >= 2) [start, now] = [h[0]!.e, h[h.length - 1]!.e];
+    else return [];
+    return [{ name, count: h.length, startKg: round(start), nowKg: round(now), changeKg: round(now) - round(start) }];
+  })
+    .sort((a, c) => c.count - a.count)
     .slice(0, maxLifts)
-    .map(([name, v]) => ({ name, startKg: round(v.start), nowKg: round(v.now), changeKg: round(v.now) - round(v.start) }));
+    .map(({ count: _c, ...l }) => l);
   return { workouts, lifts, sessions: done.length };
 }
 
