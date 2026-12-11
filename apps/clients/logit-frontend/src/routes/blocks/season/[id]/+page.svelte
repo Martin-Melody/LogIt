@@ -1,5 +1,6 @@
 <!-- A season (B35): its blocks in a row to the day, where you are, and the goal's pace. -->
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { goto } from "$app/navigation";
@@ -20,8 +21,8 @@
   import type { WorkoutSession } from "@logit/core/domain/workout";
 
   const props = $props<{ params: { id: string } }>();
-  let sessions = $state<WorkoutSession[]>([]);
-  onMount(() => { void loadBlocks(); void listRecentSessions(300).then((s) => (sessions = s)).catch(() => {}); });
+  let sessions = $state<WorkoutSession[]>(lastShown("logit:shown:sessions-300") ?? []);
+  onMount(() => { void loadBlocks(); void listRecentSessions(300).then((s) => (sessions = keepShown("logit:shown:sessions-300", s))).catch(() => {}); });
 
   const now = Date.now();
   const WEEK = 7 * 86_400_000;

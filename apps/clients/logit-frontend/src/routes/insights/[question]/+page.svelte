@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { page } from "$app/state";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
@@ -55,8 +56,12 @@
   const RANK: Record<ProgressStatus, number> = { regressing: 0, plateaued: 1, detraining: 2, progressing: 3, new: 4 };
 
   async function load(q: string, r: InsightRange) {
-    answer = null;
-    detail = null;
+    // Last visit's answer and detail straight away (or the answer from the Insights list); worked out again behind them.
+    const key = `logit:shown:insight:${q}:${r}`;
+    const was = lastShown<{ answer: InsightAnswer; detail: Detail | null; unit: "kg" | "lbs" }>(key);
+    answer = was?.answer ?? lastShown<InsightAnswer[]>(`logit:shown:insights:${r}`)?.find((a) => a.id === q) ?? null;
+    detail = was?.detail ?? null;
+    if (was) unit = was.unit;
     if (!isQuestionId(q)) return;
     const { deps, unit: u } = await phoneInsightDeps();
     unit = u;
@@ -104,6 +109,7 @@
     } catch {
       d = null;
     }
+    keepShown(key, { answer: a, detail: d, unit: u });
     if (r === range) detail = d;
   }
 

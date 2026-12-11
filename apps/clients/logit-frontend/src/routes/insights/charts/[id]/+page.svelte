@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
@@ -16,12 +17,13 @@
   /** One saved chart on the phone: view it, put it on the home screen. Editing is on the web. */
   const chart = $derived(insightCharts.get(page.params.id ?? ""));
   const unit = get(profile).weightUnit === "lbs" ? "lbs" : "kg";
-  let drawn = $state<DrawnChart | null>(null);
+  // Already drawn on Insights or Home: show that straight away, then draw it again.
+  let drawn = $state<DrawnChart | null>(lastShown(`logit:shown:chart:${page.params.id}`) ?? null);
 
   $effect(() => {
     const c = chart;
     if (!c) return;
-    void drawCharts([c], unit).then(([d]) => (drawn = d ?? null));
+    void drawCharts([c], unit).then(([d]) => (drawn = keepShown(`logit:shown:chart:${c.id}`, d ?? null)));
   });
   $effect(() => void insightCharts.sync());
 

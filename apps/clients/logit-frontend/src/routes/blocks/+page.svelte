@@ -1,6 +1,7 @@
 <!-- Blocks (B15, B46): the block on now, past blocks with how each went, two of them compared side by side,
      and Start a block (on your split, or with no split: whatever you log). -->
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { goto } from "$app/navigation";
@@ -23,14 +24,17 @@
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 
-  let sessions = $state<WorkoutSession[]>([]);
-  let splits = $state<WorkoutSplit[]>([]);
+  // Last visit's numbers straight away; loaded again behind them.
+  const was = lastShown<{ sessions: WorkoutSession[]; splits: WorkoutSplit[] }>("logit:shown:blocks");
+  let sessions = $state<WorkoutSession[]>(was?.sessions ?? []);
+  let splits = $state<WorkoutSplit[]>(was?.splits ?? []);
   let starting = $state(false);
   let pair = $state<[string, string] | null>(null);
 
   onMount(async () => {
     await loadBlocks();
     [sessions, splits] = await Promise.all([listRecentSessions(500).catch(() => []), listSplits().catch(() => [])]);
+    keepShown("logit:shown:blocks", { sessions, splits });
   });
 
   const unit = $derived($profile.weightUnit);
