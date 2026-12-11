@@ -119,7 +119,7 @@
           </table>
           <p class="pt-1 text-[13px] text-muted-foreground">Deload and other easier weeks aren't counted: they're easy on purpose.</p>
         {:else}
-          <p class="text-[14px] text-muted-foreground">Two weeks of workouts and this shows how your main lifts are moving.</p>
+          <p class="text-[14px] text-muted-foreground">Do a lift twice and this shows how it's moving.</p>
         {/if}
       </section>
 
