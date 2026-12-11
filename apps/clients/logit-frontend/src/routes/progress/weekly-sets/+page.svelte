@@ -1,14 +1,12 @@
 <script lang="ts">
+  import { lastShown } from "$lib/data/lastShown";
+  import { loadWeeklySets, WEEKLY_SETS_KEY } from "$lib/features/progress/weeklySets";
   import { onMount } from "svelte";
-  import { get } from "svelte/store";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { back } from "$lib/navigation";
-  import { getSplitRepo } from "$lib/data/repoProvider";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
-  import { goalsStore } from "$lib/features/goals/goalsStore";
-  import { coachedToday } from "$lib/features/coaching/coachedToday";
-  import { getWeeklySets, type WeeklySetsView } from "@logit/core/usecases/progression/getWeeklySets";
+  import type { WeeklySetsView } from "@logit/core/usecases/progression/getWeeklySets";
   import { MUSCLE_LABELS } from "@logit/core/domain/weeklySets";
   import type { WeeklySetsRow } from "@logit/core/usecases/progression/getWeeklySets";
   import { saveMuscleSetTarget } from "@logit/core/usecases/progression/exerciseProgressionSettings";
@@ -16,31 +14,22 @@
   import { bumpProgression } from "$lib/progression/store";
   import { Minus, Plus } from "lucide-svelte";
   import WeekPlanCard from "$lib/features/blocks/WeekPlanCard.svelte";
-  import { refreshBlockNow } from "$lib/features/blocks/blocksStore";
-  import { weekTypeLabel } from "@logit/core/domain/weekTypes";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
 
   // Sets this week: hard sets per muscle against each muscle's target, then the active
   // split scored against the same targets, with a fix for anything it leaves short.
-  let view = $state<WeeklySetsView | null>(null);
-  let splitId = $state<string | null>(null);
-  let loading = $state(true);
+  // Last visit's sets straight away; worked out again behind them.
+  const was = lastShown<{ view: WeeklySetsView; splitId: string | null }>(WEEKLY_SETS_KEY);
+  let view = $state<WeeklySetsView | null>(was?.view ?? null);
+  let splitId = $state<string | null>(was?.splitId ?? null);
+  let loading = $state(!was);
   let error = $state<string | null>(null);
 
   onMount(() => void load());
 
   async function load() {
-    loading = true;
     try {
-      splitId = await getSplitRepo().getActiveSplitId().catch(() => null);
-      const split = splitId ? await getSplitRepo().getSplit(splitId) : null;
-      // A coach's deload week halves the aims (mock-up B20), so it doesn't read as behind.
-      const coached = await coachedToday().catch(() => null);
-      // ...and so does the lifter's own block week.
-      const bn = await refreshBlockNow().catch(() => null);
-      const week = coached?.weekType ? { type: coached.weekType.type, label: coached.weekType.label, number: coached.weekNumber, of: coached.totalWeeks }
-        : bn?.status === "running" && bn.type ? { type: bn.type, label: weekTypeLabel(bn.type), number: bn.number, of: bn.of } : null;
-      view = await getWeeklySets(getProgressionDeps(), { split, workoutsPerWeek: get(goalsStore).streak.weeklyTarget, week });
+      ({ view, splitId } = await loadWeeklySets());
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't load your sets";
     } finally {

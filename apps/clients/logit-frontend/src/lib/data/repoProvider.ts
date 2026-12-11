@@ -64,6 +64,7 @@ import { createLocalAssignedHabitRepo } from "$lib/data/habit/assignedHabitRepo.
 import type { AssignedHabitRepo } from "@logit/core/data/coachHabitRepo";
 import { createSqliteProgressionRepo } from "$lib/data/progressionRepo.sqlite";
 import { createSqliteWorkoutRepo } from "./workouts/workoutRepo.sqlite";
+import { withSessionCache } from "./workouts/sessionCache";
 import { createSqliteSplitRepo } from "./splts/splitRepo.sqlite";
 import { pluginRuntime } from "$lib/plugins";
 import { withExercisePacks } from "$lib/plugins/exercisePackRepo";
@@ -171,7 +172,7 @@ export async function initRepos(): Promise<void> {
       needsAccountAuth.set(true);
     }
 
-    workoutRepo = createSqliteWorkoutRepo();
+    workoutRepo = withSessionCache(createSqliteWorkoutRepo());
     libraryRepo = createSqliteLibraryRepo();
     exerciseRepo = withCoachExercises(withExercisePacks(createSqliteExerciseRepo()), getLibraryRepo);
     splitRepo = createSqliteSplitRepo();
@@ -205,7 +206,7 @@ export async function initRepos(): Promise<void> {
   // Web: load active owner from localStorage for consistency (data isolation via owner_id not enforced on web localStorage repos)
   loadActiveOwnerId();
 
-  workoutRepo = createLocalWorkoutRepo();
+  workoutRepo = withSessionCache(createLocalWorkoutRepo());
   libraryRepo = createLocalLibraryRepo();
   exerciseRepo = withCoachExercises(withExercisePacks(createLocalExerciseRepo()), getLibraryRepo);
   splitRepo = createLocalSplitRepo();

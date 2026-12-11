@@ -7,6 +7,7 @@
 </script>
 
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import HowToCard from "$lib/features/howto/HowToCard.svelte";
   import { howToFor, type CoachHowTo } from "@logit/core/domain/howTo";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
@@ -81,7 +82,12 @@
   const unit = $derived($profile.weightUnit);
   const bodyweight = $derived(usesBodyweightLoad(exercise?.exerciseType, []));
 
+  type Shown = { exercise: Exercise; fromCoach: CoachRef | null; stats: ExerciseStats | null; history: ExerciseHistoryEntry[] };
   async function load(id: string) {
+    // Last visit's page for this exercise straight away; loaded again behind it.
+    const k = `logit:shown:exercise:${id}:${excludeSessionId ?? ""}`;
+    const was = lastShown<Shown>(k);
+    if (was) ({ exercise, fromCoach, stats, history } = was);
     loading = true;
     error = null;
     try {
@@ -106,6 +112,7 @@
         ]);
         stats = s;
         history = h;
+        keepShown<Shown>(k, { exercise: ex, fromCoach, stats: s, history: h });
       }
       onExercise(ex);
     } catch (e) {

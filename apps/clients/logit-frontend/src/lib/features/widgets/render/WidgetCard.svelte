@@ -11,6 +11,7 @@
   import { progressionRevision } from "$lib/progression/store";
   import { lastSyncedAt } from "$lib/sync/syncService";
   import { gatherWidgetInput } from "./widgetInput";
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import WidgetViewRenderer from "./WidgetViewRenderer.svelte";
 
   /**
@@ -24,13 +25,15 @@
     plugin.needs.includes("session") || plugin.needs.includes("todaysPlan"),
   );
 
-  let view = $state<WidgetView | null>(null);
+  // The last view straight away: Home doesn't open with every widget empty, then growing in.
+  // svelte-ignore state_referenced_locally
+  let view = $state<WidgetView | null>(lastShown(`logit:shown:widget:${plugin.id}`) ?? null);
   let error = $state(false);
 
   async function load() {
     try {
       const input = await gatherWidgetInput(plugin.needs);
-      view = await plugin.compute(input);
+      view = keepShown(`logit:shown:widget:${plugin.id}`, await plugin.compute(input));
       error = false;
     } catch (e) {
       log.warn("widget", `Widget ${plugin.id} failed`, e);

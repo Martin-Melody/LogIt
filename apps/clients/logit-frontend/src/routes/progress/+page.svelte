@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { profile } from "$lib/stores/profile.store";
   import { formatWeight } from "@logit/core/domain/units";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
@@ -21,10 +22,13 @@
   import { reveal, popIn } from "$lib/transitions";
   import { fade } from "svelte/transition";
 
-  const ui = $state({ loading: true, error: null as string | null });
+  // Last visit's list straight away (no "Loading…" every time); worked out again behind it.
+  const was = lastShown<ExerciseProgressStory[]>("logit:shown:progress");
+  const ui = $state({ loading: !was, error: null as string | null });
 
-  let stories = $state<ExerciseProgressStory[]>([]);
-  let selected = $state<string | null>(null);
+  let stories = $state<ExerciseProgressStory[]>(was ?? []);
+  let selected = $state<string | null>(lastShown("logit:shown:progress-selected") ?? null);
+  $effect(() => void keepShown("logit:shown:progress-selected", selected));
   // Muscles and food vs training moved to Insights; old links (?tab=muscles, ?tab=nutrition)
   // open those questions.
   const initialTab = page.url.searchParams.get("tab");
@@ -32,7 +36,8 @@
   else if (initialTab === "nutrition") void goto("/insights/food-vs-lifts", { replaceState: true });
   // Goals first: it's the tab that works from day one (streak + goals need no history).
   // Summary (canvas W12): a week, month or block; "See it in Progress" on your coach's month card lands there.
-  let tab = $state(initialTab === "exercises" ? "exercises" : initialTab === "summary" ? "summary" : "goals");
+  let tab = $state(initialTab === "exercises" ? "exercises" : initialTab === "summary" ? "summary" : (lastShown<string>("logit:shown:progress-tab") ?? "goals"));
+  $effect(() => void keepShown("logit:shown:progress-tab", tab));
 
   const selectedStory = $derived(
     stories.find((s) => s.exerciseName === selected) ?? null,
@@ -53,10 +58,9 @@
   }
 
   async function load() {
-    ui.loading = true;
     ui.error = null;
     try {
-      stories = await getAllExerciseProgressStories(getProgressionDeps());
+      stories = keepShown("logit:shown:progress", await getAllExerciseProgressStories(getProgressionDeps()));
       if (stories.length > 0 && !selected) selected = rows[0]?.exerciseName ?? stories[0].exerciseName;
     } catch (e) {
       ui.error = e instanceof Error ? e.message : "Failed to load progress";

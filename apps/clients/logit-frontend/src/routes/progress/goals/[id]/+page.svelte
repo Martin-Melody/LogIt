@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { page } from "$app/state";
@@ -36,14 +37,18 @@
     const g = goal;
     const u = unit;
     const bw = isBodyweight;
-    loaded = false;
+    // Last visit's numbers for this goal straight away; worked out again behind them.
+    const k = `logit:shown:goal:${bw ? "bodyweight" : (g?.id ?? "")}:${u}`;
+    const cached = lastShown<GoalView>(k);
+    view = cached ?? null;
+    loaded = !!cached;
     const p = bw
       ? loadBodyweightGoalView()
       : g
         ? loadGoalView(g).then((v) => ({ ...v, title: goalTitle(g, u) }))
         : Promise.resolve(null);
     void p.then((v) => {
-      view = v;
+      view = keepShown(k, v);
       loaded = true;
     }).catch(() => (loaded = true));
   });

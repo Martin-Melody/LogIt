@@ -1,6 +1,7 @@
 <!-- A block so far (B25), or how it went once it's done: each week's workouts, the main lifts from the first
      two weeks to the last two (deloads left out), and the next step. -->
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { page } from "$app/state";
@@ -29,14 +30,15 @@
   import { endBlock, nextMonday } from "@logit/core/domain/mesocycle";
   import { LOW_WEEKLY_SETS } from "@logit/core/domain/splitVolume";
 
-  let sessions = $state<WorkoutSession[]>([]);
+  // Last visit's sessions straight away; loaded again behind them.
+  let sessions = $state<WorkoutSession[]>(lastShown("logit:shown:sessions-300") ?? []);
   let split = $state<WorkoutSplit | null>(null);
-  let loading = $state(true);
+  let loading = $state(!lastShown("logit:shown:sessions-300"));
   const block = $derived($blocks.find((b) => b.id === page.params.id) ?? null);
 
   onMount(async () => {
     await loadBlocks();
-    sessions = await listRecentSessions(300).catch(() => []);
+    sessions = keepShown("logit:shown:sessions-300", await listRecentSessions(300).catch(() => []));
     loading = false;
   });
   $effect(() => {
@@ -52,9 +54,10 @@
   const unit = $derived($profile.weightUnit);
   const fmtKg = (kg: number) => formatWeight(kg, unit);
   // B10: at the end, the review (records, muscles short of sets) and what next.
-  let review = $state<BlockReview | null>(null);
+  // svelte-ignore state_referenced_locally
+  let review = $state<BlockReview | null>(lastShown(`logit:shown:block-review:${page.params.id}`) ?? null);
   let choices = $state(false);
-  $effect(() => { if (over && block && !review) void loadReview(block.id).then((r) => (review = r)); });
+  $effect(() => { if (over && block && !review) void loadReview(block.id).then((r) => (review = keepShown(`logit:shown:block-review:${block.id}`, r))); });
   const fewer = $derived(review ? review.worked.filter((w) => w.verdict === "fewer-than-worked" || w.now.sets < LOW_WEEKLY_SETS) : []);
   const fmtDay = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   async function again() {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { get } from "svelte/store";
   import { goto } from "$app/navigation";
   import * as Card from "$lib/components/ui/card";
@@ -11,13 +12,15 @@
   let { chartId }: { chartId: string } = $props();
 
   const chart = $derived(insightCharts.get(chartId));
-  let drawn = $state<DrawnChart | null>(null);
+  // Last time's drawing straight away, redrawn behind it.
+  // svelte-ignore state_referenced_locally
+  let drawn = $state<DrawnChart | null>(lastShown(`logit:shown:chart:${chartId}`) ?? null);
   const unit = get(profile).weightUnit === "lbs" ? "lbs" : "kg";
 
   $effect(() => {
     const c = chart;
     if (!c) return;
-    void drawCharts([c], unit).then(([d]) => (drawn = d ?? null)).catch(() => (drawn = null));
+    void drawCharts([c], unit).then(([d]) => (drawn = keepShown(`logit:shown:chart:${c.id}`, d ?? null))).catch(() => (drawn = null));
   });
 
   const coach = $derived(chart?.from ? coachFor(chart.from.userId) : undefined);
