@@ -1,4 +1,5 @@
 import type { LibraryMedia } from "./exercise";
+import { CORE_VIDEOS } from "./coreVideos";
 
 /**
  * What a cardio activity is logged with. Every cardio interval can hold a time and a
@@ -21,50 +22,55 @@ export type CardioActivity = {
 };
 
 function act(id: string, name: string, measures: CardioMeasure, cues: string[], notes: string | null = null): CardioActivity {
-  return { id, name, measures, cues, notes, isCore: true };
+  const video = CORE_VIDEOS[id];
+  return { id, name, measures, cues, notes, isCore: true, ...(video ? { media: [{ kind: "video" as const, url: video }] } : {}) };
 }
 
 /** LogIt's cardio list. Ids are permanent (`cardio:<slug>`). */
 export const BUILTIN_CARDIO: CardioActivity[] = [
   act("cardio:running", "Running", "time-distance",
     ["Easy runs at a pace you could talk at", "Short, quick steps, land under the hips"]),
-  act("cardio:treadmill-run", "Treadmill run", "time-distance",
+  act("cardio:treadmill-run", "Treadmill Run", "time-distance",
     ["1% incline is closer to running outside", "Don't hold the rails"]),
-  act("cardio:incline-walk", "Incline walk", "time-distance",
+  act("cardio:incline-walk", "Incline Walk", "time-distance",
     ["Don't hold the rails", "Upright, short steps", "Note the incline and speed in the interval note"]),
   act("cardio:walking", "Walking", "time-distance",
     ["Brisk enough to raise your breathing a little"]),
-  act("cardio:hiking", "Hiking", "time-distance", []),
+  act("cardio:hiking", "Hiking", "time-distance",
+    ["Note the climb in the interval note", "Poles take some load off the knees on the way down"]),
   act("cardio:rucking", "Rucking", "time-distance",
     ["Pack high and tight on the back", "Note the pack weight"]),
-  act("cardio:cycling", "Cycling", "time-distance", []),
-  act("cardio:stationary-bike", "Stationary bike", "time-distance",
+  act("cardio:cycling", "Cycling", "time-distance",
+    ["Easy rides at a pace you could talk at", "Note the route or the climb"]),
+  act("cardio:stationary-bike", "Stationary Bike", "time-distance",
     ["Saddle height: slight bend in the knee at the bottom", "Note the resistance level"]),
-  act("cardio:assault-bike", "Assault bike", "time-distance",
+  act("cardio:assault-bike", "Assault Bike", "time-distance",
     ["Push and pull with the arms as well as the legs", "Great for short hard intervals"]),
-  act("cardio:spin-class", "Spin class", "time", []),
-  act("cardio:rowing-machine", "Rowing machine", "time-distance",
+  act("cardio:spin-class", "Spin Class", "time",
+    ["Set the saddle before the class starts", "Note the class or instructor"]),
+  act("cardio:rowing-machine", "Rowing Machine", "time-distance",
     ["Legs, then body, then arms", "Arms, body, legs on the way back", "Damper around 3–5"]),
-  act("cardio:ski-erg", "Ski erg", "time-distance",
+  act("cardio:ski-erg", "Ski Erg", "time-distance",
     ["Hinge and crunch down, arms follow", "Finish with the hands past the hips"]),
   act("cardio:elliptical", "Elliptical", "time-distance",
     ["Stand tall", "Push and pull the handles too"]),
-  act("cardio:stair-climber", "Stair climber", "time",
+  act("cardio:stair-climber", "Stair Climber", "time",
     ["Light touch on the rails or none", "Whole foot on each step"]),
-  act("cardio:swimming", "Swimming", "time-distance", []),
-  act("cardio:jump-rope", "Jump rope", "time",
+  act("cardio:swimming", "Swimming", "time-distance",
+    ["Log each set of lengths as an interval", "Note the stroke"]),
+  act("cardio:jump-rope", "Jump Rope", "time",
     ["Small jumps on the balls of the feet", "Turn the rope with the wrists"]),
-  act("cardio:sled-push", "Sled push", "time-distance",
+  act("cardio:sled-push", "Sled Push", "time-distance",
     ["Arms locked or bent, low body angle", "Drive with the legs, short powerful steps", "Note the load"]),
-  act("cardio:battle-ropes", "Battle ropes", "time",
+  act("cardio:battle-ropes", "Battle Ropes", "time",
     ["Athletic stance, slight squat", "Keep the waves going to the anchor"]),
-  act("cardio:boxing", "Boxing / bag work", "time",
+  act("cardio:boxing", "Boxing / Bag Work", "time",
     ["Hands up between combinations", "Turn the hips into each punch"]),
-  act("cardio:grappling", "Grappling (BJJ, wrestling)", "time",
+  act("cardio:grappling", "Grappling (BJJ, Wrestling)", "time",
     ["Log rounds as intervals", "Use the note for drilling vs sparring"]),
-  act("cardio:hiit-circuit", "HIIT circuit", "time",
+  act("cardio:hiit-circuit", "HIIT Circuit", "time",
     ["Log each work bout as an interval"]),
-  act("cardio:team-sport", "Team sport", "time",
+  act("cardio:team-sport", "Team Sport", "time",
     ["Football, hurling, basketball and the like", "Name the sport in the note"]),
 ];
 

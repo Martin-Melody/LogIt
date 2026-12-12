@@ -186,8 +186,8 @@ export const analytics = {
           formatVersion: 1,
           pluginId,
           drills: [
-            { name: "Couch stretch", area: "hips", defaultMetric: "hold", perSide: true, cues: ["Squeeze the glute of the back leg"] },
-            { name: "Thread the needle", area: "t-spine", defaultMetric: "reps", perSide: true },
+            { name: "Couch Stretch", area: "hips", defaultMetric: "hold", perSide: true, cues: ["Squeeze the glute of the back leg"] },
+            { name: "Thread the Needle", area: "t-spine", defaultMetric: "reps", perSide: true },
           ],
         },
         null,

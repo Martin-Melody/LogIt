@@ -149,7 +149,8 @@ var MUSCLE_GROUPS = /* @__PURE__ */ new Set([
   "glutes",
   "calves",
   "core",
-  "forearms"
+  "forearms",
+  "adductors"
 ]);
 var EXERCISE_TYPES = /* @__PURE__ */ new Set([
   "normal",

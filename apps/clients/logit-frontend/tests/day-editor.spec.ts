@@ -334,17 +334,17 @@ test.describe("groups and drills", () => {
     await goToDayEditor(page);
     await page.locator('[aria-label="Add block"]').click();
     await page.getByRole("button", { name: /Mobility/ }).click();
-    await page.getByPlaceholder("Search drills, or type a new one…").fill("Dead hang");
+    await page.getByPlaceholder("Search drills, or type a new one…").fill("Dead Hang");
     await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
-    await expect(exerciseNames(page)).toHaveText(["Squat", "Bench Press", "Deadlift", "Dead hang"]);
+    await expect(exerciseNames(page)).toHaveText(["Squat", "Bench Press", "Deadlift", "Dead Hang"]);
 
-    await page.getByTestId("planned-block").last().getByRole("button", { name: /^Dead hang/ }).click();
+    await page.getByTestId("planned-block").last().getByRole("button", { name: /^Dead Hang/ }).click();
     await page.getByLabel("Sets").fill("3");
     await page.getByLabel("Hold (s)").fill("30");
     await page.getByLabel("Hold (s)").blur();
     await expect(page.getByTestId("planned-block").last()).toContainText("3 × 30 s hold");
 
-    await page.getByRole("button", { name: "More actions for Dead hang" }).click();
+    await page.getByRole("button", { name: "More actions for Dead Hang" }).click();
     await page.getByRole("menuitem", { name: "Superset / circuit with…" }).click();
     await page.getByRole("radio", { name: "Circuit" }).click();
     await page.getByRole("button", { name: "Make circuit · 1 exercise" }).click();
@@ -352,7 +352,7 @@ test.describe("groups and drills", () => {
 
     const day = await storedDay(page);
     const drill = day.blocks.find((b: { type: string }) => b.type === "mobility");
-    expect(drill).toMatchObject({ drillName: "Dead hang", metric: "hold", targets: { sets: 3, holdSec: 30 } });
+    expect(drill).toMatchObject({ drillName: "Dead Hang", metric: "hold", targets: { sets: 3, holdSec: 30 } });
     expect(day.groups[0]).toMatchObject({ kind: "circuit", rounds: 3 });
   });
 
