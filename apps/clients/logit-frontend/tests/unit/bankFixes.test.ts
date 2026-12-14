@@ -27,7 +27,12 @@ describe("applyBankFixes", () => {
     await db.run(`UPDATE exercises SET exercise_type = 'assisted' WHERE id = 'core_plank'`, []);
     await db.run(`UPDATE exercises SET primary_muscles = '["glutes"]' WHERE id = 'core_hip_adduction'`, []);
     await db.run(`DELETE FROM meta WHERE key = 'library_bank_fixes_2026_12'`, []);
+    // Each call is a trip to the phone's database; one per lift timed out the first start (1.0.18 on the emulator).
+    let calls = 0;
+    const run = db.run.bind(db);
+    db.run = (...args: Parameters<typeof db.run>) => (calls++, run(...args));
     await applyBankFixes(db);
+    expect(calls).toBeLessThanOrEqual(5);
     expect((await one(db, "core_dips")).exercise_type).toBe("bodyweight");
     expect((await one(db, "core_plank")).exercise_type).toBe("assisted");
     expect((await one(db, "core_hip_adduction")).primary_muscles).toBe('["adductors"]');
