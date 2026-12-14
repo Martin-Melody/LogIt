@@ -746,13 +746,13 @@ export async function applyBankFixes(db: SQLiteDBConnection): Promise<void> {
   const key = "library_bank_fixes_2026_12";
   const done = await db.query(`SELECT 1 FROM meta WHERE key = ?`, [key]);
   if ((done.values?.length ?? 0) > 0) return;
-  for (const ex of CORE_EXERCISES) {
-    if (!ex.exerciseType || ex.exerciseType === "normal") continue;
-    await db.run(
-      `UPDATE exercises SET exercise_type = ? WHERE id = ? AND is_core = 1 AND (exercise_type IS NULL OR exercise_type = 'normal')`,
-      [ex.exerciseType, ex.id],
-    );
-  }
+  // One statement: one bridge call per row (39) ran the first start after the update past initSqlite's 10 s limit.
+  const typed = CORE_EXERCISES.filter((ex) => ex.exerciseType && ex.exerciseType !== "normal");
+  await db.run(
+    `UPDATE exercises SET exercise_type = CASE id ${typed.map(() => "WHEN ? THEN ?").join(" ")} END
+     WHERE id IN (${typed.map(() => "?").join(", ")}) AND is_core = 1 AND (exercise_type IS NULL OR exercise_type = 'normal')`,
+    [...typed.flatMap((ex) => [ex.id, ex.exerciseType]), ...typed.map((ex) => ex.id)],
+  );
   await db.run(
     `UPDATE exercises SET primary_muscles = '["adductors"]' WHERE id = 'core_hip_adduction' AND is_core = 1 AND primary_muscles = '["glutes"]'`,
     [],
