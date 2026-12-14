@@ -17,6 +17,10 @@ describe("matchExercises", () => {
     expect(out.map((m) => (m.kind === "matched" ? m.exerciseId : null))).toEqual(["bench", "bench", "db-bench", "pullup", "squat"]);
   });
 
+  it("ignores apostrophes", () => {
+    expect(matchExercises(["Farmers Carry"], [{ id: "carry", name: "Farmer's Carry" }])[0]).toMatchObject({ kind: "matched", exerciseId: "carry" });
+  });
+
   it("writes out gym shorthand", () => {
     expect(matchExercises(["Incline DB Bench Press", "OHP"], [...LIB, { id: "ohp", name: "Overhead Press" }, { id: "incl", name: "Incline Dumbbell Bench Press" }]).map((m) => m.kind === "matched" && m.exerciseId)).toEqual(["incl", "ohp"]);
   });

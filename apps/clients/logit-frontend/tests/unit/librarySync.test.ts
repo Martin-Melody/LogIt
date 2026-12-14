@@ -132,3 +132,24 @@ describe("your coaches' items", () => {
     expect((await exercises.list({ filter: "mine" })).map((e) => e.id)).toContain("exdb_goblet");
   });
 });
+
+describe("video links", () => {
+  it("your own link is kept, on edit and when the server sends it", async () => {
+    const { createSqliteExerciseRepo } = await import("$lib/data/exercise/exerciseRepo.sqlite");
+    const repo = createSqliteExerciseRepo();
+    const ex = await repo.create("Pin Press");
+    await repo.update(ex.id, { videoUrl: "https://youtu.be/abcdefghijk" });
+    expect((await repo.getById(ex.id))!.videoUrl).toBe("https://youtu.be/abcdefghijk");
+    await repo.saveExercise({ ...(await repo.getById(ex.id))!, videoUrl: "https://youtu.be/zzzzzzzzzzz" });
+    expect((await repo.getById(ex.id))!.videoUrl).toBe("https://youtu.be/zzzzzzzzzzz");
+  });
+
+  it("a built-in shows the bank's until you set your own", async () => {
+    const { createSqliteExerciseRepo } = await import("$lib/data/exercise/exerciseRepo.sqlite");
+    const { coreExerciseById } = await import("@logit/core/domain/coreExercises");
+    const repo = createSqliteExerciseRepo();
+    expect((await repo.getById("core_squat"))!.videoUrl).toBe(coreExerciseById("core_squat")!.videoUrl);
+    await repo.update("core_squat", { videoUrl: "https://youtu.be/abcdefghijk" });
+    expect((await repo.getById("core_squat"))!.videoUrl).toBe("https://youtu.be/abcdefghijk");
+  });
+});

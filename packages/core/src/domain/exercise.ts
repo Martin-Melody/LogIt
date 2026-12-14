@@ -9,7 +9,8 @@ export type MuscleGroup =
   | "glutes"
   | "calves"
   | "core"
-  | "forearms";
+  | "forearms"
+  | "adductors";
 
 export type ExerciseType = "normal" | "assisted" | "bodyweight";
 

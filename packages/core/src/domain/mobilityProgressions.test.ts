@@ -16,7 +16,7 @@ describe("mobility drill progressions (data)", () => {
   });
 
   it("is a tree: Lizard pose leads to several harder drills", () => {
-    expect(progressionFor({ id: "core:lizard", name: "Lizard pose" })!.harder.map((d) => d.name)).toEqual(["Couch stretch", "Pigeon pose", "Frog stretch"]);
+    expect(progressionFor({ id: "core:lizard", name: "Lizard pose" })!.harder.map((d) => d.name)).toEqual(["Couch Stretch", "Pigeon Pose", "Frog Stretch"]);
   });
 
   it("finds a drill and its area by name when a block has no id", () => {
@@ -39,7 +39,7 @@ describe("drills from packs and your own", () => {
 
   it("a pack's own links resolve to drills that exist; your own drill declares none", () => {
     expect(progressionFor({ id: "pack:x:split-prep", name: "Split prep" }, catalog)).toEqual({
-      takesLoad: false, harderCues: ["Lower"], harder: [{ id: "core:couch-stretch", name: "Couch stretch" }], steady: false,
+      takesLoad: false, harderCues: ["Lower"], harder: [{ id: "core:couch-stretch", name: "Couch Stretch" }], steady: false,
     });
     expect(progressionFor({ name: "Wall pigeon" }, catalog)).toEqual({ takesLoad: false, harderCues: [], harder: [], steady: false });
   });

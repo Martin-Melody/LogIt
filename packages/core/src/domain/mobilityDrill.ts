@@ -1,5 +1,6 @@
 import type { MobilityMetric } from "./workout";
 import type { LibraryMedia } from "./exercise";
+import { CORE_VIDEOS } from "./coreVideos";
 
 /**
  * Body areas a mobility drill targets. Deliberately its own vocabulary rather
@@ -82,10 +83,10 @@ export function mobilityDrillSlug(name: string): string {
  * progressively overload (loaded end-range work, long isometric holds, joint
  * prep). Doubles as the default autocomplete source for the Mobility block.
  */
-export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
+export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = ([
   {
     id: "core:couch-stretch",
-    name: "Couch stretch",
+    name: "Couch Stretch",
     area: "hip-flexors",
     defaultMetric: "hold",
     perSide: true,
@@ -95,7 +96,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:90-90",
-    name: "90/90 hip switch",
+    name: "90/90 Hip Switch",
     area: "hips",
     defaultMetric: "reps",
     perSide: true,
@@ -105,7 +106,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:cossack-squat",
-    name: "Cossack squat",
+    name: "Cossack Squat",
     area: "adductors",
     defaultMetric: "reps",
     perSide: true,
@@ -125,7 +126,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:standing-hamstring",
-    name: "Standing hamstring stretch",
+    name: "Standing Hamstring Stretch",
     area: "hamstrings",
     defaultMetric: "hold",
     perSide: true,
@@ -135,7 +136,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:jefferson-curl",
-    name: "Jefferson curl",
+    name: "Jefferson Curl",
     area: "hamstrings",
     defaultMetric: "reps",
     perSide: false,
@@ -145,7 +146,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:dead-hang",
-    name: "Dead hang",
+    name: "Dead Hang",
     area: "shoulders",
     defaultMetric: "hold",
     perSide: false,
@@ -155,7 +156,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:deep-squat-hold",
-    name: "Deep squat hold",
+    name: "Deep Squat Hold",
     area: "ankles",
     defaultMetric: "hold",
     perSide: false,
@@ -165,7 +166,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:thoracic-rotation",
-    name: "Thoracic rotation",
+    name: "Thoracic Rotation",
     area: "t-spine",
     defaultMetric: "reps",
     perSide: true,
@@ -175,7 +176,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:wall-slides",
-    name: "Wall slides",
+    name: "Wall Slides",
     area: "shoulders",
     defaultMetric: "reps",
     perSide: false,
@@ -185,7 +186,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:ankle-rock",
-    name: "Half-kneeling ankle rock",
+    name: "Half-Kneeling Ankle Rock",
     area: "ankles",
     defaultMetric: "reps",
     perSide: true,
@@ -195,7 +196,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:pancake",
-    name: "Pancake fold",
+    name: "Pancake Fold",
     area: "adductors",
     defaultMetric: "hold",
     perSide: false,
@@ -205,7 +206,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:pigeon",
-    name: "Pigeon pose",
+    name: "Pigeon Pose",
     area: "glutes",
     defaultMetric: "hold",
     perSide: true,
@@ -215,7 +216,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:frog-stretch",
-    name: "Frog stretch",
+    name: "Frog Stretch",
     area: "adductors",
     defaultMetric: "hold",
     perSide: false,
@@ -225,7 +226,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:wrist-prep",
-    name: "Wrist prep rocks",
+    name: "Wrist Prep Rocks",
     area: "wrists",
     defaultMetric: "reps",
     perSide: false,
@@ -235,7 +236,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:calf-stretch",
-    name: "Straight-leg calf stretch",
+    name: "Straight-Leg Calf Stretch",
     area: "calves",
     defaultMetric: "hold",
     perSide: true,
@@ -245,7 +246,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:seated-fig4",
-    name: "Seated figure-4",
+    name: "Seated Figure-4",
     area: "glutes",
     defaultMetric: "hold",
     perSide: true,
@@ -255,7 +256,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:cat-cow",
-    name: "Cat-cow",
+    name: "Cat-Cow",
     area: "lower-back",
     defaultMetric: "reps",
     perSide: false,
@@ -275,7 +276,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:hip-flexor-raise",
-    name: "Standing hip flexor raise",
+    name: "Standing Hip Flexor Raise",
     area: "hip-flexors",
     defaultMetric: "reps",
     perSide: true,
@@ -285,7 +286,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:hip-flexor-lunge",
-    name: "Hip flexor lunge stretch",
+    name: "Hip Flexor Lunge Stretch",
     area: "hip-flexors",
     defaultMetric: "hold",
     perSide: true,
@@ -295,7 +296,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:lizard",
-    name: "Lizard pose",
+    name: "Lizard Pose",
     area: "hip-flexors",
     defaultMetric: "hold",
     perSide: true,
@@ -305,7 +306,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:worlds-greatest",
-    name: "World's greatest stretch",
+    name: "World's Greatest Stretch",
     area: "full-body",
     defaultMetric: "reps",
     perSide: true,
@@ -315,7 +316,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:downward-dog",
-    name: "Downward dog",
+    name: "Downward Dog",
     area: "calves",
     defaultMetric: "hold",
     perSide: false,
@@ -325,7 +326,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:shin-box",
-    name: "Shin box get-up",
+    name: "Shin Box Get-Up",
     area: "hips",
     defaultMetric: "reps",
     perSide: true,
@@ -335,7 +336,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:butterfly",
-    name: "Butterfly stretch",
+    name: "Butterfly Stretch",
     area: "adductors",
     defaultMetric: "hold",
     perSide: false,
@@ -345,7 +346,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:seated-pike",
-    name: "Seated pike stretch",
+    name: "Seated Pike Stretch",
     area: "hamstrings",
     defaultMetric: "hold",
     perSide: false,
@@ -355,7 +356,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:elephant-walk",
-    name: "Elephant walk",
+    name: "Elephant Walk",
     area: "hamstrings",
     defaultMetric: "reps",
     perSide: false,
@@ -365,7 +366,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:standing-quad",
-    name: "Standing quad stretch",
+    name: "Standing Quad Stretch",
     area: "quads",
     defaultMetric: "hold",
     perSide: true,
@@ -375,7 +376,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:tib-raise",
-    name: "Tibialis raise",
+    name: "Tibialis Raise",
     area: "ankles",
     defaultMetric: "reps",
     perSide: false,
@@ -385,7 +386,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:childs-pose",
-    name: "Child's pose",
+    name: "Child's Pose",
     area: "lower-back",
     defaultMetric: "hold",
     perSide: false,
@@ -395,7 +396,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:sphinx",
-    name: "Sphinx / cobra",
+    name: "Sphinx / Cobra",
     area: "lower-back",
     defaultMetric: "hold",
     perSide: false,
@@ -405,7 +406,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:scorpion",
-    name: "Scorpion stretch",
+    name: "Scorpion Stretch",
     area: "lower-back",
     defaultMetric: "reps",
     perSide: true,
@@ -415,7 +416,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:open-book",
-    name: "Open book",
+    name: "Open Book",
     area: "t-spine",
     defaultMetric: "reps",
     perSide: true,
@@ -425,7 +426,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:thread-needle",
-    name: "Thread the needle",
+    name: "Thread the Needle",
     area: "t-spine",
     defaultMetric: "reps",
     perSide: true,
@@ -435,7 +436,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:bretzel",
-    name: "Bretzel stretch",
+    name: "Bretzel Stretch",
     area: "t-spine",
     defaultMetric: "hold",
     perSide: true,
@@ -445,7 +446,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:doorway-pec",
-    name: "Doorway pec stretch",
+    name: "Doorway Pec Stretch",
     area: "shoulders",
     defaultMetric: "hold",
     perSide: true,
@@ -455,7 +456,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:sleeper",
-    name: "Sleeper stretch",
+    name: "Sleeper Stretch",
     area: "shoulders",
     defaultMetric: "hold",
     perSide: true,
@@ -475,7 +476,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:band-dislocates",
-    name: "Band pass-throughs",
+    name: "Band Pass-Throughs",
     area: "shoulders",
     defaultMetric: "reps",
     perSide: false,
@@ -485,7 +486,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:chin-tucks",
-    name: "Chin tucks",
+    name: "Chin Tucks",
     area: "neck",
     defaultMetric: "reps",
     perSide: false,
@@ -495,7 +496,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:neck-side",
-    name: "Neck side stretch",
+    name: "Neck Side Stretch",
     area: "neck",
     defaultMetric: "hold",
     perSide: true,
@@ -505,7 +506,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
   },
   {
     id: "core:wrist-flexor",
-    name: "Wrist flexor stretch",
+    name: "Wrist Flexor Stretch",
     area: "wrists",
     defaultMetric: "hold",
     perSide: true,
@@ -513,7 +514,7 @@ export const BUILTIN_MOBILITY_DRILLS: MobilityDrill[] = [
     notes: null,
     isCore: true,
   },
-];
+] as MobilityDrill[]).map((d) => (CORE_VIDEOS[d.id] ? { ...d, media: [{ kind: "video", url: CORE_VIDEOS[d.id]! }] } : d));
 
 export function findBuiltinMobilityDrill(nameOrId: string): MobilityDrill | undefined {
   const q = nameOrId.toLowerCase().trim();

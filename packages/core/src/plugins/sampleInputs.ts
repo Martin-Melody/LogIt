@@ -112,8 +112,8 @@ export function sampleWidgetInput(needs: readonly string[], now: number, empty =
           streakDays: 3,
           drillsThisWeek: 5,
           drills: [
-            { name: "Couch stretch", metric: "hold", perSide: true, lastPerformedAtMs: now - DAY, sessionsLogged: 12, bestHoldSec: 75 },
-            { name: "Cossack squat", metric: "reps", perSide: true, lastPerformedAtMs: now - 2 * DAY, sessionsLogged: 6, bestReps: 10 },
+            { name: "Couch Stretch", metric: "hold", perSide: true, lastPerformedAtMs: now - DAY, sessionsLogged: 12, bestHoldSec: 75 },
+            { name: "Cossack Squat", metric: "reps", perSide: true, lastPerformedAtMs: now - 2 * DAY, sessionsLogged: 6, bestReps: 10 },
           ],
         };
   }
@@ -159,7 +159,7 @@ export function sampleFamilyInput(family: string, now: number, empty = false): u
       return { exercise: { id: "squat", name: "Back squat", exerciseType: "normal" }, history: [...history].reverse() };
     case "mobility-progression":
       return {
-        drill: { id: "couch", name: "Couch stretch", metric: "hold", perSide: true, area: "hips" },
+        drill: { id: "couch", name: "Couch Stretch", metric: "hold", perSide: true, area: "hips" },
         history: empty ? [] : [{ sessionId: "m1", performedAtMs: now - DAY, sets: [{ side: "left", durationSec: 60 }, { side: "right", durationSec: 55 }] }],
         state: {},
         userPreferences: {},

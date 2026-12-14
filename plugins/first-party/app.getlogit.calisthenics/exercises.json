@@ -3,7 +3,7 @@
   "pluginId": "app.getlogit.calisthenics",
   "exercises": [
     {
-      "name": "Ring dip",
+      "name": "Ring Dip",
       "primaryMuscles": [
         "chest",
         "triceps"
@@ -14,7 +14,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Ring support hold",
+      "name": "Ring Support Hold",
       "primaryMuscles": [
         "shoulders",
         "triceps"
@@ -25,7 +25,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Ring push-up",
+      "name": "Ring Push-Up",
       "primaryMuscles": [
         "chest",
         "triceps"
@@ -36,7 +36,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Ring row",
+      "name": "Ring Row",
       "primaryMuscles": [
         "back"
       ],
@@ -46,7 +46,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Ring muscle-up",
+      "name": "Ring Muscle-Up",
       "primaryMuscles": [
         "back",
         "chest"
@@ -58,7 +58,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Bar muscle-up",
+      "name": "Bar Muscle-Up",
       "primaryMuscles": [
         "back",
         "chest"
@@ -69,7 +69,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Archer push-up",
+      "name": "Archer Push-Up",
       "primaryMuscles": [
         "chest"
       ],
@@ -80,7 +80,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Pseudo planche push-up",
+      "name": "Pseudo Planche Push-Up",
       "primaryMuscles": [
         "shoulders",
         "chest"
@@ -92,7 +92,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Planche lean",
+      "name": "Planche Lean",
       "primaryMuscles": [
         "shoulders"
       ],
@@ -103,7 +103,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Tuck planche",
+      "name": "Tuck Planche",
       "primaryMuscles": [
         "shoulders"
       ],
@@ -114,7 +114,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Straddle planche",
+      "name": "Straddle Planche",
       "primaryMuscles": [
         "shoulders"
       ],
@@ -125,7 +125,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Tuck front lever",
+      "name": "Tuck Front Lever",
       "primaryMuscles": [
         "back"
       ],
@@ -135,7 +135,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Advanced tuck front lever",
+      "name": "Advanced Tuck Front Lever",
       "primaryMuscles": [
         "back"
       ],
@@ -145,7 +145,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Front lever",
+      "name": "Front Lever",
       "primaryMuscles": [
         "back"
       ],
@@ -155,7 +155,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Front lever row",
+      "name": "Front Lever Row",
       "primaryMuscles": [
         "back"
       ],
@@ -166,7 +166,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Back lever",
+      "name": "Back Lever",
       "primaryMuscles": [
         "back",
         "shoulders"
@@ -177,7 +177,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Skin the cat",
+      "name": "Skin the Cat",
       "primaryMuscles": [
         "shoulders",
         "back"
@@ -188,7 +188,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "L-sit",
+      "name": "L-Sit",
       "primaryMuscles": [
         "core"
       ],
@@ -199,7 +199,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Hanging leg raise",
+      "name": "Hanging Leg Raise",
       "primaryMuscles": [
         "core"
       ],
@@ -209,7 +209,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Dragon flag",
+      "name": "Dragon Flag",
       "primaryMuscles": [
         "core"
       ],
@@ -219,7 +219,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Handstand hold",
+      "name": "Handstand Hold",
       "primaryMuscles": [
         "shoulders"
       ],
@@ -230,7 +230,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Handstand push-up",
+      "name": "Handstand Push-Up",
       "primaryMuscles": [
         "shoulders",
         "triceps"
@@ -241,7 +241,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Pike push-up",
+      "name": "Pike Push-Up",
       "primaryMuscles": [
         "shoulders"
       ],
@@ -251,7 +251,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Pistol squat",
+      "name": "Pistol Squat",
       "primaryMuscles": [
         "quads",
         "glutes"
@@ -262,7 +262,7 @@
       "exerciseType": "bodyweight"
     },
     {
-      "name": "Nordic curl",
+      "name": "Nordic Curl",
       "primaryMuscles": [
         "hamstrings"
       ],

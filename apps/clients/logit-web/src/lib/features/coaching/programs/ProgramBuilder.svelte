@@ -50,6 +50,7 @@
   import type { CoachProgram, ProgramBlock, ProgramDay, ProgramRule, ProgramSet, ProgramStrength } from "@logit/core/domain/CoachProgram";
   import { applyTemplate, copyOwnChanges, forBuilder, libraryChanges, mergePrograms, setLength, takeTheirs, templateOf, type MergeConflict } from "@logit/core/domain/programBuilder";
   import { BUILTIN_MOBILITY_DRILLS } from "@logit/core/domain/mobilityDrill";
+  import { BUILTIN_CARDIO } from "@logit/core/domain/cardioActivity";
   import { createId } from "@logit/core/domain/ids";
   import { SET_TYPE_META, type SetType } from "@logit/core/domain/workout";
   import type { SwapRule } from "@logit/core/domain/swaps";
@@ -270,7 +271,7 @@
     const own = ownDrills.filter((n) => n.toLowerCase().includes(s)).map((name) => ({ name, detail: "Your library" }));
     return [...own, ...BUILTIN_MOBILITY_DRILLS.filter((d) => d.name.toLowerCase().includes(s) && !ownDrills.includes(d.name)).map((d) => ({ name: d.name, detail: d.area }))].slice(0, 8);
   };
-  const ACTIVITIES = ["Walk", "Incline walk", "Run", "Bike", "Rower", "Elliptical", "Stairs", "Swim", "Ski erg"];
+  const ACTIVITIES = BUILTIN_CARDIO.map((a) => a.name);
   const searchActivities = (q: string) => {
     const s = q.trim().toLowerCase();
     return s ? [...new Set([...ownCardio, ...ACTIVITIES])].filter((a) => a.toLowerCase().includes(s)).map((name) => ({ name })) : [];

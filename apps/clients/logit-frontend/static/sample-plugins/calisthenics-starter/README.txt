@@ -33,7 +33,7 @@ Payload format
   }
 
 Muscle groups must be from: chest, back, shoulders, biceps, triceps, quads,
-hamstrings, glutes, calves, core, forearms. Max 500 exercises per pack.
+hamstrings, glutes, calves, core, forearms, adductors. Max 500 exercises per pack.
 
 Installed pack exercises get namespaced ids (pack:<pluginId>:<slug>) and are
 removed cleanly when the pack is uninstalled or disabled. A core or user

@@ -26,10 +26,11 @@ function parseCues(json: string | null | undefined): string[] | undefined {
 
 function row(r: any): Exercise {
   const isCore = r.is_core === 1;
-  // A built-in's cues and equipment come from the bank until the row has its own.
+  // A built-in's cues, equipment and video come from the bank until the row has its own.
   const bank = isCore ? coreExerciseById(r.id) : undefined;
   const cues = parseCues(r.cues) ?? bank?.cues;
   const equipment = (r.equipment as Equipment | null) ?? bank?.equipment;
+  const videoUrl = (r.video_url as string | null) || bank?.videoUrl;
   return {
     id: r.id,
     name: r.name,
@@ -43,11 +44,12 @@ function row(r: any): Exercise {
     defaultMachineId: r.default_machine_id ?? undefined,
     ...(cues ? { cues } : {}),
     ...(equipment ? { equipment } : {}),
+    ...(videoUrl ? { videoUrl } : {}),
     ...(r.updated_at_ms ? { updatedAtMs: r.updated_at_ms } : {}),
   };
 }
 
-const COLUMNS = `id, name, notes, is_core, created_at_ms as createdAtMs, primary_muscles, secondary_muscles, exercise_type, machines, default_machine_id, cues, equipment, updated_at_ms`;
+const COLUMNS = `id, name, notes, is_core, created_at_ms as createdAtMs, primary_muscles, secondary_muscles, exercise_type, machines, default_machine_id, cues, equipment, video_url, updated_at_ms`;
 
 export function createSqliteExerciseRepo(): ExerciseRepo {
   return {
@@ -158,6 +160,7 @@ export function createSqliteExerciseRepo(): ExerciseRepo {
       if (patch.defaultMachineId !== undefined) { sets.push("default_machine_id = ?"); params.push(patch.defaultMachineId); }
       if (patch.cues !== undefined) { sets.push("cues = ?"); params.push(JSON.stringify(patch.cues)); }
       if (patch.equipment !== undefined) { sets.push("equipment = ?"); params.push(patch.equipment ?? null); }
+      if (patch.videoUrl !== undefined) { sets.push("video_url = ?"); params.push(patch.videoUrl || null); }
 
       if (sets.length) {
         sets.push("updated_at_ms = ?");
@@ -181,21 +184,21 @@ export function createSqliteExerciseRepo(): ExerciseRepo {
       if (exercise.isCore) return;
       const db = getDb();
       await db.run(
-        `INSERT INTO exercises(id, name, notes, is_core, created_at_ms, owner_id, primary_muscles, secondary_muscles, exercise_type, machines, default_machine_id, cues, equipment, updated_at_ms)
-         VALUES(?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO exercises(id, name, notes, is_core, created_at_ms, owner_id, primary_muscles, secondary_muscles, exercise_type, machines, default_machine_id, cues, equipment, video_url, updated_at_ms)
+         VALUES(?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET
            name=excluded.name, notes=excluded.notes,
            primary_muscles=excluded.primary_muscles, secondary_muscles=excluded.secondary_muscles,
            exercise_type=excluded.exercise_type,
            machines=excluded.machines, default_machine_id=excluded.default_machine_id,
-           cues=excluded.cues, equipment=excluded.equipment, updated_at_ms=excluded.updated_at_ms`,
+           cues=excluded.cues, equipment=excluded.equipment, video_url=excluded.video_url, updated_at_ms=excluded.updated_at_ms`,
         [
           exercise.id, exercise.name, exercise.notes ?? null, exercise.createdAtMs, getActiveOwnerId(),
           JSON.stringify(exercise.primaryMuscles), JSON.stringify(exercise.secondaryMuscles),
           exercise.exerciseType ?? "normal",
           JSON.stringify(exercise.machines ?? []), exercise.defaultMachineId ?? null,
           exercise.cues ? JSON.stringify(exercise.cues) : null, exercise.equipment ?? null,
-          exercise.updatedAtMs ?? null,
+          exercise.videoUrl || null, exercise.updatedAtMs ?? null,
         ],
       );
     },

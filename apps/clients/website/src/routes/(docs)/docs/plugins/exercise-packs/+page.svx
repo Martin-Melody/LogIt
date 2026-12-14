@@ -40,7 +40,7 @@ keep it inline.
 ```
 
 - **Muscle groups** must be from: `chest`, `back`, `shoulders`, `biceps`,
-  `triceps`, `quads`, `hamstrings`, `glutes`, `calves`, `core`, `forearms`.
+  `triceps`, `quads`, `hamstrings`, `glutes`, `calves`, `core`, `forearms`, `adductors`.
 - **`exerciseType`** (optional): `normal`, `assisted`, or `bodyweight`.
 - Max 500 exercises. In-pack duplicate names are dropped.
 

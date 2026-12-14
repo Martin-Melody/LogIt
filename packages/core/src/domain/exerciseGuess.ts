@@ -14,6 +14,7 @@ const MUSCLE_RULES: [RegExp, MuscleGroup[]][] = [
   [/leg curl|hamstring curl|nordic/, ["hamstrings"]],
   [/leg extension/, ["quads"]],
   [/calf|calves/, ["calves"]],
+  [/adduct|copenhagen/, ["adductors"]],
   [/hip thrust|glute bridge|bridge|kickback|abduct/, ["glutes"]],
   [/romanian|rdl|stiff.?leg|good ?morning|deadlift|hinge|swing/, ["hamstrings", "glutes", "back"]],
   [/squat|lunge|leg press|step.?up|hack/, ["quads", "glutes"]],

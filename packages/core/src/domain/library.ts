@@ -55,6 +55,7 @@ export const MUSCLE_LABEL: Record<MuscleGroup, string> = {
   calves: "calves",
   core: "core",
   forearms: "forearms",
+  adductors: "adductors",
 };
 
 export const MOBILITY_AREA_LABEL: Record<MobilityArea, string> = {

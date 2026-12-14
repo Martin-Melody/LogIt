@@ -25,6 +25,7 @@
   import type { OwnLibraryItem } from "@logit/core/data/libraryRepo";
   import { deleteOwnItem, loadLibrary, saveOwnItem } from "$lib/data/library/library";
   import CuesEditor from "$lib/features/library/CuesEditor.svelte";
+  import VideoEmbed from "$lib/features/exercise/components/VideoEmbed.svelte";
 
   const props = $props<{ params: { kind: string; id: string } }>();
   const kind = $derived<"cardio" | "mobility" | null>(
@@ -155,6 +156,9 @@
         <span class="rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground">{sourceLabel(entry)}</span>
         <span class="text-sm text-muted-foreground">{entryDetails(entry)}</span>
       </div>
+      {#each (entry.item.media ?? []).filter((m) => m.kind === "video").slice(0, 1) as m (m.url)}
+        <VideoEmbed url={m.url} title="{entry.item.name}, how it's done" />
+      {/each}
       {#if (entry.item as { cues?: string[] }).cues?.length}
         <section>
           <h2 class="mb-1.5 text-sm font-medium">Cues</h2>

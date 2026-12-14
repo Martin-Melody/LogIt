@@ -22,6 +22,9 @@ test.describe("exercise detail", () => {
     // A built-in exercise's How to: LogIt's three cues and the common mistake (6.12).
     await expect(page.getByText("Three things")).toBeVisible();
     await expect(page.getByText("Most common mistake:")).toBeVisible();
+    // LogIt's video, nothing loaded until it's tapped.
+    await expect(page.getByRole("button", { name: /Watch it done/ })).toBeVisible();
+    await expect(page.locator("iframe")).toHaveCount(0);
     // Machines live in places now: no machine list on the exercise.
     await expect(page.getByText("Add a machine…")).toHaveCount(0);
 

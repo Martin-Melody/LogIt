@@ -16,7 +16,7 @@ export const MAX_PACK_EXERCISES = 500;
 
 const MUSCLE_GROUPS: ReadonlySet<string> = new Set<MuscleGroup>([
   "chest", "back", "shoulders", "biceps", "triceps", "quads",
-  "hamstrings", "glutes", "calves", "core", "forearms",
+  "hamstrings", "glutes", "calves", "core", "forearms", "adductors",
 ]);
 
 const EXERCISE_TYPES: ReadonlySet<string> = new Set<ExerciseType>([

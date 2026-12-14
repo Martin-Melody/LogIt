@@ -3,7 +3,7 @@
   "pluginId": "app.getlogit.strongman",
   "exercises": [
     {
-      "name": "Yoke carry",
+      "name": "Yoke Carry",
       "primaryMuscles": [
         "quads",
         "core"
@@ -15,7 +15,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Log clean and press",
+      "name": "Log Clean and Press",
       "primaryMuscles": [
         "shoulders",
         "quads"
@@ -27,7 +27,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Axle clean and press",
+      "name": "Axle Clean and Press",
       "primaryMuscles": [
         "shoulders",
         "back"
@@ -39,7 +39,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Axle deadlift",
+      "name": "Axle Deadlift",
       "primaryMuscles": [
         "back",
         "glutes"
@@ -51,7 +51,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Atlas stone load",
+      "name": "Atlas Stone Load",
       "primaryMuscles": [
         "back",
         "glutes"
@@ -63,7 +63,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Stone to shoulder",
+      "name": "Stone to Shoulder",
       "primaryMuscles": [
         "back",
         "glutes"
@@ -75,7 +75,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Farmer's walk",
+      "name": "Farmer's Walk",
       "primaryMuscles": [
         "forearms",
         "core"
@@ -87,7 +87,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Sandbag carry",
+      "name": "Sandbag Carry",
       "primaryMuscles": [
         "core",
         "back"
@@ -99,7 +99,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Sandbag over bar",
+      "name": "Sandbag Over Bar",
       "primaryMuscles": [
         "glutes",
         "back"
@@ -110,7 +110,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Keg carry",
+      "name": "Keg Carry",
       "primaryMuscles": [
         "core",
         "back"
@@ -121,7 +121,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Tyre flip",
+      "name": "Tyre Flip",
       "primaryMuscles": [
         "glutes",
         "quads"
@@ -133,7 +133,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Car deadlift",
+      "name": "Car Deadlift",
       "primaryMuscles": [
         "back",
         "glutes"
@@ -145,7 +145,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Frame carry",
+      "name": "Frame Carry",
       "primaryMuscles": [
         "forearms",
         "back"
@@ -156,7 +156,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Sled drag",
+      "name": "Sled Drag",
       "primaryMuscles": [
         "quads",
         "glutes"
@@ -167,7 +167,7 @@
       "exerciseType": "normal"
     },
     {
-      "name": "Arm-over-arm pull",
+      "name": "Arm-Over-Arm Pull",
       "primaryMuscles": [
         "back",
         "biceps"

@@ -3,6 +3,7 @@
      Home like a coach's program (a coach's still leads). Saved as you go. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { BUILTIN_CARDIO } from "@logit/core/domain/cardioActivity";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { Button } from "$lib/components/ui/button";
@@ -80,7 +81,7 @@
   let addOpen = $state(false);
   let addDayId = $state<string | null>(null);
   let pasteOpen = $state(false);
-  const ACTIVITIES = ["Walk", "Incline walk", "Run", "Bike", "Rower", "Elliptical", "Stairs", "Swim", "Ski erg"];
+  const ACTIVITIES = BUILTIN_CARDIO.map((a) => a.name);
   const searchExercises = (q: string) => (index?.search(q, 8) ?? []).map((e) => ({ name: e.name, detail: e.primaryMuscles.slice(0, 2).join(", ") || undefined }));
   const searchActivities = (q: string) => { const s = q.trim().toLowerCase(); return s ? ACTIVITIES.filter((a) => a.toLowerCase().includes(s)).map((name) => ({ name })) : []; };
   const searchDrills = (q: string) => { const s = q.trim().toLowerCase(); return s ? BUILTIN_MOBILITY_DRILLS.filter((d) => d.name.toLowerCase().includes(s)).slice(0, 8).map((d) => ({ name: d.name, detail: d.area })) : []; };

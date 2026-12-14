@@ -24,6 +24,7 @@ function tokens(name: string): string[] {
     // Strong's "Bent Over Row (Barbell)" is a barbell row ("bent over" elsewhere, e.g. a rear-delt
     // raise, is a different exercise, so only before "row").
     .replace(/\bbent[\s-]*over\s+row/g, "row")
+    .replace(/['’]/g, "") // Farmers Walk = Farmer's Walk
     .replace(/[()[\],/]/g, " ")
     .replace(/-/g, " ")
     .split(/\s+/)

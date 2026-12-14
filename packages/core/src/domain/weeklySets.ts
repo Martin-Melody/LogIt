@@ -29,6 +29,7 @@ export const DEFAULT_SET_TARGETS: Record<MuscleGroup, SetTarget> = {
   calves: { lo: 6, hi: 12 },
   core: { lo: 4, hi: 10 },
   forearms: { lo: 0, hi: 8 },
+  adductors: { lo: 0, hi: 8 },
 };
 
 export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
@@ -43,6 +44,7 @@ export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
   calves: "Calves",
   core: "Core",
   forearms: "Forearms",
+  adductors: "Adductors",
 };
 
 /** A common exercise for a muscle, for when a split has nothing that works it. */
@@ -53,11 +55,12 @@ export const EXAMPLE_EXERCISE: Record<MuscleGroup, string> = {
   quads: "Leg press",
   hamstrings: "Romanian deadlift",
   glutes: "Hip thrust",
-  biceps: "Dumbbell curl",
-  triceps: "Cable pushdown",
-  calves: "Standing calf raise",
+  biceps: "Bicep curl",
+  triceps: "Tricep pushdown",
+  calves: "Calf raise",
   core: "Cable crunch",
   forearms: "Wrist curl",
+  adductors: "Hip adduction",
 };
 
 /**
