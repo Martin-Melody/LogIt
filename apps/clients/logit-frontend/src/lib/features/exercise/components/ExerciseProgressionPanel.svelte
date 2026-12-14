@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
   import { cn } from "$lib/utils.js";
   import { curveMonotoneX } from "d3-shape";
@@ -68,8 +69,14 @@
     value: { label: `${currentSeries?.label ?? ""}${axisUnit ? ` (${axisUnit})` : ""}`, color: "var(--chart-1)" },
   } satisfies Chart.ChartConfig);
 
+  // Last visit's chart and story for this lift straight away; worked out again behind them.
+  type Shown = { analytics: ExerciseAnalyticsResult | null; story: ExerciseProgressStory | null };
+  const shownKey = () => `logit:shown:exercise-progress:${exercise.id ?? exercise.name}`;
+  const remember = () => keepShown<Shown>(shownKey(), { analytics: analyticsResult, story });
+
   async function refreshStory() {
     story = await getExerciseProgressStory(exercise, getProgressionDeps()).catch(() => null);
+    remember();
   }
 
   async function handleDismissNudge(nudgeId: string) {
@@ -85,15 +92,18 @@
   $effect(() => {
     const key = exercise.id ?? exercise.name;
     void key;
-    loading = true;
-    analyticsResult = null;
-    story = null;
-    activeSeries = "";
+    const was = lastShown<Shown>(shownKey());
+    loading = !was;
+    analyticsResult = was?.analytics ?? null;
+    story = was?.story ?? null;
+    activeSeries = was?.analytics?.output.series[0]?.metricId ?? "";
     const deps = getProgressionDeps();
     void getExerciseAnalytics(exercise, deps).then((result) => {
       analyticsResult = result;
-      activeSeries = result?.output.series[0]?.metricId ?? "";
+      // Keep the metric picked meanwhile when it's still there.
+      if (!result?.output.series.some((s) => s.metricId === activeSeries)) activeSeries = result?.output.series[0]?.metricId ?? "";
       loading = false;
+      remember();
     });
     void refreshStory();
   });

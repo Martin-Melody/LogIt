@@ -118,6 +118,10 @@ export async function appInit(): Promise<void> {
 
     await rehydrateStores();
 
+    // Works the slow screens (Insights, Progress, the Today card's weights) out in the background
+    // whenever what they show changes, so they open with the new numbers.
+    void import("$lib/data/pregenerate").then((m) => m.startPregenerating());
+
     try {
       await setupKeyboard();
     } catch (e) {

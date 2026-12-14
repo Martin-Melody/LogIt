@@ -1,6 +1,7 @@
 <!-- Home's meetup card (design canvas row 6): your pinned event, or the next one you're going
      to, with a countdown and who's going. Shows nothing when there isn't one; gone once it starts. -->
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { onMount } from "svelte";
   import { Check, Pin } from "lucide-svelte";
   import * as Card from "$lib/components/ui/card";
@@ -8,11 +9,11 @@
   import { authStore } from "$lib/api/authStore.svelte";
   import { countdown, eventShort } from "./eventTime";
 
-  let ev = $state<GroupEvent | null>(null);
+  let ev = $state<GroupEvent | null>(lastShown("logit:shown:meetup") ?? null);
   let now = $state(Date.now());
 
   onMount(() => {
-    if (authStore.isAuthenticated) void eventsApi.home().then((e) => (ev = e)).catch(() => {});
+    if (authStore.isAuthenticated) void eventsApi.home().then((e) => (ev = keepShown("logit:shown:meetup", e))).catch(() => {});
     const tick = setInterval(() => (now = Date.now()), 60_000);
     return () => clearInterval(tick);
   });

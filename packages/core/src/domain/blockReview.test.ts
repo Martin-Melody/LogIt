@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blockRecords, nextBlockSets, placeSetChanges, whatWorked } from "./blockReview";
+import { blockRecords, blockSoFar, nextBlockSets, placeSetChanges, whatWorked } from "./blockReview";
 import { newMesocycle } from "./mesocycle";
 import type { WorkoutSession } from "./workout";
 import type { WorkoutSplit } from "./WorkoutSplit";
@@ -32,5 +32,17 @@ describe("what worked and next block's sets (B42, B43)", () => {
   });
   it("finds the records set in the block", () => {
     expect(blockRecords(b, s).map((r) => r.exerciseName)).toContain("Bench Press");
+  });
+});
+
+describe("how the main lifts are moving (B25)", () => {
+  const blk = newMesocycle({ plan: { kind: "none" }, startAtMs: MON, length: 6, deload: "off", nowMs: MON });
+  it("shows a lift's change once it's done twice, before the first week ends", () => {
+    const s = [w(MON, [["Bench Press", 3, 80, 8]]), w(MON + 3 * DAY, [["Bench Press", 3, 85, 8], ["Row", 3, 70, 8]])];
+    expect(blockSoFar(blk, s).lifts).toEqual([{ name: "Bench Press", startKg: 102.5, nowKg: 107.5, changeKg: 5 }]);
+  });
+  it("compares the first week with the latest in week 2, not both weeks with themselves", () => {
+    const s = [w(MON, [["Bench Press", 3, 80, 8]]), w(MON + 7 * DAY, [["Bench Press", 3, 85, 8]])];
+    expect(blockSoFar(blk, s).lifts[0]).toMatchObject({ startKg: 102.5, nowKg: 107.5 });
   });
 });

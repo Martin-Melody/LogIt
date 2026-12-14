@@ -15,8 +15,7 @@
   import { goto } from "$app/navigation";
   import { Check, ChevronRight, Tag } from "lucide-svelte";
   import { slide } from "svelte/transition";
-  import { applyDayChanges } from "@logit/core/domain/dayChanges";
-  import { changesFor, dayChanges } from "$lib/stores/dayChanges.store";
+  import { dayChanges } from "$lib/stores/dayChanges.store";
   import * as Card from "$lib/components/ui/card";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import WeekDaySheet from "./WeekDaySheet.svelte";
@@ -30,9 +29,7 @@
   import { selectDayOverride } from "$lib/stores/todaysPlan.store";
   import { lastSyncedAt } from "$lib/sync/syncService";
   import { getSplitPlan } from "$lib/usecases/Splits/splitRotation";
-  import { planSplitDay } from "$lib/usecases/startSessionFromSplitDay";
   import { startEmptyWorkout, startPlannedWorkout } from "$lib/features/session/startWorkout";
-  import { formatPrescription } from "$lib/features/session/planFormat";
   import { refreshWeekSessions } from "$lib/features/onboarding/weekSessions";
   import { inFirstWeek, planStartIso, firstWeekEndIso } from "$lib/features/onboarding/firstWeek";
   import { goalsStore } from "$lib/features/goals/goalsStore";
@@ -44,7 +41,6 @@
   import { splitDayName, sortedDays } from "@logit/core/domain/splitSchedule";
   import { todayCard, type TodayCard } from "@logit/core/domain/todayCard";
   import type { SplitDay } from "@logit/core/domain/WorkoutSplit";
-  import type { StrengthBlockData } from "@logit/core/domain/workout";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
   import { syncRunning } from "$lib/sync/syncService";
   import ProgramEndedCard from "$lib/features/coaching/ProgramEndedCard.svelte";
@@ -60,6 +56,8 @@
   import type { ProgramToday } from "@logit/core/domain/programToday";
   import { weekTargets } from "@logit/core/domain/programTargets";
   import { coachedToday, startCoachedDay } from "$lib/features/coaching/coachedToday";
+  import { keepShown, lastShown } from "$lib/data/lastShown";
+  import { blockName, planTodayLines, todayLinesFor, type TodayLine } from "./todayLines";
   import type { ProgramDay, ProgramStrength } from "@logit/core/domain/CoachProgram";
 
   const LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -68,7 +66,7 @@
   let SHOWN = $state(6);
 
   /** `extra`: sets after the first, shown as "+3" (the preview has them all). */
-  type Line = { name: string; target: string | null; extra?: number; pct?: number };
+  type Line = TodayLine;
 
   // Lighter blocks on now (mock-up "How hard was that?", board 6).
   void loadLighterTags();
@@ -95,19 +93,28 @@
     return !!start && firstWeek && weekStartIso(todayIso) < weekStartIso(firstWeekEndIso(start));
   })();
 
-  let week = $state<WeekPlan | null>(null);
-  let streakWeeks = $state(0);
+  // What the card showed last time, straight away (no flash of empty weights on every visit); kept below.
+  type Shown = {
+    week: WeekPlan | null; streakWeeks: number;
+    coached: import("$lib/features/coaching/coachedToday").RunningProgram | null;
+    programTarget: ((b: ProgramStrength) => string | null) | null;
+    waiting: { program: CoachProgram; progress: ProgramProgress } | null;
+    ended: ProgramEnd | null; checkin: CheckinRow | null;
+  };
+  const was = lastShown<Shown>("logit:shown:today");
+  let week = $state<WeekPlan | null>(was?.week ?? null);
+  let streakWeeks = $state(was?.streakWeeks ?? 0);
   let card = $state<TodayCard>({ kind: "none" });
   let lines = $state<Line[]>([]);
   let more = $state(0);
   let picking = $state(false);
   // A coach's running program leads the card (decision D2); "My own plan today" is a one-off.
-  let coached = $state<import("$lib/features/coaching/coachedToday").RunningProgram | null>(null);
+  let coached = $state<import("$lib/features/coaching/coachedToday").RunningProgram | null>(was?.coached ?? null);
   // The numbers the workout will start with (programTargets), not the ones typed in week 1.
-  let programTarget = $state<((b: ProgramStrength) => string | null) | null>(null);
-  let waiting = $state<{ program: CoachProgram; progress: ProgramProgress } | null>(null);
+  let programTarget = $state<((b: ProgramStrength) => string | null) | null>(was?.programTarget ?? null);
+  let waiting = $state<{ program: CoachProgram; progress: ProgramProgress } | null>(was?.waiting ?? null);
   // A coach's program that just ended (decision 8): its card leads Home until something is chosen.
-  let ended = $state<ProgramEnd | null>(null);
+  let ended = $state<ProgramEnd | null>(was?.ended ?? null);
   let startingProgram = $state(false);
   async function startWaiting() {
     if (!waiting || startingProgram) return;
@@ -116,7 +123,8 @@
   }
   let choosing = $state(false);
   let choice = $state<"program" | "plan" | "empty">("program");
-  let checkin = $state<CheckinRow | null>(null);
+  let checkin = $state<CheckinRow | null>(was?.checkin ?? null);
+  $effect(() => void keepShown<Shown>("logit:shown:today", { week, streakWeeks, coached, programTarget, waiting, ended, checkin }));
 
   $effect(() => {
     const split = $activeSplit;
@@ -228,41 +236,23 @@
     void SHOWN;
     void $dayChanges;
     void $lighterTags;
-    lines = [];
     more = 0;
-    if (!day) return;
-    // With this workout's changes from the preview.
-    const blocks = [...applyDayChanges(day, changesFor(day.id)).blocks].sort((a, b) => a.orderIndex - b.orderIndex);
-    more = Math.max(0, blocks.length - SHOWN);
-    // Names straight away; the next weights once the plan is worked out.
-    lines = blocks.slice(0, SHOWN).map((b) => ({ name: blockName(b), target: null }));
+    if (!day) {
+      lines = [];
+      return;
+    }
     const nextIso = card.kind === "done" || card.kind === "rest" ? card.next?.dateIso : undefined;
-    void planSplitDay(day, { splitId: $activeSplit?.id, ...(nextIso ? { atMs: new Date(`${nextIso}T12:00:00`).getTime() } : {}) }).then((plan) => {
-      if (shownDay !== day) return;
-      lines = [...plan.session.blocks]
-        .sort((a, b) => a.orderIndex - b.orderIndex)
-        .slice(0, SHOWN)
-        .map((b) => {
-          if (b.type !== "strength") return { name: blockName(b), target: null };
-          const planned = plan.suggestions[b.id];
-          // Today's effort from the preview: the lighter weights the workout will start with.
-          const lighter = (b.data as StrengthBlockData).sets.filter((x) => x.setType !== "warmup" && x.lighter && x.target);
-          const s = planned && lighter.length ? { ...planned, sets: lighter.map((x) => ({ ...x.target!, setType: x.setType })) } : planned;
-          // The first set, worded as Today's plan and the workout word it (concept audit #5), and how many
-          // more: every set ran off the card (weighted dips, 3 Dec); the preview shows them all.
-          // One weight ("40 kg × 6 / 6 / 6") or none yet ("3 sets × 8–12 reps") is already short, so it stays whole.
-          const short = !!s && new Set(s.sets.map((x) => x.weight)).size > 1;
-          const target = !s?.sets.length ? null : formatPrescription(short ? s.sets.slice(0, 1) : s.sets, unit, !!s.bodyweightLoad);
-          const pct = lighter.find((x) => x.lighter?.tagId)?.lighter?.pct;
-          return { name: (b.data as StrengthBlockData).exerciseName, target, extra: short ? s!.sets.length - 1 : 0, ...(pct ? { pct } : {}) };
-        });
+    // With this workout's changes from the preview.
+    const { blocks, key } = todayLinesFor(day, nextIso ?? todayIso, unit, SHOWN);
+    more = Math.max(0, blocks.length - SHOWN);
+    // The weights this card showed last time for this same day (often worked out in the background
+    // after the last workout), else names straight away; the next weights replace them once planned.
+    lines = lastShown<Line[]>(key) ?? blocks.slice(0, SHOWN).map((b) => ({ name: blockName(b), target: null }));
+    void planTodayLines(day, { splitId: $activeSplit?.id, dateIso: nextIso ?? todayIso, next: !!nextIso, unit, shown: SHOWN }).then((l) => {
+      if (shownDay === day) lines = l;
     }).catch(() => {});
   });
 
-  function blockName(b: { type: string; exerciseName?: string; activityName?: string; drillName?: string; data?: unknown }): string {
-    const d = (b.data ?? b) as { exerciseName?: string; activityName?: string; drillName?: string };
-    return d.exerciseName ?? d.activityName ?? d.drillName ?? "Exercise";
-  }
 
   const split = $derived($activeSplit);
   // B1: the block's name and week lead the week strip's line.

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { Plus, Target, Trophy, ChevronRight } from "lucide-svelte";
   import * as Card from "$lib/components/ui/card";
   import { Button } from "$lib/components/ui/button";
@@ -12,14 +13,15 @@
 
   const unit = $derived(($profile.weightUnit ?? "kg") as WeightUnit);
 
-  let views = $state<GoalView[] | null>(null);
+  // Last visit's goals straight away; worked out again behind them.
+  let views = $state<GoalView[] | null>(lastShown("logit:shown:goal-views") ?? null);
   let error = $state<string | null>(null);
 
   $effect(() => {
     const goals = activeGoals($goalsStore);
     const u = unit;
     loadGoalViews(goals, u)
-      .then((v) => (views = v))
+      .then((v) => (views = keepShown("logit:shown:goal-views", v)))
       .catch((e) => (error = e instanceof Error ? e.message : "Couldn't load goals"));
   });
 

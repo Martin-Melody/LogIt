@@ -15,19 +15,22 @@
   import RangePicker from "$lib/features/insights/RangePicker.svelte";
   import ChartView from "$lib/features/insights/ChartView.svelte";
   import { authStore } from "$lib/api/authStore.svelte";
+  import { keepShown, lastShown } from "$lib/data/lastShown";
 
   let range = $state<InsightRange>(savedRange());
+  // Last visit's answers and charts straight away; worked out again behind them.
   let answers = $state<InsightAnswer[] | null>(null);
-  let drawn = $state<DrawnChart[]>([]);
-  let unit = $state<"kg" | "lbs">("kg");
+  let drawn = $state<DrawnChart[]>(lastShown("logit:shown:insight-charts") ?? []);
+  let unit = $state<"kg" | "lbs">(lastShown("logit:shown:insight-unit") ?? "kg");
 
   $effect(() => {
     const r = range;
-    answers = null;
+    answers = lastShown(`logit:shown:insights:${r}`) ?? null;
     void phoneInsightDeps().then(({ deps, unit: u }) => {
-      unit = u;
+      unit = keepShown("logit:shown:insight-unit", u);
       return getInsightAnswers(deps, { range: r });
     }).then((a) => {
+      keepShown(`logit:shown:insights:${r}`, a);
       if (r === range) answers = a;
     });
   });
@@ -35,7 +38,10 @@
   // Charts: made on the web or by a coach, drawn here from this phone's data.
   $effect(() => {
     const list = insightCharts.list;
-    void drawCharts(list, unit).then((d) => (drawn = d)).catch(() => (drawn = []));
+    void drawCharts(list, unit).then((d) => {
+      drawn = keepShown("logit:shown:insight-charts", d);
+      for (const x of d) keepShown(`logit:shown:chart:${x.chart.id}`, x);
+    }).catch(() => (drawn = []));
   });
 
   onMount(() => void insightCharts.sync(true));

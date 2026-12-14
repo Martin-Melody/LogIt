@@ -2,6 +2,7 @@
      Instagram's inbox. Message requests are a row at the top with their count; they never badge
      Social. Bold = unread; a green dot = training now. -->
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { apiClient } from "@logit/core/api/client";
   import { authStore } from "$lib/api/authStore.svelte";
   import { Skeleton } from "$lib/components/ui/skeleton/index.js";
@@ -85,7 +86,8 @@
     }
   }
 
-  let rows = $state<Row[] | null>(null);
+  // Last visit's conversations straight away; fetched again behind them.
+  let rows = $state<Row[] | null>(lastShown("logit:shown:messages") ?? null);
   // Chips by role (canvas MS2): Clients and Requests only for coaches, Coaches only when coached
   // or asking; no coaching at all, no chips. The last one picked is remembered.
   const CHIP_KEY = "logit:messages-chip";
@@ -200,6 +202,7 @@
         })),
         ...coach,
       ].sort((a, b) => b.atMs - a.atMs);
+      keepShown("logit:shown:messages", rows);
       error = false;
     } catch {
       error = true;

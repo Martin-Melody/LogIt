@@ -1,6 +1,7 @@
 <!-- Canvas W12: your own Progress over a week, a month or your block, the same cards your coach's
      Overview shows, from your data. A month your coach sent you has their note on top. -->
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { profile } from "$lib/stores/profile.store";
   import { page } from "$app/state";
   import * as Tabs from "$lib/components/ui/tabs";
@@ -30,9 +31,12 @@
   let monthsBack = $state(monthsBackFor(wanted));
 
   type Base = Omit<CoachCardInput, "now" | "period" | "diaryDays">;
-  let base = $state<Base | null>(null);
-  let block = $state<{ startMs: number; endMs: number; label: string } | null>(null);
-  let reports = $state<{ report: MonthReport; from: string }[]>([]);
+  // Last visit's cards straight away (no "Loading…" every time); worked out again behind them.
+  type Shown = { base: Base; block: { startMs: number; endMs: number; label: string } | null; reports: { report: MonthReport; from: string }[] };
+  const was = lastShown<Shown>("logit:shown:progress-summary");
+  let base = $state<Base | null>(was?.base ?? null);
+  let block = $state<{ startMs: number; endMs: number; label: string } | null>(was?.block ?? null);
+  let reports = $state<{ report: MonthReport; from: string }[]>(was?.reports ?? []);
   let days = $state<DiaryDay[]>([]);
 
   $effect(() => {
@@ -67,13 +71,17 @@
         habitEntries: ownEntries,
         checkins,
       };
+      keepShown<Shown>("logit:shown:progress-summary", { base, block, reports });
     })();
   });
 
   const period = $derived(cardPeriod(kind === "block" && !block ? "week" : kind, Date.now(), { monthsBack, block }));
   $effect(() => {
     const p = period;
-    void getNutritionRepo().listDaysInRange(localDateIso(new Date(p.fromMs)), localDateIso(new Date(p.toMs - 1))).then((d) => (days = d)).catch(() => (days = []));
+    const k = `logit:shown:progress-summary-days:${p.fromMs}:${p.toMs}`;
+    const cached = lastShown<DiaryDay[]>(k);
+    if (cached) days = cached;
+    void getNutritionRepo().listDaysInRange(localDateIso(new Date(p.fromMs)), localDateIso(new Date(p.toMs - 1))).then((d) => (days = keepShown(k, d))).catch(() => (days = []));
   });
   const key = $derived.by(() => { const d = new Date(period.fromMs); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
   const sentNote = $derived(kind === "month" ? (reports.filter((r) => r.report.month === key).at(-1) ?? null) : null);

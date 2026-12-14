@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import { Flame, Target, ChevronRight } from "lucide-svelte";
   import * as Card from "$lib/components/ui/card";
   import { profile } from "$lib/stores/profile.store";
@@ -13,15 +14,16 @@
   /** Home: the week streak and the two goals closest to done. Taps through to Progress › Goals. */
 
   const unit = $derived(($profile.weightUnit ?? "kg") as WeightUnit);
-  let views = $state<GoalView[]>([]);
-  let streak = $state<WeeklyStreak | null>(null);
+  // Last time's numbers straight away, worked out again behind them.
+  let views = $state<GoalView[]>(lastShown("logit:shown:goal-views") ?? []);
+  let streak = $state<WeeklyStreak | null>(lastShown("logit:shown:streak") ?? null);
 
   $effect(() => {
     void $lastSyncedAt;
     const goals = activeGoals($goalsStore);
     const u = unit;
-    void loadGoalViews(goals, u).then((v) => (views = v)).catch(() => {});
-    void loadWeeklyStreak().then((s) => (streak = s)).catch(() => {});
+    void loadGoalViews(goals, u).then((v) => (views = keepShown("logit:shown:goal-views", v))).catch(() => {});
+    void loadWeeklyStreak().then((s) => (streak = keepShown("logit:shown:streak", s))).catch(() => {});
   });
 
   const top = $derived(

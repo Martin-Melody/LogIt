@@ -1,5 +1,6 @@
 <!-- What worked (B42): sets a week for each muscle against what its main lift did, this block and the one before. -->
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { page } from "$app/state";
@@ -11,9 +12,11 @@
   import { blockTitle } from "@logit/core/domain/mesocycle";
   import { loadReview, type BlockReview } from "$lib/features/blocks/review";
 
-  let r = $state<BlockReview | null>(null);
-  let loading = $state(true);
-  onMount(async () => { r = await loadReview(page.params.id!); loading = false; });
+  // Last visit's review straight away; worked out again behind it.
+  const was = lastShown<BlockReview>(`logit:shown:block-review:${page.params.id}`);
+  let r = $state<BlockReview | null>(was ?? null);
+  let loading = $state(!was);
+  onMount(async () => { r = keepShown(`logit:shown:block-review:${page.params.id}`, await loadReview(page.params.id!)); loading = false; });
   const unit = $derived($profile.weightUnit);
   const change = (kg: number | null) => (kg == null ? "–" : kg > 0 ? `+${formatWeight(kg, unit)}` : kg < 0 ? `−${formatWeight(-kg, unit)}` : "same");
   const label = (m: string) => m[0]!.toUpperCase() + m.slice(1);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { keepShown, lastShown } from "$lib/data/lastShown";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import { chip } from "$lib/components/ui/choice";
@@ -34,8 +35,9 @@
   let kind = $state<LibraryKind>(kindFromUrl());
   let source = $state<NonNullable<LibraryFilter["source"]>>("all");
   let query = $state("");
-  let all = $state<LibraryEntry[]>([]);
-  let loading = $state(true);
+  // Last visit's list straight away (no "Loading…" every time); loaded again behind it.
+  let all = $state<LibraryEntry[]>(lastShown("logit:shown:exercises") ?? []);
+  let loading = $state(!lastShown("logit:shown:exercises"));
   let newOpen = $state(false);
 
   // Multi-select for "export as pack" (your own strength exercises)
@@ -54,9 +56,8 @@
   let exportError = $state<string | null>(null);
 
   async function load() {
-    loading = true;
     try {
-      all = await loadLibrary();
+      all = keepShown("logit:shown:exercises", await loadLibrary());
     } finally {
       loading = false;
     }

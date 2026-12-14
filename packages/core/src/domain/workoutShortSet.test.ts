@@ -190,3 +190,30 @@ describe("first time on a lift: 3+ left moves the next sets up (decision 2)", ()
     expect((out.blocks[0]!.data as StrengthBlockData).sets.map((x) => x.weight)).toEqual([20, 30, 20]);
   });
 });
+
+describe("sets planned with a share of the first set's strength re-plan from the set just done (Martin, 2026-12-10)", () => {
+  const shared = (reps: number, weight: number, share: number): S => ({ reps: 0, weight, target: { reps, weight, share } });
+
+  it("a set that beat its aim doesn't raise a later set past what a set that tired keeps", () => {
+    // Was: 17.5 × 10 on set 2 turned set 3 into 17.5 × 10 (he made 6).
+    const s = session([
+      { reps: 9, weight: 20, completed: true, target: { reps: 9, weight: 20, share: 1 } },
+      { reps: 10, weight: 17.5, completed: true, target: { reps: 8, weight: 17.5, share: 0.91 } },
+      shared(8, 17.5, 0.85),
+      shared(8, 15, 0.73),
+    ]);
+    expect(sets(replanAfterSet(s, "b", "s2", loads)).slice(2).map((x) => [x.weight, x.target!.reps])).toEqual([[17.5, 8], [15, 8]]);
+  });
+
+  it("a set that missed a plan that asked too much re-plans the next one from what it did", () => {
+    // Was: 6 of 10 at 17.5 cut set 4 from 15 × 8 to 12.5 × 8, as if he'd got 10% weaker.
+    const s = session([
+      { reps: 9, weight: 20, completed: true, target: { reps: 9, weight: 20, share: 1 } },
+      { reps: 10, weight: 17.5, completed: true, target: { reps: 10, weight: 17.5, share: 0.91 } },
+      { reps: 6, weight: 17.5, completed: true, target: { reps: 10, weight: 17.5, share: 0.85 } },
+      shared(8, 15, 0.73),
+    ]);
+    // 17.5 × 6 is ~21 kg; a set 4 keeps 0.73/0.85 of that, ~18 kg: 6 at 15.
+    expect(sets(replanAfterSet(s, "b", "s3", loads))[3]).toMatchObject({ weight: 15, target: { reps: 6, weight: 15, replanned: { why: "short" } } });
+  });
+});

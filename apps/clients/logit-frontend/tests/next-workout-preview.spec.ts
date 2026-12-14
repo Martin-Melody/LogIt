@@ -111,3 +111,20 @@ test("the swap sheet offers a swap made the last three times, and can put it in 
   await page.getByRole("button", { name: "Put T-Bar Row in the plan" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("logit:splits:v1")!)[0].days[0].blocks[0].exerciseName)).toBe("T-Bar Row");
 });
+
+test("a day done on the week strip opens that workout", async ({ page }) => {
+  // It opened /sessions/null: the sheet cleared the workout's id as it closed, before the link was read.
+  const set = (id: string, i: number) => ({ id, setType: "normal", weight: 80, reps: 8, orderIndex: i, completed: true });
+  await seed(page, (now) => ({
+    "logit:sessions:v1": [{
+      id: "s-today", startedAtMs: now - 2 * 3_600_000, endedAtMs: now - 3_600_000,
+      blocks: [{ id: "b1", type: "strength", orderIndex: 0, data: { exerciseName: "Barbell Row", exerciseId: "core_barbell_row", sets: [set("a", 0), set("b", 1)] } }],
+    }],
+  }));
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Wednesday: .*done/ }).click();
+  await page.getByRole("button", { name: "Open the workout" }).click();
+  await expect(page).toHaveURL(/\/sessions\/s-today$/);
+  await expect(page.getByText("Barbell Row").first()).toBeVisible();
+  await expect(page.getByText("Session not found.")).toHaveCount(0);
+});
