@@ -194,10 +194,10 @@ test.describe("add new exercise", () => {
     await page.waitForTimeout(200);
 
     const input = page.locator('input[placeholder="Search or add exercise…"]');
-    await input.fill("Meadows Row");
+    await input.fill("Sandbag Pendlay Row");
     await page.waitForTimeout(600);
 
-    const addBtn = page.locator('button').filter({ hasText: /Add "Meadows Row"/ });
+    const addBtn = page.locator('button').filter({ hasText: /Add "Sandbag Pendlay Row"/ });
     await expect(addBtn).toBeVisible();
 
     // Simulate Android: fire pointerdown, then blur the input, then pointerup
@@ -222,7 +222,7 @@ test.describe("add new exercise", () => {
     const names = await exerciseNames(page).allTextContents();
     console.log("Exercises after pointerdown add:", names);
 
-    await expect(exerciseNames(page).filter({ hasText: "Meadows Row" })).toBeVisible();
+    await expect(exerciseNames(page).filter({ hasText: "Sandbag Pendlay Row" })).toBeVisible();
   });
 
 });
