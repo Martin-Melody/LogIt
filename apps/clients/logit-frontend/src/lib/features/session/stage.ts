@@ -1,4 +1,4 @@
-import type { CardioBlockData, MobilityBlockData, SessionBlock, StrengthBlockData, WorkoutSession } from "@logit/core/domain/workout";
+import type { CardioBlockData, MobilityBlockData, SessionBlock, StrengthBlockData, SupersetOffer, WorkoutSession } from "@logit/core/domain/workout";
 import type { PluginBlockData } from "@logit/core/domain/blockPlugin";
 import { writable } from "svelte/store";
 
@@ -76,3 +76,20 @@ export function foldFor(stage: BlockStage, foldOthers: boolean): boolean {
 /** The block whose "how many more could you have done?" is on screen. Ticking an exercise's
  * last set makes it "done", but it stays open until that's answered or goes away (Martin 24 Nov). */
 export const effortOpenIn = writable<string | null>(null);
+
+/** The "Superset these?" card above the rest timer (canvas JnSiTTmdeKiEdWX7eUb6uj): a set ticked during another
+ * exercise's rest. Shown while the rest of the set that was ticked (`restSetId`) runs. */
+export const supersetAsk = writable<(SupersetOffer & { restSetId: string }) | null>(null);
+
+// shortcut: kept in memory, so an app restart mid-workout can ask about a pair again; move it onto the session if that bothers anyone.
+const askedPairs = new Map<string, Set<string>>();
+
+/** Each pair is asked about once a workout, whatever the answer (ignoring it is "Just switch"). */
+export function firstAskFor(sessionId: string, offer: SupersetOffer): boolean {
+  const key = [offer.restingBlockId, offer.tickedBlockId].sort().join("|");
+  const seen = askedPairs.get(sessionId) ?? new Set<string>();
+  askedPairs.set(sessionId, seen);
+  if (seen.has(key)) return false;
+  seen.add(key);
+  return true;
+}

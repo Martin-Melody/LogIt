@@ -1591,6 +1591,71 @@ export function groupKindOf(memberCount: number, kind?: GroupKind): GroupKind {
   return kind ?? (memberCount === 2 ? "superset" : "circuit");
 }
 
+export type SupersetOffer = {
+  restingBlockId: string;
+  tickedBlockId: string;
+  /** The group it would make: a third exercise (or a circuit already) makes it a circuit. */
+  kind: GroupKind;
+  /** Every exercise in that group, in workout order. */
+  names: string[];
+  /** The one exercise joining a group the other is already in. */
+  joining?: string;
+};
+
+/**
+ * A set of one exercise ticked while another's rest is still running, with sets left there: they're being
+ * done together, so offer to group them (Martin, 2026-12-15). Null when that rest is over, the resting
+ * exercise is finished (moving on isn't a superset), or they're in one group already. Read before the tick
+ * ends the other rest. Strength only.
+ */
+export function supersetOffer(
+  session: WorkoutSession,
+  tickedSetId: string,
+  nowMs: number,
+  restDefaults: Record<string, number | undefined>,
+): SupersetOffer | null {
+  const sorted = [...session.blocks].sort((a, b) => a.orderIndex - b.orderIndex);
+  const holding = (setId: string) => sorted.find((b) => b.type === "strength" && (b.data as StrengthBlockData).sets.some((x) => x.id === setId));
+  const ticked = holding(tickedSetId);
+  if (!ticked) return null;
+  const rest = getRunningRests(session, restDefaults).find((r) => r.endsAtMs > nowMs && holding(r.setId) && holding(r.setId) !== ticked);
+  const resting = rest && holding(rest.setId);
+  if (!resting || !(resting.data as StrengthBlockData).sets.some((x) => !x.completed && x.setType !== "warmup")) return null;
+  const ga = blockSuperset(resting);
+  const gb = blockSuperset(ticked);
+  if (ga && ga.id === gb?.id) return null;
+  const members = sorted.filter((b) => b === resting || b === ticked || (ga && blockSuperset(b)?.id === ga.id) || (gb && blockSuperset(b)?.id === gb.id));
+  const name = (b: SessionBlock) => (b.data as StrengthBlockData).exerciseName;
+  const kind: GroupKind = members.length > 2 || ga?.kind === "circuit" || gb?.kind === "circuit" ? "circuit" : "superset";
+  const joining = ga && !gb ? name(ticked) : gb && !ga ? name(resting) : undefined;
+  return { restingBlockId: resting.id, tickedBlockId: ticked.id, kind, names: members.map(name), ...(joining ? { joining } : {}) };
+}
+
+/**
+ * The set to do after `setId`'s: in a group, the next exercise round the group that has a set left (after the
+ * last one, back to the first), so a superset alternates from wherever you are; else the next set in workout
+ * order. Strength sets, warm-ups aside. Null when nothing is left.
+ */
+export function nextSetAfter(session: WorkoutSession, setId: string): { block: SessionBlock; set: SetEntry } | null {
+  const sorted = [...session.blocks].sort((a, b) => a.orderIndex - b.orderIndex);
+  const from = sorted.findIndex((b) => b.type === "strength" && (b.data as StrengthBlockData).sets.some((x) => x.id === setId));
+  if (from === -1) return null;
+  const group = blockSuperset(sorted[from]!)?.id;
+  let order = sorted.slice(from);
+  if (group) {
+    const members = sorted.filter((b) => blockSuperset(b)?.id === group);
+    const i = members.indexOf(sorted[from]!);
+    const last = sorted.indexOf(members.at(-1)!);
+    order = [...members.slice(i + 1), ...members.slice(0, i + 1), ...sorted.slice(last + 1)];
+  }
+  for (const block of order) {
+    if (block.type !== "strength") continue;
+    const set = [...(block.data as StrengthBlockData).sets].sort((x, y) => x.orderIndex - y.orderIndex).find((x) => !x.completed && x.setType !== "warmup");
+    if (set) return { block, set };
+  }
+  return null;
+}
+
 /**
  * What "Superset / circuit with…" offers for a block: every other block in the
  * workout that isn't already in its group, in workout order, split into the
