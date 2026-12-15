@@ -1,13 +1,18 @@
 <script lang="ts">
-  import { Music, Plus } from "lucide-svelte";
+  import { Link2, Music, Plus, Repeat } from "lucide-svelte";
   import { get } from "svelte/store";
+  import { slide } from "svelte/transition";
   import {
     adjustRest,
     clearRest,
     getRunningRests,
+    groupIntoSuperset,
+    nextSetAfter,
     type StrengthBlockData,
     type WorkoutSession,
   } from "@logit/core/domain/workout";
+  import { supersetAsk } from "$lib/features/session/stage";
+  import { motionOK } from "$lib/transitions";
   import { formatLoad } from "@logit/core/domain/units";
   import { profile } from "$lib/stores/profile.store";
   import MusicBar from "$lib/features/music/MusicBar.svelte";
@@ -52,25 +57,37 @@
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
   });
 
-  /** "Then 90.5 × 8", or "Then Face Pull · 25 × 15" when the next set is another exercise. */
+  /** "Then 90.5 × 8", or "Then Face Pull · 25 × 15" when the next set is another exercise (in a superset,
+   * the next one round it). */
   const nextLine = $derived.by(() => {
     if (!session || !rest) return null;
-    const blocks = [...session.blocks].sort((a, b) => a.orderIndex - b.orderIndex);
-    const from = blocks.findIndex((b) => b.type === "strength" && (b.data as StrengthBlockData).sets.some((s) => s.id === rest.setId));
-    if (from === -1) return null;
-    for (let i = from; i < blocks.length; i++) {
-      const b = blocks[i]!;
-      if (b.type !== "strength") continue;
-      const d = b.data as StrengthBlockData;
-      const set = [...d.sets].sort((x, y) => x.orderIndex - y.orderIndex).find((s) => !s.completed && s.setType !== "warmup");
-      if (!set) continue;
-      const kg = set.weight || set.target?.weight || 0;
-      const reps = set.reps || set.target?.reps || 0;
-      const load = kg > 0 ? `${formatLoad(kg, get(profile).weightUnit, false)} × ${reps}` : `× ${reps}`;
-      return i === from ? load : `${d.exerciseName} · ${load}`;
-    }
-    return null;
+    const next = nextSetAfter(session, rest.setId);
+    if (!next) return null;
+    const { set } = next;
+    const d = next.block.data as StrengthBlockData;
+    const kg = set.weight || set.target?.weight || 0;
+    const reps = set.reps || set.target?.reps || 0;
+    const load = kg > 0 ? `${formatLoad(kg, get(profile).weightUnit, false)} × ${reps}` : `× ${reps}`;
+    return d.sets.some((s) => s.id === rest.setId) ? load : `${d.exerciseName} · ${load}`;
   });
+
+  // The superset card (canvas JnSiTTmdeKiEdWX7eUb6uj): while the rest of the set that raised it runs.
+  const ask = $derived($supersetAsk && rest?.setId === $supersetAsk.restSetId && remainingMs > 0 ? $supersetAsk : null);
+  const askText = $derived.by(() => {
+    if (!ask || !session) return null;
+    const name = (id: string) => (session.blocks.find((b) => b.id === id)?.data as StrengthBlockData | undefined)?.exerciseName ?? "it";
+    const n = ask.names.length;
+    const title = ask.kind === "superset"
+      ? `Superset ${ask.names[0]} and ${ask.names[1]}?`
+      : ask.joining ? `Add ${ask.joining} to make a circuit?` : `Make a circuit of all ${n}?`;
+    const each = n === 2 ? "both" : n === 3 ? "all three" : `all ${n}`;
+    return { title, body: `You did ${name(ask.tickedBlockId)} in ${name(ask.restingBlockId)}'s rest. Rest comes after each round of ${each}.` };
+  });
+  function groupThem() {
+    const a = ask;
+    supersetAsk.set(null);
+    if (a) void onMutate((s) => groupIntoSuperset(s, [a.restingBlockId, a.tickedBlockId], undefined, a.kind === "circuit" ? "circuit" : undefined));
+  }
 
   function nudge(deltaMs: number) {
     const r = rest;
@@ -90,6 +107,25 @@
   <div class={musicPlaying ? "" : "hidden"}>
     <MusicBar bind:this={musicBar} bind:visible={musicPlaying} bind:available={musicAvailable} playingOnly />
   </div>
+  {#if ask && askText}
+    <div class="flex flex-col gap-2.5 rounded-xl border border-border bg-background p-3 shadow-lg" role="status" transition:slide={{ duration: motionOK() ? 180 : 0 }} data-testid="superset-ask">
+      <div class="flex items-start gap-3">
+        <span class="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-muted" aria-hidden="true">
+          {#if ask.kind === "circuit"}<Repeat class="size-4" />{:else}<Link2 class="size-4" />{/if}
+        </span>
+        <span class="flex min-w-0 flex-col gap-0.5">
+          <span class="text-[15px] leading-5 font-semibold">{askText.title}</span>
+          <span class="text-[13px] leading-[18px] text-muted-foreground">{askText.body}</span>
+        </span>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class={restBtn} onclick={() => supersetAsk.set(null)}>Just switch</button>
+        <button type="button" class="flex h-11 items-center justify-center rounded-md bg-primary text-[15px] font-medium text-primary-foreground transition-colors hover:bg-primary/90" onclick={groupThem}>
+          {ask.kind === "circuit" ? "Make a circuit" : "Superset"}
+        </button>
+      </div>
+    </div>
+  {/if}
   <div class="flex gap-2">
     {#if rest}
       <div class="relative flex min-w-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-xl border border-border bg-muted/60 px-3 pt-3 pb-3.5"

@@ -18,7 +18,7 @@
   import { sendMessage } from "$lib/usecases/messages/sendMessage";
   import { carriedWeight } from "./carryWeight";
   import { openAllSignal } from "$lib/features/session/openAll";
-  import { effortOpenIn, foldFor } from "$lib/features/session/stage";
+  import { effortOpenIn, firstAskFor, foldFor, supersetAsk } from "$lib/features/session/stage";
   import FinishSetupCard from "$lib/features/exercise/FinishSetupCard.svelte";
   import { needsSetup } from "@logit/core/domain/exerciseGuess";
   import { hasStartingLift } from "$lib/features/onboarding/startingLifts";
@@ -47,6 +47,7 @@
     stepUpAfterEasySet,
     machineToday,
     useMachineToday,
+    supersetOffer,
   } from "@logit/core/domain/workout";
   import { suggestionToPlan } from "@logit/core/domain/progression";
   import { warmupSets } from "@logit/core/domain/warmup";
@@ -947,6 +948,13 @@
     const startsRest = groupRestMs !== 0 && effectiveRest !== undefined && !lastOfAll;
     // Before the save: ticking the last set makes the exercise "done", and it stays open for this.
     if (!wasCompleted) askEffort(set);
+    // Done in another exercise's rest, before this tick ends that rest: offer to superset them. Any tick
+    // closes an open offer.
+    if (!wasCompleted) {
+      const before = $currentSession;
+      const offer = before && startsRest ? supersetOffer(before, setId, Date.now(), get(profile).restDefaults) : null;
+      supersetAsk.set(offer && firstAskFor(before!.id, offer) ? { ...offer, restSetId: setId } : null);
+    }
 
     await onMutate((s: WorkoutSession) => {
       const next = updateSet(s, blockId, setId, {

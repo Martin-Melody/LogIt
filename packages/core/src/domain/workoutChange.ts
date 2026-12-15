@@ -1,4 +1,4 @@
-import type { SessionBlock, SetEntry, StrengthBlockData, WorkoutSession } from "./workout";
+import { blockSuperset, groupKindOf, type SessionBlock, type SetEntry, type StrengthBlockData, type WorkoutSession } from "./workout";
 
 /**
  * What one change to a workout was, worked out by comparing the workout before and after,
@@ -40,6 +40,17 @@ export function describeWorkoutChange(before: WorkoutSession, after: WorkoutSess
     return { label: added.length === 1 ? `Add ${blockName(added[0]!)}` : `Add ${added.length} exercises` };
   }
   if (added.length > 0) return { label: "Change exercises" };
+
+  // Grouped (a superset or circuit made, or one joined): said as that, though it also pulls exercises together.
+  const joined = after.blocks.find((a) => {
+    const id = blockSuperset(a)?.id;
+    return id && id !== blockSuperset(before.blocks.find((b) => b.id === a.id)!)?.id;
+  });
+  if (joined) {
+    const info = blockSuperset(joined)!;
+    const what = groupKindOf(after.blocks.filter((b) => blockSuperset(b)?.id === info.id).length, info.kind) === "circuit" ? "Circuit" : "Superset";
+    return { label: `Make a ${what.toLowerCase()}`, toast: { done: `${what} made.`, undone: `${what} undone.` } };
+  }
 
   const order = (s: WorkoutSession) => byOrder(s.blocks).map((b) => b.id).join();
   if (order(before) !== order(after)) {
