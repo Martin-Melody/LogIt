@@ -751,7 +751,7 @@ test.describe("supersets", () => {
     });
     await goToSession(page);
     await groupWith(page, ["Row"]);
-    await expect(page.getByText("SUPERSET")).toBeVisible();
+    await expect(page.getByText("SUPERSET").filter({ hasNotText: "made" })).toBeVisible();
 
     await page.getByRole("button", { name: "More actions for this superset" }).click();
     await page.getByRole("menuitem", { name: "Make it a circuit" }).click();
@@ -784,7 +784,7 @@ test.describe("supersets", () => {
     await goToSession(page);
 
     await groupWith(page, ["Row"]);
-    await expect(page.getByText("SUPERSET")).toBeVisible();
+    await expect(page.getByText("SUPERSET").filter({ hasNotText: "made" })).toBeVisible();
 
     // First member — completing it flows straight on, no rest.
     await page.getByRole("button", { name: "Mark complete" }).first().click();
@@ -904,7 +904,7 @@ test.describe("supersets", () => {
 
     await sheet.getByRole("button", { name: "Ungroup" }).click();
     await expect(sheet).toHaveCount(0);
-    await expect(page.getByText("SUPERSET")).toHaveCount(0);
+    await expect(page.getByText("SUPERSET").filter({ hasNotText: "made" })).toHaveCount(0);
   });
 
   test("a group collapses to one line with its progress", async ({ page }) => {
@@ -1315,7 +1315,7 @@ test.describe("finish session", () => {
     });
     await goToSession(page);
     await groupWith(page, ["Row"]);
-    await expect(page.getByText("SUPERSET")).toBeVisible();
+    await expect(page.getByText("SUPERSET").filter({ hasNotText: "made" })).toBeVisible();
 
     await page.getByRole("button", { name: "Finish workout" }).click();
     await expect(page.getByRole("heading", { name: /^(Finish .+|First workout done)$/ })).toBeVisible();
