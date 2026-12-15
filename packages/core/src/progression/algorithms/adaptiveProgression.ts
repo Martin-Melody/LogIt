@@ -13,7 +13,7 @@ import { usesBodyweightLoad } from "../../domain/exercise";
 import type { Reasoning, ReasoningConfidence } from "../../domain/reasoning";
 import { BREAK_MS, ESTIMATE_SESSIONS, ESTIMATE_WINDOW_MS, MAX_REPS_FOR_ESTIMATE, repsLeft, setEstimateKg } from "../../domain/strengthEstimate";
 import { nowMs } from "../../domain/time";
-import { shortBy } from "../../domain/workout";
+import { shortOfStrength } from "../../domain/workout";
 import { MAX_FATIGUE_DISCOUNT, calibrateSensitivity, computeFatigueScore } from "../fatigue";
 import { linearProgression } from "./linearProgression";
 import { STARTING_LIFT_SESSION_ID } from "../../domain/startingLift";
@@ -232,7 +232,8 @@ export function setShares(history: ExerciseHistoryEntry[], count: number): (numb
 }
 
 /**
- * How many of the latest sessions in a row fell a rep or more short on the first working set. Only the
+ * How many of the latest sessions in a row fell a rep or more short on the first working set, reps said to be
+ * left counting as done (7 of 8 with 1 left made it). Only the
  * first: later sets' plans depend on how tiring the sets before them were, and a plan that got that wrong
  * read as four sessions short and suggested a deload to someone still beating their sets (Martin,
  * 2026-12-10). Stops at a session that made it, or one with nothing planned.
@@ -241,7 +242,7 @@ export function sessionsShortOfPlan(history: ExerciseHistoryEntry[]): number {
   let n = 0;
   for (const h of history) {
     const first = workingSetsOf(h)[0];
-    if (!first?.target || !(first.target.reps > 0) || (shortBy(first) ?? 0) < 1 - 1e-9) break;
+    if (!first?.target || !(first.target.reps > 0) || (shortOfStrength(first) ?? 0) < 1 - 1e-9) break;
     n++;
   }
   return n;
@@ -457,8 +458,10 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     const done = lastWorking[i];
     const s = sets[i]!;
     if (i > 0 && s.weight > sets[i - 1]!.weight) sets[i] = { ...s, weight: sets[i - 1]!.weight };
-    if (!done?.target || done.reps >= done.target.reps) continue;
-    const shown = done.weight * (1 + (done.reps + 1) / 30);
+    // Reps said to be left count as managed, so 7 of 8 "with 1 left" isn't capped.
+    const managed = done ? done.reps + Math.max(0, repsLeft(done.rpe) - repsLeft(done.targetRpe)) : 0;
+    if (!done?.target || managed >= done.target.reps) continue;
+    const shown = done.weight * (1 + (managed + 1) / 30);
     const canDo = (w: number) => Math.floor(30 * (shown / w - 1) + 1e-9);
     const reps = sets[i]!.reps as number; // always a number here: ranges are only for a first time
     let w = sets[i]!.weight;

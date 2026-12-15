@@ -760,6 +760,19 @@ export function shortBy(set: SetEntry): number | null {
 }
 
 /**
+ * `shortBy`, with the reps the lifter said were left counted as done, past any the plan meant to leave (a coach's
+ * @8): 7 of 8 "with 1 left" showed the strength the plan asked for (Martin, 2026-12-15). For judging a set
+ * after the workout. The live re-plan keeps `shortBy`: a set is ticked before its effort is answered.
+ */
+export function shortOfStrength(set: SetEntry): number | null {
+  const t = set.target;
+  if (!t || !(t.weight > 0) || !(set.reps > 0)) return null;
+  const left = Math.max(0, repsLeft(set.rpe) - repsLeft(set.targetRpe));
+  const atPlan = repsAtLoad(set.reps + left, set.weight, t.weight);
+  return atPlan === null ? null : t.reps - atPlan;
+}
+
+/**
  * The exercise moved in the workout, so its untouched planned sets take a fresh plan for its
  * new place (more or less tired), set by set in order. The first plan stays in `planned`.
  */
