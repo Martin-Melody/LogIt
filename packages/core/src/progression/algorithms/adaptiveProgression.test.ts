@@ -97,6 +97,34 @@ describe("LogIt Adaptive", () => {
     expect(three.notes).toMatch(/Short of the plan 3 sessions running/);
   });
 
+  it("counts reps said to be left as done: 4 of 5 with 1 left made the plan (Martin, 2026-12-15)", async () => {
+    const oneLeft = (daysAgo: number, rpe: number) => {
+      const e = entry(daysAgo, [[100, 4], [100, 4], [100, 4]]);
+      e.sets.forEach((x) => Object.assign(x, { target: { reps: 5, weight: 100 }, rpe }));
+      return e;
+    };
+    const made = await adaptiveProgression.suggest(input({ history: [oneLeft(2, 9), oneLeft(5, 9), oneLeft(9, 9)], plannedTargets: { sets: 3, reps: 5 } }));
+    expect(made.notes).toBeUndefined();
+    // Not when the coach's @9 meant to leave that rep.
+    const coach = [oneLeft(2, 9), oneLeft(5, 9), oneLeft(9, 9)];
+    coach.forEach((e) => e.sets.forEach((x) => (x.targetRpe = 9)));
+    expect((await adaptiveProgression.suggest(input({ history: coach, plannedTargets: { sets: 3, reps: 5 } }))).notes).toMatch(/Short of the plan 3 sessions running/);
+    // Nor at full effort.
+    const failed = await adaptiveProgression.suggest(input({ history: [oneLeft(2, 10), oneLeft(5, 10), oneLeft(9, 10)], plannedTargets: { sets: 3, reps: 5 } }));
+    expect(failed.notes).toMatch(/Short of the plan 3 sessions running/);
+  });
+
+  it("doesn't cap a set that was short of reps but said it had them left", async () => {
+    const last = (rpe?: number) => {
+      const e = entry(2, [[20, 10], [20, 8]]);
+      e.sets.forEach((x) => Object.assign(x, { target: { reps: 10, weight: 20 } }, x.reps === 8 && rpe ? { rpe } : {}));
+      return e;
+    };
+    const why = async (rpe?: number) => (await adaptiveProgression.suggest(input({ exercise: CURL, history: [last(rpe), entry(5, [[20, 9], [20, 9]])], plannedTargets: { sets: 2 } }))).reasoning?.summary?.join(" ");
+    expect(await why()).toMatch(/Set 2 fell short last time/);
+    expect(await why(8)).not.toMatch(/fell short last time/);
+  });
+
   it("doesn't call it a stall when only later sets missed (Martin's curls, 2026-12-10)", async () => {
     // The first set made its aim every time; sets 3 and 4 missed plans that asked too much of a tired set.
     const later = (daysAgo: number) => {
