@@ -1808,7 +1808,7 @@
   {#snippet today()}
     {#if cardSuggestion && cardSuggestion.sets.length}
       <div class="flex flex-col gap-1 rounded-xl bg-info/10 px-3.5 py-3 text-sm text-info">
-        <span>Today: {cardSuggestion.label ?? `${cardSuggestion.sets.length} sets`}</span>
+        <span>Today: {cardSuggestion.label ?? `${workingSetCount || cardSuggestion.sets.length} ${(workingSetCount || cardSuggestion.sets.length) === 1 ? "set" : "sets"}`}</span>
         {#if cardSuggestion.change?.detail}<span class="text-[13px]">{cardSuggestion.change.detail}</span>{/if}
       </div>
     {/if}

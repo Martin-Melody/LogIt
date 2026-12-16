@@ -151,6 +151,14 @@ describe("LogIt Adaptive", () => {
     for (const s of out.sets) if (s.weight !== out.sets[0]!.weight) expect(s.weight % 2.5).toBe(0);
   });
 
+  it("a set capped after falling short lands on the grid too (round 30, Dev: 8 × 8, 8 × 6 planned 5.5 kg)", async () => {
+    const done = entry(6, [[8, 8], [8, 6]]);
+    done.sets = done.sets.map((x, i) => ({ ...x, rpe: i ? 10 : 8, target: { weight: 8, reps: 8 } }));
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history: [done], plannedTargets: { sets: 2 }, incrementOverride: 2.5 }));
+    for (const s of out.sets) expect(s.weight % 2.5).toBe(s.weight === out.sets[0]!.weight ? s.weight % 2.5 : 0);
+    expect(out.sets[1]!.weight).not.toBe(5.5);
+  });
+
   it("plans later sets from the strength each usually keeps, not a set number of reps (Martin's curls, 2026-12-10)", async () => {
     // His sessions before 10 Dec: set 3 at 17.5 kg never made more than 8, at 15 kg it made 9.
     const history = [

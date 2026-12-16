@@ -71,6 +71,8 @@
     block: PlannedBlock;
     sets: { n: number; last: string; plan: string; was?: string }[];
     suggestion: ProgressionOutput | null;
+    /** The line under the name: why these numbers. */
+    why: string | null;
     bodyweight: boolean;
     lastTime: string;
   };
@@ -113,7 +115,10 @@
         const load = t.weight || bodyweight ? `${formatLoad(t.weight ?? 0, unit, bodyweight)} × ` : "× ";
         return { n: j + 1, last: last[j] ?? "", plan: t.reps ? `${load}${formatTargetReps(t)}` : "", ...(w.lighter ? { was: formatLoad(w.lighter.fromKg, unit, bodyweight) } : {}) };
       });
-      return { block, sets, suggestion, bodyweight, lastTime: last.length ? `Last time ${last.join(" · ")}` : "" };
+      // Planned lighter for a while: say that, not the app's "went well, so it goes up" (round 30, Jess at 70%).
+      const light = working.find((x) => x.lighter)?.lighter;
+      const why = light ? `${light.pct}% while it's lighter` : (suggestion?.change?.detail ?? null);
+      return { block, sets, suggestion, why, bodyweight, lastTime: last.length ? `Last time ${last.join(" · ")}` : "" };
     });
   }
 
@@ -276,7 +281,7 @@
       {#if day}
         <div class="flex flex-col gap-2 rounded-[14px] border border-border bg-background/40 p-3">
           <div class="flex items-baseline justify-between gap-2">
-            <span class="text-[15px] font-medium">Today's effort</span>
+            <span class="text-[15px] font-medium">{isToday ? "Today's effort" : "Effort that day"}</span>
             <span class="text-[13px] text-muted-foreground">{effort < 100 ? `${effort}% of planned weights` : "As planned"}</span>
           </div>
           <div class={segmentTrack} role="radiogroup" aria-label="Today's effort">
@@ -302,7 +307,7 @@
             <div class="flex items-center justify-between gap-2">
               <div class="flex min-w-0 flex-col">
                 <span class="truncate text-base font-semibold">{plannedBlockName(item.block)}</span>
-                {#if item.suggestion?.change?.detail}<span class="line-clamp-2 text-xs text-muted-foreground">{item.suggestion.change.detail}</span>{/if}
+                {#if item.why}<span class="line-clamp-2 text-xs text-muted-foreground">{item.why}</span>{/if}
               </div>
               {#if item.block.type === "strength"}
                 <div class="flex shrink-0 gap-1.5">

@@ -615,7 +615,7 @@
       </ul>
       {#if addingLift}
         <div class="mt-2.5" transition:fade={{ duration: 150 }}>
-          <ExerciseSearchInput placeholder="e.g. Front Squat" onConfirm={(sel) => void addLift(sel)} />
+          <ExerciseSearchInput clearOnConfirm placeholder="e.g. Front Squat" onConfirm={(sel) => void addLift(sel)} />
         </div>
       {:else}
         <button type="button" class="mt-2.5 flex h-12 items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-muted-foreground/50 text-sm font-medium"

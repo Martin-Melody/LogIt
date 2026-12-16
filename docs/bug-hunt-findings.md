@@ -1138,3 +1138,34 @@ with a drop set, a superset, a timed finisher and bike cardio) and his client Sa
 | 30.68 | Jess | With large text: exercise names cut off by the How to button ("Bench Pre…"), Home's lines ("Overhead Pre…") | Text does scale (root 20.8 px at 1.3) | for Martin (layout) |
 | 30.69 | Ciara | Web: the add-exercise dialog jumps as results change; table columns change width as cells are edited; "Round 2 on" pushes Rest off the right; the bike cell opened empty with "Not this week" | – | to look at |
 | 30.70 | Ciara | Web: a box offering to make her account the server's admin (a fresh local server with no admin; a self-hosted first sign-in) | Harness: the test server had no admin | harness |
+| 30.71 | Pat | Set up coaching left "Your invite link" unticked after Sam used it | It ticked only for an active link; a one-person link that's been used isn't. Any link made counts now | fixed |
+| 30.72 | Pat | Sam came in as a request: Pat offers a spot, Sam takes it in the app, only then can a program be assigned; no program on the offer; "Sam starts on" doesn't say whether it's the program or the coaching | Same root as 30.32 | for Martin |
+| 30.73 | Pat | Messages › Sam's chat opened Clients › Requests, with the reply box below the fold | A request's conversation lives on the request | small |
+| 30.74 | Pat | "Offer sent Wed, 16 Dec" while the page said Friday | Harness: the server stamps real time, the browser's clock was moved | harness |
+
+### Wave 3 (Fri 18 – Tue 22 Dec): Pat accepts and assigns, Sam takes the spot, Ciara's Monday + meet, Dev's new days, Marcus week 2, Jess on Android
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| 30.75 | Dev | Next time planned a 5.5 kg curl again: the cap for a set that fell short also stepped down from 8 kg by 2.5 | That cap steps down the grid too (test with his numbers: 8 × 8, 8 × 6) | fixed |
+| 30.76 | Ciara | After her own program's squat day, Next time said 100 × 6/6/6 while week 2 says 3 × 3 @ 105 | No app Next time after any program workout (it was skipped only for a coach's) | fixed |
+| 30.77 | Jess, Dev | Next time / the exercise card said 3 sets for a lift planned at 2 (and for one left out when finishing early) | Lifts with no working sets today are left out; the card says the workout's own set count | fixed |
+| 30.78 | Jess | Home's Progression: "70% of 3 sets × 8–12 reps" (no weight yet) | A percentage only in front of a weight (Home card and finish screen) | fixed |
+| 30.79 | Jess | The day sheet: "Your last workout went well, so it goes up" for a bench planned at 70% for her shoulder; "Today's effort" for Monday | It says "70% while it's lighter"; "Effort that day" for another day | fixed |
+| 30.80 | Jess | After adding Overhead Press to the lighter lifts, the box still held its name and offered 'Add "Overhead Press"' | Every exercise search: no "Add …" right after a pick; lists that collect lifts empty the box | fixed |
+| 30.81 | Pat | Viewing Sam's training: "Welcome to the dashboard, Pat" | The welcome card isn't shown while viewing a client | fixed |
+| 30.82 | Marcus | After dismissing the story sheet, taps stopped working: the address changed (/sessions/…) but the screen stayed on Home, More didn't open | Traced: the view transition runs, but the page change never completes (Svelte stopped updating, likely an uncaught error earlier). Not reproduced by the same steps on a copy of his phone. The driver now logs every page error per person | to reproduce |
+| 30.83 | Jess | "Build back up" went from on to off between two screenshots while she added lifts (nothing tapped near it) | – | to reproduce |
+| 30.84 | Pat | "Replace from week 3" on Friday's copy of Day A (Box Squat from the assign dialog's Swap) saved nothing, no message | – | to reproduce |
+| 30.85 | Pat | Viewing Sam: "This week" says "Pick an active split in the app" though Pat's program is assigned (the next-workout card is on the client's Training tab) | – | to look at |
+| 30.86 | Ciara | Splits "+ New" made an empty "New Split" and set it Active at once; the block planner then offered it | – | to look at |
+| 30.87 | Ciara | Season planner (Progress › Blocks › Plan a season) found only after ~20 taps; "to a meet" has no meet option; how a season changes her own program's weeks isn't said | Same as 30.14 | for Martin |
+| 30.88 | Dev | Progress after week 1: every new lift's trend line points down ("New, not enough sessions"); estimates "about 30" vs 30.75 on the same page; Summary week "5 records" vs December "0 records"; record names lowercase | – | to look at |
+| 30.89 | Dev | No share for a workout or its PRs from the session page (only the story sheet after saving) | – | for Martin |
+| 30.90 | Dev | Sessions shows "6@9" | – | small (jargon) |
+| 30.91 | Marcus | Finish screen 22 sets and volume with the 2 warm-ups, while the workout said 20 of 20 | Sets count working sets like the header; volume counts warm-ups everywhere in the app (a call to make once) | fixed (sets) · for Martin (volume) |
+| 30.92 | Marcus | The effort row slides in under the next set: a quick tap answered "0" instead of ticking set 3, with no way to change the answer | – | for Martin |
+| 30.93 | Marcus | Missed Friday: nothing says what happened to it; week 2 starts again at Upper A | Decision 1 (order moves on); nothing says so | for Martin |
+| 30.94 | Sam | "Pat offered you a spot"; Pat's message on the offer isn't in the normal chat with Pat; My coach has no "waiting for a program" line; "since 16 Dec" (server time) | – | for Martin |
+| 30.95 | Jess | Typing "32.5" on Android gave "32." | Harness: the type command adds a space and a backspace; the new weight filter removed the space, so backspace took the 5. The wrapper no longer does that | harness |
+| 30.96 | Jess | Rest alert in the pocket: arrived on time, tapping it opened the workout (permission granted) | – | works |

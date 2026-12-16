@@ -469,7 +469,9 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     const reps = sets[i]!.reps as number; // always a number here: ranges are only for a first time
     let w = sets[i]!.weight;
     if (canDo(w) >= reps) continue;
-    while (canDo(w) < lo && w - step > 0) w -= step;
+    // Down the step grid: from 8 kg (off a 2.5 grid) "minus a step" planned a 5.5 kg dumbbell (round 30, Dev).
+    const below = (x: number) => (Math.ceil(x / step - 1e-9) - 1) * step;
+    while (canDo(w) < lo && below(w) > 0) w = below(w);
     sets[i] = { ...sets[i]!, weight: w, reps: Math.max(1, Math.min(reps, canDo(w))) };
     cappedSets.push(i + 1);
   }

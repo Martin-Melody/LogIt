@@ -6,11 +6,14 @@
     placeholder = "Search or add exercise…",
     disabled = false,
     autofocus = false,
+    clearOnConfirm = false,
     onConfirm,
   } = $props<{
     placeholder?: string;
     disabled?: boolean;
     autofocus?: boolean;
+    /** Lists that collect several lifts: empty the box after each pick. */
+    clearOnConfirm?: boolean;
     onConfirm: (selection: { name: string; exerciseId?: string }) => void;
   }>();
 
@@ -33,13 +36,18 @@
     results = [...found].sort((a, b) => rank(a.name) - rank(b.name)).slice(0, 8);
   }
 
+  // Just picked: no "Add …" for the name now in the box (round 30, Jess: after Overhead Press was added it
+  // still offered 'Add "Overhead Press"').
+  let picked = $state(false);
   const showAddNew = $derived(
+    !picked &&
     query.trim().length > 0 &&
     !results.some((r) => r.name.toLowerCase() === query.trim().toLowerCase()),
   );
 
   function confirm(name: string, exerciseId?: string) {
-    query = name;
+    query = clearOnConfirm ? "" : name;
+    picked = true;
     open = false;
     results = [];
     activeIndex = -1;
@@ -56,6 +64,7 @@
   }
 
   function onInput() {
+    picked = false;
     open = true;
     activeIndex = -1;
     void search(query);

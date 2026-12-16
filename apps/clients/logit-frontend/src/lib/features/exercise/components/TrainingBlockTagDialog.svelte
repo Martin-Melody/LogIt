@@ -145,7 +145,7 @@
           <button type="button" class={chip(false, "h-9")} onclick={() => (every = true)}>Every lift</button>
         {/if}
       </div>
-      {#if !every}<div transition:slide={{ duration: 160 }}><ExerciseSearchInput placeholder="Add a lift" onConfirm={(e) => { if (!lifts.some((l) => l.name === e.name)) lifts = [...lifts, { id: e.exerciseId, name: e.name }]; }} /></div>{/if}
+      {#if !every}<div transition:slide={{ duration: 160 }}><ExerciseSearchInput clearOnConfirm placeholder="Add a lift" onConfirm={(e) => { if (!lifts.some((l) => l.name === e.name)) lifts = [...lifts, { id: e.exerciseId, name: e.name }]; }} /></div>{/if}
     </div>
 
     <div class="flex flex-col gap-2" role="radiogroup" aria-label="Why">

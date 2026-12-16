@@ -29,6 +29,8 @@
   let hasProfile = $state(false);
   let realClients = $state(0);
   let link = $state<InviteLink | null>(null);
+  // Any link made counts: a one-person link someone used isn't "active" any more (round 30, Pat).
+  let madeLink = $state(false);
   let making = $state(false);
   let qr = $state<string | null>(null);
 
@@ -49,6 +51,7 @@
     hasProfile = !!profile?.profile;
     realClients = clients.filter((c) => !c.client.isSample).length;
     link = links.find((l) => l.state === "active") ?? null;
+    madeLink = links.length > 0;
     loaded = true;
   });
 
@@ -85,7 +88,7 @@
     qr = qr ? null : await QRCode.toString(linkUrl, { type: "svg", margin: 0, errorCorrectionLevel: "M" });
   }
 
-  const steps = $derived([hasProfile, !!link || realClients > 0, overview.programs.length > 0, overview.schedules.length > 0]);
+  const steps = $derived([hasProfile, !!link || madeLink || realClients > 0, overview.programs.length > 0, overview.schedules.length > 0]);
   const done = $derived(steps.filter(Boolean).length);
   const show = $derived(loaded && !hidden && (done < 4 || realClients === 0));
 </script>

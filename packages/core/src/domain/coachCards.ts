@@ -175,8 +175,10 @@ function trainingCard(i: CoachCardInput): WidgetView {
     const u = i.weightUnit ?? "kg";
     stats.push({ label: `${h.name} estimate`, value: `${formatEstimate(was, u, { about: false, withUnit: false })} → ${formatEstimate(h.e1rm, u, { about: false })}`, sublabel: signed(shownEstimateKg(h.e1rm, u) - shownEstimateKg(was, u), u) });
   }
-  const records = now.filter((h) => { const p = prior.get(h.id); return !!p && p.e1rm > 0 && h.e1rm > p.e1rm; });
-  stats.push({ label: "Records", value: String(records.length), sublabel: records.slice(0, 3).map((r) => `${r.name.toLowerCase()} ${kg(r.weight, i.weightUnit)} × ${r.reps}`).join(", ") || undefined });
+  // Up as shown, rounded to the plate step: a sliver more counted as a record next to "30 → 30 kg ±0" (round 30, Dev).
+  const u = i.weightUnit ?? "kg";
+  const records = now.filter((h) => { const p = prior.get(h.id); return !!p && p.e1rm > 0 && shownEstimateKg(h.e1rm, u) > shownEstimateKg(p.e1rm, u); });
+  stats.push({ label: "Records", value: String(records.length), sublabel: records.slice(0, 3).map((r) => `${r.name} ${kg(r.weight, i.weightUnit)} × ${r.reps}`).join(", ") || undefined });
   return { title: "Training", body: [{ kind: "stat-grid", stats }], action: { navigate: "?tab=training" } };
 }
 

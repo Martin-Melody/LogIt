@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { get } from "svelte/store";
   import { splitDayName } from "@logit/core/domain/splitSchedule";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import { onMount } from "svelte";
@@ -89,8 +90,11 @@
     try {
       const split = createSplit("New Split");
       await saveSplit(split);
-      await splits.setActive(split.id);
-      await activeSplit.load();
+      // Only when there's no plan yet: an empty new split took over Ciara's running one (round 30). Its page has Set active.
+      if (!get(activeSplit)) {
+        await splits.setActive(split.id);
+        await activeSplit.load();
+      }
       await goto(`/splits/${split.id}`);
     } catch (e) {
       ui.error = e instanceof Error ? e.message : "Failed to create split";

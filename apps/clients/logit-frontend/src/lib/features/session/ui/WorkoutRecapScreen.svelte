@@ -59,7 +59,8 @@
     const repo = getWorkoutRepo();
     void repo.listRecentSessions({ limit: 1 }).then((r) => (firstWorkout = !r.some((x) => x.endedAtMs && x.id !== session.id))).catch(() => {});
     // A coach's program says what's next (on Home); the app's own plan here disagreed with it (agent round 23, T1/T4).
-    if (!session.source?.coachId) void loadNextTime(repo);
+    // Any program, own ones too: the app's 100 × 6/6/6 contradicted week 2's typed 3 × 3 @ 105 (round 30, Ciara).
+    if (session.source?.kind !== "program" && !session.source?.coachId) void loadNextTime(repo);
   });
 
   async function loadNextTime(repo: WorkoutRepo) {
@@ -80,6 +81,9 @@
     const inPlan = (name: string) => !planned?.length || planned.includes(name.trim().toLowerCase());
     for (const ex of exercises.filter((e) => inPlan(e.exerciseName)).slice(0, 6)) {
       const working = ex.sets.filter((x) => x.setType !== "warmup").length;
+      // Left out today (finished early): nothing to plan from, and getSuggestion's default 3 sets read as
+      // the plan (round 30, Jess's tricep pushdown "3 sets" on a 2-set day).
+      if (working === 0) continue;
       const s = await getSuggestion({ id: ex.exerciseId, name: ex.exerciseName }, deps, { sets: working }).catch(() => null);
       const first = s?.sets[0];
       if (!s || !first) continue;
@@ -91,7 +95,7 @@
         : null;
       const lighter = lighterBlockFor(tags, { id: ex.exerciseId, name: ex.exerciseName }, Date.now());
       const text = formatPrescription(s.sets, weightUnit, !!s.bodyweightLoad);
-      out.push(lighter
+      out.push(lighter && first.weight > 0
         ? { name: ex.exerciseName, text: `${lighter.pct}% of ${text}`, change: null, up: false }
         : { name: ex.exerciseName, text, change, up: diff > 0.01 });
     }
@@ -99,7 +103,8 @@
   }
   const exercises = getExercises(session);
   const topSet = getTopSetHighlight(session);
-  const totalSets = exercises.reduce((n, ex) => n + ex.sets.length, 0);
+  // Working sets, as the workout's header counts them: 22 here against "20 of 20" there (round 30, Marcus).
+  const totalSets = exercises.reduce((n, ex) => n + ex.sets.filter((x) => x.setType !== "warmup").length, 0);
   // Under a minute means the sets were logged after the fact, so "0m" says nothing.
   const showDuration = durationMs >= 60_000;
 

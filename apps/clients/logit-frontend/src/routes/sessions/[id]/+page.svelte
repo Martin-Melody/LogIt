@@ -568,7 +568,8 @@
                     {formatLoad(s.weight, unit, bw, { withUnit: false })}
                     {#if prSetIds.has(s.id)}<span class="rounded border border-highlight-fill/60 bg-highlight-fill/15 px-1 text-[10px] font-bold text-highlight">PR</span>{/if}
                   </span>
-                  <span>{s.reps}{#if s.rpe != null}<span class="text-xs text-muted-foreground"> @{s.rpe}</span>{/if}</span>
+                  <!-- Reps left, as the workout asks it: "6@9" read as jargon (round 30, Dev). -->
+                  <span>{s.reps}{#if s.rpe != null}<span class="text-xs text-muted-foreground"> · {10 - s.rpe >= 3 ? "3+" : Math.max(0, 10 - s.rpe)} left</span>{/if}</span>
                   <span class="text-right text-xs text-muted-foreground">{p ? `${formatLoad(p.weight, unit, bw, { withUnit: false })} × ${p.reps}` : ""}</span>
                 </div>
               {/each}
