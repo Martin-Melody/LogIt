@@ -332,10 +332,10 @@
               <span aria-hidden="true" class="flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] border-emerald-500 text-emerald-500"><Check class="h-3.5 w-3.5" /></span>
               {#if posts.length === 0}
                 <p class="text-sm font-semibold">Your feed is empty</p>
-                <p class="text-xs text-muted-foreground">Follow people to see their workouts and posts here. Some suggestions below.</p>
+                <p class="text-xs text-muted-foreground">Follow people to see their workouts and posts here.{suggested?.length ? " Some suggestions below." : ""}</p>
               {:else}
                 <p class="text-sm font-semibold">You're all caught up</p>
-                <p class="text-xs text-muted-foreground">{newPosts.length ? "You've seen every new post from people you follow." : "No new posts from people you follow."} Suggested posts below.</p>
+                <p class="text-xs text-muted-foreground">{newPosts.length ? "You've seen every new post from people you follow." : "No new posts from people you follow."}{suggested?.length ? " Suggested posts below." : ""}</p>
               {/if}
             </div>
             {#if posts.length === 0}<PeopleStrip />{/if}
