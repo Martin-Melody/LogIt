@@ -126,8 +126,10 @@
   const choosesStyle = $derived(experienced || !!answers.historySplitId);
   // Someone already set up who comes back here with Back (from their first workout) goes home: "Get started"
   // again started over (round 30, Dev). Arriving on purpose (an invite or a group link, to sign in) stays.
-  afterNavigate(({ type }) => {
-    if (type === "popstate" && get(onboarding).completed && !coachingReady) void goto("/", { replaceState: true });
+  // From the workout counts too: Back right after it opened is redrawn by the root layout as a plain navigation (21.89).
+  afterNavigate(({ type, from }) => {
+    const back = type === "popstate" || !!from?.url.pathname.startsWith("/session");
+    if (back && get(onboarding).completed && !coachingReady) void goto("/", { replaceState: true });
   });
   onMount(() => {
     const broken = step > 10 || (step === 10 && !experienced) || (step >= 2 && !answers.goal) || (step >= 3 && !answers.experience)
