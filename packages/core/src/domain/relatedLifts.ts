@@ -168,8 +168,8 @@ export function relatedEstimate(target: string, known: KnownLift[]): RelatedEsti
   // The lowest of them, then the low end again: starting light costs one easy set.
   const level = Math.min(...levels);
   // Across movements people differ most (an overhead press can be a third or two thirds of a bench).
-  // Near movements sit between: a 225 × 5 bench gave 20 lb incline dumbbells (round 30, Marcus).
-  const caution = same.length ? 0.85 : t.machine ? 0.5 : near.length ? 0.7 : 0.55;
+  // Near movements as the same one: a 225 × 5 bench gave 20 lb incline dumbbells, then 35 lb for a 275 × 3 (round 30).
+  const caution = same.length ? 0.85 : t.machine ? 0.5 : near.length ? 0.85 : 0.55;
   const basis = pool[levels.indexOf(level)]!.k;
   return {
     e1rmKg: Math.round(level * t.factor * caution * 10) / 10,

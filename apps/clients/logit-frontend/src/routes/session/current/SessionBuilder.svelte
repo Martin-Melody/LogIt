@@ -122,6 +122,7 @@
   // PRs the recap worked out, for the inbox once the session is saved.
   let recapPrs: SessionPR[] = [];
   let shareSession = $state<WorkoutSession | null>(null);
+  let shareSaved = false;
   let hasPreviousSession = $state(false);
   let noteOpen = $state(false);
   let effortOpen = $state(false);
@@ -887,8 +888,15 @@
   <CreatePostSheet
     open={shareSession !== null}
     prefillSession={shareSession}
-    onposted={() => { void confirmFinish(); }}
-    onclose={() => { shareSession = null; }}
+    onposted={() => { shareSaved = true; void confirmFinish(); }}
+    onclose={() => {
+      // "Save and share" saves even when the post isn't sent: closing it (or its privacy link) left the
+      // workout unsaved and running (round 30, Tyler).
+      const wasSharing = shareSession !== null;
+      shareSession = null;
+      if (wasSharing && !shareSaved) void confirmFinish();
+      shareSaved = false;
+    }}
   />
 
   <AddToWorkoutSheet
