@@ -1241,3 +1241,17 @@ with a drop set, a superset, a timed finisher and bike cardio) and his client Sa
 | 30.144 | Pat | "Sam's next workout" left out the plank (a hold becomes a mobility block in the workout) | Holds and drills listed too | fixed |
 | 30.145 | Pat | Repeating week 1 after Christmas: no "repeat a week" or "push back a week"; he found it by changing the start date, which also hid Monday's done marks and brought week 1's 6 kg back (his 5 kg edit was on weeks 2–6) with no word | Same as call A (and F: "shift by N weeks") | for Martin |
 | 30.146 | Pat | Check-in header "Week of 21 Dec" vs side panel "20 Dec – 27 Dec"; Overview "check-ins this week 0" under the card showing yesterday's; "Sam is 2 weeks into" in week 2 | – | small |
+
+### Wave 6 (re-tests with fresh testers, Pat's check-in review)
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| 30.147 | Kev (fresh) | Back right after the workout opened went Home with the workout kept (30.1 holds), but Home's tour started over the running workout | – | to fix (tour waits until no workout is running) |
+| 30.148 | Kev, Dev | In a superset, after a bench set the rest bar said "Rest, then Bench Press" when the row was next | The alternation logic looks right; the state that produced it isn't known | to reproduce |
+| 30.149 | Kev, Dev | Next time "same weight" next to a lighter last set (22.5 after 25); a 5 kg lateral raise's last set halved to 2.5 | – | to look at |
+| 30.150 | Orla (Android) | Back from the workout went Home with the bar to return; Back on a ⋯ menu closed only the menu; no tour came back after reopening the app | Confirms 30.60 and 30.112 on Android | works |
+| 30.151 | Orla | Opened Saturday to "Workout in progress · 71:51:10", an empty workout from Wednesday; she had to find Discard before starting | Harness: I started that empty workout through DevTools while checking 30.112. Still worth a call: an empty workout left for hours could close itself | for Martin |
+| 30.152 | Orla | The number keypad covered the set row; a tap meant for reps added "10" to the weight: "4010" with no warning she saw | (the 3× typo toast may have been under the keypad) | to look at |
+| 30.153 | Rory (fresh) | Replace from week: worked on the right day (30.84 holds); the dialog started on the last week; the new lift took the old one's 80 kg though the dialog says it starts from the client's estimate | Starts on the middle week (floor); a replacing lift's sets carry no weight (test) | fixed |
+| 30.154 | Rory | No way to open or preview his own invite link as a client sees it; the link written two ways (checklist /c/CODE vs Invite links @name?l=CODE); Guide "0 of 22" next to the checklist's "2 of 4"; a duplicated day is set to the same weekday | – | for Martin / small |
+| 30.155 | Kev | Onboarding fix reworked after the e2e suite: going home only when Back lands on onboarding (an invite or a group link still opens the welcome screen to sign in), and Start never replaces a workout in progress | – | fixed |

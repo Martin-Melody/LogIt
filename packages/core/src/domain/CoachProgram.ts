@@ -1137,7 +1137,9 @@ export function replaceFromWeek(program: CoachProgram, weekId: string, dayId: st
     const start = old.weeks?.from ?? 1, end = old.weeks?.to ?? total;
     if (from <= start || from > end) return day;
     const { alternatives: _a, ...base } = old;
-    const fresh: ProgramStrength = { ...base, id: newId, ...next, weeks: { from, to: end }, sets: old.sets.map((s) => ({ ...s, id: `${s.id}_${newId.slice(-4)}` })) };
+    // The same sets and reps but no weight: another lift's kilos (80 kg back squat → front squat) aren't its
+    // numbers; it starts from the client's own estimate, as the dialog says (round 30, Rory).
+    const fresh: ProgramStrength = { ...base, id: newId, ...next, weeks: { from, to: end }, sets: old.sets.map(({ weight: _w, ...s }) => ({ ...s, id: `${s.id}_${newId.slice(-4)}` })) };
     ordered.splice(at, 1, { ...old, weeks: { from: start, to: from - 1 } }, fresh);
     return { ...day, blocks: ordered.map((b, i) => ({ ...b, orderIndex: i })) };
   });

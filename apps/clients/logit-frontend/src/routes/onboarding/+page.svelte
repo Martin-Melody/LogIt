@@ -10,7 +10,7 @@
   // started" to a workout. The answers build a plan (core domain/starterPlan.ts) that is
   // saved as an ordinary split on a weekday schedule, with each exercise's rep range set
   // from the goal and the days a week as the weekly target.
-  import { goto } from "$app/navigation";
+  import { afterNavigate, goto } from "$app/navigation";
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { fade } from "svelte/transition";
@@ -124,13 +124,12 @@
   // they start from).
   const bringsHistory = $derived(experienced || answers.experience === "under2");
   const choosesStyle = $derived(experienced || !!answers.historySplitId);
+  // Someone already set up who comes back here with Back (from their first workout) goes home: "Get started"
+  // again started over (round 30, Dev). Arriving on purpose (an invite or a group link, to sign in) stays.
+  afterNavigate(({ type }) => {
+    if (type === "popstate" && get(onboarding).completed && !coachingReady) void goto("/", { replaceState: true });
+  });
   onMount(() => {
-    // Someone already set up only lands here by going back from their first screen (Android back after
-    // Start): send them home, or "Get started" again would replace the workout they're in (round 30, Dev).
-    if (get(onboarding).completed && !coachingReady) {
-      void goto("/", { replaceState: true });
-      return;
-    }
     const broken = step > 10 || (step === 10 && !experienced) || (step >= 2 && !answers.goal) || (step >= 3 && !answers.experience)
       || (step === 4 && !answers.days) || (step === 7 && !answers.days && !answers.historySplitId)
       || (step >= 5 && !bringsHistory) || (step === 7 && !experienced && !answers.historySplitId);
@@ -383,6 +382,11 @@
   async function startNow() {
     busy = "start";
     error = null;
+    // A workout already going is never replaced by a new one: that lost Dev's squats (round 30).
+    if (get(currentSession)) {
+      await goto("/session/current");
+      return;
+    }
     try {
       if (choosesStyle) await applyTrainingStyle(answers.style);
       if (choosesStyle && answers.style === "own") {

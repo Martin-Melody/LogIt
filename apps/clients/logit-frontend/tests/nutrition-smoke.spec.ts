@@ -102,7 +102,7 @@ test("nutrition personal flow", async ({ page }) => {
   // ── Log a food (quick-add) ──
   const today = new Date().toISOString().slice(0, 10);
   await page.goto(`/nutrition/log?meal=lunch&date=${today}`);
-  await page.getByRole("button", { name: "Quick add" }).click();
+  await page.getByRole("button", { name: "Quick add", exact: true }).click();
   await page.getByLabel(/What was it/).fill("Chicken & rice bowl");
   await page.getByLabel("kcal", { exact: true }).fill("650");
   await page.getByLabel("Protein", { exact: true }).fill("55");
