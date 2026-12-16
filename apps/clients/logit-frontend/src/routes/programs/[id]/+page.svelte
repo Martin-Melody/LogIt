@@ -86,17 +86,13 @@
 
   /** "3 × 5" / "3 × 8-10" / "" — a compact prescription summary for a strength block, with the week's
    * own change to the set count (a deload's half: round 29 listed 3 × 5 under "Half the sets"). */
+  // The shared summary (a hold says "3 × 0:30", not "3 × 1": round 30, Sam's plank), with this week's set count.
   function setSummary(block: ProgramStrength, week?: { type?: WeekType; lighter?: boolean }): string {
-    const first = block.sets[0];
-    if (!first) return "";
-    const reps =
-      first.reps != null
-        ? String(first.reps)
-        : first.repsMin != null
-          ? `${first.repsMin}-${first.repsMax ?? ""}`
-          : "—";
-    const count = week ? weekSets(weekTypeOf(week), block.sets.length) : block.sets.length;
-    return `${count} × ${reps}`;
+    const work = block.sets.filter((x) => x.setType !== "warmup");
+    if (!work.length) return "";
+    const base = strengthSummary(block);
+    const count = week ? weekSets(weekTypeOf(week), work.length) : work.length;
+    return base.replace(/^\d+(?= ×| sets?)/, String(count)).replace(/^1 sets$/, "1 set");
   }
 
   async function load(quiet = false) {

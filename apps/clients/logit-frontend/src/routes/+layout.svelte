@@ -1,9 +1,11 @@
 <script lang="ts">
   import { afterNavigate as afterNav } from "$app/navigation";
+  import { noteHistoryIndex } from "$lib/navigation";
   // The app scrolls inside <main>, which SvelteKit doesn't reset: a page opened forward started where the last
   // one was scrolled to (bug hunt 21.42). Back keeps its place; a #link scrolls to its target.
   let mainEl = $state<HTMLElement | null>(null);
   afterNav(({ type, to }) => {
+    noteHistoryIndex();
     if (type !== "popstate" && !to?.url.hash && mainEl) mainEl.scrollTop = 0;
     // Back pressed while the page cross-fade was starting: SvelteKit 2 still draws the page being left,
     // under the address Back went to (21.89). Draw the page the address says.

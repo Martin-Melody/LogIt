@@ -522,7 +522,9 @@
             ),
           ),
         ]);
-        localInbox.add(
+        // Not after a program's workout: its next numbers are the program's, and "+7.5 kg next time" for a
+        // coach's client contradicted the coach (round 30, Sam).
+        if (sessionSnapshot.source?.kind !== "program") localInbox.add(
           seen(strength.flatMap((ex, i) => progressionNotification(ex, outputs[i]?.change, now, i) ?? [])),
         );
         void notifyGoalsReached(sessionSnapshot.startedAtMs, now);

@@ -149,11 +149,12 @@ export function sheetDrag(node: HTMLElement, options: DragOptions) {
 
 // ── Back closes the newest sheet first ──────────────────────────────────────────
 
-const stack: { close: () => void }[] = [];
+const stack: { close: () => void; isOpen?: () => boolean }[] = [];
 
-/** Register something back should close while it's open; returns the unregister. */
-export function onBack(close: () => void): () => void {
-  const entry = { close };
+/** Register something back should close while it's open; returns the unregister. `isOpen`, when given, is
+ * asked first: an entry whose thing has gone isn't the one back closes. */
+export function onBack(close: () => void, isOpen?: () => boolean): () => void {
+  const entry = { close, isOpen };
   stack.push(entry);
   return () => {
     const i = stack.lastIndexOf(entry);
@@ -163,7 +164,7 @@ export function onBack(close: () => void): () => void {
 
 /** Android back: closes the newest open sheet or dialog. False when none is open. */
 export function handleBack(): boolean {
-  const top = stack.at(-1);
+  const top = stack.findLast((e) => e.isOpen?.() !== false);
   if (!top) return false;
   top.close();
   return true;
