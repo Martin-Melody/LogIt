@@ -238,7 +238,9 @@
   // The coach set this lift's weights: their numbers win, no first-time help (decision 3, Martin 2026-11-30).
   // A coach's workout says so on the session itself, before their program has loaded; their numbers can be the
   // plan or already in the boxes.
-  const fromCoach = $derived(!!$currentSession?.source?.coachId);
+  // A program's numbers, a coach's or their own: not the app's to re-plan or "beat" (round 30, Ciara's own
+  // program said "Beat these reps and your plan goes up" in its deload week).
+  const fromCoach = $derived(!!$currentSession?.source?.coachId || $currentSession?.source?.kind === "program");
   // The coach's numbers as a plan, whenever it arrives (typing never changes a plan).
   const coachPlanWeights = $derived(fromCoach && data.sets.some((s) => s.setType !== "warmup" && (s.target?.weight ?? 0) > 0));
   // The coach's numbers already in the boxes: looked at once, when the exercise first shows. Looked at again
@@ -253,7 +255,7 @@
   const coachWeights = $derived(coachPlanWeights || (boxWeightsAtStart ?? boxWeightsNow));
   // In a coach's program the card asks for the coach's reps, not the app's default range (8 when they said 5).
   const coachReps = $derived(
-    $currentSession?.source?.coachId ? (data.sets.find((s) => s.setType !== "warmup" && (s.target?.reps ?? 0) > 0)?.target?.reps ?? null) : null,
+    fromCoach ? (data.sets.find((s) => s.setType !== "warmup" && (s.target?.reps ?? 0) > 0)?.target?.reps ?? null) : null,
   );
   // A planned range ("8–12") for the header: the boxes show the number a tick logs.
   const repRange = $derived.by(() => {
@@ -300,9 +302,12 @@
     }
     // The coach's numbers: say whose, not the app's own "Why 60 × 6?" next to their 45 × 8 (round 29).
     if (base && coachWeights) {
-      const who = $currentSession?.source?.coachId ? coachFor($currentSession.source.coachId)?.name : undefined;
+      const coachId = $currentSession?.source?.coachId;
+      const who = coachId ? coachFor(coachId)?.name : undefined;
       return { ...base, progressGoal: undefined, reasoning: undefined, label: undefined,
-        change: { kind: "repeat" as const, text: who ? `${who}'s plan` : "Your coach's plan", detail: `${who ?? "Your coach"} set these numbers for this week.` } };
+        change: coachId
+          ? { kind: "repeat" as const, text: who ? `${who}'s plan` : "Your coach's plan", detail: `${who ?? "Your coach"} set these numbers for this week.` }
+          : { kind: "repeat" as const, text: "Your plan", detail: "Your plan's numbers for this week." } };
     }
     const ch = base?.change;
     if (!base || !ch || !["increase", "reps", "deload"].includes(ch.kind)) return base;

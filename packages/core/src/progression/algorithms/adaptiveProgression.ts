@@ -475,6 +475,12 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     sets[i] = { ...sets[i]!, weight: w, reps: Math.max(1, Math.min(reps, canDo(w))) };
     cappedSets.push(i + 1);
   }
+  // At the same weight a later set never asks more reps than the one before it: a set capped after falling short
+  // planned 45 × 7, 5, 7 (round 30, Dev's deadlift).
+  for (let i = 1; i < sets.length; i++) {
+    const prev = sets[i - 1]!, cur = sets[i]!;
+    if (cappedSets.length && Math.abs(cur.weight - prev.weight) < 0.01 && typeof cur.reps === "number" && typeof prev.reps === "number" && cur.reps > prev.reps) sets[i] = { ...cur, reps: prev.reps };
+  }
 
   // How today compares with last time's heaviest working set.
   const lastTop = lastWorking.length > 0 ? Math.max(...lastWorking.map((s) => s.weight)) : null;

@@ -159,6 +159,15 @@ describe("LogIt Adaptive", () => {
     expect(out.sets[1]!.weight).not.toBe(5.5);
   });
 
+  it("a later set at the same weight never asks more reps than a capped set before it (round 30, Dev: 45 × 7, 5, 7)", async () => {
+    const done = entry(2, [[45, 6], [45, 4], [42.5, 5]]);
+    done.sets = done.sets.map((x) => ({ ...x, target: { weight: 45, reps: 6 } }));
+    const out = await adaptiveProgression.suggest(input({ history: [done, entry(4, [[40, 5], [45, 5], [45, 4]])], plannedTargets: { sets: 3 } }));
+    for (let i = 1; i < out.sets.length; i++) {
+      if (out.sets[i]!.weight === out.sets[i - 1]!.weight) expect(out.sets[i]!.reps as number).toBeLessThanOrEqual(out.sets[i - 1]!.reps as number);
+    }
+  });
+
   it("plans later sets from the strength each usually keeps, not a set number of reps (Martin's curls, 2026-12-10)", async () => {
     // His sessions before 10 Dec: set 3 at 17.5 kg never made more than 8, at 15 kg it made 9.
     const history = [
