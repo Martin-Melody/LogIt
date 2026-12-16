@@ -143,7 +143,7 @@ describe("classifyTrend", () => {
     it("does not filter anything when comparableToCurrent is omitted", () => {
       const values = [100, 102, 104, 106, 108];
       const r = classifyTrend({ values, lastTrainedMs: recent, nowMs: NOW });
-      expect(r.reasoning.inputs.sessionsLeftOutAfterARepRangeChange).toBe(0);
+      expect(r.reasoning.inputs.sessionsLeftOutAfterRepRangeChange).toBe(0);
     });
 
     it("excludes points marked false before fitting the slope or counting PRs", () => {
@@ -155,7 +155,7 @@ describe("classifyTrend", () => {
       const comparableToCurrent = [false, false, false, true, true, true];
       const r = classifyTrend({ values, comparableToCurrent, lastTrainedMs: recent, nowMs: NOW });
       expect(r.status).not.toBe("regressing");
-      expect(r.reasoning.inputs.sessionsLeftOutAfterARepRangeChange).toBe(3);
+      expect(r.reasoning.inputs.sessionsLeftOutAfterRepRangeChange).toBe(3);
     });
 
     it("actually flips a false 'regressing' read caused entirely by a rep-range switch", () => {

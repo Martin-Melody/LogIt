@@ -1,7 +1,7 @@
 import type { ExerciseRepo } from "@logit/core/data/exercise/exerciseRepo";
 import type { WorkoutRepo } from "@logit/core/data/workoutRepo";
 import type { Exercise } from "@logit/core/domain/exercise";
-import { canonicalExerciseId, coreExerciseById, findExerciseByName, CORE_EXERCISES } from "@logit/core/domain/coreExercises";
+
 import type { GoalView } from "@logit/core/domain/goalView";
 import type { InsightArea } from "@logit/core/domain/insights";
 import { DEFAULT_INSIGHT_RANGE, isInsightRange, rangeStartMs, type InsightRange } from "@logit/core/domain/insights";
@@ -43,22 +43,6 @@ function memo<T extends object>(target: T): T {
   });
 }
 
-/** The synced exercise repo only has the lifter's own exercises; fall back to the built-in
- * library so a core exercise's muscles are known too (as on the phone). */
-function withCoreExercises(repo: ExerciseRepo): ExerciseRepo {
-  return new Proxy(repo, {
-    get(t, key, receiver) {
-      if (key === "getById") {
-        return async (id: string) => (await t.getById(id)) ?? coreExerciseById(canonicalExerciseId(id)) ?? null;
-      }
-      if (key === "getByName") {
-        return async (name: string) => (await t.getByName(name)) ?? findExerciseByName(CORE_EXERCISES, name) ?? null;
-      }
-      const v = Reflect.get(t, key, receiver);
-      return typeof v === "function" ? v.bind(t) : v;
-    },
-  });
-}
 
 export type InsightsOwner = {
   /** A client's user id when a coach is looking; absent for your own. */
@@ -90,7 +74,7 @@ export async function insightsSetup(owner: InsightsOwner = {}): Promise<Insights
 
   const base = getWebDeps(clientId);
   const workoutRepo = memo<WorkoutRepo>(base.workoutRepo);
-  const progression = { ...base, workoutRepo, exerciseRepo: withCoreExercises(memo(base.exerciseRepo)) };
+  const progression = { ...base, workoutRepo, exerciseRepo: memo(base.exerciseRepo) };
   const nutritionBase = hidden.includes("nutrition") ? null : clientId ? getWebNutritionDeps(clientId) : getOwnNutritionDeps();
   const nutrition = nutritionBase ? { ...nutritionBase, nutritionRepo: memo(nutritionBase.nutritionRepo) } : null;
 

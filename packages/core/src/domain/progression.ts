@@ -476,7 +476,7 @@ export function classifyTrend(params: {
         inputs: {
           sessionsAvailable: values.length,
           minSessionsRequired: MIN_SESSIONS,
-          sessionsLeftOutAfterARepRangeChange: excludedCount,
+          sessionsLeftOutAfterRepRangeChange: excludedCount,
         },
         computed: {},
         confidence: "high",
@@ -499,7 +499,7 @@ export function classifyTrend(params: {
         inputs: {
           daysSinceLastTrained,
           detrainingThresholdDays: Math.round(DETRAINING_MS / 86_400_000),
-          sessionsLeftOutAfterARepRangeChange: excludedCount,
+          sessionsLeftOutAfterRepRangeChange: excludedCount,
         },
         computed: {},
         confidence: "high",
@@ -570,7 +570,7 @@ export function classifyTrend(params: {
         regressingBelowSlopePct: REGRESSING_SLOPE_THRESHOLD,
         fatigueCalibrated: fatigue.calibrated,
         fatigueCalibrationSamples: `${fatigue.freshSamples} fresh / ${fatigue.fatiguedSamples} later-in-session`,
-        sessionsLeftOutAfterARepRangeChange: excludedCount,
+        sessionsLeftOutAfterRepRangeChange: excludedCount,
       },
       computed: {
         slopePctPerSession: Math.round(adjusted.slopePctPerSession * 100) / 100,
