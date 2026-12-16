@@ -582,7 +582,8 @@
 {#if choosing && coached?.next}
   <BottomSheet label="What are you training today?" onclose={() => (choosing = false)}>
     <h2 class="px-5 pb-1 text-lg font-bold">What are you training today?</h2>
-    <p class="px-5 pb-3 text-sm text-muted-foreground">Just for today. {coachRef === "your coach" ? "Your coach" : coachRef}'s program carries on where it left off next time.</p>
+    <!-- Own plans too: "your coach's program" to someone with no coach (round 30, Ciara). -->
+    <p class="px-5 pb-3 text-sm text-muted-foreground">Just for today. {coached.own ? "Your plan" : `${coachRef === "your coach" ? "Your coach" : coachRef}'s program`} carries on where it left off next time.</p>
     <div class="flex flex-col gap-2 px-4" role="radiogroup" aria-label="Today's workout">
       {#each [
         { id: "program", title: programDayName(coached.next.day), detail: `${whose} · week ${coached.weekNumber}` },
@@ -597,7 +598,11 @@
         </button>
       {/each}
     </div>
-    <p class="px-5 pt-3 text-[13px] text-muted-foreground">If you share workouts with {coachRef}, they see this one too. Your own plan leads Home again when the program ends{coached.endsAtMs ? ` on ${new Date(coached.endsAtMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}` : ""}.</p>
+    <!-- A plan that repeats never ends (MAX_SAFE_INTEGER read "ends on Invalid Date", round 30). -->
+    {@const ends = coached.endsAtMs && coached.endsAtMs < Number.MAX_SAFE_INTEGER ? new Date(coached.endsAtMs).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : null}
+    {#if !coached.own || ends}
+      <p class="px-5 pt-3 text-[13px] text-muted-foreground">{coached.own ? "" : `If you share workouts with ${coachRef}, they see this one too. `}{ends ? `${coached.own ? "Your split" : "Your own plan"} leads Home again when ${coached.own ? "this plan" : "the program"} ends on ${ends}.` : ""}</p>
+    {/if}
     <div class="px-4 pb-5 pt-3">
       <button type="button" class="h-[52px] w-full rounded-xl bg-primary text-base font-semibold text-primary-foreground" onclick={() => void startChoice()}>
         Start {choice === "program" ? programDayName(coached.next.day) : choice === "plan" && ownDay ? name(ownDay) : "an empty workout"}

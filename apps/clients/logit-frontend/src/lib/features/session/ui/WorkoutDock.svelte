@@ -67,7 +67,8 @@
     const d = next.block.data as StrengthBlockData;
     const kg = set.weight || set.target?.weight || 0;
     const reps = set.reps || set.target?.reps || 0;
-    const load = kg > 0 ? `${formatLoad(kg, get(profile).weightUnit, false)} × ${reps}` : `× ${reps}`;
+    // No weight yet (a first time): "8 reps", not a bare "× 8" (round 30, Jess).
+    const load = kg > 0 ? `${formatLoad(kg, get(profile).weightUnit, false)} × ${reps}` : reps > 0 ? `${reps} reps` : "next set";
     return d.sets.some((s) => s.id === rest.setId) ? load : `${d.exerciseName} · ${load}`;
   });
 

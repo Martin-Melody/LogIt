@@ -251,6 +251,13 @@
       {disabled}
       onfocus={selectAll}
       onkeydown={onWeightKeydown}
+      oninput={(e) => {
+        // Only digits and one separator: a stray "−" from the keypad showed "4-12", which saved as 0 (round 30, Jess).
+        const el = e.currentTarget as HTMLInputElement;
+        if (bodyweight) return;
+        const clean = el.value.replace(/[^0-9.,]/g, "").replace(/([.,].*)[.,]/g, "$1");
+        if (clean !== el.value) el.value = clean;
+      }}
       onchange={(e) => void onWeightChange(fromDisplayWeight(num((e.currentTarget as HTMLInputElement).value), weightUnit))}
       data-testid="set-weight"
       bind:this={weightEl}

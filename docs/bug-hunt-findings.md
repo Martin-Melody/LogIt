@@ -1126,3 +1126,15 @@ with a drop set, a superset, a timed finisher and bike cardio) and his client Sa
 | 30.56 | Dev | Changing training days applies at once; no "from next week" | – | for Martin |
 | 30.57 | Dev | "Finish setting it up" (muscles, equipment) popped up mid-workout for his own exercise | – | for Martin |
 | 30.58 | Dev | Tapping an exercise name on Today's plan does nothing; tapping a future day in the Sessions calendar does nothing | – | small |
+| 30.59 | Jess (Android) | Rest alert: tapped Allow on "Get a notification when your rest ends?" but no Android question came; in her pocket no alert arrived | The toast lasted 12 s and had gone before she tapped (her two screenshots are 12 s apart). The question now stays until answered (Allow / Not now). Also, booking the alert as the app went to the background asked for the permission there: Android blocked it (logcat "Background activity launch blocked") and the question could pop up later; on Android it only checks now | fixed |
+| 30.60 | Jess (Android) | Home's tour came back after the app restarted (4 tours in her visit) | The tour store read its state at import, before the active account was known, so nothing was seen; it now reloads when the account is known. The gym-bag kit had the same bug | fixed |
+| 30.61 | Jess (Android) | "4-12" in a kg box after the keypad's minus; it saved as 0 | A plain weight box keeps only digits and one separator as you type | fixed |
+| 30.62 | Jess | Rest bar "Bench Press · × 8" with no weight | "8 reps" when there's no weight yet | fixed |
+| 30.63 | Ciara | Home's "Something else" for her own plan: "Your coach's program carries on…", "If you share workouts with your coach…", "ends on Invalid Date"; the Progression card "from your coach's program" | Own plans say "Your plan"; a plan that repeats doesn't print an end date (it was MAX_SAFE_INTEGER) | fixed |
+| 30.64 | Ciara | A plan can only start today (web "Start today"); her Monday squat day was offered on Wednesday (programs offer the first day not done this program week, D2) | – | for Martin |
+| 30.65 | Jess | Nothing says the phone is offline mid-workout (logging worked and synced later) | – | for Martin |
+| 30.66 | Jess | The rest panel vanishes at zero and Add to workout takes its place: her "+15" tap opened Add | – | for Martin (with 30.55) |
+| 30.67 | Jess | The account card is titled "Share this with friends" (followers) when she wanted a backup; "Pro adds sync between phones" left her unsure a free account survives a new phone | – | for Martin (wording) |
+| 30.68 | Jess | With large text: exercise names cut off by the How to button ("Bench Pre…"), Home's lines ("Overhead Pre…") | Text does scale (root 20.8 px at 1.3) | for Martin (layout) |
+| 30.69 | Ciara | Web: the add-exercise dialog jumps as results change; table columns change width as cells are edited; "Round 2 on" pushes Rest off the right; the bike cell opened empty with "Not this week" | – | to look at |
+| 30.70 | Ciara | Web: a box offering to make her account the server's admin (a fresh local server with no admin; a self-hosted first sign-in) | Harness: the test server had no admin | harness |

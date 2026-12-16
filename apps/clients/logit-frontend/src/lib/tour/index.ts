@@ -10,6 +10,7 @@ import { CHAPTERS } from "@logit/core/guide/walkthroughs";
 import type { Chapter } from "@logit/core/guide/types";
 import { guideApi } from "@logit/core/api/guideApi";
 import { markDone } from "@logit/core/guide/progress";
+import { onActiveOwnerChange } from "$lib/data/activeOwner";
 import { apiClient } from "@logit/core/api/client";
 
 type DriverInstance = ReturnType<typeof createDriver>;
@@ -48,6 +49,9 @@ function load(): TourState {
 
 const _store = writable<TourState>(load());
 export const tourState = { subscribe: _store.subscribe };
+// Read again once the active account is known (and when it changes): read at import, before it was,
+// the phone found nothing seen and Home's tour came back on every start (round 30, Jess).
+if (browser) onActiveOwnerChange(() => _store.set(load()));
 
 function save(next: TourState) {
   _store.set(next);

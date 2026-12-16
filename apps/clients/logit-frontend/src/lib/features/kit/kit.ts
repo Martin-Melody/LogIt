@@ -1,10 +1,13 @@
 // What you bring (canvas EQ4), kept per account and synced in the profile so a coach sees it.
 import { writable } from "svelte/store";
 import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
+import { onActiveOwnerChange } from "$lib/data/activeOwner";
 import { parseKit, type BringItem } from "@logit/core/domain/kit";
 
 const KEY = "logit:kit";
 export const kit = writable<BringItem[]>(load());
+// Again once the account is known: read at import, before it was, it found nothing (round 30, as tours).
+if (typeof window !== "undefined") onActiveOwnerChange(() => kit.set(load()));
 
 function load(): BringItem[] {
   try { return parseKit(getAccountItem(KEY)); } catch { return []; }

@@ -1,4 +1,5 @@
 import { get } from "svelte/store";
+import { Capacitor } from "@capacitor/core";
 import { toast } from "$lib/components/ui/sonner/index";
 import { goto } from "$app/navigation";
 import { currentSession } from "$lib/stores/currentSession.store";
@@ -118,16 +119,19 @@ async function askForRestAlertsOnce(): Promise<void> {
     if (display === "prompt" || display === "prompt-with-rationale") {
       if (localStorage.getItem(NOTIFICATIONS_ASKED_KEY)) return;
       localStorage.setItem(NOTIFICATIONS_ASKED_KEY, "1");
+      // Stays until answered: at 12 seconds it had gone before a slow reader got to Allow (round 30, Jess).
       toast("Get a notification when your rest ends, even with LogIt in the background?", {
-        duration: 12_000,
+        duration: Number.POSITIVE_INFINITY,
         action: { label: "Allow", onClick: () => void LocalNotifications.requestPermissions().catch(() => {}) },
+        cancel: { label: "Not now", onClick: () => {} },
       });
       return;
     }
     if (display !== "granted" || exact || localStorage.getItem(EXACT_ALARMS_ASKED_KEY)) return;
     localStorage.setItem(EXACT_ALARMS_ASKED_KEY, "1");
     toast("With LogIt in the background, rest alerts can come late. Allow alarms so they're on time?", {
-      duration: 12_000,
+      duration: Number.POSITIVE_INFINITY,
+      cancel: { label: "Not now", onClick: () => {} },
       action: { label: "Allow", onClick: () => void LocalNotifications.changeExactNotificationSetting().catch(() => {}) },
     });
   } catch {}
@@ -198,7 +202,9 @@ async function scheduleOsNotification(setId: string, atMs: number) {
   if (!restAlertsOn()) return;
   try {
     const { LocalNotifications } = await import("@capacitor/local-notifications");
-    const perm = await LocalNotifications.requestPermissions();
+    // Only a check: this runs as the app goes to the background, where Android blocks the question (and
+    // showed it later, over whatever was open). The first rest asks in the foreground (askForRestAlertsOnce).
+    const perm = Capacitor.getPlatform() === "android" ? await LocalNotifications.checkPermissions() : await LocalNotifications.requestPermissions();
     if (perm.display !== "granted") return;
     await ensureRestChannel();
     // Without the exact-alarm permission the plugin opens "Alarms & reminders" settings on every
