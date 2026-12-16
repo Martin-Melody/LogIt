@@ -168,6 +168,13 @@ describe("LogIt Adaptive", () => {
     }
   });
 
+  it("a small dumbbell isn't halved for a set that fell short: same weight, fewer reps (round 30, 5 kg raise → 2.5)", async () => {
+    const done = entry(6, [[5, 8], [5, 6]]);
+    done.sets = done.sets.map((x, i) => ({ ...x, rpe: i ? 10 : 8, target: { weight: 5, reps: 8 } }));
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history: [done], plannedTargets: { sets: 2 }, incrementOverride: 2.5 }));
+    expect(out.sets.every((s) => s.weight >= 4)).toBe(true);
+  });
+
   it("plans later sets from the strength each usually keeps, not a set number of reps (Martin's curls, 2026-12-10)", async () => {
     // His sessions before 10 Dec: set 3 at 17.5 kg never made more than 8, at 15 kg it made 9.
     const history = [

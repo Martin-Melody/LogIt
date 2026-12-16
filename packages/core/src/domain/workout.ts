@@ -947,7 +947,9 @@ export function getExerciseVolumeKg(
 ): number {
   const mode = getLoadMode(opts.exerciseType, ex.sets.map((s) => s.weight), ex.exerciseName);
   let vol = 0;
-  for (const set of ex.sets) vol += getSetVolumeKg(set, mode, opts.bodyweightKg);
+  // Working sets only, as the set counts are: 22 sets and a volume with the warm-ups against the workout's
+  // "20 of 20" (round 30, call L; the analytics already counted working sets).
+  for (const set of ex.sets) if (set.setType !== "warmup") vol += getSetVolumeKg(set, mode, opts.bodyweightKg);
   return vol;
 }
 

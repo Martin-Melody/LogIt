@@ -240,7 +240,7 @@
       <span class="h-1 w-10 self-center rounded-full bg-muted-foreground/30"></span>
       <div>
         <h2 id="save-title" class="text-[21px] font-bold mb-1.5">
-          {saveOnly ? `${workoutsSoFar} workouts on this phone only` : "Don't lose today's progress"}
+          {saveOnly ? `${workoutsSoFar} workouts on this phone only` : "Keep today's progress on any phone"}
         </h2>
         <p class="text-sm text-muted-foreground">
           {#if saveOnly}

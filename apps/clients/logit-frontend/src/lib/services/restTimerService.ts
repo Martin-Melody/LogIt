@@ -4,7 +4,8 @@ import { toast } from "$lib/components/ui/sonner/index";
 import { goto } from "$app/navigation";
 import { currentSession } from "$lib/stores/currentSession.store";
 import { profile } from "$lib/stores/profile.store";
-import { clearRest, getRunningRests, type RunningRest, type WorkoutSession } from "@logit/core/domain/workout";
+import { clearRest, getRunningRests, nextSetAfter, type RunningRest, type StrengthBlockData, type WorkoutSession } from "@logit/core/domain/workout";
+import { formatLoad } from "@logit/core/domain/units";
 import { playSound } from "$lib/features/sound/sounds";
 
 // ── The rest timer ────────────────────────────────────────────────────────────
@@ -196,6 +197,18 @@ async function ensureRestChannel(): Promise<void> {
   return channelReady;
 }
 
+/** "Next: Bench Press · 60 kg × 8", so the phone in a pocket says what's next (round 30, Orla; call L). */
+function nextSetText(setId: string): string | null {
+  const session = get(currentSession);
+  const next = session ? nextSetAfter(session, setId) : null;
+  if (!next) return null;
+  const d = next.block.data as StrengthBlockData;
+  const kg = next.set.weight || next.set.target?.weight || 0;
+  const reps = next.set.reps || next.set.target?.reps || 0;
+  const what = kg > 0 ? `${formatLoad(kg, get(profile).weightUnit, false)} × ${reps}` : reps > 0 ? `${reps} reps` : "";
+  return `Next: ${d.exerciseName}${what ? ` · ${what}` : ""}`;
+}
+
 /** Schedule (or move) the set's notification. The same id replaces any pending one, so
  * scheduling again after a reload doesn't stack a second alert. */
 async function scheduleOsNotification(setId: string, atMs: number) {
@@ -215,7 +228,7 @@ async function scheduleOsNotification(setId: string, atMs: number) {
         {
           id: notifId(setId),
           title: "Rest complete",
-          body: "Time to start your next set!",
+          body: nextSetText(setId) ?? "Time to start your next set!",
           channelId: REST_CHANNEL_ID,
           smallIcon: "ic_stat_logit",
           schedule: { at: new Date(atMs), allowWhileIdle: true },

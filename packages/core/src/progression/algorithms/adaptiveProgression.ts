@@ -439,6 +439,12 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
       const done = lastWorking[i];
       const shown = done && done.reps >= lo && !discount ? Math.min(done.weight, startWeight) : 0;
       const weight = Math.max(lighter, shown);
+      // More than a fifth lighter (a 5 kg dumbbell's step is half of it): keep the weight, fewer reps
+      // (round 30: lateral raises 5 kg then 2.5 kg, call L).
+      if (weight < startWeight * 0.8 - 1e-9) {
+        sets.push({ reps: Math.max(1, reps), weight: startWeight, setType: "normal" });
+        continue;
+      }
       if (weight < startWeight) dropped = true;
       sets.push({ reps: lo, weight, setType: "normal" });
     }
@@ -471,7 +477,9 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
     if (canDo(w) >= reps) continue;
     // Down the step grid: from 8 kg (off a 2.5 grid) "minus a step" planned a 5.5 kg dumbbell (round 30, Dev).
     const below = (x: number) => (Math.ceil(x / step - 1e-9) - 1) * step;
-    while (canDo(w) < lo && below(w) > 0) w = below(w);
+    // Never more than a fifth lighter: a small dumbbell keeps its weight with fewer reps instead.
+    const floor = sets[i]!.weight * 0.8 - 1e-9;
+    while (canDo(w) < lo && below(w) > 0 && below(w) >= floor) w = below(w);
     sets[i] = { ...sets[i]!, weight: w, reps: Math.max(1, Math.min(reps, canDo(w))) };
     cappedSets.push(i + 1);
   }

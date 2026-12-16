@@ -66,8 +66,9 @@
       <div class="flex items-start gap-2.5">
         <Cloud class="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div class="flex flex-col gap-0.5">
-          <p class="text-[15px] font-semibold">Share this with friends</p>
-          <p class="text-[13px] leading-normal text-muted-foreground">With a free account this page becomes your profile: people can follow you, see these cards and your posts, and it's backed up.</p>
+          <!-- Backup first: Jess wanted her workouts safe, and a card about followers nearly put her off (round 30, call K). -->
+          <p class="text-[15px] font-semibold">Back up your workouts</p>
+          <p class="text-[13px] leading-normal text-muted-foreground">A free account keeps them safe if you change phones. It also makes this page a profile friends can follow, if you want that.</p>
         </div>
       </div>
       <Button class="h-11" onclick={() => void goto("/auth?mode=register")}>Create an account</Button>

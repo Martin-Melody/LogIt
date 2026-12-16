@@ -72,7 +72,7 @@ test("J2 progress you can trust", async ({ journey }) => {
   await doWorkout(journey, { effort: "1" });
   // The record shows once, on the set that made it.
   await expect(page.getByText("Bench Press Weight PR")).toHaveCount(1);
-  await expect(page.getByText("5 reps @ 75 kg · about 87.5 kg max")).toBeVisible();
+  await expect(page.getByText("5 reps @ 75 kg · strength estimate about 87.5 kg")).toBeVisible();
   await step("finish with a record");
   await tap(page.getByRole("button", { name: "Save workout" }));
   await page.waitForURL((u) => !u.pathname.startsWith("/session"));

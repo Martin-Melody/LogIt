@@ -1599,7 +1599,8 @@
       {@render setExtras(roundSet, roundNum || null)}
     {/if}
   {:else if data.sets.length > 0}
-    {#if exercise && needsSetup(exercise)}
+    <!-- After its sets, not in the middle of them: it popped up mid-workout (round 30, Dev; call L). -->
+    {#if exercise && needsSetup(exercise) && data.sets.every((x) => x.completed || x.setType === "warmup")}
       {#key exercise.id}
         <FinishSetupCard {exercise} onsaved={(updated) => (exercise = updated)} onmerged={(into) => (exercise = into)} />
       {/key}

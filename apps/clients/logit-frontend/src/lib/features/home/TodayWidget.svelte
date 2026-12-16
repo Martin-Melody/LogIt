@@ -257,7 +257,8 @@
   const split = $derived($activeSplit);
   // B1: the block's name and week lead the week strip's line.
   const blockPrefix = $derived($blockNow && $blockNow.status === "running" && $blockNow.block.plan.kind === "split" && split && $blockNow.block.plan.splitId === split.id
-    ? `${blockTitle($blockNow.block, split.name)} · week ${$blockNow.number} of ${$blockNow.of} · ` : "");
+    // A "when I need it" block has no planned length: "week 2", not "week 2 of 6" (round 30, Marcus and Tyler).
+    ? `${blockTitle($blockNow.block, split.name)} · week ${$blockNow.number}${$blockNow.block.planner?.prefs?.deload === "when-needed" ? "" : ` of ${$blockNow.of}`} · ` : "");
   const name = (day: SplitDay) => (split ? splitDayName(split, day) : day.name ?? "Workout");
   const target = $derived(targetForWeek(weekStartIso(todayIso), $goalsStore.streak.targetHistory, $goalsStore.streak.weeklyTarget));
   const todaySlot = $derived(week?.slots.find((s) => s.dateIso === todayIso) ?? null);
@@ -316,11 +317,11 @@
       <div class="flex flex-col gap-2.5">
         <div class="flex items-center justify-between gap-3">
           {#if streakWeeks > 0}
-            <span class="text-[13px] text-muted-foreground tabular-nums">{blockPrefix ? `${blockPrefix}${week.done} of ${goal} done` : `This week · ${week.done} of ${goal}`}</span>
+            <span class="text-[13px] text-muted-foreground tabular-nums">{blockPrefix ? `${blockPrefix}${week.done} of ${goal}${firstWeek && goal < target ? " left this week" : " done"}` : `This week · ${week.done} of ${goal}`}</span>
             <StreakLine weeks={streakWeeks} />
           {:else}
             <!-- Never "0-week streak" (bug hunt 3.14): the week so far instead. -->
-            <span class="text-[13px] text-muted-foreground tabular-nums">{blockPrefix && !headStart ? `${blockPrefix}${week.done} of ${goal} done` : headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
+            <span class="text-[13px] text-muted-foreground tabular-nums">{blockPrefix && !headStart ? `${blockPrefix}${week.done} of ${goal}${firstWeek && goal < target ? " left this week" : " done"}` : headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
           {/if}
         </div>
         <div class="-mx-1 flex justify-between" role="group" aria-label="This week">
@@ -542,7 +543,7 @@
   <ul class="flex w-full flex-col gap-2.5 text-[15px]">
     {#each lines as line, i (i)}
       <li class="flex items-baseline justify-between gap-3">
-        <span class="min-w-0 truncate">{line.name}</span>
+        <span class="min-w-0 line-clamp-2 break-words">{line.name}</span>
         {#if line.pct}<span class="ml-auto shrink-0 rounded-md border border-sky-300/70 px-1.5 text-xs text-sky-700 dark:border-sky-800 dark:text-sky-300">{line.pct}%</span>{/if}
         {#if line.target}<span class="shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}{#if line.extra}<span class="ml-1 font-medium text-muted-foreground">+{line.extra}</span>{/if}</span>{/if}
       </li>
@@ -556,7 +557,7 @@
       {#each lines as line, i (i)}
         <!-- A plan too long to share the row (weighted dips: BW+17.5 kg × 5 · …) wraps under the name. -->
         <li class="flex flex-wrap items-baseline justify-between gap-x-3">
-          <span class="min-w-0 truncate">{line.name}</span>
+          <span class="min-w-0 line-clamp-2 break-words">{line.name}</span>
           {#if line.target}<span class="ml-auto min-w-0 truncate font-semibold tabular-nums text-sky-700 dark:text-sky-300">{#if line.pct}<span class="mr-1 font-medium">{line.pct}% of</span>{/if}{line.target}</span>{/if}
         </li>
       {/each}

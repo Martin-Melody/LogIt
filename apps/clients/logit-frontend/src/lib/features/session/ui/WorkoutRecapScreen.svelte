@@ -226,7 +226,8 @@
   // equals the weight already on screen, so a second "≈ Xkg 1RM" would be redundant.
   function e1rmLabel(weight: number, reps: number): string | null {
     if (reps <= 1) return null;
-    return `${formatEstimate(estimated1RM(weight, reps), weightUnit)} max`;
+    // Not "max": it read as a test Orla hadn't done (round 30, call K).
+    return `strength estimate ${formatEstimate(estimated1RM(weight, reps), weightUnit)}`;
   }
 
   // Real PRs get a card each. Debuts are only news one at a time: on a first

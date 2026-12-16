@@ -79,7 +79,7 @@ for (const unit of ["kg", "lb"] as const) {
       await expect(page.getByRole("heading", { name: "Full Body A, done" })).toBeVisible();
       await step("when will you train");
       await tap(page.getByRole("button", { name: "That's my plan" }));
-      await tap(page.getByRole("dialog", { name: "Don't lose today's progress" }).getByRole("button", { name: "Not now" }));
+      await tap(page.getByRole("dialog", { name: "Keep today's progress on any phone" }).getByRole("button", { name: "Not now" }));
     }
     await expect(page).toHaveURL(/\/$/);
     // Tomorrow is the next workout in the plan, not the one just done (decision 1).

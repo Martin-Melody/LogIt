@@ -61,7 +61,7 @@ test("J4 experienced lifter types best lifts, in lb", async ({ journey }) => {
   expect(await kgOnScreen(page)).toEqual([]);
   await step("when will you train");
   await tap(page.getByRole("button", { name: "That's my plan" }));
-  await tap(page.getByRole("dialog", { name: "Don't lose today's progress" }).getByRole("button", { name: "Not now" }));
+  await tap(page.getByRole("dialog", { name: "Keep today's progress on any phone" }).getByRole("button", { name: "Not now" }));
   await expect(page).toHaveURL(/\/$/);
   await closeTour(journey);
   await step("home");
