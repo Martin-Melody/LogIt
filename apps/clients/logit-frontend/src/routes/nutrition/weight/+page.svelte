@@ -214,7 +214,7 @@
         </div>
       {:else}
         <p class="text-sm">Weigh in on a few mornings and your trend line shows up here.</p>
-        <p class="text-[13px] text-muted-foreground">Daily numbers can swing by a kilo with water and food. The trend smooths that out, so it's the number to watch.</p>
+        <p class="text-[13px] text-muted-foreground">Daily numbers can swing by {unit === "lbs" ? "2 lb" : "a kilo"} with water and food. The trend smooths that out, so it's the number to watch.</p>
       {/if}
     </section>
 

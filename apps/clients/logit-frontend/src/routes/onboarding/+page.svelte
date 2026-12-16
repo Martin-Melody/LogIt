@@ -12,6 +12,7 @@
   // from the goal and the days a week as the weekly target.
   import { goto } from "$app/navigation";
   import { onMount } from "svelte";
+  import { get } from "svelte/store";
   import { fade } from "svelte/transition";
   import { ArrowLeft, Plus, X } from "lucide-svelte";
   import * as Select from "$lib/components/ui/select";
@@ -124,6 +125,12 @@
   const bringsHistory = $derived(experienced || answers.experience === "under2");
   const choosesStyle = $derived(experienced || !!answers.historySplitId);
   onMount(() => {
+    // Someone already set up only lands here by going back from their first screen (Android back after
+    // Start): send them home, or "Get started" again would replace the workout they're in (round 30, Dev).
+    if (get(onboarding).completed && !coachingReady) {
+      void goto("/", { replaceState: true });
+      return;
+    }
     const broken = step > 10 || (step === 10 && !experienced) || (step >= 2 && !answers.goal) || (step >= 3 && !answers.experience)
       || (step === 4 && !answers.days) || (step === 7 && !answers.days && !answers.historySplitId)
       || (step >= 5 && !bringsHistory) || (step === 7 && !experienced && !answers.historySplitId);
@@ -141,7 +148,8 @@
   }
   /** [this step, of how many] for the progress bar. */
   const progress = $derived.by((): [number, number] => {
-    if (!bringsHistory) return [step, 4];
+    // Out of 6 until the experience answer picks the path, so the bar never goes backwards (round 30).
+    if (!bringsHistory) return [step, answers.experience ? 4 : 6];
     const order = answers.imported
       ? answers.historySplitId ? [1, 2, 5, 8, 9, 7] : [1, 2, 5, 8, 9, 3, 4]
       : answers.fresh ? [1, 2, 5, 3, 4] : [1, 2, 5, 6, 3, 4];
@@ -223,7 +231,8 @@
   }
   function liftMax(l: LiftRow): string | null {
     const n = liftNumbers(l);
-    return n ? `${formatEstimate(fromDisplayWeight(estimated1RM(n.weight, Math.min(n.reps, 12)), unit), unit)} max` : null;
+    // A single is the max itself, not "about" one (round 30, Ciara).
+    return n ? `${formatEstimate(fromDisplayWeight(estimated1RM(n.weight, Math.min(n.reps, 12)), unit), unit, { about: n.reps > 1 })} max` : null;
   }
   async function addLift(sel: { name: string; exerciseId?: string }) {
     addingLift = false;

@@ -22,7 +22,8 @@
   import { profile } from "$lib/stores/profile.store";
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
   import Confetti from "./Confetti.svelte";
-  import { getWorkoutRepo } from "$lib/data/repoProvider";
+  import { getWorkoutRepo, getSplitRepo } from "$lib/data/repoProvider";
+  import { plannedBlockName } from "@logit/core/domain/WorkoutSplit";
   import { getSuggestion } from "@logit/core/usecases/progression/getSuggestion";
   import { lighterBlockFor } from "@logit/core/domain/trainingBlockTag";
   import { loadLighterTags } from "$lib/features/lighter/lighterBlocks";
@@ -71,7 +72,13 @@
     const out: { name: string; text: string; change: string | null; up: boolean }[] = [];
     // A lift on a lighter block is planned at its % next time too: say so, not a green "+12.5" (round 29).
     const tags = await loadLighterTags().catch(() => []);
-    for (const ex of exercises.slice(0, 6)) {
+    // A split day's next time is that day: a lift swapped in "just today" isn't in it (round 30, Marcus's chin-ups).
+    const src = session.source;
+    const planned = src?.kind === "split" && src.dayId
+      ? await getSplitRepo().getSplit(src.parentId).then((sp) => sp?.days.find((d) => d.id === src.dayId)?.blocks.map((b) => plannedBlockName(b).trim().toLowerCase())).catch(() => undefined)
+      : undefined;
+    const inPlan = (name: string) => !planned?.length || planned.includes(name.trim().toLowerCase());
+    for (const ex of exercises.filter((e) => inPlan(e.exerciseName)).slice(0, 6)) {
       const working = ex.sets.filter((x) => x.setType !== "warmup").length;
       const s = await getSuggestion({ id: ex.exerciseId, name: ex.exerciseName }, deps, { sets: working }).catch(() => null);
       const first = s?.sets[0];

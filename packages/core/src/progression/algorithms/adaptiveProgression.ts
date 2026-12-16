@@ -430,7 +430,10 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
       // weight step for each rep short, but never lighter than the estimate says carries it (a
       // step is 17% on a 15 kg dumbbell, 2.5% on a 100 kg bar).
       const fits = Math.floor(estimate.kg / (1 + (lo + rir + (aimReps - reps)) / 30) / step + 1e-9) * step;
-      const lighter = Math.max(0, Math.min(startWeight - step, Math.max(startWeight - step * (lo - reps), fits)));
+      // Down the step grid from the next weight below: 8 kg (typed, off a 2.5 grid) stepped by 2.5 planned a
+      // 5.5 kg dumbbell (round 30, Dev).
+      const below = Math.max(0, (Math.ceil(startWeight / step - 1e-9) - 1) * step);
+      const lighter = Math.max(0, Math.min(below, Math.max(below - step * (lo - reps - 1), fits)));
       // Never lighter than this set last time when it made the range's fewest reps there: they've
       // shown it (3 × 8 × 20 isn't followed by 8 × 20, 8 × 17.5, 8 × 17.5).
       const done = lastWorking[i];

@@ -475,11 +475,13 @@ export function goalsAnswer(views: GoalView[], nowMs: number): InsightAnswer {
     return answer("goals", { state: "ready", answer: "All your goals are done", detail: "Time to set the next one.", mini: { kind: "rows", rows } });
   }
   const lead = dated[0];
-  const text = lead ? `${lead.title} around ${aroundDate(lead.projection.eta!.likelyMs, nowMs)}` : "Not on pace for any goal yet";
+  // Nothing stalled, just too new: say that, not "not on pace", which read as failing (round 30, Ciara).
+  const stalled = open.some((v) => v.projection.status === "stalled");
+  const text = lead ? `${lead.title} around ${aroundDate(lead.projection.eta!.likelyMs, nowMs)}` : stalled ? "Not on pace for any goal yet" : "Too early to tell";
   return answer("goals", {
     state: "ready",
     answer: text,
-    detail: lead ? "From your pace lately." : "Your goals are stalled or need more sessions logged.",
+    detail: lead ? "From your pace lately." : stalled ? "Your goals are stalled or need more sessions logged." : "A few more sessions and this works out when you'll get there.",
     mini: { kind: "rows", rows: rows.filter((r) => !lead || r.label !== lead.title).slice(0, 3) },
   });
 }

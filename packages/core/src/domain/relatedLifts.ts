@@ -143,6 +143,9 @@ const REGION: Record<Movement, "lower" | "push" | "pull"> = {
   "horizontal-pull": "pull", "vertical-pull": "pull", "elbow-flexion": "pull", "rear-delt": "pull", shrug: "pull",
 };
 
+/** Movements close enough to read one from the other with less caution than across movements. */
+const NEAR: Partial<Record<Movement, Movement[]>> = { "incline-press": ["horizontal-press"] };
+
 /** A cautious estimate for a lift not logged yet, from the ones that are; null when there's nothing to go on. */
 export function relatedEstimate(target: string, known: KnownLift[]): RelatedEstimate | null {
   const t = liftKind(target);
@@ -156,14 +159,17 @@ export function relatedEstimate(target: string, known: KnownLift[]): RelatedEsti
   const same = placed.filter((x) => x.kind.movement === t.movement && x.kind.machine === t.machine);
   // Otherwise only a big free-weight lift speaks for another movement (for a machine, only as a
   // very cautious floor: "a 200 × 5 deadlift says leg extension is over 40 kg").
+  // A near movement (incline from flat bench) is a much better guide than another region's lift.
+  const near = placed.filter((x) => !x.kind.machine && NEAR[t.movement]?.includes(x.kind.movement) && x.kind.factor >= 0.7);
   const cross = placed.filter((x) => !x.kind.machine && ANCHORS.includes(x.kind.movement) && x.kind.factor >= 0.7 && REGION[x.kind.movement] === REGION[t.movement]);
-  const pool = same.length ? same : cross;
+  const pool = same.length ? same : near.length ? near : cross;
   if (!pool.length) return null;
   const levels = pool.map((x) => (x.k.e1rm / x.kind.factor) * (same.length ? 1 : LEVEL[t.movement] / LEVEL[x.kind.movement]));
   // The lowest of them, then the low end again: starting light costs one easy set.
   const level = Math.min(...levels);
   // Across movements people differ most (an overhead press can be a third or two thirds of a bench).
-  const caution = same.length ? 0.85 : t.machine ? 0.5 : 0.55;
+  // Near movements sit between: a 225 × 5 bench gave 20 lb incline dumbbells (round 30, Marcus).
+  const caution = same.length ? 0.85 : t.machine ? 0.5 : near.length ? 0.7 : 0.55;
   const basis = pool[levels.indexOf(level)]!.k;
   return {
     e1rmKg: Math.round(level * t.factor * caution * 10) / 10,

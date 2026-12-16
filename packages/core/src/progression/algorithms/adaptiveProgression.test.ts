@@ -144,6 +144,13 @@ describe("LogIt Adaptive", () => {
     expect(out.sets.some((s) => s.weight !== out.sets[0]!.weight)).toBe(true);
   });
 
+  it("a set planned lighter from a weight off the step grid lands on the grid (round 30, Dev's 5.5 kg curl)", async () => {
+    // 8 kg dumbbells, reps falling 10, 7, 4: the drop is learned before the shares are.
+    const history = [1, 3].map((d) => entry(d, [[8, 10], [8, 7], [8, 4]]));
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history, plannedTargets: { sets: 3 }, incrementOverride: 2.5 }));
+    for (const s of out.sets) if (s.weight !== out.sets[0]!.weight) expect(s.weight % 2.5).toBe(0);
+  });
+
   it("plans later sets from the strength each usually keeps, not a set number of reps (Martin's curls, 2026-12-10)", async () => {
     // His sessions before 10 Dec: set 3 at 17.5 kg never made more than 8, at 15 kg it made 9.
     const history = [
