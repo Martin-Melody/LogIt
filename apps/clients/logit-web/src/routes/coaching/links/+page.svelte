@@ -111,7 +111,7 @@
     else if (l.state === "full") bits.push("Full");
     if (l.packageName && l.state !== "off") bits.push(l.payAndStart ? l.packageName : `${l.packageName} picked`);
     else if (l.state === "active") bits.push("no package picked");
-    if (l.maxUses && l.state === "active") bits.push(`max ${l.maxUses} people · ${Math.max(0, l.maxUses - l.joined - l.waiting)} left`);
+    if (l.maxUses && l.state === "active") bits.push(`max ${l.maxUses} ${l.maxUses === 1 ? "person" : "people"} · ${Math.max(0, l.maxUses - l.joined - l.waiting)} left`);
     if (l.expiresAt && l.state === "active") bits.push(`ends ${shortDate(Date.parse(l.expiresAt))}`);
     return bits.join(" · ");
   }

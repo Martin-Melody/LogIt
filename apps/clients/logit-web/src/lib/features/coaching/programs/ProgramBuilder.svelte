@@ -1325,7 +1325,7 @@
         {#key block.id}
           <div class="flex flex-col gap-1.5">
             <Label for="blk-note">Note for the client</Label>
-            <Textarea id="blk-note" rows={2} value={block.note ?? ""} placeholder={block.type === "strength" ? "Pause 1 second on the chest" : "Anything they should know"} onchange={(e) => { const v = e.currentTarget.value.trim() || undefined; patchBlock(block.id, { note: v } as Partial<ProgramBlock>); }} />
+            <Textarea id="blk-note" rows={2} value={block.note ?? ""} placeholder="A cue or anything they should know" onchange={(e) => { const v = e.currentTarget.value.trim() || undefined; patchBlock(block.id, { note: v } as Partial<ProgramBlock>); }} />
           </div>
         {/key}
       
@@ -1416,11 +1416,11 @@
 <PasteSheetDialog bind:open={pasteOpen} search={(q) => (index?.search(q, 6) ?? []).map((e) => ({ name: e.name, ...(e.id ? { id: e.id } : {}) }))}
   onadd={(sheet, match) => { edit((p) => addSheet(p, sheet, match, weightUnit())); view = "table"; toast.message("Added from the sheet"); }} />
 <RulePickerDialog bind:open={picking} current={pickingFor ? (pickingFor.rule ?? null) : (prog.rule ?? null)} exercise={pickingFor?.exerciseName ?? null} onpick={pickRule} />
+<!-- Before StretchDialog: a stretch opened from the weeks list goes on top of it (round 30, Pat). -->
+<WeeksDialog bind:open={weeksOpen} program={prog} onopen={(s) => openStretch(s)} onadd={() => openStretch(null)} />
 <StretchDialog bind:open={stretchOpen} program={prog} stretch={stretchEditing} start={stretchStart} packs={phasePacks}
   onsave={(s, replacing) => edit((p) => putStretch(p, s, () => createId("phase"), replacing))}
   onremove={(s) => edit((p) => removeStretch(p, s, () => createId("phase")))} />
-
-<WeeksDialog bind:open={weeksOpen} program={prog} onopen={(s) => openStretch(s)} onadd={() => openStretch(null)} />
 
 <AddToDayDialog bind:open={addOpen} dayName={addTo && day ? `${P.groupLabel(day, addTo)} in ${day.name ?? "this day"}` : (day?.name ?? "this day")} {searchExercises} {searchActivities} {searchDrills} onadd={addPicks} range={editing ? editingText : null} onplugin={() => openPluginBlock(null)} oncreate={createAndAdd} />
 

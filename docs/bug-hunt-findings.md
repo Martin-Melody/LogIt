@@ -1045,3 +1045,63 @@ source, so those don't carry over. What did apply to the built app, fixed on #23
 Still open, design calls: the injury sheet leads with "left out of charts" while Jess wanted it lighter (the
 lighter option is the secondary button); the web charts have no y-axis (Ronan); the web season page is only
 reached from the block card on Plan (Ronan didn't find it); "Time for a workout" doesn't say what it does to sets (Dev).
+
+## Round 30 — everything since round 29, agent testers on main 8644e90b (2026-12-16)
+
+What merged after round 29 and no tester had touched: training blocks phases 2–6 and seasons (#227–#231), the plan
+table (#232, #233), gym notes (#234, #235, #243, #244 superset prompt), the logo and splash (#236), the weight screen
+(#237), the fatigue share (#238), the exercise list release (#239, #242) and kept-loaded data (#240, #241). Same
+harness as round 29 (screenshots in, taps out, a fresh agent per visit, the clock moved by me between visits) against a
+hosted-mode local API. Also the six settings mixes of the critical journeys (CI runs only the default).
+
+People: Dev (first-timer, no account), Marcus (5 years, lb, en-US, New York, dark), Ciara (Pro powerlifter, meet
+14 March, a 4-week 5/3/1-style program on paper → web plan table → phone), coach Pat (Studio, web: a 6-week program
+with a drop set, a superset, a timed finisher and bike cardio) and his client Sam (Free, phone).
+
+### Wave 1 (Wed 16 Dec): Dev, Marcus, Ciara, Pat
+
+| Who | Ease per task |
+|---|---|
+| Dev (set up · first workout · next time) | 6 · 4 · 5 |
+| Marcus (set up with an account · weigh-in · workout · units) | 6 · 4 · 6 · – |
+| Ciara (set up · meet date · what Pro gives) | 5 · 3 · 3 |
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| 30.1 | Dev | Back from the first workout landed on the welcome screen; "Get started" again replaced the workout in progress (3 squat sets gone). Real on Android too: onboarding stays in history, and the welcome screen never sent someone already set up away | The onboarding screen sends a finished user home (replace, not push) | fixed |
+| 30.2 | Ciara, Marcus | Onboarding's progress bar went backwards after "how long have you lifted" (2 of 4 → 3 of 8) | Out of 6 until the path is known: never shrinks | fixed |
+| 30.3 | Dev | Next time planned a 5.5 kg dumbbell (8 kg typed, 2.5 steps: start minus a step) | Lighter sets step down the grid from the next weight below (the 10 Dec fix covered only the share path) | fixed |
+| 30.4 | Marcus | Incline dumbbells planned 20 lb from a 225 × 5 bench and a 135 × 5 press | Incline reads from the flat bench (near movement, caution 0.7 not 0.55): about 37 lb | fixed |
+| 30.5 | Marcus | "Just today" swap to chin-ups: Next time listed Chin-Up, not Lat Pulldown | Next time lists only lifts in the split day | fixed |
+| 30.6 | Marcus | kg in an lb account: "swing by a kilo", "like bench 100 kg", Linear "goes up 2.5 kg" | Follow the unit | fixed |
+| 30.7 | Ciara | "about 125 kg max" for a 1-rep best she lifted | A single isn't "about" | fixed |
+| 30.8 | Dev | The working-weight help said "4 or more? Go up" while the workout goes up on 3+ | Help says 3 or more | fixed |
+| 30.9 | Ciara | Insights: "Not on pace for any goal yet" for a goal set five minutes ago | "Too early to tell" unless a goal has stalled | fixed |
+| 30.10 | Ciara, Dev | Back with a menu or sheet open left the screen behind it | Harness: its back was the browser's history, not Android's (which closes the sheet first). The driver now closes an open dialog/menu first | harness |
+| 30.11 | Marcus | "Not backed up yet" after making a Free account | Harness: browser phones send no device id, so Free backup can't run there (round 22 note); to check on the emulator | to check |
+| 30.12 | Ciara | "I compete · powerlifting" gave Upper/Lower with curls on Mon/Tue/Thu/Fri; no powerlifting plan, no "I'll add my own program later"; "Build my own" ends onboarding in an empty split editor | – | for Martin |
+| 30.13 | Ciara, Dev | The plan screen's days can't be changed (tapping does nothing); Dev: today Wednesday shows B on the week row but "First up: Full Body A" | – | for Martin |
+| 30.14 | Ciara | No meet or competition date (seasons exist but she didn't find them; "Run as a block" takes weeks, not an end date) | – | for Martin |
+| 30.15 | Ciara, Marcus | Best lifts typed in onboarding don't count anywhere you'd look: a squat goal says "No sessions yet / Now –"; Marcus's Bench page shows 175 × 7 as his best, not 225 × 5 | – | for Martin |
+| 30.16 | Ciara | Goal "Total" is workouts or tonnage; a powerlifter reads total as squat + bench + deadlift | – | for Martin |
+| 30.17 | Ciara | Nothing says what Pro adds; Account says "given to you" (my admin-set tier: an artefact) | – | for Martin |
+| 30.18 | Marcus | Home "block · week 1 of 6 · 0 of 3 done" (he picked 4 days and "deload when I need it"); Progress says 0 of 4. Week one counts what fits (by design) but the block prefix hides "Week one"; "of 6" for a when-needed block | – | for Martin |
+| 30.19 | Marcus | Body weight only under Nutrition (More and Progress have none) | – | for Martin |
+| 30.20 | Dev | No weight at all for dumbbell lifts on day one ("start light") | Known (Weight finder decision); logged again | kept |
+| 30.21 | Dev | Effort question not asked on the row's last set | Effort is asked once per exercise (decision 3) | kept |
+| 30.22 | Pat | "+ Stretch" from the weeks list opened behind it, blurred and unusable (twice) | The weeks list is declared before the stretch dialog, so a stretch opens on top | fixed |
+| 30.23 | Pat | Shrinking "Weeks 1–6" to 1–5 (to make room for a deload) and Save did nothing, no message | Saving the program's own progression with nothing set is a no-op: Save is off and a line says what to pick instead | fixed |
+| 30.24 | Pat | The day's ⋯ was off the right edge once the week columns were wide; he found Duplicate day only by right-clicking | The ⋯ sits beside the exercise count | fixed |
+| 30.25 | Pat | A timed plank carried "Linear, +2.5 kg" | Timed lifts without their own rule say "Timed" | fixed |
+| 30.26 | Pat | Payments › Packages › "New package" did nothing (payments off on the server) | No button while payments are off; the page already says why | fixed |
+| 30.27 | Pat | Invite link card: "max 1 people" | "max 1 person" | fixed |
+| 30.28 | Pat | The note's example "Pause 1 second on the chest" showed under the plank and the RDL | Placeholder "A cue or anything they should know" | fixed |
+| 30.29 | Sam | Pat's invite link opened his profile with only Follow (no coaching section filled in yet), so it led nowhere | An active link shows "Pat sent you a link to be coached" with Ask to be coached, coaching section or not | fixed |
+| 30.30 | Pat | No drop set in the plan table (wrote it in the note) | It exists ("3x8-10 @ 20kg +1 drop", in the table's ? help); he never found it | for Martin (findability) |
+| 30.31 | Pat | One day can't be on two weekdays (A on Mon and Fri): duplicating it makes two Day A's that don't share progress | – | for Martin |
+| 30.32 | Pat | An invite can't carry a program and start date; "Assign…" only explains that programs go to clients. Sam's Monday depends on Pat remembering to offer a spot, Sam accepting, then Pat assigning | – | for Martin |
+| 30.33 | Pat | "Invite someone you know" needs a username a new client doesn't have | – | for Martin |
+| 30.34 | Pat | The superset box takes reps or time but not weights (added after in the table); "20 min easy" for the bike is refused and the word "easy" can't go anywhere | – | for Martin |
+| 30.35 | Pat | Week 6 deload cells still read "3 × …" under "What you typed" (the halving happens when the week is played) | – | for Martin |
+| 30.36 | Pat | "Lying leg curl" found nothing next to Leg Curl | Lying, seated and standing are optional words in the web search, like equipment | fixed |
+| 30.37 | Pat | +2.5 kg steps on a 6 kg dumbbell lateral raise; no obvious per-lift step | – | to check |

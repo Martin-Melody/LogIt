@@ -30,8 +30,11 @@
   let opened = $state(0);
   $effect(() => { if (open) untrack(() => { asking = null; opened += 1; }); });
 
+  // The program's own progression with no rule or name changes nothing: it already covers every week no
+  // other stretch has. Saving one closed with no change (round 30, Pat shrinking weeks 1–6 to make room for a deload).
+  const noChange = $derived(!!input && !stretch && input.what.kind === "progression" && !input.what.rule && !input.name?.trim());
   function save(sure = false) {
-    if (!input) return;
+    if (!input || noChange) return;
     const covered = stretchesCovered(program, input, stretch);
     if (!sure && covered.length) { asking = covered; return; }
     onsave(input, stretch);
@@ -63,9 +66,12 @@
       <div class="min-h-0 flex-1 overflow-y-auto pr-1">
         {#key opened}<StretchForm {program} {stretch} {start} {packs} bind:input bind:placeholder />{/key}
       </div>
+      {#if noChange}
+        <p class="text-[13px] text-muted-foreground">Weeks that aren't in another stretch already follow the program's progression. To make some weeks different, pick what they do above (a kind of week like a deload, or another progression).</p>
+      {/if}
       <Dialog.Footer class="sm:justify-between">
         <span>{#if stretch && !stretch.plain && onremove}<Button variant="ghost" class="text-destructive" onclick={() => { onremove(stretch); open = false; }}>Remove</Button>{/if}</span>
-        <span class="flex gap-2"><Button variant="outline" onclick={() => (open = false)}>Cancel</Button><Button disabled={!input} onclick={() => save()}>Save</Button></span>
+        <span class="flex gap-2"><Button variant="outline" onclick={() => (open = false)}>Cancel</Button><Button disabled={!input || noChange} onclick={() => save()}>Save</Button></span>
       </Dialog.Footer>
     {/if}
   </Dialog.Content>

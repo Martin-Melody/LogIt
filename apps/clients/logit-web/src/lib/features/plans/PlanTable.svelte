@@ -355,7 +355,8 @@
       <OptionSelect size="sm" class="w-28" aria-label="Weekday for {dayName(d, di)}" value={d.weekday != null ? String(d.weekday) : ""} options={weekdayOptions} onValueChange={(v) => onweekday(d.id, v === "" ? null : Number(v))} />
     {/if}
     <span class="text-[13px] text-muted-foreground">{folded[d.id] ? byOrder(d.blocks).map(blockName).join(" · ") : `${d.blocks.length} ${d.blocks.length === 1 ? "exercise" : "exercises"}`}</span>
-    {#if dayMenu}<span class="ml-auto">{@render more(`More for ${dayName(d, di)}`)}</span>{/if}
+    <!-- Beside the count, not at the far end of a table wider than the screen (round 30, Pat). -->
+    {#if dayMenu}<span>{@render more(`More for ${dayName(d, di)}`)}</span>{/if}
   </div>
 {/snippet}
 
@@ -364,7 +365,7 @@
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-1.5 font-semibold">{#if tag}<span class="rounded-[5px] bg-muted px-1.5 py-px text-[11px] font-semibold text-foreground">{tag}</span>{/if}{blockName(b)}</div>
       {#if b.type === "strength"}
-        <span class="mt-1.5 inline-block rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">{ruleLabel(b.rule ?? program.rule ?? { kind: "fixed" }, weightUnit())}</span>
+        <span class="mt-1.5 inline-block rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground">{b.measure === "time" && !b.rule ? "Timed" : ruleLabel(b.rule ?? program.rule ?? { kind: "fixed" }, weightUnit())}</span>
       {:else}
         <div class="mt-0.5 text-xs text-muted-foreground">{b.type === "cardio" ? "Cardio" : b.type === "mobility" ? "Mobility" : b.type === "plugin" ? "Plugin block" : "Circuit"}</div>
       {/if}
