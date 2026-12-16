@@ -796,7 +796,18 @@
     // movement (e.g. −25 = bodyweight minus 25 kg on the assisted dip machine).
     const safe = Number.isFinite(weight) ? weight : 0;
     // The weight came from the machine on the card now, so the set is on it (machine-rebase plans read this).
-    await onMutate((s: WorkoutSession) => withFirstSetFix(updateSet(s, blockId, setId, { weight: safe, ...onMachineNow() }), setId));
+    await onMutate((s: WorkoutSession) => {
+      let out = withFirstSetFix(updateSet(s, blockId, setId, { weight: safe, ...onMachineNow() }), setId);
+      // A program lift with no weight of its own (the app doesn't plan it): the weight typed goes to the sets
+      // after it that have none yet. 130 in set 1 left sets 2–3 on last time's grey 140 (round 30, Ciara).
+      const at = data.sets.find((x) => x.id === setId);
+      if (fromCoach && safe > 0 && at && at.setType !== "warmup") {
+        for (const x of data.sets) {
+          if (x.orderIndex > at.orderIndex && !x.completed && x.setType !== "warmup" && !x.weight && !(x.target?.weight ?? 0)) out = updateSet(out, blockId, x.id, { weight: safe });
+        }
+      }
+      return out;
+    });
     if (!bodyweight) warnIfTypo(setId, safe);
   }
 

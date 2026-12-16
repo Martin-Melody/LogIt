@@ -281,7 +281,8 @@
         </AreaChart>
       </Chart.Container>
       </div>
-      {#if bands.length}<p class="text-[11px] text-muted-foreground">Shaded: deload weeks, left out of the trend.</p>{/if}
+      <!-- Only when one is shaded: with none, the chart's own fill read as "all left out" (round 30, Marcus). -->
+      {#if bands.some((b) => b.easy.length)}<p class="text-[11px] text-muted-foreground">Shaded: deload weeks, left out of the trend.</p>{/if}
     {:else}
       <p class="text-xs text-muted-foreground text-center py-4">Not enough data to chart yet.</p>
     {/if}

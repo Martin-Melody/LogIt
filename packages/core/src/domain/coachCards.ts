@@ -185,12 +185,13 @@ function trainingCard(i: CoachCardInput): WidgetView {
 function bodyCard(i: CoachCardInput): WidgetView {
   const { fromMs, toMs } = i.period;
   const weights = i.weights ?? [];
+  // The smoothed trend (as the weight page's "Trend"), so it's called that: "7-day average" sat next to the page's different average (round 30, Dev).
   const at = (ms: number) => smoothWeightSeries(weights.filter((w) => w.dateIso <= isoOf(ms))).currentKg;
   const start = at(fromMs - DAY), end = at(toMs);
   const stats: WidgetStat[] = [];
   const u = i.weightUnit ?? "kg";
   const bw = (x: number) => formatBodyweight(x, u);
-  if (end != null) stats.push({ label: "Weight, 7-day average", value: start != null && i.period.kind !== "week" ? `${bw(start).split(" ")[0]} → ${bw(end)}` : bw(end), sublabel: start != null ? signed(end - start, u, true) : undefined });
+  if (end != null) stats.push({ label: "Weight trend", value: start != null && i.period.kind !== "week" ? `${bw(start).split(" ")[0]} → ${bw(end)}` : bw(end), sublabel: start != null ? signed(end - start, u, true) : undefined });
   // Measurements and photos from their check-ins in the period.
   const sent = (i.sharing.checkins ? i.checkins ?? [] : []).filter((c) => c.submission.submittedAtMs && c.submission.submittedAtMs >= fromMs - 35 * DAY && c.submission.submittedAtMs < toMs).sort((a, b) => a.submission.submittedAtMs! - b.submission.submittedAtMs!);
   const series = new Map<string, number[]>();
