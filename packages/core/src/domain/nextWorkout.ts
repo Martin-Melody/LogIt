@@ -12,7 +12,7 @@ import { lightenProgramDay, lighterKg } from "./lighter";
 import { blockPctAt, combineLighter, lighterBlockFor, tagCovers, type TrainingBlockTag } from "./trainingBlockTag";
 import { weekReps, weekSets, weekTypeLabel, weekTypeOf, weekTypeText, weekWeight } from "./weekTypes";
 import { formatWeight, type WeightUnit } from "./units";
-import type { CardioBlockData, StrengthBlockData, WorkoutSession } from "./workout";
+import type { CardioBlockData, MobilityBlockData, StrengthBlockData, WorkoutSession } from "./workout";
 import { loggedExercises } from "./loggedSets";
 import { bestWorkingSet } from "./sessionHistory";
 
@@ -77,6 +77,13 @@ export function nextWorkout(program: CoachProgram, sessions: WorkoutSession[], t
     if (b.type === "cardio") {
       const c = b.data as CardioBlockData;
       return [{ name: c.activityName, plan: c.planned || "–", why: wt ? weekWhy : "As planned" }];
+    }
+    // Holds and drills too: a timed plank becomes a mobility block in the workout and was missing (round 30, Pat).
+    if (b.type === "mobility") {
+      const m = b.data as MobilityBlockData;
+      const first = m.sets[0];
+      const each = m.metric === "hold" ? (first?.targetSec ? `${first.targetSec} s` : "") : first?.targetSec ? `${first.targetSec}` : "";
+      return [{ name: m.drillName, plan: m.sets.length ? `${m.sets.length} × ${each || "?"}` : "–", why: wt ? weekWhy : "As planned" }];
     }
     if (b.type !== "strength") return [];
     const d = b.data as StrengthBlockData;
