@@ -11,6 +11,7 @@ import type { Chapter } from "@logit/core/guide/types";
 import { guideApi } from "@logit/core/api/guideApi";
 import { markDone } from "@logit/core/guide/progress";
 import { onActiveOwnerChange } from "$lib/data/activeOwner";
+import { currentSession } from "$lib/stores/currentSession.store";
 import { apiClient } from "@logit/core/api/client";
 
 type DriverInstance = ReturnType<typeof createDriver>;
@@ -101,6 +102,8 @@ export function autoTour(id: string, openedAt?: number) {
   if (!replay && !SELF_STARTING.has(id)) return;
   if (!replay) {
     if (openedAt !== undefined && lastTapAt > openedAt) return;
+    // Not over a workout that's running: Home's tour opened mid-workout after Back (round 30, Kev).
+    if (get(currentSession)) return;
     if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
   }
   if (replay) sessionStorage.removeItem(REPLAY_KEY);

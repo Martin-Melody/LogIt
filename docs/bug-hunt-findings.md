@@ -1246,7 +1246,7 @@ with a drop set, a superset, a timed finisher and bike cardio) and his client Sa
 
 | # | Who | Finding | Fix | Status |
 |---|---|---|---|---|
-| 30.147 | Kev (fresh) | Back right after the workout opened went Home with the workout kept (30.1 holds), but Home's tour started over the running workout | – | to fix (tour waits until no workout is running) |
+| 30.147 | Kev (fresh) | Back right after the workout opened went Home with the workout kept (30.1 holds), but Home's tour started over the running workout | A tour that starts by itself waits until no workout is running | fixed |
 | 30.148 | Kev, Dev | In a superset, after a bench set the rest bar said "Rest, then Bench Press" when the row was next | The alternation logic looks right; the state that produced it isn't known | to reproduce |
 | 30.149 | Kev, Dev | Next time "same weight" next to a lighter last set (22.5 after 25); a 5 kg lateral raise's last set halved to 2.5 | – | to look at |
 | 30.150 | Orla (Android) | Back from the workout went Home with the bar to return; Back on a ⋯ menu closed only the menu; no tour came back after reopening the app | Confirms 30.60 and 30.112 on Android | works |
