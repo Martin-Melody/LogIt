@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/navigation";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { photoSrc } from "@logit/core/api/photosApi";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
@@ -296,7 +297,7 @@
 
 <div class="flex min-h-full flex-col pb-24">
   <PageHeader>
-    <BackButton onclick={() => history.back()} />
+    <BackButton onclick={() => back("/")} />
     <h1 class="page-title">Notifications</h1>
   </PageHeader>
 

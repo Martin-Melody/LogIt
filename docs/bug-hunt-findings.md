@@ -1169,3 +1169,10 @@ with a drop set, a superset, a timed finisher and bike cardio) and his client Sa
 | 30.94 | Sam | "Pat offered you a spot"; Pat's message on the offer isn't in the normal chat with Pat; My coach has no "waiting for a program" line; "since 16 Dec" (server time) | – | for Martin |
 | 30.95 | Jess | Typing "32.5" on Android gave "32." | Harness: the type command adds a space and a backspace; the new weight filter removed the space, so backspace took the 5. The wrapper no longer does that | harness |
 | 30.96 | Jess | Rest alert in the pocket: arrived on time, tapping it opened the workout (permission granted) | – | works |
+
+### Wave 4 (Mon 21 Dec – Mon 11 Jan)
+
+| # | Who | Finding | Fix | Status |
+|---|---|---|---|---|
+| 30.97 | Sam | The app opened on his chat with Pat (the last screen); the chat's back arrow went to a blank white page with no way back | `back()` asked `history.length`, which counts what came before the app (a restored tab's blank page; a notification opening a screen first). It now reads SvelteKit's own history index and otherwise goes to the fallback; six screens that called `history.back()` directly use it too | fixed |
+| 30.98 | Dev | Progress › Exercises: every new lift's line went steeply down (30.83 → 30.75 kg drawn top to bottom); the list said "30.75kg" next to "about 30 kg" | The sparkline's height is at least 10% of the value, so flat reads flat; estimates in the list are rounded like everywhere else | fixed |

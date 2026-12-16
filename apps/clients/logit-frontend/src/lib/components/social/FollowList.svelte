@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/navigation";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { photoSrc } from "@logit/core/api/photosApi";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
@@ -53,7 +54,7 @@
 
 <div class="flex flex-col min-h-full">
   <PageHeader>
-    <BackButton onclick={() => history.back()} />
+    <BackButton onclick={() => back("/profile")} />
     <h1 class="page-title">@{username} · {mode === "followers" ? "Followers" : "Following"}</h1>
   </PageHeader>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/navigation";
   import CopyBlockSheet from "$lib/features/blocks/CopyBlockSheet.svelte";
   import { profile } from "$lib/stores/profile.store";
   import { formatWeight } from "@logit/core/domain/units";
@@ -174,7 +175,7 @@
 
 <div class="flex flex-col min-h-full">
   <PageHeader>
-    <BackButton onclick={() => history.back()} />
+    <BackButton onclick={() => back("/social")} />
     <h1 class="page-title">{meta?.label ?? "Details"}</h1>
   </PageHeader>
 
