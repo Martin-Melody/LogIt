@@ -1216,3 +1216,7 @@ with a drop set, a superset, a timed finisher and bike cardio) and his client Sa
 | 30.136 | Pat | Friday's copy of Day A showed week 1 lifts "done" before Friday | The table's done marks matched any day of the week by name; now that row's own day | fixed |
 | 30.137 | Pat | No planned-vs-done view of a client's session; the session row opens nothing; "Back to mine" lands on his own Sessions; Starting point "about 20 kg" leg press next to a plan of 100 kg; Today's badge kept 1 after replying; Overview "1 of 1 sessions" | – | for Martin / to look at |
 | 30.138 | Pat | Fixed progression: typing a weight changes one week; no "same for the rest"; the Linear tag isn't clickable | – | for Martin |
+| 30.139 | Sam | Check-in: on Home at the top, quick to fill and send (6) | – | works |
+| 30.140 | Sam | Sunday: Home "Day B · Today" (not a training day) while the program lists Monday as Day A; nothing says what tomorrow is or that Wednesday was missed | Programs offer the first day not done this program week (D2); seen from a client this reads as wrong | for Martin (strong: Ciara, Sam, Pat all hit it) |
+| 30.141 | Sam | The phone's program page never marks a day done (Monday's Day A, done on the 21st) | Not built on the phone (the coach's web has it) | for Martin |
+| 30.142 | Sam | Check-in 1–10 scales don't say which end is good; after sending, the page doesn't show what was sent; a message stayed "sending…" 5–8 s with no sent/read mark | – | small / for Martin |
