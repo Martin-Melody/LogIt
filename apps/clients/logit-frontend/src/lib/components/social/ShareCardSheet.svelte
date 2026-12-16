@@ -1,6 +1,7 @@
 <!-- "Share a workout or record" from a chat's + button: your recent finished workouts and your
      records, one tap sends it as a card. As the "Your story" picker it also offers a photo. -->
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import { onMount } from "svelte";
   import { Camera, Dumbbell, Trophy } from "lucide-svelte";
@@ -58,7 +59,7 @@
             {@const json = workoutCard(s)}
             <button type="button" class={row} onclick={() => onpick({ type: "WorkoutSession", json })}>
               <Dumbbell class="size-4 shrink-0 text-muted-foreground" />
-              <span class="flex min-w-0 flex-col"><span class="truncate text-[15px] font-medium">{cardTitle(readCard("WorkoutSession", json)!)}</span><span class="text-[13px] text-muted-foreground">{dayTime(s.endedAtMs!, now)}</span></span>
+              <span class="flex min-w-0 flex-col"><span class="truncate text-[15px] font-medium">{cardTitle(readCard("WorkoutSession", json)!, $profile.weightUnit ?? "kg")}</span><span class="text-[13px] text-muted-foreground">{dayTime(s.endedAtMs!, now)}</span></span>
             </button>
           {/each}
         {/if}
@@ -71,7 +72,7 @@
           {@const json = recordCard({ exerciseName: r.exerciseName, weight: r.weight, reps: r.reps, atMs: r.achievedAtMs })}
           <button type="button" class={row} onclick={() => onpick({ type: "PersonalRecord", json })}>
             <Trophy class="size-4 shrink-0 text-muted-foreground" />
-            <span class="flex min-w-0 flex-col"><span class="truncate text-[15px] font-medium tabular-nums">{cardTitle(readCard("PersonalRecord", json)!)}</span><span class="text-[13px] text-muted-foreground">{dayTime(r.achievedAtMs, now)}</span></span>
+            <span class="flex min-w-0 flex-col"><span class="truncate text-[15px] font-medium tabular-nums">{cardTitle(readCard("PersonalRecord", json)!, $profile.weightUnit ?? "kg")}</span><span class="text-[13px] text-muted-foreground">{dayTime(r.achievedAtMs, now)}</span></span>
           </button>
         {/each}
       {/if}

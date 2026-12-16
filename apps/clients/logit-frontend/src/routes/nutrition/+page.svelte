@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatRate } from "@logit/core/domain/units";
   import { trainingDayOn } from "$lib/features/nutrition/trainingDay";
 import { Separator } from "$lib/components/ui/separator/index.js";
 import { Skeleton } from "$lib/components/ui/skeleton/index.js";
@@ -650,7 +651,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
             {/if}
             {#if nut && Math.abs(nut.trend.weeklyRateKg) >= 0.05}
               <span class="text-xs text-muted-foreground tabular-nums">
-                {nut.trend.weeklyRateKg > 0 ? "+" : ""}{(unit === "lbs" ? nut.trend.weeklyRateKg * 2.2046 : nut.trend.weeklyRateKg).toFixed(2)} / wk
+                {formatRate(nut.trend.weeklyRateKg, unit, { signed: true })} a week
               </span>
             {/if}
           </span>

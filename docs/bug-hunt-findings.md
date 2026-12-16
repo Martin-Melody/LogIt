@@ -1105,3 +1105,24 @@ with a drop set, a superset, a timed finisher and bike cardio) and his client Sa
 | 30.35 | Pat | Week 6 deload cells still read "3 × …" under "What you typed" (the halving happens when the week is played) | – | for Martin |
 | 30.36 | Pat | "Lying leg curl" found nothing next to Leg Curl | Lying, seated and standing are optional words in the web search, like equipment | fixed |
 | 30.37 | Pat | +2.5 kg steps on a 6 kg dumbbell lateral raise; no obvious per-lift step | – | to check |
+| 30.38 | Sam | After asking Pat on the website, the app's "I have a coach" asked for a coach's code he didn't have; he gave up and took the app's own Full Body plan | Signed in with a request out: the screen shows it ("You've asked Pat…", Open the conversation, A different coach) | fixed |
+| 30.39 | Sam | "Scan with your phone's camera to install LogIt" with a QR, on his phone | On a touch screen: no QR, "Install LogIt from Google Play" | fixed |
+| 30.40 | Sam | The day sheet from the week strip didn't close on Back or Escape in the harness | Custom sheets close on Android back (their own stack) but not Escape: Escape now closes the newest one | fixed |
+| 30.41 | Sam | A client who already paid Pat in person reads "Ask", "offer of a spot", "waiting list", "only pay if you take a spot" | Same root as 30.32 (an invite for someone already signed up) | for Martin |
+| 30.42 | Sam | Home says nothing about the request to Pat (found it under Messages › Requests › Sent) | – | for Martin |
+| 30.43 | Sam | No way to see next Monday from Home (the week strip is this week; swiping it changes tab) | – | for Martin |
+| 30.44 | Sam | Home "Full Body A" today (Wed) while the split lists Wed = B; "Week one · 0 of 2" vs Goals "0/3" | Same as 30.13 / 30.18 | for Martin |
+| 30.45 | Marcus | The story card after saving: "Squat 113.39809249993702 kg × 6" for 250 lb | Record cards are written in kg; their title now shows the reader's unit, rounded (phone story/message/share cards, web chat) | fixed |
+| 30.46 | Marcus | The guessed weigh-in (198.4) edited instead of replaced: the caret landed mid-number, "8.4", "197.88." | A guess is selected on focus, so typing replaces it | fixed |
+| 30.47 | Marcus | Nutrition's weight card "-0.28 / wk" vs the weight page "−0.3 lb a week" | The card uses the shared rate formatter | fixed |
+| 30.48 | Marcus | The lift's Why sheet: a green "Based on plenty of sessions" over "You've logged this 1 time"; "Excluded for regime change" | High confidence reads "Sure about this" (it's sure the lift is new); the key reads "Sessions left out after a rep range change" | fixed |
+| 30.49 | Dev, Marcus | "You had 3 or more left, so set 3 goes up" still shown after answering 2 on set 2 | Says which set: "Set 1 had 3 or more left…" | fixed |
+| 30.50 | Dev | Two splits named "Full Body" with the same days | From 30.1: "Get started" again saved the plan a second time (fixed there) | fixed |
+| 30.51 | Marcus | Target weight only under Nutrition › Set a goal › Advanced, after sex, birth date and height; no goal on the weight page; protein in g/kg and height in inches for an lb lifter | – | for Martin |
+| 30.52 | Marcus | Squat's strength estimate "about 310 lb" and 250 × 6 a "New record" when he'd entered 315 × 5 (same root as 30.15) | – | for Martin |
+| 30.53 | Marcus | Starting weights light from his best lifts: RDL 180 from a 405 × 3 deadlift, leg press 180 from a 315 squat | By design (first set checks it; machines most cautious); next time went 200 / 195 | kept |
+| 30.54 | Dev | The built-in Sled Push is cardio (minutes, km): no weight, and km for a 20 m push | – | for Martin (library) |
+| 30.55 | Dev | While a rest runs it takes Add to workout's place: he had to skip the rest to add an exercise | As designed (WorkoutDock) | for Martin |
+| 30.56 | Dev | Changing training days applies at once; no "from next week" | – | for Martin |
+| 30.57 | Dev | "Finish setting it up" (muscles, equipment) popped up mid-workout for his own exercise | – | for Martin |
+| 30.58 | Dev | Tapping an exercise name on Today's plan does nothing; tapping a future day in the Sessions calendar does nothing | – | small |

@@ -1,6 +1,7 @@
 <!-- A story's workout or record, big (design canvas S2/S3), or as a sticker on a photo (S5/S6:
      just the label and the line). The same card data as a message card. -->
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
   import { Dumbbell, Trophy } from "lucide-svelte";
   import { cardTitle, type Card } from "@logit/core/domain/messageCard";
 
@@ -14,7 +15,7 @@
   {:else}
     <span class="flex w-fit items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[12px] font-semibold text-muted-foreground"><Dumbbell class="size-3.5" />Workout</span>
   {/if}
-  <span class="{sticker ? (compact ? 'text-[14px]' : 'text-[18px]') : compact ? 'text-[17px]' : 'text-[24px]'} font-bold leading-tight tracking-tight tabular-nums">{cardTitle(card)}</span>
+  <span class="{sticker ? (compact ? 'text-[14px]' : 'text-[18px]') : compact ? 'text-[17px]' : 'text-[24px]'} font-bold leading-tight tracking-tight tabular-nums">{cardTitle(card, $profile.weightUnit ?? "kg")}</span>
   {#if exercises.length}
     <ul class="mt-1 flex flex-col">
       {#each exercises.slice(0, compact ? 4 : 10) as e, i (i)}

@@ -2,6 +2,7 @@
 // formats as a post's WorkoutSession / PersonalRecord attachment, plus the day's name and when,
 // so "Lower A · last Tuesday" can be shown. A snapshot: editing the workout later doesn't change it.
 import { getExercises, type WorkoutSession } from "./workout";
+import { formatWeight, fromDisplayWeight, type WeightUnit } from "./units";
 
 export type CardType = "WorkoutSession" | "PersonalRecord";
 export type WorkoutCard = { name?: string | null; atMs?: number; duration?: number; exercises?: { name: string; sets: number }[] };
@@ -35,10 +36,12 @@ export function readCard(type: string | null | undefined, json: string | null | 
 }
 
 /** "Squat 107.5 kg × 3" / "Push A · 52 min · 5 exercises". */
-export function cardTitle(card: Card): string {
+/** In the reader's unit, rounded: the kg as stored read "Squat 113.39809249993702 kg × 6" to an lb lifter (round 30, Marcus). */
+export function cardTitle(card: Card, viewerUnit: WeightUnit = "kg"): string {
   if (card.type === "PersonalRecord") {
     const { exerciseName, weight, unit, reps } = card.data;
-    return [exerciseName, weight ? `${weight} ${unit ?? "kg"}${reps ? ` × ${reps}` : ""}` : reps ? `${reps} reps` : ""].filter(Boolean).join(" ");
+    const kg = (unit === "lbs" || unit === "lb") && weight ? fromDisplayWeight(weight, "lbs") : (weight ?? 0);
+    return [exerciseName, weight ? `${formatWeight(kg, viewerUnit)}${reps ? ` × ${reps}` : ""}` : reps ? `${reps} reps` : ""].filter(Boolean).join(" ");
   }
   const { name, duration, exercises } = card.data;
   const n = exercises?.length ?? 0;

@@ -2,6 +2,7 @@
      most used first; one-tap suggestions), optionally a group, a photo or a workout/record, and
      who can read it. -->
 <script lang="ts">
+  import { profile } from "$lib/stores/profile.store";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { fade } from "svelte/transition";
@@ -151,7 +152,7 @@
       <span class="relative w-fit"><img src={photoSrc(photo)} alt="" class="max-h-48 rounded-xl border border-border" /><button type="button" aria-label="Remove the photo" class="absolute -right-2 -top-2 flex size-7 items-center justify-center rounded-full border border-border bg-background" onclick={() => (photo = null)}><X class="size-3.5" /></button></span>
     {/if}
     {#if card && readCard(card.type, card.json)}
-      <span class="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-[14px]"><span class="truncate">{cardTitle(readCard(card.type, card.json)!)}</span><button type="button" aria-label="Remove the workout" class="flex size-9 items-center justify-center" onclick={() => (card = null)}><X class="size-4" /></button></span>
+      <span class="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-[14px]"><span class="truncate">{cardTitle(readCard(card.type, card.json)!, $profile.weightUnit ?? "kg")}</span><button type="button" aria-label="Remove the workout" class="flex size-9 items-center justify-center" onclick={() => (card = null)}><X class="size-4" /></button></span>
     {/if}
     <div class="grid grid-cols-2 gap-2">
       <button type="button" class="flex h-11 items-center justify-center gap-2 rounded-lg border border-border text-[14px] font-medium" onclick={pickPhoto}><Camera class="size-4" />Photo</button>

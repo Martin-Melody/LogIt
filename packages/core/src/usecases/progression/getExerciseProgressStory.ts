@@ -92,7 +92,7 @@ function computeComparableToCurrent(
 // §10.3.3 tag training blocks — the general form of the same idea: any point
 // falling inside a user-tagged window is excluded from the outer trend the
 // same way a rep-range regime-change point is, just user-declared rather than
-// algorithm-derived. Counted separately from excludedForRegimeChange so the
+// algorithm-derived. Counted separately from sessionsLeftOutAfterARepRangeChange so the
 // "Why?" view can say *why* a point was dropped, not just that it was.
 function computeTaggedComparable(
   points: { date: number }[],

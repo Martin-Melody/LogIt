@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { weightUnit } from "$lib/weightUnit.svelte";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import { onDestroy, tick } from "svelte";
   import { dmApi, type DmChat, type DmTo } from "@logit/core/api/dmApi";
@@ -457,7 +458,7 @@
                             <span class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                               {#if card.type === "PersonalRecord"}<TrophyIcon class="size-3" />New record{:else}<DumbbellIcon class="size-3" />Workout{/if}
                             </span>
-                            <span class="text-[13px] font-semibold tabular-nums">{cardTitle(card)}</span>
+                            <span class="text-[13px] font-semibold tabular-nums">{cardTitle(card, weightUnit())}</span>
                             {#if card.type === "WorkoutSession" && card.data.exercises?.length}<span class="text-xs text-muted-foreground">{card.data.exercises.map((e) => `${e.name} (${e.sets})`).join(" · ")}</span>{/if}
                           </div>
                         {/if}
@@ -612,7 +613,7 @@
         {#each sources.prs as pr (pr.exerciseName + pr.atMs)}
           {@const json = recordCard(pr)}
           <button type="button" onclick={() => sendCard({ type: "PersonalRecord", json })} class="flex items-center gap-2.5 rounded-md px-2 py-2 text-left text-[13px] hover:bg-muted">
-            <TrophyIcon class="size-4 shrink-0 text-muted-foreground" /><span class="min-w-0 flex-1 truncate tabular-nums">{cardTitle(readCard("PersonalRecord", json)!)}</span>
+            <TrophyIcon class="size-4 shrink-0 text-muted-foreground" /><span class="min-w-0 flex-1 truncate tabular-nums">{cardTitle(readCard("PersonalRecord", json)!, weightUnit())}</span>
           </button>
         {:else}<p class="py-6 text-center text-[13px] text-muted-foreground">Your records show here once you've logged some.</p>{/each}
       {/if}

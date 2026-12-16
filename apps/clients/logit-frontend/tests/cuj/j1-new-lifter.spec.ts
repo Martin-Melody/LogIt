@@ -59,7 +59,7 @@ for (const unit of ["kg", "lb"] as const) {
     await page.getByRole("group", { name: /how many more could you have done/ }).waitFor();
     await page.waitForTimeout(450); // the question ignores taps in its first 400 ms
     await tap(page.getByRole("group", { name: /how many more could you have done/ }).getByRole("button").filter({ hasText: /^3\+$/ }));
-    await expect(page.getByText("You had 3 or more left, so sets 2 and 3 go up.")).toBeVisible();
+    await expect(page.getByText("Set 1 had 3 or more left, so sets 2 and 3 go up.")).toBeVisible();
     await expect(page.getByRole("textbox", { name: `Set 2 weight (${lb ? "lb" : "kg"})` })).toHaveAttribute("placeholder", lb ? "55" : "25");
     await step("easy set moves the next up");
     await doWorkout(journey, {

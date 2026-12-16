@@ -172,11 +172,24 @@ export function handleBack(): boolean {
 /** Svelte action: while mounted, back closes this. */
 export function backDismiss(_node: HTMLElement, close: () => void) {
   let current = close;
-  const off = onBack(() => current());
+  const entry = { close: () => current() };
+  stack.push(entry);
+  // Escape too (a keyboard, the web build), but only for the newest: a dialog on top handles its own.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && stack.at(-1) === entry) {
+      e.preventDefault();
+      current();
+    }
+  };
+  window.addEventListener("keydown", onKey);
   return {
     update(next: () => void) {
       current = next;
     },
-    destroy: off,
+    destroy() {
+      window.removeEventListener("keydown", onKey);
+      const i = stack.lastIndexOf(entry);
+      if (i >= 0) stack.splice(i, 1);
+    },
   };
 }

@@ -419,7 +419,10 @@
         : heavier ? `Set ${overIdx + 1} was heavier than planned, so ${sets} ${verb}.`
         : `Set ${overIdx + 1} beat its aim by ${by} reps, so ${sets} ${verb}.`;
     } else if (why === "easy") {
-      text = `You had 3 or more left, so ${sets} ${nums.length === 1 ? "goes" : "go"} up.`;
+      // Which set: after a later "2 left", "You had 3 or more left" read as wrong (round 30, Dev and Marcus).
+      const first = working.indexOf(affected[0]!);
+      const easyIdx = working.slice(0, first).findLastIndex((x) => x.completed && x.rpe != null && 10 - x.rpe >= 3);
+      text = `${easyIdx >= 0 ? `Set ${easyIdx + 1} had` : "You had"} 3 or more left, so ${sets} ${nums.length === 1 ? "goes" : "go"} up.`;
     } else {
       text = `Re-planned ${dir ? `${dir} ` : ""}for its new place in the workout.`;
     }

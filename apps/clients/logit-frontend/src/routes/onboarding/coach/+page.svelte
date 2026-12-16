@@ -9,7 +9,7 @@
   import { onMount } from "svelte";
   import { ArrowLeft, ScanLine } from "lucide-svelte";
   import { ApiError } from "@logit/core/api/client";
-  import { coachApi, SHARE_ALL, type InviteLinkInfo, type Sharing } from "@logit/core/api/coachApi";
+  import { coachApi, SHARE_ALL, type InviteLinkInfo, type MyCoachingRequest, type Sharing } from "@logit/core/api/coachApi";
   import { authStore } from "$lib/api/authStore.svelte";
   import { onboarding } from "$lib/stores/onboarding.store";
   import { get } from "svelte/store";
@@ -35,9 +35,12 @@
   const coachName = $derived(info ? info.coach.displayName || info.coach.username : "");
   const paid = $derived(!!info?.package);
 
+  // Already asked a coach (on the website, from their link): show that, not a code to find (round 30, Sam).
+  let pending = $state<MyCoachingRequest | null>(null);
   onMount(() => {
     const params = new URLSearchParams(location.search);
     const fromLink = params.get("code");
+    if (!fromLink && authStore.isAuthenticated) void coachApi.listMyRequests().then((r) => (pending = r[0] ?? null)).catch(() => {});
     if (fromLink) {
       code = fromLink.toUpperCase();
       void lookup();
@@ -131,6 +134,19 @@
         I have an account
       </button>
     </div>
+  {:else if pending && !code}
+    {@const name = pending.coach.displayName || pending.coach.username}
+    <div class="flex flex-col gap-2 rounded-xl bg-muted p-3.5">
+      <span class="flex items-center gap-2.5">
+        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-muted-foreground/15 font-bold">{name.slice(0, 1).toUpperCase()}</span>
+        <span class="flex flex-col"><span class="text-[15px] font-semibold">{name}</span><span class="text-[13px] text-muted-foreground">@{pending.coach.username}</span></span>
+      </span>
+      <span class="text-[13px] text-muted-foreground">You've asked {name} to coach you. Their reply, and then their program, come here.</span>
+    </div>
+    <div class="flex-1 min-h-6"></div>
+    <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold"
+      onclick={() => { resetTours(); onboarding.complete(); void goto(`/messages/request/${pending!.relationshipId}?name=${encodeURIComponent(name)}`); }}>Open the conversation</button>
+    <button type="button" class="mt-2 h-12 rounded-[10px] border border-border text-[15px] font-medium" onclick={() => (pending = null)}>A different coach</button>
   {:else}
     <div class="flex flex-col gap-1.5">
       <label for="coach-code" class="text-sm font-medium">Coach's code</label>

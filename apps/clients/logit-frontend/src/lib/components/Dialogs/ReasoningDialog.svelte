@@ -19,7 +19,8 @@
       class: "text-info border-info/40 bg-info/10",
     },
     high: {
-      label: "Based on plenty of sessions",
+      // Sure of the verdict, which can be "new" after one session: "plenty of sessions" read wrong there (round 30, Marcus).
+      label: "Sure about this",
       class: "text-success border-success/40 bg-success/10",
     },
   };

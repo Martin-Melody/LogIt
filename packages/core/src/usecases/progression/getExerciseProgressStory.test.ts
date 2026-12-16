@@ -201,7 +201,7 @@ describe("getExerciseProgressStory", () => {
       // Same raw series, naively read, falls as a straight line across the switch.
       expect(withoutFix!.status).toBe("regressing");
       expect(withFix!.status).not.toBe("regressing");
-      expect(withFix!.trendReasoning.inputs.excludedForRegimeChange).toBe(4);
+      expect(withFix!.trendReasoning.inputs.sessionsLeftOutAfterARepRangeChange).toBe(4);
     });
 
     it("excludes the in-progress trial window (not yet concluded) rather than trusting inconclusive data", async () => {
@@ -220,7 +220,7 @@ describe("getExerciseProgressStory", () => {
       };
 
       const story = await getExerciseProgressStory({ name: "Bench" }, depsWithTrial(trialState, history));
-      expect(story!.trendReasoning.inputs.excludedForRegimeChange).toBe(1);
+      expect(story!.trendReasoning.inputs.sessionsLeftOutAfterARepRangeChange).toBe(1);
       expect(story!.status).not.toBe("regressing");
     });
 
@@ -252,7 +252,7 @@ describe("getExerciseProgressStory", () => {
       };
 
       const story = await getExerciseProgressStory({ name: "Bench" }, depsWithTrial(trialState, history));
-      expect(story!.trendReasoning.inputs.excludedForRegimeChange).toBe(2);
+      expect(story!.trendReasoning.inputs.sessionsLeftOutAfterARepRangeChange).toBe(2);
       expect(story!.status).toBe("progressing");
     });
   });
