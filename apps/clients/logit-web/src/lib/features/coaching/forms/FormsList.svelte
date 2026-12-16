@@ -40,8 +40,14 @@
   const nameOf = (id: string) => clients.find((c) => c.id === id)?.name ?? "A client";
   const who = (f: CheckinSchedule) => copies.filter((c) => c.schedule.sourceId === f.id && !c.schedule.archived);
   const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-  const when = (f: CheckinSchedule) =>
-    f.cadence === "weekly" ? `Every ${dueDay(f).toLocaleDateString(undefined, { weekday: "long" })}` : f.cadence === "monthly" ? "Monthly" : f.cadence === "biweekly" ? "Every 2 weeks" : "Once";
+  // The days it was sent for, not the form's own (the day it was made, set nowhere): "Every Tuesday" after
+  // sending it to Sam for Sundays (round 30, Pat).
+  const sentDays = (f: CheckinSchedule) => [...new Set(who(f).map((c) => dueDay(c.schedule).toLocaleDateString(undefined, { weekday: "long" })))];
+  const when = (f: CheckinSchedule) => {
+    const days = sentDays(f);
+    const on = days.length ? ` · ${days.map((d) => `${d}s`).join(", ")}` : "";
+    return f.cadence === "weekly" ? `Weekly${on}` : f.cadence === "monthly" ? "Monthly" : f.cadence === "biweekly" ? `Every 2 weeks${on}` : "Once";
+  };
 
   async function create(which: "blank" | "weekly" | "health" | "monthly" | "startup") {
     const f = which === "blank" ? { ...readyMadeForm("weekly"), name: "New form", questions: [] } : readyMadeForm(which);

@@ -156,9 +156,12 @@
   function done(weekNumber: number, block: ProgramStrength) {
     if (start == null) return null;
     const from = start + (weekNumber - 1) * 7 * DAY;
+    // That day's workout only: Monday's lateral raises marked Friday's "done" before Friday (round 30, Pat).
+    const dayId = program.weeks.flatMap((w) => w.days).find((d) => d.blocks.some((x) => x.id === block.id))?.id;
     let best: { weight: number; reps: number } | null = null;
     for (const s of sessions) {
       if (s.startedAtMs < from || s.startedAtMs >= from + 7 * DAY || s.source?.parentId !== program.id) continue;
+      if (dayId && s.source?.kind === "program" && s.source.dayId && s.source.dayId !== dayId) continue;
       for (const b of s.blocks) {
         if (b.type !== "strength") continue;
         const d = b.data as StrengthBlockData;
