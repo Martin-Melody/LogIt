@@ -31,6 +31,12 @@ export function isRealServing(s: ServingOption): boolean {
   return !(s.grams === 100 && /^100\s*g$/i.test(s.label.trim()));
 }
 
+/** A serving label as the food database gave it, with float noise rounded off
+ * (Open Food Facts has "236.58799999999997g"). */
+export function servingText(label: string): string {
+  return label.replace(/\d+\.\d{3,}/g, (n) => String(Number(Number(n).toFixed(1))));
+}
+
 /** Named servings first (they're what people mean: "1 scoop", "1 tin"), then raw units.
  * `rawUnits: false` for things with no real weight (a recipe that was never weighed). */
 export function portionOptions(
@@ -39,7 +45,7 @@ export function portionOptions(
 ): PortionOption[] {
   const named = (servings ?? [])
     .filter((s) => isRealServing(s))
-    .map((s) => ({ id: s.id, label: s.label, grams: s.grams }));
+    .map((s) => ({ id: s.id, label: servingText(s.label), grams: s.grams }));
   if (opts.rawUnits === false) return named;
   const units: PortionOption[] = MEASURE_UNITS.map((u) => ({
     id: u,
@@ -62,13 +68,21 @@ export function fmtAmount(n: number): string {
 }
 
 /** Human portion string stored on the logged item, e.g. "2 × medium (236 g)", "250 g",
- * "2 tbsp". */
-export function portionLabel(amount: number, o: PortionOption | undefined, grams: number): string {
+ * "2 tbsp". `grams` null = no real weight (a recipe never weighed: its 100 g a serving is
+ * notional), so no "(100 g)". */
+export function portionLabel(amount: number, o: PortionOption | undefined, grams: number | null): string {
   const amt = Number(amount) || 0;
-  if (!o) return `${Math.round(grams)} g`;
+  if (!o) return `${Math.round(grams ?? 0)} g`;
   if (o.grams === null) return `${fmtAmount(amt)} ${isMeasureUnit(o.id) ? o.id : o.label}`;
   const each = amt === 1 ? "" : `${fmtAmount(amt)} × `;
-  return `${each}${o.label}${/\d\s*g\)?$/.test(o.label) ? "" : ` (${Math.round(grams)} g)`}`;
+  return `${each}${o.label}${grams === null || /\d\s*g\)?$/.test(o.label) ? "" : ` (${Math.round(grams)} g)`}`;
+}
+
+/** The amount after switching to another unit or serving, from the grams picked so far:
+ * g / ml keep the weight (100 ml of milk stays 100 ml), anything else starts at 1. */
+export function amountOnSwitch(o: PortionOption, gramsBefore: number): number {
+  if (o.grams === null && (o.id === "g" || o.id === "ml")) return gramsBefore > 0 ? Math.round(gramsBefore) : 100;
+  return 1;
 }
 
 /** How much one tap of − / + changes the amount. A serving goes in whole ones from 1 (1 → 2 slices; half steps
@@ -117,6 +131,6 @@ export function defaultPortion(
 /** The portion a list row quotes: first named serving, else 100 g. */
 export function rowPortion(food: Pick<FoodRef, "servings">): { label: string; grams: number } {
   const named = food.servings.find(isRealServing);
-  return named ? { label: named.label, grams: named.grams } : { label: "100 g", grams: 100 };
+  return named ? { label: servingText(named.label), grams: named.grams } : { label: "100 g", grams: 100 };
 }
 

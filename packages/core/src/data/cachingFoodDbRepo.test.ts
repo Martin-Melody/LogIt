@@ -133,6 +133,21 @@ describe("createCachingFoodDbRepo", () => {
     expect(cache.store.size).toBe(2);
   });
 
+  it("ranks products cached by an earlier search together with online hits (round 30: oats above protein bars)", async () => {
+    const cache = memoryCache();
+    cache.store.set("off:1", food("off:1", "Oatful Protein Oats", "1"));
+    // A cache matches loosely (any word), like the real ones.
+    cache.search = async () => [...cache.store.values()].filter((f) => /protein|bar/i.test(f.name));
+    const repo = createCachingFoodDbRepo({
+      bundled: null,
+      cache,
+      online: fakeRepo({ search: [food("off:2", "Protein bar", "2"), food("off:3", "Chocolate protein bar", "3")] }),
+      isOnline: () => true,
+    });
+    const results = await repo.searchFoods("protein bar");
+    expect(results.map((r) => r.id)).toEqual(["off:2", "off:3", "off:1"]);
+  });
+
   it("asks online when the caller wants it even if local results are plenty", async () => {
     let onlineCalls = 0;
     const thick = Array.from({ length: 10 }, (_, i) => food(`usda:${i}`, `Oats ${i}`));

@@ -60,18 +60,6 @@
   }
 </script>
 
-{#if changing !== null}
-  {@const i = changing}
-  <IngredientPicker
-    title={lines[i].line.name}
-    onpick={(p) => {
-      lines[i] = sizeLine(lines[i].line, p.food);
-      changing = null;
-      if (!lines[i].grams) sizing = i;
-    }}
-    onclose={() => (changing = null)}
-  />
-{/if}
 {#if sizing !== null && lines[sizing]?.food}
   {@const i = sizing}
   <AmountSheet
@@ -167,3 +155,17 @@
     </div>
   {/if}
 </div>
+
+<!-- After the dialog: same z-40, so it must come later in the page to sit on top (it opened hidden behind). -->
+{#if changing !== null}
+  {@const i = changing}
+  <IngredientPicker
+    title={lines[i].line.name}
+    onpick={(p) => {
+      lines[i] = sizeLine(lines[i].line, p.food);
+      changing = null;
+      if (!lines[i].grams) sizing = i;
+    }}
+    onclose={() => (changing = null)}
+  />
+{/if}

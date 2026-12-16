@@ -273,7 +273,7 @@
       <ul class="overflow-hidden rounded-xl bg-muted/50">
         {#each ms.t.items as it, i (i)}
           <li class="flex items-center gap-3 border-t border-border py-1 pl-3.5 pr-1 text-sm first:border-t-0" transition:slide={{ duration: 160 }}>
-            <span class="min-w-0 flex-1 truncate">{it.name} <span class="text-muted-foreground">· {[it.servingLabel ?? `${Math.round(it.grams)} g`, leftOutLabel(it.leftOut)].filter(Boolean).join(" · ")}</span></span>
+            <span class="min-w-0 flex-1 truncate">{it.name} <span class="text-muted-foreground">· {[it.servingLabel ?? (it.grams > 0 ? `${Math.round(it.grams)} g` : "Quick add"), leftOutLabel(it.leftOut)].filter(Boolean).join(" · ")}</span></span>
             <span class="tabular-nums text-muted-foreground">{fmtNum(it.computed.kcal)}</span>
             <button type="button" class="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-30" aria-label="Take {it.name} out of this meal" disabled={ms.t.items.length < 2} onclick={() => dropItem(i)}>
               <X class="size-4" />

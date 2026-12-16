@@ -114,3 +114,15 @@ describe("closestTerms", () => {
     expect(closestTerms("chiken", vocab)).toEqual(["chicken"]);
   });
 });
+
+describe("whole foods the round-30 tester couldn't find", () => {
+  it("finds the bundled DB's oats and banana from plural or singular", () => {
+    const names = ["Oats, rolled, dry", "Banana", "Bananas, raw", "Formulated bar, oats and chocolate"];
+    const pick = (q: string) => rankByQuery(names, q, (n) => ({ name: n }));
+    expect(pick("oats")[0]).toBe("Oats, rolled, dry");
+    expect(pick("oat")[0]).toBe("Oats, rolled, dry");
+    expect(pick("banana").slice(0, 2)).toEqual(["Banana", "Bananas, raw"]);
+    expect(pick("bananas")[0]).toBe("Banana");
+    expect(ftsQueries("oats")?.all).toBe('("oats"* OR "oat"*)');
+  });
+});

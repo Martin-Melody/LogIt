@@ -81,19 +81,21 @@ export function createCachingFoodDbRepo(deps: CachingFoodDbRepoDeps): FoodDbRepo
         cache.search(q, limit).catch(() => []),
       ]);
 
-      let merged = dedupe(fromBundled, filterSource(fromCache, opts));
+      let products = filterSource(fromCache, opts);
 
       // Reach online when local coverage is thin. Online only has packaged ("off") foods,
       // so skip it when the caller asked specifically for generics.
-      const wantOnline = opts.online || merged.length < THIN_RESULTS;
+      const wantOnline = opts.online || dedupe(fromBundled, products).length < THIN_RESULTS;
       if (wantOnline && opts.source !== "usda" && isOnline()) {
         const fromOnline = await online.searchFoods(q, { ...opts, limit }).catch(() => []);
         await cachePut(fromOnline);
-        // Online hits go after the local ones, ranked by the same rules.
-        merged = dedupe(merged, rankByQuery(fromOnline, q, (f) => f, limit));
+        // Cached and online hits are the same kind of product: rank them together, so a
+        // product cached by an earlier search that only half matches ("Oatful Protein Oats"
+        // for "protein bar") can't sit above full online matches.
+        products = rankByQuery(dedupe(products, fromOnline), q, (f) => f, limit);
       }
 
-      return merged.slice(0, limit);
+      return dedupe(fromBundled, products).slice(0, limit);
     },
 
     async getFood(id) {
