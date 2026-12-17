@@ -692,6 +692,11 @@ export async function pullAndMergeCoachPrograms(): Promise<boolean> {
   }
 }
 
+/** Just got a coach: pull who they are and the program they sent, so Home and My coach show week 1 at once. */
+export async function pullAfterJoin(): Promise<void> {
+  await Promise.all([refreshCoaches().catch(() => false), pullAndMergeCoachPrograms().catch(() => false)]);
+}
+
 /** Send the client's Start for an assigned program, queueing it if offline. The server keeps
  * the first start it sees and replies with it; that value is saved locally. */
 export function pushProgramStart(programId: string, startedAtMs: number): void {

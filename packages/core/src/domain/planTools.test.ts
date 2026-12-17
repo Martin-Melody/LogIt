@@ -128,3 +128,12 @@ describe("one day on two weekdays", () => {
     expect(freeWeekday(p, 3)).toBe(4);
   });
 });
+
+describe("a missed day of a coach's program on Home", () => {
+  it("is the one asked about, even when the first day in order is still ahead (week starting Tuesday)", () => {
+    const p = { ...plan(undefined), clientStartedAtMs: Date.parse("2026-12-15T10:00:00") };
+    const t = programToday(p, [], Date.parse("2026-12-19T10:00:00"))!;
+    expect(t.next!.day.id).toBe("d2");
+    expect(programToday(p, [], Date.parse("2026-12-15T12:00:00"))!.next!.day.id).toBe("d1"); // nothing missed: in order
+  });
+});

@@ -28,7 +28,7 @@
   import { cachedReviews, refreshCoaches } from "./coachCache.svelte";
   import { coachedToday } from "./coachedToday";
   import { keepProgramAsPlan } from "./keepProgram";
-  import { pullAndMergeCoachPrograms } from "$lib/sync/syncService";
+  import { pullAfterJoin, pullAndMergeCoachPrograms } from "$lib/sync/syncService";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
   import { getAssignedHabitRepo, getCheckinRepo, getHabitRepo } from "$lib/data/repoProvider";
   import { isNativePlatform } from "$lib/platform/isNative";
@@ -128,7 +128,7 @@
     busyId = inv.relationshipId;
     try {
       await coachApi.acceptInvite(inv.relationshipId, acceptSharing);
-      await refreshCoaches().catch(() => false);
+      await pullAfterJoin();
       accepting = null;
       // C2: tell them about My coach.
       await goto("/my-coach?joined=1");

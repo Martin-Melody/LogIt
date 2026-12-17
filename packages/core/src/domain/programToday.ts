@@ -6,7 +6,7 @@ import { templateOf } from "./programBuilder";
 import { weekTypeOf, weekTypeLabel, weekTypeText, type WeekType } from "./weekTypes";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { inOrderNext } from "./plan";
-import { moveOfDay } from "./programWeekMoves";
+import { moveOfDay, weekdayOfDay } from "./programWeekMoves";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -64,7 +64,11 @@ export function programToday(program: CoachProgram, sessions: DoneSession[], now
   const todayStart = new Date(nowMs).setHours(0, 0, 0, 0);
   const doneToday = days.filter((d) => mine.some((s) => s.source!.dayId === d.id && s.startedAtMs >= todayStart));
   const skipped = days.filter((d) => !doneIds.has(d.id) && moveOfDay(program, abs, d.id)?.to === null);
-  const open = days.find((d) => !doneIds.has(d.id) && !skipped.includes(d));
+  const notDone = days.filter((d) => !doneIds.has(d.id) && !skipped.includes(d));
+  // A day whose date has passed is asked about first (Move / Skip), in the program's order, even when an earlier
+  // day in the order is still ahead (a week that starts midweek): Home never calls a missed day plain "Today".
+  const wentBy = (d: ProgramDay) => programDayDate(weekStart, { weekday: weekdayOfDay(program, abs, d) ?? undefined }, nowMs)?.missed === true;
+  const open = notDone.find(wentBy) ?? notDone[0];
   // Next week: the program's next, or week 1 again when it goes round once more.
   const lastOfRound = progress.weekNumber === weeks.length;
   const following = lastOfRound ? (program.repeats && (rounds == null || round < rounds) ? weeks[0] : undefined) : weeks.find((w) => w.weekNumber === progress.weekNumber + 1);

@@ -3,6 +3,7 @@
      request, spot or waiting list). Copy or QR makes the link the first time; the same choices
      later give the same link. A username invite is a step away. -->
 <script lang="ts">
+  import LinkCode from "@logit/ui/LinkCode.svelte";
   import { apiClient } from "@logit/core/api/client";
   import { coachApi, linkUrl, type InviteLink, type LinkProgramStart } from "@logit/core/api/coachApi";
   import * as Dialog from "$lib/components/ui/dialog";
@@ -14,7 +15,7 @@
   import LinkProgramFields, { loadProgramOptions } from "./LinkProgramFields.svelte";
   import LinkQr from "./LinkQr.svelte";
 
-  let { open = $bindable(false), onusername }: { open?: boolean; /** Invite by username instead. */ onusername: () => void } = $props();
+  let { open = $bindable(false), onusername, programId }: { open?: boolean; /** Invite by username instead. */ onusername: () => void; /** Open with this program picked. */ programId?: string } = $props();
 
   const me = apiClient.getUser();
   const coachName = me?.displayName || me?.username || "you";
@@ -36,7 +37,7 @@
     void Promise.all([loadProgramOptions(), coachApi.listLinks().catch(() => [] as InviteLink[])]).then(([p, l]) => {
       programs = p;
       links = l;
-      program = p[0]?.value ?? "";
+      program = p.find((o) => o.value === programId)?.value ?? p[0]?.value ?? "";
     });
   });
 
@@ -108,9 +109,11 @@
       <LinkProgramFields {programs} bind:program bind:start bind:startsOn bind:join />
       <Separator />
       <div class="flex flex-wrap gap-2">
-        <span class="flex h-9 min-w-0 flex-[1_1_220px] items-center truncate rounded-md border border-input px-3 font-mono text-[13px] {url ? '' : 'text-muted-foreground'}">
-          {url ? url.replace(/^https?:\/\//, "") : "Made when you copy it"}
-        </span>
+        {#if url}
+          <LinkCode {url} class="flex-[1_1_220px] rounded-md border border-input px-3 py-1.5" />
+        {:else}
+          <span class="flex h-9 min-w-0 flex-[1_1_220px] items-center rounded-md border border-input px-3 text-[13px] text-muted-foreground">Made when you copy it</span>
+        {/if}
         <Button disabled={busy} onclick={() => void copy()}>Copy link</Button>
         <Button variant="outline" disabled={busy} aria-expanded={showQr} onclick={() => void qr()}>QR</Button>
       </div>

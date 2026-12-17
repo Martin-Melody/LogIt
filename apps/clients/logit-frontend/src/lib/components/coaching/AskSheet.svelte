@@ -14,6 +14,7 @@
   import { coachApi, SHARE_ALL, type AskInfo } from "@logit/core/api/coachApi";
   import { firstName, type AskQuestion } from "@logit/core/domain/coachRequest";
   import { awayLine } from "@logit/core/domain/coachProfile";
+  import { pullAfterJoin } from "$lib/sync/syncService";
 
   let {
     open,
@@ -81,6 +82,7 @@
       const r = code
         ? await coachApi.requestCoaching(code, SHARE_ALL, answers, interested)
         : await coachApi.ask(username, answers, interested, SHARE_ALL);
+      if (r.status === "active") await pullAfterJoin();
       onclose();
       onsent?.();
       if (initial) return; // edited in place: the conversation is already open

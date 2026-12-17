@@ -17,6 +17,11 @@
       "svelte": "./src/ImageCropper.svelte",
       "default": "./src/ImageCropper.svelte"
     },
+    "./LinkCode.svelte": {
+      "types": "./src/LinkCode.svelte",
+      "svelte": "./src/LinkCode.svelte",
+      "default": "./src/LinkCode.svelte"
+    },
     "./RichText.svelte": {
       "types": "./src/RichText.svelte",
       "svelte": "./src/RichText.svelte",

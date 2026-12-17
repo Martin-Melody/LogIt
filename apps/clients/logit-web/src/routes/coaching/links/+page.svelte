@@ -3,6 +3,7 @@
      where people came from. Trying Studio, links are real but not live yet: Copy and QR wait for Studio, and
      "Try it as Niamh" shows what a request through it looks like. -->
 <script lang="ts">
+  import LinkCode from "@logit/ui/LinkCode.svelte";
   import { onMount } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
@@ -181,7 +182,7 @@
                     {#if l.payAndStart}<Badge variant="secondary">Pays and starts straight away</Badge>
                     {:else if l.joinStraightAway}<Badge variant="secondary">Joins straight away</Badge>{/if}
                   </h2>
-                  <p class="truncate font-mono text-xs text-muted-foreground">{urlOf(l).replace(/^https?:\/\//, "")}</p>
+                  <LinkCode url={urlOf(l)} />
                   <p class="text-xs text-muted-foreground">{line(l)}</p>
                 </div>
                 <p class="text-[13px] tabular-nums">{l.payAndStart ? `${l.joined} paid` : l.joinStraightAway ? `${l.joined} joined` : `${l.asked ?? 0} asked · ${l.joined} ${l.joined === 1 ? "client" : "clients"}`}</p>
