@@ -28,7 +28,7 @@
   onMount(() => {
     void autoTour("app.profile");
     if (authStore.isAuthenticated) void syncOwnProfile().then(() => refreshKey++);
-    else void buildPublicProfileData().then((d) => (localData = d)).catch(() => {});
+    else void buildPublicProfileData({ own: true }).then((d) => (localData = d)).catch(() => {});
   });
 </script>
 
