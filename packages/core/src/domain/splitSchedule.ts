@@ -1,7 +1,7 @@
 import { createId } from "./ids";
 import { addDays, dayOfWeek, weekStartIso } from "./dateIso";
 import { touchSplit, type PlannedBlock, type PlannedGroup, type SplitDay, type WorkoutSplit } from "./WorkoutSplit";
-import { dayIdsDoneOn, planNextWeek, planWeek, weekdayInWeek } from "./weekPlan";
+import { dayIdsDoneOn, planNextWeek, planWeek, weekdayInWeek, type WeekPlan, type WeekSlot } from "./weekPlan";
 export { weekdayInWeek };
 
 /**
@@ -41,6 +41,64 @@ export function moveDayInWeek(split: WorkoutSplit, dayId: string, mondayIso: str
       return { ...d, weekMoves: [...kept, { week: mondayIso, to, ...(own ? { own } : {}) }] };
     }),
   });
+}
+
+/**
+ * Home's two weeks on a weekday split (round 30 call A, Nina): the one answer to "what's on which date" this
+ * week and next. The week strip (both weeks), the Missed box, the Today card's today / Next / Then and the day
+ * sheet all read this, so they can't disagree.
+ *
+ * A workout missed this week is asked about, oldest first ("Do it today" / "Skip it"). Until it's answered it
+ * is left out, as if skipped: today is what today would be without it (never another missed workout moved
+ * onto today), and next week is as it will be once the rest of this week is done. The split's order still
+ * moves on: a missed workout that's skipped opens next week (decision 1).
+ */
+export type HomeWeek = {
+  /** The split as Home reads it: this week's unanswered missed workouts skipped. */
+  split: WorkoutSplit;
+  /** Missed this week and not done or skipped yet, oldest first: Home asks about the first. */
+  missed: WeekSlot[];
+  week: WeekPlan;
+  nextWeek: WeekPlan;
+  /** Today and the next workout, read off the two weeks. */
+  plan: SplitPlan;
+  /** The workouts after today in both weeks, in date order: the card's Next and Then rows. */
+  upcoming: TimelineEntry[];
+};
+
+export function homeWeek(
+  split: WorkoutSplit,
+  sessions: NonNullable<SplitProgress["week"]>["sessions"],
+  todayIso: string,
+  planStartIso?: string,
+): HomeWeek {
+  const monday = weekStartIso(todayIso);
+  const missed: WeekSlot[] = [];
+  let shown = split;
+  let week = planWeek(shown, sessions, todayIso, planStartIso);
+  // A workout moved onto today was missed: ask about it, and see what today is without it (then the next one).
+  for (let m = week.slots.find((x) => x.state === "today" && x.movedFromWeekday !== undefined); m?.dayId && missed.length < 7;
+    m = week.slots.find((x) => x.state === "today" && x.movedFromWeekday !== undefined)) {
+    missed.push(m);
+    shown = moveDayInWeek(shown, m.dayId, monday, null);
+    week = planWeek(shown, sessions, todayIso, planStartIso);
+  }
+  const nextWeek = planNextWeek(shown, sessions, todayIso, planStartIso);
+  const byId = new Map(split.days.map((d) => [d.id, d]));
+  const upcoming: TimelineEntry[] = [...week.slots, ...nextWeek.slots]
+    .filter((x) => x.dateIso > todayIso && (x.state === "planned" || x.state === "today") && x.dayId && byId.has(x.dayId))
+    .map((x) => ({ dateIso: x.dateIso, day: byId.get(x.dayId!)!, done: false }));
+  const today = week.slots.find((x) => x.dateIso === todayIso);
+  const doneIds = dayIdsDoneOn(sessions, todayIso);
+  const doneToday = sortedDays(split).filter((d) => doneIds.includes(d.id));
+  const laterToday = today?.state === "today" && today.dayId && byId.has(today.dayId) ? [byId.get(today.dayId)!] : [];
+  const first = upcoming[0];
+  const next = first ? { dateIso: first.dateIso, days: upcoming.filter((e) => e.dateIso === first.dateIso).map((e) => e.day!) } : null;
+  return {
+    split: shown, missed, week, nextWeek, upcoming,
+    // Today done with something that isn't one of the split's days (an empty workout) is a rest day here.
+    plan: { doneToday, laterToday, restToday: !laterToday.length && !doneToday.length, next, startNext: laterToday[0] ?? next?.days[0] ?? null },
+  };
 }
 
 /**
