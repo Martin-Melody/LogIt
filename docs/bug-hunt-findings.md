@@ -2059,3 +2059,102 @@ Shots in ./shots (l01 season page, m01-m03 shift/total, p02 injury sheet, q01 sh
 7. PlanTable popover: Sets box takes 3x5 @60kg (applyShorthand on blur and on Save), fills Sets/Reps/kg. Verified: cell shows 3 × 5 @ 60 kg.
 8. Invite/Link dialogs: min-w-0 on the content column (grid child grew to the Select's nowrap width). Measured: without fix scrollWidth 907 vs 520/358, with fix equal. Fix is inside commit 3683276b (swept in by git add -A).
 9. Not a bug: by-week view (kgMode) uses programPlan.cellText which shows the set count only when it differs from the row's usual count ("62.5 × 6 · 2 sets"). The "what you typed" view shows full text. Left alone.
+
+#### Wave 8: re-testers on the fixed build (17–18 Dec) and their fixes
+
+Nora (missed days again), Tess (powerlifter again), Aoife + Emma (friends' workouts tab), Pat + Sean (program link joined in the phone app, skip a coach's day). Fix notes follow. After the merges: core, phone unit, type checks, API, web walkthroughs and web journeys green; phone e2e and journeys green after two fixes (the weigh-in tap guard swallowed taps in the page's first 600 ms; J2 follows the shared strength estimate).
+
+##### Home week, second pass (r30/week2)
+
+####### Not changed / left
+- getSplitPlan (centre Start button, widgets) still plans the split as it is: on Nina's Saturday Start would offer B
+  (= "Do it today"). Home's card and that agree on Nina's case; on a case like "A missed Monday, today Tuesday" the
+  card says B today (with Missed A) while centre Start starts A. Left alone (outside Home).
+- getSplitPlan only moves missed workouts for onboarding plans (movesMissed flag); Home now always does for weekday
+  splits, as Home's strip already did.
+
+####### Tests
+- core: 1641 passed. phone unit: 266 passed. svelte-check: 0 errors, 25 warnings (same as before).
+- UI walk-through at 412×915 with a shifted clock (onboarding on Mon 21 Dec, A done, then Sat 26): shots/01–10.
+
+####### Follow-up: Start and every other caller read the same weeks (after merging test/round-30)
+- core `daysOnDate` (behind planSplit / splitTimeline = getSplitPlan, getNextDay, centre Start, IdleStart, widgets,
+  onboarding "Start <day> now", pregenerate) now takes this week and next from `homeWeek`. So Start offers the card's
+  workout: today's, else on a rest/done day the card's Next (unchanged rule, now the same workout). "Do it today" still
+  starts the missed one (it picks the day by hand).
+  - A missed Monday, today Tuesday: card "Lower A · Today" under "Missed Upper A"; Start = Lower A.
+  - Superseded test updated: weekPlan.test "a missed Tuesday puts Lower A on Wednesday's card" → now Wednesday is a
+    rest day with the Missed box, Start = Upper B (the card's Next).
+- phone `progressOf`: every weekday split gets the week (was only onboarding plans, the movesMissed flag), so splits
+  set up by hand plan like Home. New splitRotation.test case (fails on the old code).
+- `startPlannedWorkout` refreshes the recent workouts first (Start no longer depends on Home having loaded them).
+- Split detail page ("Pull is on Tuesday", the this-week/next-week preview when changing a weekday) and the optional
+  "This week" Home widget read homeWeek too.
+- Invariant test now also checks: Start's workout (planSplit on the split as it is) == card's today workout, or the
+  card's Next on a rest/done day; splitTimeline's coming days == the strip. New cases: A missed Monday/today Tuesday,
+  a split set up by hand (out of weekday order, a Sunday day).
+- programWeekMoves / programToday: 13 tests pass (they don't use planNextWeek).
+- UI: "Do it today" walked at 412×915: shots2/01 (Missed B), 02 (centre Start on Saturday → "Start Full Body B", the
+  card's Next), 03 (Do it today → Today's plan: Full Body B), 05 (B done, Next C tomorrow, Then A Mon 28), 06 (next
+  week A/B/C).
+- Seen, not changed: "Week one · 2 of 2" right after Do it today while C is still tomorrow (first-week count only
+  counts workouts on their own days; was the same before).
+
+####### Wave 3 (Nora's six), branch r30/week2 in ~/Projects/logit-r30-week2
+Rule for the week rollover (6), in core carryOn (weekPlan.ts), so every surface gets it:
+- A week opens with the workout after the last one done in the 7 days before it (the split's order moves on). This
+  generalises the old rule (only "don't repeat the one just done"; otherwise O8 "next week starts clean"). A full week
+  (… C done) still starts with A; B done Saturday and C left undone Sunday → the new week is C, A, B on Mon/Wed/Fri.
+  A workout skipped this week also opens next week (same rule).
+- A move made on next week against the plan that assumed C done is kept on the same workout: C moved to Tuesday stays
+  on Tuesday (now as the week's first), A and B keep their days (Wed, Fri). Nothing is dropped.
+- Home says it once, under this week's strip, until it's done: "Full Body C carried over from last week, so this week
+  starts with it." (WeekPlan.carriedOver: the head of the carried-on week not done last week, when the plan ran all
+  of last week.)
+- Leftover line (ThisWeekWidget) now just "X won't fit this week." ("Next week starts fresh" was no longer true).
+Other points:
+1. Count "N of M": M = homeWeek.of = done + still due (today/planned) + missed not answered yet, every week
+   (Nina Sat 1 of 3 → Do it today 2 of 3; Skip both → 1 of 1). Block header variant now "N of M done".
+2. Next week shown: the card area lists next week's workouts in order with dates (buttons opening the day sheet), from
+   the same nextWeek; today's card and the Missed box are hidden meanwhile.
+3. Missed box with more than one: second line "Full Body C (Friday) comes after it."
+4. "Usually Wednesday. The days keep their order." → "Moved along from Wednesday."; a move by the lifter → "Moved from
+   Friday." (dropped "this week": it showed on next week's rows too).
+5. Day sheet for any day that isn't today (this week or next): "Start it now" (was "Do it today instead").
+Tests: homeWeek.test.ts adds the Nora sequence (Sat 2 of 3 + next week with C moved to Tue; Tue: no Missed, C today,
+carried over, A Wed, B Fri; without the move C Mon; a full week carries nothing) and the count invariant (of ≥ done).
+Updated to the new rule: weekPlan.test "a week opens with the workout after the last one done", weekMoves.test
+(next-week move test given a finished week), homeWeek.test "a day skipped this week opens next week".
+UI walk: shots3/01–07.
+
+r30/coach2: items 1-7, see final report. Live script: live.mjs, shots in shots/
+
+##### r30/soc2 follow-up fixes (worktree logit-r30-soc2)
+
+1. Weighted cardio (Sled Push 40 kg x 20 m) counted/shown everywhere. Core `isLoadedInterval` (workout.ts); server
+   `WorkoutEndpoints.Summarise` carries weighted cardio blocks (`ExerciseDto.DistanceM`); `workoutLine`/`workoutCardJson`
+   (workoutsApi.ts); `workoutCard(s, unit)` = `workoutPostBlocks` (message cards, "2 exercises", `top` text, `cardExerciseText`);
+   sessions history `setCount`; WorkoutRecapScreen sets + "What you did" rows; CardioBlock folded row.
+   kg lifted unchanged (distance never added).
+2. Feed dedupe: post payload carries `sessionId`; `WorkoutDto.SessionId` (= ClientId); `withForumCards` drops the automatic
+   item when a post by the same person shares it (older posts: same person + same duration).
+3. Only me: server already left it out of every feed load (test extended). Real cause: a feed left open never reloaded.
+   Social page reloads on return to the app after 2 min (visibilitychange) besides pull / re-entering the tab.
+4. `setFollowing()` in stores/followStatus.svelte.ts: PostCard, PeopleStrip, UserSearchSheet, ProfileView all use it; it bumps
+   `followChanges`; the feed reloads and PeopleStrip reloads (unless it made the change itself). Web app follow buttons untouched.
+5. `autoTitle` stamped into the synced session JSON (syncDtos.sessionDto, from `sessionTitle`); server name = name ?? plan day ?? autoTitle.
+   Limit: uses built-in muscle map and no split inference, so a custom-exercise-only workout may still read "Workout"; older
+   synced rows get it the next time they're pushed.
+6. Not changed: the friend card isn't a button, shows no chevron/hover, and the summary has nothing more than the card shows.
+7. Notification.SessionId (+ migration CheerNamesTheWorkout, SQLite + Postgres); inbox (phone + web) and push say
+   "cheered your Push workout from Thursday" (`cheeredText` / `PushDispatcher.CheeredWorkout`; push day is UTC).
+8. `weeksAway(days)` in mesocycle.ts (nearest week, min 1) used by Welcome back card, TodayWidget line (one-line edit, other
+   builders own that file), Shift sheet default (via the card). Not checked in the UI (needs a running season + clock).
+9. Finish screen estimate = `getExerciseStats().currentEstimateKg` with today's workout added (same as exercise page). Hidden until loaded.
+10. `PersonalRecord.beforeLogIt`; own Records card shows a "Before LogIt" Badge (never sent to others). coachCards stat label
+    "Records" -> "New records" (also on coach web cards).
+11. Weight page: Today block min-height = form height, `openSheet` ignores taps within 600 ms of Log.
+12. MeetTotalFields: placeholder is the unit; "now about N" under each lift.
+
+Tests: core 1661 pass, phone 273 pass, API full suite (see report), svelte-check phone + web 0 errors.
+Screenshots: this folder (A*, B*, C*, D*, W*, R1, M2).
