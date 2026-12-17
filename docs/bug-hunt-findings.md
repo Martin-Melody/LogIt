@@ -2158,3 +2158,9 @@ r30/coach2: items 1-7, see final report. Live script: live.mjs, shots in shots/
 
 Tests: core 1661 pass, phone 273 pass, API full suite (see report), svelte-check phone + web 0 errors.
 Screenshots: this folder (A*, B*, C*, D*, W*, R1, M2).
+
+### After wave 8: decisions taken (17 Dec)
+
+- **Friends' workouts for existing accounts:** the FriendsWorkouts migration now sets every account that already exists to "only you". Nobody who signed up earlier chose to show workouts. New accounts keep "your followers".
+- **Skip on the rest panel:** left off, as on board G1. At phone width there is no room beside −15 / +15 / Add / music without shrinking the clock; ticking the next set ends the rest.
+- **main merged in** (PR #246, share-gap re-plan) so the phone test build has it. Full suites were green on the commit before the merge; after it only core, phone unit tests and the type check were re-run.
