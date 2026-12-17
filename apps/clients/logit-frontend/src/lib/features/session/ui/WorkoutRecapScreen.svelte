@@ -89,9 +89,13 @@
       if (!s || !first) continue;
       // Against today's heaviest working set: "+2" when it goes up, "same weight" when it doesn't (the reps can still change, 21.18).
       const today = Math.max(0, ...ex.sets.filter((x) => x.setType !== "warmup" && x.completed !== false).map((x) => x.weight));
-      const diff = first.weight - today;
-      const change = today > 0 && first.weight > 0
-        ? Math.abs(diff) < 0.01 ? "same weight" : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
+      // Against the plan's heaviest set; "same weight" only when every set is at it: beside "25, 25, 22.5" it read
+      // as wrong (round 30, 30.149).
+      const top = Math.max(...s.sets.map((x) => x.weight));
+      const diff = top - today;
+      const mixed = s.sets.some((x) => Math.abs(x.weight - top) >= 0.01);
+      const change = today > 0 && top > 0
+        ? Math.abs(diff) < 0.01 ? (mixed ? null : "same weight") : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
         : null;
       const lighter = lighterBlockFor(tags, { id: ex.exerciseId, name: ex.exerciseName }, Date.now());
       const text = formatPrescription(s.sets, weightUnit, !!s.bodyweightLoad);

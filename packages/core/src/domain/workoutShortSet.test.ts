@@ -29,6 +29,17 @@ describe("a short set re-plans the sets after it", () => {
     expect(out.slice(0, 2)).toEqual(sets(s).slice(0, 2));
   });
 
+  it("a small dumbbell isn't halved: same weight, fewer reps (round 30, 5 kg lateral raise → 2.5)", () => {
+    const small = session([
+      { reps: 6, weight: 5, completed: true, target: { reps: 12, weight: 5 } },
+      plan(12, 5),
+    ]);
+    const out = sets(replanAfterSet(small, "b", "s1", loads))[1]!;
+    expect(out.weight).toBe(5);
+    expect(out.target!.reps).toBeLessThan(12);
+    expect(out.target!.reps).toBeGreaterThan(0);
+  });
+
   it("a short set fixed back to its aim puts the sets it re-planned back (round 27, J2)", () => {
     const shortened = replanAfterSet(s, "b", "s2", loads);
     const fixed = sets(shortened).map((x, i) => (i === 1 ? { ...x, reps: 10 } : x));
@@ -81,7 +92,9 @@ describe("a short set re-plans the sets after it", () => {
     const once = replanAfterSet(s, "b", "s2", loads);
     const third = sets(once).map((x, i) => (i === 2 ? { ...x, reps: 5, completed: true } : x));
     const twice = sets(replanAfterSet(session(third), "b", "s3", loads));
-    expect(twice[3]).toMatchObject({ weight: 7.5, target: { weight: 7.5, planned: { reps: 8, weight: 12.5 } } });
+    // 7.5 would be a quarter off 10: it keeps 10 with fewer reps (round 30, 30.149).
+    expect(twice[3]).toMatchObject({ weight: 10, target: { weight: 10, planned: { reps: 8, weight: 12.5 } } });
+    expect(twice[3]!.target!.reps).toBeLessThan(8);
     expect(twice[2]!.target!.planned).toEqual({ reps: 8, weight: 17.5 });
   });
 
