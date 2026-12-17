@@ -193,6 +193,11 @@
   function cardioSummary(d: CardioBlockData): string {
     const ms = d.intervals.reduce((n, iv) => n + (iv.durationMs ?? 0), 0);
     const m = d.intervals.reduce((n, iv) => n + (iv.distanceM ?? 0), 0);
+    // A weighted push or carry reads like a lift: "90 kg × 20 m · 100 kg × 20 m" (round 30).
+    if (d.intervals.some((iv) => iv.weightKg != null)) {
+      return [...d.intervals].sort((a, b) => a.orderIndex - b.orderIndex).filter((iv) => (iv.distanceM ?? 0) > 0)
+        .map((iv) => `${iv.weightKg != null ? `${formatWeight(iv.weightKg, unit)} × ` : ""}${iv.distanceM} m`).join(" · ") || "Nothing logged";
+    }
     const parts: string[] = [];
     if (ms > 0) parts.push(durationLabel(ms));
     if (m > 0) parts.push(unit === "lbs" ? `${(m / 1609.344).toFixed(1)} mi` : `${(m / 1000).toFixed(1)} km`);

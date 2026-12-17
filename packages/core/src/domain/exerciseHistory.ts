@@ -1,5 +1,5 @@
 // One lift's history from sessions, oldest first (what progression, goals and seasons read).
-import { workoutWeek, type WorkoutSession } from "./workout";
+import { workoutWeek, type CardioBlockData, type CardioInterval, type WorkoutSession } from "./workout";
 import { loggedExercises } from "./loggedSets";
 import { isEasierWeek } from "./weekTypes";
 import type { ExerciseHistoryEntry } from "./progression";
@@ -39,4 +39,20 @@ export function exerciseHistoryFrom(
       } satisfies ExerciseHistoryEntry];
     })
     .sort((a, b) => a.performedAtMs - b.performedAtMs); // oldest first
+}
+
+/** Last time's intervals of a cardio activity (by name), in order: the "Previous" column of a weighted
+ * sled push. Only finished workouts with something logged count; the one being logged is left out. */
+export function lastCardioIntervals(sessions: readonly WorkoutSession[], activityName: string, excludeSessionId?: string): CardioInterval[] {
+  const name = activityName.trim().toLowerCase();
+  let best: { at: number; ivs: CardioInterval[] } | null = null;
+  for (const s of sessions) {
+    if (s.id === excludeSessionId || s.endedAtMs == null) continue;
+    const ivs = s.blocks
+      .filter((b) => b.type === "cardio" && (b.data as CardioBlockData).activityName.trim().toLowerCase() === name)
+      .flatMap((b) => [...(b.data as CardioBlockData).intervals].sort((a, c) => a.orderIndex - c.orderIndex))
+      .filter((iv) => (iv.distanceM ?? 0) > 0 || (iv.durationMs ?? 0) > 0);
+    if (ivs.length && (!best || s.endedAtMs > best.at)) best = { at: s.endedAtMs, ivs };
+  }
+  return best?.ivs ?? [];
 }

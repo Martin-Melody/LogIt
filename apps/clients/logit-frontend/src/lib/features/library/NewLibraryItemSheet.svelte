@@ -158,8 +158,9 @@
           <div class="flex flex-col gap-1.5">
             <span class="text-sm font-medium">Measured by</span>
             <div class={segmentTrack}>
-              <button type="button" class={segment(measures === "time-distance")} aria-pressed={measures === "time-distance"} onclick={() => (measures = "time-distance")}>Time and distance</button>
+              <button type="button" class={segment(measures === "time-distance")} aria-pressed={measures === "time-distance"} onclick={() => (measures = "time-distance")}>Time, distance</button>
               <button type="button" class={segment(measures === "time")} aria-pressed={measures === "time"} onclick={() => (measures = "time")}>Time</button>
+              <button type="button" class={segment(measures === "weight-distance")} aria-pressed={measures === "weight-distance"} onclick={() => (measures = "weight-distance")}>Weight, distance</button>
             </div>
           </div>
         {:else}
