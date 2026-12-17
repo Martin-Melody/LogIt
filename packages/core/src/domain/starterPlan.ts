@@ -11,7 +11,7 @@ export type TrainingExperience = "new" | "under2" | "2plus" | "compete";
 export type DaysPerWeek = 2 | 3 | 4 | 5;
 export type PlanEquipment = "gym" | "home" | "dumbbells";
 export type PlanLength = 30 | 45 | 60;
-export type PlanKind = "fullbody2" | "fullbody3" | "ppl3" | "upperlower4" | "ulppl5";
+export type PlanKind = "fullbody2" | "fullbody3" | "ppl3" | "upperlower4" | "ulppl5" | "powerlifting";
 
 export type StarterAnswers = {
   goal: TrainingGoal;
@@ -19,6 +19,8 @@ export type StarterAnswers = {
   days: DaysPerWeek;
   equipment: PlanEquipment;
   minutes: PlanLength;
+  /** The training days picked (0 Sun–6 Sat, F1): the plan gets this many days, on these weekdays. */
+  weekdays?: number[];
 };
 
 export type StarterExercise = {
@@ -97,7 +99,7 @@ const PUSH: Slot[] = ["press", "overhead", "incline", "lateral", "triceps", "cor
 const PULL: Slot[] = ["pulldown", "row", "reardelt", "biceps", "hinge", "core"];
 const LEGS: Slot[] = ["squat", "hinge", "legs", "hamstrings", "calves", "core"];
 
-const PLANS: Record<PlanKind, PlanTemplate> = {
+const PLANS: Record<Exclude<PlanKind, "powerlifting">, PlanTemplate> = {
   fullbody2: { kind: "fullbody2", name: "Full Body", days: [
     { name: "Full Body A", short: "A", weekday: MON, slots: FB_A },
     { name: "Full Body B", short: "B", weekday: THU, slots: FB_B },
@@ -127,7 +129,21 @@ const PLANS: Record<PlanKind, PlanTemplate> = {
   ] },
 };
 
-const PLAN_DAYS: Record<PlanKind, number> = { fullbody2: 2, fullbody3: 3, ppl3: 3, upperlower4: 4, ulppl5: 5 };
+// Powerlifting (F1): squat, bench and deadlift lead every day, each about twice a week; a few accessories after,
+// no arm curls. The days a week pick the days: 2 = the first two of three, 5 or more add Upper days.
+const PL_SB: DayTemplate = { name: "Squat & bench", short: "SB", weekday: MON, slots: ["squat", "press", "row", "reardelt", "core"] };
+const PL_DB: DayTemplate = { name: "Deadlift & bench", short: "DB", weekday: WED, slots: ["deadlift", "press", "pulldown", "triceps", "core"] };
+const PL_SD: DayTemplate = { name: "Squat & deadlift", short: "SD", weekday: FRI, slots: ["squat", "deadlift", "overhead", "pulldown", "core"] };
+const PL_DO: DayTemplate = { name: "Deadlift & press", short: "DP", weekday: TUE, slots: ["deadlift", "overhead", "row", "legs", "core"] };
+const PL_BS: DayTemplate = { name: "Bench & squat", short: "BS", weekday: THU, slots: ["press", "squat", "pulldown", "triceps", "reardelt"] };
+const PL_UP: DayTemplate = { name: "Upper", short: "Up", weekday: SAT, slots: ["incline", "row", "overhead", "pulldown", "triceps", "reardelt"] };
+function powerliftingDays(n: number): DayTemplate[] {
+  if (n <= 3) return [PL_SB, PL_DB, PL_SD].slice(0, Math.max(1, n));
+  const four = [PL_SB, { ...PL_DO, weekday: TUE }, PL_BS, { ...PL_DB, weekday: FRI }];
+  return [...four, ...Array.from({ length: n - 4 }, () => PL_UP)];
+}
+
+const PLAN_DAYS: Record<PlanKind, number> = { fullbody2: 2, fullbody3: 3, ppl3: 3, upperlower4: 4, ulppl5: 5, powerlifting: 3 };
 
 /** The plan that fits the number of days best. */
 export function planKindFor(days: DaysPerWeek): PlanKind {
@@ -137,7 +153,7 @@ export function planKindFor(days: DaysPerWeek): PlanKind {
 /** The other plans, closest in days first ("Other plans" on the plan screen). */
 export function otherPlanKinds(current: PlanKind): { kind: PlanKind; name: string; daysPerWeek: number }[] {
   const days = PLAN_DAYS[current];
-  return (Object.keys(PLANS) as PlanKind[])
+  return (Object.keys(PLANS) as Exclude<PlanKind, "powerlifting">[])
     .filter((k) => k !== current)
     .sort((a, b) => Math.abs(PLAN_DAYS[a] - days) - Math.abs(PLAN_DAYS[b] - days) || PLAN_DAYS[a] - PLAN_DAYS[b])
     .map((k) => ({ kind: k, name: PLANS[k].name, daysPerWeek: PLAN_DAYS[k] }));
@@ -169,10 +185,15 @@ export function estimateMinutes(exercises: { sets: number }[]): number {
 const BY_NAME = new Map(CORE_EXERCISES.map((e) => [e.name, e]));
 
 export function buildStarterPlan(answers: StarterAnswers, kind: PlanKind = planKindFor(answers.days)): StarterPlan {
-  const template = PLANS[kind];
-  const ranges = repRangesFor(answers.goal);
+  const wd = answers.weekdays?.length ? [...answers.weekdays].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) : null;
+  const n = wd?.length ?? answers.days;
+  const base = kind === "powerlifting" ? powerliftingDays(n) : PLANS[kind].days;
+  // Picked days: the plan's days in turn, one per day picked (3 days of Upper / Lower: Upper A, Lower A, Upper B).
+  const template = wd ? wd.map((weekday, i) => ({ ...base[i % base.length]!, weekday })) : base;
+  // The competition lifts stay heavy, whatever the goal.
+  const ranges = kind === "powerlifting" ? { ...repRangesFor(answers.goal), main: repRangesFor("strength").main } : repRangesFor(answers.goal);
   const perDay = exercisesFor(answers.minutes, answers.experience);
-  const days = template.days.map((day): StarterDay => {
+  const days = template.map((day): StarterDay => {
     const exercises: StarterExercise[] = [];
     const used = new Set<string>();
     for (const slot of day.slots) {
@@ -193,7 +214,7 @@ export function buildStarterPlan(answers: StarterAnswers, kind: PlanKind = planK
     }
     return { name: day.name, short: day.short, weekday: day.weekday, exercises, minutes: estimateMinutes(exercises) };
   });
-  return { kind, name: template.name, daysPerWeek: PLAN_DAYS[kind], days };
+  return { kind, name: kind === "powerlifting" ? "Powerlifting" : PLANS[kind].name, daysPerWeek: days.length, days };
 }
 
 /** The plan as a split on a weekday schedule, ready to save and make active. */
