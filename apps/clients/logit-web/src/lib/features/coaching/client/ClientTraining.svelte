@@ -10,7 +10,7 @@
   import { goto } from "$app/navigation";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import type { Sharing } from "@logit/core/api/coachApi";
-  import { blockDisplayName, type StrengthBlockData, type WorkoutSession } from "@logit/core/domain/workout";
+  import type { WorkoutSession } from "@logit/core/domain/workout";
   import { bestWorkingSet, historyPRs, sessionTitle, type HistoryPR } from "@logit/core/domain/sessionHistory";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
   import { getWebDeps } from "$lib/deps";
@@ -50,14 +50,12 @@
   let sessions = $state<WorkoutSession[]>([]);
   let loading = $state(true);
   let error = $state<string | null>(null);
-  let open = $state<string | null>(null);
 
   onMount(async () => {
     if (!sharing.workouts) return void loadProgram();
     try {
       const all = await getWebDeps(clientId).workoutRepo.listAllSessions();
       sessions = all.filter((s) => s.endedAtMs != null).sort((a, b) => b.startedAtMs - a.startedAtMs);
-      open = null;
       await loadProgram();
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't load their workouts";
@@ -142,11 +140,6 @@
     return pts.map((p, i) => `${(i / Math.max(1, pts.length - 1)) * 90},${hi === lo ? 12 : 21 - ((p.e1rm - lo) / (hi - lo)) * 18}`).join(" ");
   }
 
-  function setsText(sets: StrengthBlockData["sets"]): string {
-    const done = sets.filter((s) => s.completed !== false && (s.reps ?? 0) > 0);
-    return done.map((s) => (s.weight ? `${s.weight} × ${s.reps}` : `${s.reps}`)).join(", ") || "–";
-  }
-
   // Canvas SP1: the starting point, open while they're new (no program running, or its first two
   // weeks), or from ⋯ › Starting point (?start=1).
   let startOpen = $state<boolean | null>(page.url.searchParams.get("start") === "1" ? true : null);
@@ -203,22 +196,11 @@
           <Table.Body>
             {#each recent as s (s.id)}
               {@const p = prs.get(s.id) ?? []}
-              <Table.Row class="border-t border-border align-top {open === s.id ? 'bg-muted/60' : ''}">
+              <!-- Round 30 (board J1): a row opens the workout, planned next to done. -->
+              <Table.Row class="cursor-pointer border-t border-border align-top hover:bg-muted/60" onclick={() => void goto(`/clients/${clientId}/sessions/${s.id}`)}>
                 <Table.Cell class="whitespace-nowrap px-3 py-2.5">{weekdayDate(s.startedAtMs)}</Table.Cell>
                 <Table.Cell class="px-3 py-2.5">
-                  <button type="button" class="text-left font-medium hover:underline" aria-expanded={open === s.id} onclick={() => (open = open === s.id ? null : s.id)}>{sessionTitle(s)}</button>
-                  {#if open === s.id}
-                    <div class="flex flex-col gap-1 pt-2 text-[12.5px]">
-                      {#each s.blocks as b (b.id)}
-                        {#if b.type === "strength"}
-                          <span><span class="font-medium">{blockDisplayName(b)}</span> <span class="text-muted-foreground">{setsText((b.data as StrengthBlockData).sets)}</span></span>
-                        {:else}
-                          <span class="text-muted-foreground">{blockDisplayName(b)}</span>
-                        {/if}
-                      {/each}
-                      {#if s.note}<span class="italic text-muted-foreground">Note: "{s.note}"</span>{/if}
-                    </div>
-                  {/if}
+                  <button type="button" class="text-left font-medium hover:underline" onclick={(e) => { e.stopPropagation(); void goto(`/clients/${clientId}/sessions/${s.id}`); }}>{sessionTitle(s)}</button>
                 </Table.Cell>
                 <Table.Cell class="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{s.endedAtMs && s.endedAtMs > s.startedAtMs ? `${Math.round((s.endedAtMs - s.startedAtMs) / 60_000)} min` : ""}</Table.Cell>
                 <Table.Cell class="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{(sessionVolumeKg(s) / 1000).toFixed(1)} t</Table.Cell>

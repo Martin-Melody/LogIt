@@ -241,7 +241,11 @@ function habitsCard(i: CoachCardInput): WidgetView {
     const sent = (i.checkins ?? []).filter((c) => c.schedule?.kind !== "startup" && c.submission.submittedAtMs! >= fromMs && c.submission.submittedAtMs! < toMs);
     const scales = sent.flatMap((c) => questionsFor(c.submission, c.schedule).filter((q) => q.type === "scale").slice(0, 1).map((q) => ({ q, n: c.submission.answers.find((a) => a.questionId === q.id)?.number })).filter((x) => x.n != null));
     const avg = scales.length ? scales.reduce((n, x) => n + x.n!, 0) / scales.length : null;
-    items.push({ label: "Check-ins", trailing: `${sent.length}${avg != null ? ` · ${scales[0]!.q.prompt.replace(/\s*\(.*\)$/, "").toLowerCase()} ${num(avg)} average` : ""}` });
+    // None in the period but one just before it (sent Sunday, read on Monday): say when, beside "Latest check-in"
+    // showing it (round 30, Pat).
+    const before = !sent.length ? (i.checkins ?? []).filter((c) => c.schedule?.kind !== "startup" && c.submission.submittedAtMs! < fromMs).sort((a, b) => b.submission.submittedAtMs! - a.submission.submittedAtMs!)[0] : undefined;
+    const last = before ? ` · last one ${new Date(before.submission.submittedAtMs!).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}` : "";
+    items.push({ label: "Check-ins", trailing: `${sent.length}${avg != null ? ` · ${scales[0]!.q.prompt.replace(/\s*\(.*\)$/, "").toLowerCase()} ${num(avg)} average` : last}` });
   }
   if (!items.length) return { title: "Habits and check-ins", body: [], empty: { text: "No habits from you yet." } };
   return { title: "Habits and check-ins", body: [{ kind: "list", items }], action: { navigate: "?tab=habits" } };

@@ -217,7 +217,7 @@
               <div class="flex flex-col gap-2 rounded-[10px] bg-muted px-3.5 py-3 text-[13px]">
                 <p>
                   <b class="font-semibold">{first(c)}</b>
-                  {cur.state === "running" ? `is ${cur.week} ${cur.week === 1 ? "week" : "weeks"} into ${cur.program.name}` : cur.state === "scheduled" ? `starts ${cur.program.name} ${weekdayDate(cur.startsAtMs!)}` : `has ${cur.program.name} waiting to start`}.
+                  {cur.state === "running" ? `is in week ${cur.week} of ${cur.program.name}` : cur.state === "scheduled" ? `starts ${cur.program.name} ${weekdayDate(cur.startsAtMs!)}` : `has ${cur.program.name} waiting to start`}.
                   {#if cur.endsAtMs}Replace it now, or start {giving?.name ?? "this"} when it ends ({weekdayDate(cur.endsAtMs)})?{:else}Replace it now?{/if}
                 </p>
                 <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="When {first(c)} starts">

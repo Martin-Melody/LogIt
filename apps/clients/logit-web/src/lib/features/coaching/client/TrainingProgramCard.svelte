@@ -208,7 +208,12 @@
           <div class="flex items-center justify-between gap-3 border-t border-border py-2 text-[13px]">
             <span><b class="font-medium">{d.name ?? `Day ${i + 1}`}</b>{#if d.weekday != null}<span class="ml-1 text-muted-foreground">{WEEKDAYS[d.weekday]}</span>{/if}</span>
             <!-- A day gone by without it isn't "Planned" (agent round 23, N3: Wed and Fri still said so on Saturday). -->
-            <span class={s ? "text-success" : gone ? "text-warning" : "text-muted-foreground"}>{s ? `Done · ${doneSets(s)} of ${planned(dayForWeek(d, week.weekNumber))} sets` : gone ? "Not done" : shared ? "Planned" : ""}</span>
+            {#if s}
+              <!-- Round 30 (board J1): opens the workout, planned next to done. -->
+              <Button variant="ghost" size="sm" class="h-7 px-2 text-success" href="/clients/{clientId}/sessions/{s.id}">Done · {doneSets(s)} of {planned(dayForWeek(d, week.weekNumber))} sets</Button>
+            {:else}
+              <span class={gone ? "text-warning" : "text-muted-foreground"}>{gone ? "Not done" : shared ? "Planned" : ""}</span>
+            {/if}
           </div>
         {/each}
       </div>

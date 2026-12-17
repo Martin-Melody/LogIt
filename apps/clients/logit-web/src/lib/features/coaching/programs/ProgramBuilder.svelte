@@ -48,7 +48,7 @@
   import * as P from "@logit/core/domain/CoachProgram";
   import WeeksDialog from "./WeeksDialog.svelte";
   import type { CoachProgram, ProgramBlock, ProgramDay, ProgramRule, ProgramSet, ProgramStrength } from "@logit/core/domain/CoachProgram";
-  import { applyTemplate, copyOwnChanges, forBuilder, libraryChanges, mergePrograms, setLength, takeTheirs, templateOf, type MergeConflict } from "@logit/core/domain/programBuilder";
+  import { addTwin, applyTemplate, copyOwnChanges, forBuilder, freeWeekday, libraryChanges, mergePrograms, setDayWeekday, setLength, takeTheirs, templateOf, twinsOf, type MergeConflict } from "@logit/core/domain/programBuilder";
   import { BUILTIN_MOBILITY_DRILLS } from "@logit/core/domain/mobilityDrill";
   import { BUILTIN_CARDIO } from "@logit/core/domain/cardioActivity";
   import { createId } from "@logit/core/domain/ids";
@@ -116,7 +116,8 @@
   let theirsForConflicts = $state<CoachProgram | null>(null);
 
   const t = $derived(templateOf(prog));
-  const days = $derived([...t.days].sort((a, b) => a.orderIndex - b.orderIndex));
+  // A day's other weekdays (sameAs) follow it; they're edited as the day itself.
+  const days = $derived([...t.days].filter((d) => !d.sameAs).sort((a, b) => a.orderIndex - b.orderIndex));
   let dayId = $state<string | null>(null);
   let blockId = $state<string | null>(null);
   const day = $derived(days.find((d) => d.id === dayId) ?? days[0] ?? null);
@@ -557,7 +558,10 @@
     return [
       { id: "up", label: "Move up", run: () => moveDay(d, -1), disabled: i === 0 ? "Already first" : undefined },
       { id: "down", label: "Move down", run: () => moveDay(d, 1), disabled: i === days.length - 1 ? "Already last" : undefined },
-      { id: "dup", label: "Duplicate day", run: () => duplicateDay(d), separatorBefore: true },
+      // Round 30 (Pat): the same day twice a week, one progression.
+      ...(prog.schedule !== "in-order" ? [{ id: "also", label: "Also on another weekday", separatorBefore: true, disabled: d.weekday == null ? "Give it a weekday first" : freeWeekday(prog, d.weekday) == null ? "Every weekday has a day" : undefined,
+        run: () => { const last = [d, ...twinsOf(prog, d.id)].map((x) => x.weekday).filter((x): x is number => x != null).at(-1); const wd = freeWeekday(prog, last); if (wd != null) edit((p) => addTwin(p, d.id, wd)); } }] : []),
+      { id: "dup", label: "Duplicate day", run: () => duplicateDay(d), separatorBefore: prog.schedule === "in-order" },
       { id: "remove", label: "Remove day", danger: true, separatorBefore: true, run: () => { edit((p, w) => P.removeDay(p, w, d.id)); if (dayId === d.id) dayId = null; }, disabled: days.length <= 1 ? "A program needs a day" : undefined },
     ];
   }
@@ -577,8 +581,11 @@
     edit((p) => {
       const w = templateOf(p);
       const copy = structuredClone($state.snapshot(d)) as ProgramDay;
+      // On a weekday nobody has yet, not the same one as the day it copies (round 30, Rory).
+      const wd = copy.weekday != null ? freeWeekday(p, copy.weekday) : null;
+      const { weekday: _w, sameAs: _s, ...plain } = copy;
       const fresh: ProgramDay = {
-        ...copy, id: nid, name: `${copy.name ?? "Day"} (copy)`, orderIndex: w.days.length,
+        ...plain, ...(wd != null ? { weekday: wd } : {}), id: nid, name: `${copy.name ?? "Day"} (copy)`, orderIndex: w.days.length,
         blocks: copy.blocks.map((b, k) => ({ ...b, id: `${b.id}_${nid.slice(-4)}`, ...(b.type === "strength" ? { sets: b.sets.map((s) => ({ ...s, id: `${s.id}_${nid.slice(-4)}` })) } : {}), orderIndex: k } as ProgramBlock)),
       };
       return { ...p, weeks: p.weeks.map((x) => (x.id === w.id ? { ...x, days: [...x.days, fresh] } : x)) };
@@ -763,12 +770,12 @@
   let groupDraft = $state<P.GroupDraft | null>(null);
   let groupIsNew = $state(false);
   /** Each member's amount per round, for the dialog: reps, a range (kept), or a time. */
-  function amountOf(b: ProgramBlock): { reps?: number; durationSec?: number } {
+  function amountOf(b: ProgramBlock): { reps?: number; durationSec?: number; weight?: number } {
     if (b.type === "mobility") return b.metric === "reps" ? { reps: b.targetSec } : { durationSec: b.targetSec ?? 30 };
     if (b.type !== "strength") return {};
     const s = b.sets.find((x) => x.setType !== "warmup") ?? b.sets[0];
     if (b.measure === "time" && s?.durationSec) return { durationSec: s.durationSec };
-    return s?.reps != null ? { reps: s.reps } : {};
+    return { ...(s?.reps != null ? { reps: s.reps } : {}), ...(s?.weight != null && s.weight > 0 ? { weight: s.weight } : {}) };
   }
   function openGroup(gid: string, isNew = false) {
     if (!day) return;
@@ -976,7 +983,7 @@
     <PlanTable program={prog} {mode} {clientId} {preview} edit={(fn) => edit((p) => fn(p))}
       onadd={(id) => { dayId = id; addTo = null; addOpen = true; }} onaddday={addDayNow}
       dayMenu={dayActions} rowMenu={(d, b, i) => blockActions(b, i, d)}
-      onweekday={(id, wd) => edit((p, w) => P.updateDay(p, w, id, { weekday: wd ?? undefined }))}
+      onweekday={(id, wd) => edit((p) => setDayWeekday(p, id, wd))}
       onrename={(id, name) => edit((p, w) => P.updateDay(p, w, id, { name: name || undefined }))}
       groupMenu={(gd, gid) => [
         { id: "settings", label: "Edit…", run: () => { dayId = gd.id; openGroup(gid); } },

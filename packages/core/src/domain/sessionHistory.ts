@@ -565,6 +565,24 @@ export function comparePlan(session: WorkoutSession): PlanComparison | null {
   return { rows, added, followed };
 }
 
+/** A plan row in a few words for the coach's planned-and-done view (round 30, board J1): "As planned",
+ * "Set 4 short", "2 sets not done", "5 kg lighter", "Beat the plan", "Swapped", "Skipped". `kg` writes a weight. */
+export function planRowWords(row: PlanRow, kg: (w: number) => string): string {
+  if (row.status === "skipped") return "Skipped";
+  if (row.status === "swapped") return "Swapped";
+  if (row.status === "beat") return "Beat the plan";
+  if (row.status === "done") return "As planned";
+  if (row.setsShort > 0) return `${row.setsShort} ${row.setsShort === 1 ? "set" : "sets"} not done`;
+  if (row.repsShort > 0 && row.item.type === "strength" && row.block?.type === "strength") {
+    const planned = (row.item.sets ?? []).filter((s) => s.setType !== "warmup" && !isContinuationSet(s.setType));
+    const done = workingSets((row.block.data as StrengthBlockData).sets).filter((s) => s.reps > 0);
+    const short = done.map((d, i) => (planned[i] && d.reps < planned[i]!.reps ? i + 1 : 0)).filter(Boolean);
+    if (short.length) return short.length === 1 ? `Set ${short[0]} short` : `${short.length} sets short`;
+  }
+  if (row.kgLighter > 0) return `${kg(row.kgLighter)} lighter`;
+  return "Short of the plan";
+}
+
 export type SplitChanges = {
   /** The day is gone from the split. */
   dayGone: boolean;
