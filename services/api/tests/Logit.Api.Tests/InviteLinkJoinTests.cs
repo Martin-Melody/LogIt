@@ -39,6 +39,37 @@ public class InviteLinkJoinTests : IClassFixture<ApiFactory>
         _api.WithDbAsync(db => db.CoachPrograms.AsNoTracking().Where(p => p.RecipientUserId == clientId).ToListAsync());
 
     [Fact]
+    public async Task A_program_from_a_link_comes_with_the_coachs_how_tos_for_its_lifts()
+    {
+        var (coach, _, _) = await _api.SignUpAsync("coach_howto", UserTier.Studio);
+        var day = new { id = "d1", name = "Day 1", blocks = new object[] { new { id = "b1", type = "strength", exerciseName = "Back Squat" }, new { id = "b2", type = "cardio", activity = "Bike" } } };
+        var program = new
+        {
+            id = "cprog_howto", name = "Squat start", lengthWeeks = 1, startMode = "manual", archived = false, createdAtMs = 1, updatedAtMs = 1,
+            weeks = new[] { new { id = "w1", weekNumber = 1, days = new[] { day } } },
+        };
+        await Json(await coach.PostAsJsonAsync("/coach/programs", new { programId = "cprog_howto", dataJson = JsonSerializer.Serialize(program), updatedAtMs = 1 }));
+        await Json(await coach.PutAsJsonAsync("/coach/howtos", new
+        {
+            howTos = new object[]
+            {
+                new { exerciseName = "back squat", cues = new[] { "Brace first" }, note = "As deep as a flat back allows." },
+                new { exerciseName = "Bench Press", cues = new[] { "Feet planted" } },
+            },
+        }));
+        var link = await Json(await coach.PostAsJsonAsync("/coach/links", new { name = "Squat start", joinStraightAway = true, programId = "cprog_howto" }));
+
+        var (client, clientId, _) = await _api.SignUpAsync("client_howto");
+        await Json(await client.PostAsJsonAsync($"/coach/links/code/{link.GetProperty("code").GetString()}/request", new { }));
+
+        var data = JsonNode.Parse(Assert.Single(await CopiesAsync(clientId)).DataJson)!;
+        var howTo = Assert.Single(data["howtos"]!.AsArray());
+        Assert.Equal("back squat", howTo!["exerciseName"]!.GetValue<string>());
+        Assert.Equal("Brace first", howTo["cues"]![0]!.GetValue<string>());
+        Assert.Equal("As deep as a flat back allows.", howTo["note"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task Joining_straight_away_coaches_at_once_with_the_program_from_its_date_and_leaves_no_request()
     {
         var (coach, coachId) = await CoachWithProgramAsync("join");
