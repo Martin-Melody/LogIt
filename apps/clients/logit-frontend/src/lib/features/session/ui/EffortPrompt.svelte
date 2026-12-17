@@ -1,22 +1,22 @@
-<!-- Right after a set is ticked (design canvas S-D): one optional question in the row, no
-     sheet and no wait. Drawn as the app's segmented control (merged design). Ignored, it goes
-     when the next set starts or the rest is over. -->
+<!-- After a set is ticked (round 30 board E1): "Reps left?" opens inside that set's own row, drawn as the app's
+     segmented control. It stays, answered or not, until the next tick folds it into the row's "2 left" tag;
+     a tap on the tag or the set number opens it again to change the answer. -->
 <script lang="ts">
-  import { EFFORT } from "./effort";
+  import { EFFORT, effortFor } from "./effort";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
 
-  let { setNumber = null, onAnswer }: { setNumber?: number | null; onAnswer: (rpe: number) => void } = $props();
-  // It slides in where the next set's tick was: a tap meant for that tick landed on "0" twice (round 27, J5).
-  // Taps in its first moment are ignored; a real answer comes after reading it.
+  let { setNumber = null, value = null, onAnswer }: { setNumber?: number | null; value?: number | null; onAnswer: (rpe: number) => void } = $props();
+  // Taps in its first moment are ignored: a tap meant for the next set's tick landed on "0" (round 27, J5).
   const shownAt = performance.now();
   const answer = (rpe: number) => { if (performance.now() - shownAt >= 400) onAnswer(rpe); };
+  const picked = $derived(effortFor(value)?.rpe ?? null);
 </script>
 
-<div class="flex flex-col gap-1.5 bg-muted/40 px-3 pb-2.5 pt-1" data-testid="effort-prompt" data-no-tab-swipe>
-  <span class="text-xs text-muted-foreground" id="effort-q-{setNumber}">{setNumber ? `Set ${setNumber}: how` : "How"} many more could you have done?</span>
-  <div role="group" aria-labelledby="effort-q-{setNumber}" class={segmentTrack}>
+<div class="flex items-center gap-2 bg-muted/40 pb-2 pl-3 pr-3" data-testid="effort-prompt" data-no-tab-swipe>
+  <span class="w-[4.5rem] shrink-0 text-xs text-muted-foreground" aria-hidden="true">Reps left?</span>
+  <div role="group" aria-label="{setNumber ? `Set ${setNumber}, reps` : 'Reps'} left: how many more could you have done?" class="{segmentTrack} flex-1">
     {#each EFFORT as e (e.rpe)}
-      <button type="button" class={segment(false)} aria-label="{e.left === '0' ? 'Nothing' : e.left} left" onclick={() => answer(e.rpe)}>{e.left}</button>
+      <button type="button" class={segment(picked === e.rpe)} aria-pressed={picked === e.rpe} aria-label="{e.left === '0' ? 'Nothing' : e.left} left" onclick={() => answer(e.rpe)}>{e.left}</button>
     {/each}
   </div>
 </div>

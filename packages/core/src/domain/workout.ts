@@ -719,7 +719,9 @@ export function replanAfterSet(
         weight = current.weight;
         reps = Math.max(1, Math.round(repsAtLoad(current.reps, current.weight * ratio, current.weight) ?? current.reps));
         if (over) reps = Math.min(reps, current.reps + SHORT_SET_REPS);
-        else if (reps < current.reps - SHORT_SET_REPS) [weight, reps] = [loads.down(current.weight), current.reps];
+        // A step lighter at the planned reps, unless that step is more than a fifth of it: a 5 kg dumbbell's is half,
+        // so it keeps its weight with the fewer reps, as the planner does (round 30, 30.149: a raise's last set 5 → 2.5).
+        else if (reps < current.reps - SHORT_SET_REPS && loads.down(current.weight) >= current.weight * 0.8 - 1e-9) [weight, reps] = [loads.down(current.weight), current.reps];
       }
       if (weight === current.weight && reps === current.reps) continue;
       next.set(set.id, replanSet(set, reps, weight, over ? "over" : "short"));

@@ -6,6 +6,7 @@
   import { setTypeMeta, type SetTarget } from "@logit/core/domain/workout";
   import { effortLabel } from "./effort";
   import { popIn } from "$lib/transitions";
+  import { tagClass } from "$lib/components/ui/choice";
 
   // One set: "# | Last | weight | reps | tick". The plan sits in the boxes as blue
   // placeholder text until the set is done or something else is typed; ticking an
@@ -39,6 +40,8 @@
     label = null,
     lastPrefix = "",
     added = false,
+    onEffort,
+    effortOpen = false,
   } = $props<{
     setNumber?: number;
     setType?: string;
@@ -74,9 +77,15 @@
     lastPrefix?: string;
     /** This week's plan added the set (B31): "Added" where last time goes. */
     added?: boolean;
+    /** In a workout: opens (or closes) this done set's "Reps left?" under it (round 30, E1). */
+    onEffort?: () => void;
+    /** That question is open. */
+    effortOpen?: boolean;
   }>();
 
   const meta = $derived(setTypeMeta(setType));
+  // Answered and folded: "2 left" stands where the tick was, and a tap on it changes the answer (board E1).
+  const effortTag = $derived(!!onEffort && completed && rpe != null && !effortOpen);
   // Warm-ups aren't numbered (setNumber 0): read out as their type instead.
   const setName = $derived(setNumber ? `Set ${setNumber}` : meta.label);
   const shown = (kg: number) => roundDisplayWeight(toDisplayWeight(kg, weightUnit), weightUnit);
@@ -176,6 +185,7 @@
     class="flex h-11 flex-col items-center justify-center gap-0.5 rounded-md cursor-grab active:cursor-grabbing transition-colors duration-150 {optionsOpen ? 'bg-primary text-primary-foreground' : 'text-muted-foreground'}"
     style="touch-action: none"
     use:gripAction
+    onclick={() => { if (completed) onEffort?.(); }}
     aria-label="{setName}, drag to reorder"
     tabindex="-1"
     data-testid="set-number"
@@ -193,7 +203,7 @@
     {:else}
       <span class="text-xs tabular-nums">{setNumber}</span>
     {/if}
-    {#if rpe != null}
+    {#if rpe != null && !onEffort}
       <span class="whitespace-nowrap text-[9px] leading-none tabular-nums {optionsOpen ? '' : 'text-muted-foreground'}" title="RPE {rpe}" in:popIn>{effortLabel(rpe)}</span>
     {:else if targetRpe}
       <span class="whitespace-nowrap text-[10px] font-semibold leading-none tabular-nums text-info" title="Planned RPE {targetRpe}">@{targetRpe}</span>
@@ -299,6 +309,17 @@
     aria-label="Remove set {setNumber}"
   >
     <X class="h-4 w-4" />
+  </button>
+  {:else if effortTag}
+  <button
+    type="button"
+    class="flex h-11 w-11 items-center justify-center justify-self-center"
+    onclick={() => onEffort?.()}
+    aria-label="{setName}: {effortLabel(rpe)}. Change"
+    data-testid="effort-tag"
+    in:popIn
+  >
+    <span class={tagClass("neutral")}>{effortLabel(rpe)}</span>
   </button>
   {:else}
   <button

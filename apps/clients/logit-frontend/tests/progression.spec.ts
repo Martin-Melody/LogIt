@@ -694,10 +694,9 @@ test.describe("bodyweight loads", () => {
     await page.getByRole("button", { name: "Mark complete" }).first().click();
     await expect(ask).toBeVisible();
     await page.waitForTimeout(450); // the question ignores taps in its first 400 ms
-    await page.waitForTimeout(450); // the question ignores taps in its first 400 ms
-  await ask.getByRole("button", { name: "1 left" }).click();
-    await expect(ask).toHaveCount(0);
-    await expect(page.getByTestId("set-number").nth(2)).toContainText("1 left");
+    await ask.getByRole("button", { name: "1 left" }).click();
+    // Exercises don't fold here, so it stays, answer shown, until the next tick (round 30, E1).
+    await expect(ask.getByRole("button", { name: "1 left" })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("set-reps").nth(2)).toHaveValue("7");
   });
 });
