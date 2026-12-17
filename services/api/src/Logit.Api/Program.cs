@@ -38,7 +38,10 @@ builder.Logging.AddConsoleFormatter<LogitConsoleFormatter, Microsoft.Extensions.
 
 // Serialize/deserialize all enums as strings so the frontend can use names like "Text" / "WorkoutSession"
 builder.Services.ConfigureHttpJsonOptions(o =>
-    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+{
+    o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    o.SerializerOptions.Converters.Add(new UtcDateTimeConverter());
+});
 
 // Database — SQLite for dev/self-hosted, PostgreSQL for production
 var connectionString = builder.Configuration.GetConnectionString("Default")

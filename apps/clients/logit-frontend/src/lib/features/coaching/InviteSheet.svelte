@@ -77,7 +77,9 @@
     const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
     if (l.state === "full") return `Full · ${l.joined} joined`;
     return [
-      l.packageName ? (l.payAndStart ? `Pay and start · ${l.packageName}` : l.packageName) : "No package",
+      ...(l.payAndStart || l.joinStraightAway ? ["Joins straight away"] : []),
+      l.packageName ?? "No package",
+      ...(l.programName ? [l.programName] : []),
       l.expiresAt ? `ends ${fmt(l.expiresAt)}` : "never ends",
       l.maxUses ? `max ${l.maxUses}` : "no limit",
       `${l.joined} joined`,

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MeetDialog from "$lib/features/blocks/MeetDialog.svelte";
   import { guideSignal } from "$lib/features/guide/signal";
   import { beforeNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -55,6 +56,7 @@
   let sessions = $state<WorkoutSession[]>([]);
   let tab = $state<"now" | "next" | "days">((page.url.searchParams.get("tab") as "now" | "next" | "days") ?? "now");
   let setupOpen = $state(false);
+  let meetOpen = $state(false);
   let undo = $state<Mesocycle[]>([]);
 
   const onSplit = $derived(base ? blocks.filter((b) => b.plan.kind === "split" && b.plan.splitId === base!.id && !b.deletedAtMs) : []);
@@ -258,6 +260,7 @@
     <div class="flex flex-wrap items-center gap-2">
       {#if undo.length}<Button variant="outline" onclick={() => void undoLast()}>Undo</Button>{/if}
       {#if shownTab === "next" && nextDraft}<Button onclick={() => void startNext()}>Start the next block on {fmtDay(nextDraft.plannedStartMs ?? Date.now())}</Button>{/if}
+      <Button variant="outline" onclick={() => (meetOpen = true)}>Training for a meet</Button>
       <Button variant="outline" onclick={newSplit}>+ New split</Button>
     </div>
   </header>
@@ -411,3 +414,5 @@
   <BlockSetupDialog bind:open={setupOpen} plan={{ kind: "split", splitId: base.id }} planName={base.name} block={nowBlock}
     onsaved={(b) => { blocks = [...blocks.filter((x) => x.id !== b.id), b]; tab = "now"; }} onnext={() => void planNext()} />
 {/if}
+
+<MeetDialog bind:open={meetOpen} />

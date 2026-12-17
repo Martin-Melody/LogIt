@@ -55,8 +55,10 @@ public static class CoachForms
 
     /// The program on the link they came through (round 30, B1): their own copy of it from the
     /// link's start, as the web's Assign makes one (core CoachProgram.ts copyProgramForClient).
-    /// Called once, when coaching starts; the caller saves.
-    /// shortcut: the coach's how-tos aren't added to this copy; they reach it on the coach's next how-to change.
+    /// Called once, when coaching starts; the caller saves. The copy carries the coach's own
+    /// how-tos for its exercises (core howTo.ts howTosForProgram), so "Before your first session"
+    /// has them at once.
+    /// shortcut: how-tos from the coach's installed packs aren't added (only the web can read a pack); they reach the copy on the coach's next how-to change.
     public static async Task StartLinkProgramAsync(AppDbContext db, CoachClientRelationship rel, DateTime now, string? timeZone = null, CancellationToken ct = default)
     {
         if (rel.InviteLinkId is not { } linkId) return;
@@ -82,6 +84,9 @@ public static class CoachForms
         copy["updatedAtMs"] = ms;
         copy["startMode"] = "fixed-date";
         copy["startDateMs"] = ProgramStartMs(link, now, timeZone);
+        copy.Remove("howtos");
+        var howTosJson = await db.Users.Where(u => u.Id == rel.CoachId).Select(u => u.CoachHowTosJson).FirstOrDefaultAsync(ct);
+        if (HowTosFor(program, howTosJson) is { Count: > 0 } howTos) copy["howtos"] = howTos;
         db.CoachPrograms.Add(new CoachProgram
         {
             ProgramId = id,
@@ -109,6 +114,27 @@ public static class CoachForms
         };
         return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(day, DateTimeKind.Unspecified), zone)).ToUnixTimeMilliseconds();
     }
+
+    /// The coach's how-tos for the exercises a program uses, as the apps keep them on a client's copy.
+    private static JsonArray HowTosFor(JsonObject program, string? howTosJson)
+    {
+        var used = new HashSet<string>();
+        foreach (var week in program["weeks"] as JsonArray ?? [])
+            foreach (var day in week?["days"] as JsonArray ?? [])
+                foreach (var block in day?["blocks"] as JsonArray ?? [])
+                    if (block is JsonObject b && Text(b["type"]) == "strength" && Text(b["exerciseName"]) is { } name)
+                        used.Add(name.Trim().ToLowerInvariant());
+        var mine = new JsonArray();
+        JsonArray? all = null;
+        try { all = string.IsNullOrEmpty(howTosJson) ? null : JsonNode.Parse(howTosJson) as JsonArray; }
+        catch (System.Text.Json.JsonException) { }
+        foreach (var h in all ?? [])
+            if (h is JsonObject o && Text(o["exerciseName"]) is { } name && used.Contains(name.Trim().ToLowerInvariant()))
+                mine.Add(o.DeepClone());
+        return mine;
+    }
+
+    private static string? Text(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     private static JsonObject? Parse(string json)
     {

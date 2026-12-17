@@ -149,6 +149,16 @@
     const w = program?.program.weeks.find((x) => x.weekNumber === 1) ?? program?.program.weeks[0];
     return [...new Set((w?.days ?? []).flatMap((d) => d.blocks.flatMap((b) => (b.type === "strength" ? [b.exerciseName] : []))))];
   });
+  // The weight you typed for each lift's first week, so a guess sits beside the plan it's up against (30.137).
+  const plannedKg = $derived.by(() => {
+    const w = program?.program.weeks.find((x) => x.weekNumber === 1) ?? program?.program.weeks[0];
+    const out: Record<string, number> = {};
+    for (const b of (w?.days ?? []).flatMap((d) => d.blocks)) {
+      const kg = b.type === "strength" ? b.sets.find((x) => x.setType !== "warmup" && x.weight != null && x.percent1RM == null)?.weight : null;
+      if (b.type === "strength" && kg != null) out[b.exerciseName.trim().toLowerCase()] ??= kg;
+    }
+    return out;
+  });
 
   function openIn(path: string) {
     viewingClient.set(clientId);
@@ -170,7 +180,7 @@
 {#if sharing.workouts && !loading && !error}
   {#if showStart}
     <div class="mb-4" transition:slide={{ duration: 180 }}>
-      <StartingPoint {clientId} {name} {sharing} {sessions} {programExercises} />
+      <StartingPoint {clientId} {name} {sharing} {sessions} {programExercises} {plannedKg} />
       {#if !isNew || startOpen}<Button variant="ghost" size="sm" class="mt-1" onclick={() => (startOpen = false)}>Hide the starting point</Button>{/if}
     </div>
   {:else}

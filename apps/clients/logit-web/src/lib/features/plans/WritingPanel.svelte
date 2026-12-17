@@ -40,7 +40,7 @@
       ["Distance, time", ["5km", "30:00"]],
       ["Intervals", ["8x500m /3:30"], "rest after each"],
       ["Different pieces", ["3000m, 2500m, 2000m /5:00"]],
-      ["How hard", ["5km @2:05/500m", "30:00 @zone2", "10km @hr140-150"]],
+      ["How hard", ["5km @2:05/500m", "30:00 @zone2", "10km @hr140-150", "20min easy"]],
     ] },
     { title: "Mobility", kind: "drill", rows: [
       ["Reps or holds", ["2x10/side", "0:30-2:00/side"]],

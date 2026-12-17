@@ -35,7 +35,7 @@ describe("Overview cards (canvas K3, W4, W11)", () => {
       sessions: [session(monday - 3 * DAY, [["Squat", 77.5, 6]]), session(monday + DAY, [["Squat", 80, 6]]), session(monday + 2 * DAY, [["Bench", 45, 5]])],
     }));
     const s = stats(v);
-    expect(s[0]).toEqual(["Sessions", "2 of 3"]);
+    expect(s[0]).toEqual(["Sessions", "2 of 4"]);
     expect(s[1]![0]).toBe("Squat estimate");
     expect(s.at(-1)).toEqual(["Records", "1"]);
   });
