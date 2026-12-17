@@ -43,7 +43,7 @@
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { addDays, dayOfWeek, weekStartIso } from "@logit/core/domain/dateIso";
   import { targetForWeek } from "@logit/core/domain/weeklyStreak";
-  import { weekChipLabel, type WeekPlan, type WeekSlot } from "@logit/core/domain/weekPlan";
+  import { slotEntries, workoutSlots, type WeekPlan, type WeekSlot } from "@logit/core/domain/weekPlan";
   import { homeWeek, moveDayInWeek, splitDayName, sortedDays, type TimelineEntry } from "@logit/core/domain/splitSchedule";
   import { touchSplit, type WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
   import { programDayDate } from "@logit/core/domain/programToday";
@@ -303,11 +303,10 @@
 
 
   const split = $derived($activeSplit);
-  // B1: the block's name and week lead the week strip's line.
-  const blockPrefix = $derived($blockNow && $blockNow.status === "running" && $blockNow.block.plan.kind === "split" && split && $blockNow.block.plan.splitId === split.id
+  // B1: the block's name and week, on the row above the week's count.
+  const blockRow = $derived($blockNow && $blockNow.status === "running" && $blockNow.block.plan.kind === "split" && split && $blockNow.block.plan.splitId === split.id
     // A "when I need it" block has no planned length: "week 2", not "week 2 of 6" (round 30, Marcus and Tyler).
-    // Week one keeps its name under a block too: it explains why only what fits is counted (round 30, 30.18).
-    ? `${blockTitle($blockNow.block, split.name)} · ${firstWeek && $blockNow.number === 1 ? "Week one" : `week ${$blockNow.number}${$blockNow.block.planner?.prefs?.deload === "when-needed" ? "" : ` of ${$blockNow.of}`}`} · ` : "");
+    ? { title: blockTitle($blockNow.block, split.name), week: `week ${$blockNow.number}${$blockNow.block.planner?.prefs?.deload === "when-needed" ? "" : ` of ${$blockNow.of}`}` } : null);
   const name = (day: SplitDay) => (split ? splitDayName(split, day) : day.name ?? "Workout");
   const target = $derived(targetForWeek(weekStartIso(todayIso), $goalsStore.streak.targetHistory, $goalsStore.streak.weeklyTarget));
   // The workouts this week holds as now planned: done, still due, and a missed one not answered yet (round 30, Nora:
@@ -325,7 +324,6 @@
 
   // This week's strip or next week's (call A, boards A1 and A2): the button, or a sideways swipe on the days.
   const strip = $derived(showNext ? nextWeek : week);
-  const stripNames = $derived((strip?.slots ?? []).map((x) => x.dayName).filter((n): n is string => !!n));
   const dayMonth = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const range = $derived(strip ? `${dayMonth(strip.slots[0]!.dateIso)} – ${dayMonth(strip.slots[6]!.dateIso)}` : "");
   let swipeX = 0, swipeY = 0;
@@ -337,7 +335,7 @@
   }
   // A missed workout, drawn on the day it was on in this week's strip.
   // Last week's workouts opening this week and not done yet (homeWeek): said once under the strip.
-  const carried = $derived((week?.carriedOver ?? []).filter((c) => !week!.slots.some((x) => x.state === "done" && x.dayId === c.dayId)));
+  const carried = $derived((week?.carriedOver ?? []).filter((c) => !workoutSlots(week!.slots).some((x) => x.state === "done" && x.dayId === c.dayId)));
   const missedOn = (weekday: number) => (showNext ? undefined : missedAll.find((m) => m.movedFromWeekday === weekday));
 
   /** The date a program's next day is on (call A: "Next" always says when, round 30 Sam): next week's on its
@@ -406,13 +404,13 @@
     const day = shownDay;
     if (!day) return;
     const dateIso = startDay ? todayIso : card.kind === "done" || card.kind === "rest" ? (card.next?.dateIso ?? todayIso) : todayIso;
-    openSlot = [...(week?.slots ?? []), ...(nextWeek?.slots ?? [])].find((x) => x.dateIso === dateIso && x.dayId === day.id)
+    openSlot = workoutSlots([...(week?.slots ?? []), ...(nextWeek?.slots ?? [])]).find((x) => x.dateIso === dateIso && x.dayId === day.id)
       ?? { dateIso, weekday: dayOfWeek(dateIso), dayId: day.id, dayName: name(day), state: dateIso === todayIso ? "today" : "planned" };
   }
   const slotWeek = $derived(openSlot && nextWeek?.slots.some((x) => x.dateIso === openSlot!.dateIso) ? nextWeek : week);
   const openDay = $derived(openSlot?.dayId && split ? (split.days.find((d) => d.id === openSlot!.dayId) ?? null) : null);
   const openSessionId = $derived(
-    openSlot?.state === "done" ? ($recentSessions.find((x) => x.endedAtMs && localDateIso(new Date(x.startedAtMs)) === openSlot!.dateIso)?.id ?? null) : null,
+    openSlot?.state === "done" ? ((() => { const on = $recentSessions.filter((x) => x.endedAtMs && localDateIso(new Date(x.startedAtMs)) === openSlot!.dateIso); return (on.find((x) => x.source?.dayId === openSlot!.dayId) ?? on[0])?.id; })() ?? null) : null,
   );
 
   async function start(day: SplitDay) {
@@ -446,19 +444,23 @@
     <!-- The client's own split's week, only while their own plan leads. -->
     {#if week && week.planned + (week.skipped?.length ?? 0) > 0 && !coached}
       <div class="flex flex-col gap-2.5">
+        {#if blockRow || streakWeeks > 0}
+          <!-- A row of their own: beside the count and "Next week" a block's name wrapped onto five lines (Martin,
+               17 Dec). A long name is cut short; its week and the streak never are. Never "0-week streak" (3.14). -->
+          <div class="flex items-center justify-between gap-3">
+            {#if blockRow}
+              <span class="flex min-w-0 text-[13px] text-muted-foreground"><span class="truncate">{blockRow.title}</span><span class="shrink-0 whitespace-nowrap tabular-nums">&nbsp;· {blockRow.week}</span></span>
+            {/if}
+            {#if streakWeeks > 0}<span class="shrink-0"><StreakLine weeks={streakWeeks} /></span>{/if}
+          </div>
+        {/if}
         <div class="flex min-h-8 items-center justify-between gap-3">
           {#if showNext}
             <!-- Laid out like this week's header (round 30, Nina read "‹ This week" as the title): the title left, the button right. -->
             <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">Next week · {range}</span>
             <button type="button" class="flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-border pl-1.5 pr-2.5 text-[13px] font-medium" onclick={() => (showNext = false)}><ChevronLeft class="size-4" aria-hidden="true" />This week</button>
           {:else}
-            {#if streakWeeks > 0}
-              <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">{blockPrefix ? `${blockPrefix}${week.done} of ${goal} done` : `This week · ${week.done} of ${goal}`}</span>
-              <StreakLine weeks={streakWeeks} />
-            {:else}
-              <!-- Never "0-week streak" (bug hunt 3.14): the week so far instead. -->
-              <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">{blockPrefix && !headStart ? `${blockPrefix}${week.done} of ${goal} done` : headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
-            {/if}
+            <span class="min-w-0 truncate text-[13px] text-muted-foreground tabular-nums">{headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
             {#if nextWeek}
               <button type="button" class="flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-border pl-2.5 pr-1.5 text-[13px] font-medium" onclick={() => (showNext = true)}>Next week<ChevronRight class="size-4" aria-hidden="true" /></button>
             {/if}
@@ -469,14 +471,17 @@
             ontouchstart={(e) => { swipeX = e.touches[0]?.clientX ?? 0; swipeY = e.touches[0]?.clientY ?? 0; }} ontouchend={swipeEnd}
             in:fly={{ x: showNext ? 24 : -24, duration: 200, easing: cubicOut }}>
             {#each strip?.slots ?? [] as slot (slot.dateIso)}
-              {@const letter = weekChipLabel(slot.dayName, stripNames)}
+              {@const entries = slotEntries(slot)}
+              {@const left = entries.filter((e) => e.state !== "done").length}
+              <!-- No workout names in the circles: none fits (Martin, 17 Dec). A number only when a day holds several. -->
+              {@const letter = left > 1 ? String(left) : ""}
               {@const wasMissed = slot.state === "rest" && slot.dateIso < todayIso ? missedOn(slot.weekday) : undefined}
-              <button type="button" class="flex w-10 flex-col items-center gap-1 py-0.5" aria-label="{WEEKDAYS[slot.weekday]}: {wasMissed ? `${wasMissed.dayName} missed` : slot.state === 'rest' ? 'rest' : `${slot.dayName ?? 'workout'}, ${slot.state}`}" onclick={() => (openSlot = slot)}>
+              <button type="button" class="flex w-10 flex-col items-center gap-1 py-0.5" aria-label="{WEEKDAYS[slot.weekday]}: {wasMissed ? `${wasMissed.dayName} missed` : slot.state === 'rest' ? 'rest' : entries.map((e) => `${e.dayName ?? 'workout'}, ${e.state}`).join('; ')}" onclick={() => (openSlot = slot)}>
                 <span class="text-[11px] {slot.dateIso === todayIso ? 'font-semibold text-foreground' : 'text-muted-foreground'}">{LETTERS[slot.weekday]}</span>
                 {#if slot.state === "done"}
                   <span class="flex size-[26px] items-center justify-center rounded-full bg-success text-background"><Check class="size-3.5" strokeWidth={3} /></span>
                 {:else if wasMissed}
-                  <span class="flex size-[26px] items-center justify-center rounded-full text-[11px] font-semibold text-warning ring-[1.5px] ring-inset ring-warning">{weekChipLabel(wasMissed.dayName, stripNames)}</span>
+                  <span class="flex size-[26px] items-center justify-center rounded-full ring-[1.5px] ring-inset ring-warning"><span class="size-1.5 rounded-full bg-warning"></span></span>
                 {:else if slot.state === "today"}
                   <span class="flex size-[26px] items-center justify-center rounded-full text-[11px] font-semibold ring-2 ring-inset ring-foreground">{letter}</span>
                 {:else if slot.state === "planned"}
@@ -540,7 +545,7 @@
     {#if showNext && nextWeek && !coached && card.kind !== "continue"}
       <!-- Next week on the strip: its workouts in order with their dates, from the same plan, not today's card (round 30, Nora). -->
       <div class="flex flex-col" in:fly={{ x: 24, duration: 200, easing: cubicOut }}>
-        {#each nextWeek.slots.filter((x) => x.dayId) as slot (slot.dateIso)}
+        {#each workoutSlots(nextWeek.slots).filter((x) => x.dayId) as slot (`${slot.dateIso} ${slot.dayId}`)}
           {@const day = split?.days.find((d) => d.id === slot.dayId) ?? null}
           {@const why = day ? usually(day, slot.dateIso) : null}
           <button type="button" class="flex min-h-14 items-center justify-between gap-3 border-t border-border py-2 text-left first:border-t-0" onclick={() => (openSlot = slot)}>
@@ -727,6 +732,7 @@
 <WeekDaySheet slot={openSlot} day={openDay} dayName={openDay ? name(openDay) : (openSlot?.dayName ?? null)} sessionId={openSessionId}
   isToday={openSlot?.dateIso === todayIso} onStart={(d) => void start(d)} onClose={() => (openSlot = null)}
   week={slotWeek} {todayIso} nextWeek={slotWeek !== null && slotWeek === nextWeek}
+  onOther={(x) => (openSlot = x)}
   onMove={(dayId, to, said) => void changeWeek(dayId, slotWeek?.slots[0]?.dateIso ?? todayIso, to, said)} />
 
 <!-- A coach's program, one day, this week only: move it to a free day or skip it (call A's rows, for a program by weekday). -->
@@ -779,7 +785,8 @@
       {#each rows as e, i (`${e.dateIso}:${e.day?.id}`)}
         <div class="flex items-baseline justify-between gap-3 text-[13px]">
           <span class="text-muted-foreground">{i === 0 ? first : "Then"}</span>
-          <span class="min-w-0 truncate text-right"><span class={i === 0 ? "font-semibold" : ""}>{e.day ? name(e.day) : ""}</span> <span class="text-muted-foreground">{shortDate(e.dateIso)}</span></span>
+          <!-- A long name is cut short; its date never is. -->
+          <span class="flex min-w-0 justify-end gap-1"><span class="truncate {i === 0 ? 'font-semibold' : ''}">{e.day ? name(e.day) : ""}</span><span class="shrink-0 text-muted-foreground">{shortDate(e.dateIso)}</span></span>
         </div>
       {/each}
     </div>

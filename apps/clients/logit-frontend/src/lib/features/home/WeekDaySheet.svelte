@@ -13,7 +13,7 @@
   import { sheetUp } from "$lib/transitions";
   import { backDismiss, sheetDrag } from "$lib/components/sheet/sheet";
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
-  import type { WeekPlan, WeekSlot } from "@logit/core/domain/weekPlan";
+  import { slotEntries, type WeekPlan, type WeekSlot } from "@logit/core/domain/weekPlan";
   import {
     addPlannedStrength, orderPlannedBlocks, removePlannedBlock, sortPlannedBlocks, updateSplitDay,
     plannedBlockName, type PlannedBlock, type SplitDay, type WorkoutSplit,
@@ -38,7 +38,7 @@
   import WhySheet from "$lib/features/session/ui/WhySheet.svelte";
   import ExerciseDetailSheet from "$lib/features/exercise/components/ExerciseDetailSheet.svelte";
 
-  const { slot, day, dayName, sessionId, isToday, onStart, onClose, week = null, todayIso = "", nextWeek = false, onMove }: {
+  const { slot, day, dayName, sessionId, isToday, onStart, onClose, week = null, todayIso = "", nextWeek = false, onMove, onOther }: {
     slot: WeekSlot | null;
     /** The plan's day on that date (planned or today), if any: the split's own, without this workout's changes. */
     day: SplitDay | null;
@@ -51,6 +51,8 @@
     /** The week the slot is in, on a plan by weekday: "Move to another day" and "Skip this day" (call A, board A2). */
     week?: WeekPlan | null;
     todayIso?: string;
+    /** Show another of the date's workouts (a plan with two on one weekday). */
+    onOther?: (slot: WeekSlot) => void;
     /** The slot is in next week. */
     nextWeek?: boolean;
     /** Move a day to a weekday that week only; null skips it that week. Called before onClose (the slot is still set). */
@@ -288,6 +290,20 @@
         <span class="text-[13px] text-muted-foreground">{items.length} {items.length === 1 ? "exercise" : "exercises"}{setCount ? ` · ${setCount} sets` : ""}</span>
       {/if}
     </div>
+
+    {#if onOther && slot.others?.length}
+      {@const all = slotEntries(slot)}
+      <div class="flex flex-col gap-1.5">
+        <span class="text-xs text-muted-foreground">Also this day</span>
+        {#each all.slice(1) as e (e.dayId)}
+          <button type="button" class="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border px-3 text-left text-sm font-medium"
+            onclick={() => onOther({ dateIso: slot.dateIso, weekday: slot.weekday, ...e, others: all.filter((x) => x !== e) })}>
+            <span class="min-w-0 truncate">{e.dayName ?? "Workout"}</span>
+            <span class="shrink-0 text-[13px] font-normal text-muted-foreground">{e.state === "done" ? "Done" : "To do"}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
 
     {#if slot.state === "rest" && skippedHere}
       <p class="text-sm text-muted-foreground">{skippedHere.dayName} is skipped this week. Next week it's back on {LONG[skippedHere.weekday]}.</p>

@@ -1,7 +1,7 @@
 import { createId } from "./ids";
 import { addDays, dayOfWeek, weekStartIso } from "./dateIso";
 import { touchSplit, type PlannedBlock, type PlannedGroup, type SplitDay, type WorkoutSplit } from "./WorkoutSplit";
-import { dayIdsDoneOn, planNextWeek, planWeek, weekdayInWeek, type WeekPlan, type WeekSlot } from "./weekPlan";
+import { dayIdsDoneOn, planNextWeek, planWeek, slotEntries, weekdayInWeek, type WeekPlan, type WeekSlot } from "./weekPlan";
 export { weekdayInWeek };
 
 /**
@@ -17,9 +17,10 @@ function daysOnDate(split: WorkoutSplit, scheduled: SplitDay[], progress: SplitP
   return (iso: string): SplitDay[] => {
     const slot = weekOf(iso)?.slots.find((s) => s.dateIso === iso);
     if (!slot) return scheduled.filter((d) => weekdayInWeek(d, weekStartIso(iso)) === dayOfWeek(iso));
-    if (slot.state === "done") return iso === todayIso ? scheduled.filter((d) => d.id === slot.dayId) : [];
-    const day = slot.dayId ? scheduled.find((d) => d.id === slot.dayId) : undefined;
-    return day ? [day] : [];
+    const entries = slotEntries(slot);
+    // What's still to do on the date; today all done, the ones done.
+    const ids = (entries.some((e) => e.state !== "done") ? entries.filter((e) => e.state !== "done") : iso === todayIso ? entries : []).map((e) => e.dayId);
+    return ids.map((id) => scheduled.find((d) => d.id === id)).filter((d): d is SplitDay => !!d);
   };
 }
 
@@ -77,8 +78,13 @@ export function homeWeek(
   let shown = split;
   let week = planWeek(shown, sessions, todayIso, planStartIso);
   // A workout moved onto today was missed: ask about it, and see what today is without it (then the next one).
-  for (let m = week.slots.find((x) => x.state === "today" && x.movedFromWeekday !== undefined); m?.dayId && missed.length < 7;
-    m = week.slots.find((x) => x.state === "today" && x.movedFromWeekday !== undefined)) {
+  const movedOntoToday = () => {
+    const slot = week.slots.find((x) => x.dateIso === todayIso);
+    const e = slot && slotEntries(slot).find((x) => x.state === "today" && x.movedFromWeekday !== undefined);
+    // As a slot of its own (one workout): what the Missed box and the strip read.
+    return e && slot ? { dateIso: slot.dateIso, weekday: slot.weekday, ...e } : undefined;
+  };
+  for (let m = movedOntoToday(); m?.dayId && missed.length < 7; m = movedOntoToday()) {
     missed.push(m);
     shown = moveDayInWeek(shown, m.dayId, monday, null);
     week = planWeek(shown, sessions, todayIso, planStartIso);
@@ -86,17 +92,19 @@ export function homeWeek(
   const nextWeek = planNextWeek(shown, sessions, todayIso, planStartIso);
   const byId = new Map(split.days.map((d) => [d.id, d]));
   const upcoming: TimelineEntry[] = [...week.slots, ...nextWeek.slots]
-    .filter((x) => x.dateIso > todayIso && (x.state === "planned" || x.state === "today") && x.dayId && byId.has(x.dayId))
-    .map((x) => ({ dateIso: x.dateIso, day: byId.get(x.dayId!)!, done: false }));
+    .filter((x) => x.dateIso > todayIso)
+    .flatMap((x) => slotEntries(x)
+      .filter((e) => e.state !== "done" && e.dayId && byId.has(e.dayId))
+      .map((e) => ({ dateIso: x.dateIso, day: byId.get(e.dayId!)!, done: false })));
   const today = week.slots.find((x) => x.dateIso === todayIso);
   const doneIds = dayIdsDoneOn(sessions, todayIso);
   const doneToday = sortedDays(split).filter((d) => doneIds.includes(d.id));
-  const laterToday = today?.state === "today" && today.dayId && byId.has(today.dayId) ? [byId.get(today.dayId)!] : [];
+  const laterToday = (today ? slotEntries(today) : []).filter((e) => e.state === "today" && e.dayId && byId.has(e.dayId)).map((e) => byId.get(e.dayId!)!);
   const first = upcoming[0];
   const next = first ? { dateIso: first.dateIso, days: upcoming.filter((e) => e.dateIso === first.dateIso).map((e) => e.day!) } : null;
   return {
     split: shown, missed, week, nextWeek, upcoming,
-    of: week.done + week.slots.filter((x) => x.state === "today" || x.state === "planned").length + missed.length,
+    of: week.done + week.slots.flatMap(slotEntries).filter((e) => e.state !== "done").length + missed.length,
     // Today done with something that isn't one of the split's days (an empty workout) is a rest day here.
     plan: { doneToday, laterToday, restToday: !laterToday.length && !doneToday.length, next, startNext: laterToday[0] ?? next?.days[0] ?? null },
   };

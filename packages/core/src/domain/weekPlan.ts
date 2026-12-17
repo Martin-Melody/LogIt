@@ -6,17 +6,36 @@
 import { addDays, dayOfWeek, weekStartIso } from "./dateIso";
 import type { SplitDay, WorkoutSplit } from "./WorkoutSplit";
 
+/** One workout on a date. */
+export type WeekEntry = {
+  dayId?: string;
+  dayName?: string;
+  state: "done" | "today" | "planned";
+  /** Set when the workout was planned for another day and moved here. */
+  movedFromWeekday?: number;
+};
+
 export type WeekSlot = {
   dateIso: string;
   /** 0 = Sunday … 6 = Saturday. */
   weekday: number;
-  /** The plan's workout on this day (after any moves), or the one done on it. */
+  /** The plan's workout on this day (after any moves), or the one done on it. With several on one date, the
+   * first still to do (else the first done); the rest are in `others`. */
   dayId?: string;
   dayName?: string;
   state: "done" | "today" | "planned" | "rest";
   /** Set when the workout was planned for another day and moved here. */
   movedFromWeekday?: number;
+  /** The date's further workouts: a plan with two on one weekday (Push and Mobility on Monday). */
+  others?: WeekEntry[];
 };
+
+/** Every workout on a slot's date: the ones still to do first, then the ones done. None on a rest day. */
+export function slotEntries(slot: WeekSlot): WeekEntry[] {
+  if (slot.state === "rest") return [];
+  const { dayId, dayName, state, movedFromWeekday } = slot;
+  return [{ dayId, dayName, state, ...(movedFromWeekday !== undefined ? { movedFromWeekday } : {}) }, ...(slot.others ?? [])];
+}
 
 export type WeekPlan = {
   /** Monday to Sunday. */
@@ -49,6 +68,11 @@ export function weekdayInWeek(day: Pick<SplitDay, "weekday" | "weekMoves">, mond
 
 /** Monday-first position of a weekday (Monday 0 … Sunday 6). */
 const pos = (weekday: number) => (weekday + 6) % 7;
+
+/** A week's workouts one to a row: each of a date's workouts as a slot of its own (rest days left out). */
+export function workoutSlots(slots: WeekSlot[]): WeekSlot[] {
+  return slots.flatMap((x) => slotEntries(x).map((e) => ({ dateIso: x.dateIso, weekday: x.weekday, ...e })));
+}
 
 /**
  * The week's workouts, the split going on from the last one done the week before (within a week of it),
@@ -125,8 +149,11 @@ export function planWeek(
 
   const thisWeek = sessions.filter((s) => dates.includes(localIso(s.startedAtMs)));
   const doneIds = new Set(thisWeek.map((s) => s.source?.dayId).filter((id): id is string => !!id));
-  const doneOn = new Map<number, DoneSession>();
-  for (const s of thisWeek) doneOn.set(dates.indexOf(localIso(s.startedAtMs)), s);
+  const doneOn = new Map<number, DoneSession[]>();
+  for (const s of [...thisWeek].sort((a, b) => a.startedAtMs - b.startedAtMs)) {
+    const i = dates.indexOf(localIso(s.startedAtMs));
+    doneOn.set(i, [...(doneOn.get(i) ?? []), s]);
+  }
 
   // A device that didn't make the plan has no start saved: the split's own date is the start.
   const start = planStartIso ?? (split.createdAtMs ? localIso(split.createdAtMs) : undefined);
@@ -137,7 +164,13 @@ export function planWeek(
   // Lay the workouts not done yet onto today and the days after it, in that order, each on
   // its own day or the first free day after the one before it.
   const remaining = workouts.filter((d) => !doneIds.has(d.id));
-  const placed = new Map<number, { day: SplitDay; fromWeekday?: number }>();
+  // Several on one date when the plan puts several on one weekday: day-mates stay together.
+  const placed = new Map<number, { day: SplitDay; fromWeekday?: number }[]>();
+  const put = (i: number, p: { day: SplitDay; fromWeekday?: number }) => placed.set(i, [...(placed.get(i) ?? []), p]);
+  const mates = (a: SplitDay, b: SplitDay) => a.id !== b.id && a.weekday === b.weekday;
+  /** Its day-mate was done today: it's still today's (Push done, Mobility to go), not tomorrow's. */
+  const mateDoneToday = (day: SplitDay) => (doneOn.get(t) ?? []).some((s) => workouts.some((w) => w.id === s.source?.dayId && mates(w, day)));
+  let prev: { day: SplitDay; at: number } | null = null;
   const moves: WeekPlan["moves"] = [];
   const leftOver: WeekPlan["leftOver"] = [];
   let pointer = doneOn.has(t) ? t + 1 : t;
@@ -147,19 +180,22 @@ export function planWeek(
   const firstWeek = !!start && start > monday;
   const ownDays = new Set(workouts.map((d) => pos(d.weekday!)));
   for (const day of remaining) {
+    const withMate: number | undefined = mateDoneToday(day) ? t : prev && mates(prev.day, day) ? prev.at : undefined;
     if (firstWeek) {
-      let at = pointer;
-      while (at < 7 && (doneOn.has(at) || (at !== t && !ownDays.has(at)))) at++;
+      let at: number = withMate ?? pointer;
+      while (withMate === undefined && at < 7 && (doneOn.has(at) || (at !== t && !ownDays.has(at)))) at++;
       if (at > 6) notDue++;
-      else placed.set(at, { day }), (pointer = at + 1);
+      else put(at, { day }), (pointer = Math.max(pointer, at + 1)), (prev = { day, at });
       continue;
     }
     const original = due(day);
-    let at = Math.max(pointer, original);
+    let at = withMate ?? Math.max(pointer, original);
     // Pushed off its dealt day by the one before it: its own weekday, when that's still ahead.
     const own = pos(ownOf.get(day.id) ?? day.weekday!);
-    if (at !== original && own > at) at = own;
-    while (doneOn.has(at) && at < 7) at++;
+    if (withMate === undefined) {
+      if (at !== original && own > at) at = own;
+      while (doneOn.has(at) && at < 7) at++;
+    }
     if (at > 6) {
       // Its day came before the plan started, so it was never due: not "won't fit this week".
       if (start && dates[original]! < start) {
@@ -173,9 +209,10 @@ export function planWeek(
     // workout moved" to someone who joined on Thursday.
     const moved = at !== original && at !== own && (!start || dates[original]! >= start);
     const from = (original + 1) % 7;
-    placed.set(at, { day, fromWeekday: moved ? from : undefined });
+    put(at, { day, fromWeekday: moved ? from : undefined });
     if (moved) moves.push({ dayId: day.id, dayName: dayLabel(split, day), fromWeekday: from, toWeekday: (at + 1) % 7 });
-    pointer = at + 1;
+    pointer = Math.max(pointer, at + 1);
+    prev = { day, at };
   }
 
   // Only a workout missed after the plan started moves things: one laid out late because the
@@ -183,36 +220,39 @@ export function planWeek(
   const missed = remaining.some((d) => due(d) < t && (!start || dates[due(d)]! >= start));
   if (!missed) {
     moves.length = 0;
-    for (const p of placed.values()) delete p.fromWeekday;
+    for (const p of [...placed.values()].flat()) delete p.fromWeekday;
   }
 
+  const planDaysDone = (ss: DoneSession[]) => workouts.filter((d) => ss.some((s) => s.source?.dayId === d.id));
   const slots: WeekSlot[] = dates.map((dateIso, i) => {
     const weekday = (i + 1) % 7;
-    const done = doneOn.get(i);
-    if (done) {
-      const day = workouts.find((d) => d.id === done.source?.dayId);
-      return { dateIso, weekday, state: "done", dayId: day?.id, dayName: day ? dayLabel(split, day) : undefined };
-    }
-    const p = placed.get(i);
-    if (p) {
-      return {
-        dateIso, weekday, dayId: p.day.id, dayName: dayLabel(split, p.day),
-        state: i === t ? "today" : "planned",
-        ...(p.fromWeekday !== undefined ? { movedFromWeekday: p.fromWeekday } : {}),
-      };
-    }
-    return { dateIso, weekday, state: "rest" };
+    const todo: WeekEntry[] = (placed.get(i) ?? []).map((p) => ({
+      dayId: p.day.id, dayName: dayLabel(split, p.day),
+      state: i === t ? "today" : "planned",
+      ...(p.fromWeekday !== undefined ? { movedFromWeekday: p.fromWeekday } : {}),
+    }));
+    const sessionsOn = doneOn.get(i) ?? [];
+    const doneDays = planDaysDone(sessionsOn);
+    // A day trained with something that isn't one of the plan's workouts is still a day done.
+    const done: WeekEntry[] = doneDays.length
+      ? doneDays.map((d) => ({ dayId: d.id, dayName: dayLabel(split, d), state: "done" }))
+      : sessionsOn.length ? [{ dayId: undefined, dayName: undefined, state: "done" }] : [];
+    const [first, ...others] = [...todo, ...done];
+    if (!first) return { dateIso, weekday, state: "rest" };
+    return { dateIso, weekday, ...first, ...(others.length ? { others } : {}) };
   });
+  // A day counts once, and each further plan workout done on it counts too (two on Monday are two done).
+  const doneCount = [...doneOn.values()].reduce((n, ss) => n + Math.max(1, planDaysDone(ss).length), 0);
 
   return {
     slots,
-    done: doneOn.size,
+    done: doneCount,
     planned: workouts.length,
     remaining: remaining.length - notDue,
     daysLeft: 7 - t,
     moves,
     leftOver,
-    onSchedule: doneOn.size + [...placed.keys()].filter((i) => i === t || workouts.some((d) => pos(d.weekday!) === i)).length,
+    onSchedule: doneCount + [...placed].filter(([i]) => i === t || workouts.some((d) => pos(d.weekday!) === i)).reduce((n, [, ps]) => n + ps.length, 0),
     skipped,
     carriedOver,
   };
@@ -224,25 +264,14 @@ export function planWeek(
  */
 export function planNextWeek(split: WorkoutSplit, sessions: DoneSession[], todayIso: string, planStartIso?: string): WeekPlan {
   const now = planWeek(split, sessions, todayIso, planStartIso);
-  const toDo = now.slots
-    .filter((x) => (x.state === "today" || x.state === "planned") && x.dayId)
-    .map((x) => ({ startedAtMs: new Date(`${x.dateIso}T12:00:00`).getTime(), source: { dayId: x.dayId } }));
+  const toDo = now.slots.flatMap((x) => slotEntries(x)
+    .filter((e) => e.state !== "done" && e.dayId)
+    // In the day's order, so the last of two on one date is the one next week carries on from.
+    .map((e, i) => ({ startedAtMs: new Date(`${x.dateIso}T12:00:00`).getTime() + i, source: { dayId: e.dayId } })));
   const next = planWeek(split, [...sessions, ...toDo], addDays(weekStartIso(todayIso), 7), planStartIso);
   // Nothing in it is today.
-  return { ...next, slots: next.slots.map((x) => (x.state === "today" ? { ...x, state: "planned" } : x)) };
-}
-
-/**
- * A week-strip chip. Full Body A / B / C are "A", "B", "C" (not "Fu A", bug hunt 8.3): when every
- * day this week shares the words before a one-letter (or number) ending, the ending tells them apart.
- */
-export function weekChipLabel(name: string | undefined, weekNames: readonly string[]): string {
-  if (!name) return "";
-  const words = name.split(/\s+/);
-  const last = words.at(-1)!;
-  const prefix = words.slice(0, -1).join(" ");
-  if (words.length > 1 && /^[A-Z0-9]{1,2}$/i.test(last) && weekNames.every((n) => n.startsWith(`${prefix} `))) return last;
-  return words.length > 1 ? `${words[0]!.slice(0, 2)} ${last.slice(0, 1)}` : name.slice(0, 4);
+  const later = <T extends { state: string }>(x: T): T => (x.state === "today" ? { ...x, state: "planned" } : x);
+  return { ...next, slots: next.slots.map((x) => ({ ...later(x), ...(x.others ? { others: x.others.map(later) } : {}) })) };
 }
 
 const WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

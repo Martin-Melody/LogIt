@@ -45,7 +45,7 @@
   import { currentSession } from "$lib/stores/currentSession.store";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { tagClass } from "$lib/components/ui/choice";
-  import { planWeek, type WeekPlan } from "@logit/core/domain/weekPlan";
+  import { planWeek, slotEntries, workoutSlots, type WeekPlan } from "@logit/core/domain/weekPlan";
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { refreshWeekSessions } from "$lib/features/onboarding/weekSessions";
   import { planStartIso } from "$lib/features/onboarding/firstWeek";
@@ -184,12 +184,12 @@
   const weekOf = (s: WorkoutSplit) => weeksOf(s)?.week ?? null;
   const thisWeek = $derived(split && split.schedule === "weekdays" && sessions && $activeSplit?.id === split.id ? weekOf(split) : null);
   /** This week's days that aren't on their own weekday: "Pull is on Tuesday". */
-  const shifted = $derived(thisWeek && split ? thisWeek.slots.filter((x) => x.dayId && x.state !== "done" && x.dateIso >= todayIso && split!.days.find((d) => d.id === x.dayId)?.weekday !== x.weekday) : []);
+  const shifted = $derived(thisWeek && split ? workoutSlots(thisWeek.slots).filter((x) => x.dayId && x.state !== "done" && x.dateIso >= todayIso && split!.days.find((d) => d.id === x.dayId)?.weekday !== x.weekday) : []);
 
   // A new weekday on the active split mid-week: from this week or next (call A, board A3). Not asked when
   // both read the same for the rest of this week.
   let ask = $state<{ day: SplitDay; weekday: number; now: WorkoutSplit; later: WorkoutSplit; from: "this" | "next" } | null>(null);
-  const restOfWeek = (w: WeekPlan | null) => (w ? w.slots.filter((x) => x.dateIso >= todayIso).map((x) => `${x.dayId ?? ""}:${x.state}`).join() : "");
+  const restOfWeek = (w: WeekPlan | null) => (w ? w.slots.filter((x) => x.dateIso >= todayIso).map((x) => slotEntries(x).map((e) => `${e.dayId ?? ""}:${e.state}`).join("+")).join() : "");
   async function pickWeekday(d: SplitDay, weekday: number | null) {
     if (!split) return;
     const now = setDayWeekday(split, d.id, weekday);
@@ -201,8 +201,8 @@
   /** The coming workouts with each choice: the rest of this week, then next week's first. */
   function preview(s: WorkoutSplit): { dateIso: string; dayId: string; name: string }[] {
     if (!sessions) return [];
-    const rows = [...(weekOf(s)?.slots ?? []).filter((x) => x.dateIso >= todayIso && (x.state === "today" || x.state === "planned")),
-      ...(weeksOf(s)?.nextWeek.slots ?? []).filter((x) => x.state === "planned")];
+    const rows = [...workoutSlots(weekOf(s)?.slots ?? []).filter((x) => x.dateIso >= todayIso && (x.state === "today" || x.state === "planned")),
+      ...workoutSlots(weeksOf(s)?.nextWeek.slots ?? []).filter((x) => x.state === "planned")];
     return rows.slice(0, 4).map((x) => ({ dateIso: x.dateIso, dayId: x.dayId!, name: x.dayName ?? "" }));
   }
   const askRows = $derived(ask ? preview(ask.from === "this" ? ask.now : ask.later) : []);
@@ -232,10 +232,10 @@
   function weekOverview(days: SplitDay[], week: WeekPlan | null): { wd: number; names: string[] }[] {
     return WEEK_ORDER.map((wd) => {
       const slot = week?.slots.find((x) => x.weekday === wd);
-      const day = slot?.dayId ? days.find((d) => d.id === slot.dayId) : undefined;
+      const on = (slot ? slotEntries(slot) : []).map((e) => days.find((d) => d.id === e.dayId)).filter((d): d is SplitDay => !!d);
       return {
         wd,
-        names: week ? (day ? [splitDayName({ days }, day)] : []) : sortDays(days).filter((d) => !d.rest && d.weekday === wd).map((d) => splitDayName({ days }, d)),
+        names: week ? on.map((d) => splitDayName({ days }, d)) : sortDays(days).filter((d) => !d.rest && d.weekday === wd).map((d) => splitDayName({ days }, d)),
       };
     });
   }

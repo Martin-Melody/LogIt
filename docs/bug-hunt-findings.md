@@ -2164,3 +2164,12 @@ Screenshots: this folder (A*, B*, C*, D*, W*, R1, M2).
 - **Friends' workouts for existing accounts:** the FriendsWorkouts migration now sets every account that already exists to "only you". Nobody who signed up earlier chose to show workouts. New accounts keep "your followers".
 - **Skip on the rest panel:** left off, as on board G1. At phone width there is no room beside −15 / +15 / Add / music without shrinking the clock; ticking the next set ends the rest.
 - **main merged in** (PR #246, share-gap re-plan) so the phone test build has it. Full suites were green on the commit before the merge; after it only core, phone unit tests and the type check were re-run.
+
+### Martin's phone test, 17 Dec: two workouts on one day
+
+- **Bug:** a plan with two workouts on Monday showed one of them on Sunday, with "Moved along from…" lines, and putting it back did nothing. Cause: round 30 moved hand-built weekday plans onto `planWeek`, which held one workout per date, so seven workouts spread over seven days. The saved plan was right all along.
+- **Fix:** a date can hold several workouts (`WeekSlot.others`, `slotEntries`, `workoutSlots` in `weekPlan.ts`). Workouts planned for the same weekday stay together; the week count, Missed box, day sheet ("Also this day"), next week list and the plan page all read every workout of a day. Tests: `twoOnOneDay.test.ts`, `tests/home-two-on-a-day.spec.ts`.
+- **Week strip:** the three-letter workout names in the circles are gone (no name fits a 40 px circle). A circle shows a number only when the day has more than one workout left.
+- **Block line:** "Martin PPL Block · week 2 of 6" has its own row; the name cuts off with …, the week and the streak never wrap. Next / Then rows cut the workout name, never the date.
+- **Rule from Martin:** every displayed text is checked with a short, an average and a long value. The new e2e spec runs all three.
+- Full suites green (core, phone unit, both type checks, API, phone e2e 282, web e2e 3, journeys 10 + 9).

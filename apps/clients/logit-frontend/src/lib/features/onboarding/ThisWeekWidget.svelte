@@ -17,7 +17,7 @@
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { addDays, dayOfWeek, weekStartIso } from "@logit/core/domain/dateIso";
   import { targetForWeek } from "@logit/core/domain/weeklyStreak";
-  import { planWeek, weekPlanLine, type WeekPlan, weekChipLabel } from "@logit/core/domain/weekPlan";
+  import { planWeek, weekPlanLine, type WeekPlan } from "@logit/core/domain/weekPlan";
   import { homeWeek } from "@logit/core/domain/splitSchedule";
   import { inFirstWeek, planStartIso } from "./firstWeek";
 
@@ -58,8 +58,6 @@
   // Only the workout days (and days trained on) in the first week, like the mockup; a whole week after.
   const shown = $derived(week ? (firstWeek ? week.slots.filter((s) => s.state !== "rest") : week.slots) : []);
 
-  const dayNames = $derived(shown.map((s) => s.dayName).filter((n): n is string => !!n));
-  const short = (name: string | undefined) => weekChipLabel(name, dayNames);
 
   async function startMoved() {
     const split = $activeSplit;
@@ -93,7 +91,7 @@
               aria-label="{SHORT[slot.weekday]}: {slot.state === 'rest' ? 'rest' : `${slot.dayName ?? 'workout'}, ${slot.state}`}">
               {#if slot.state === "done"}<Check class="h-3.5 w-3.5" />
               {:else if slot.state === "today" && firstWeek && !slot.movedFromWeekday}Today
-              {:else if slot.state !== "rest"}{short(slot.dayName)}{/if}
+              {/if}
             </span>
             {SHORT[slot.weekday]}
           </span>
