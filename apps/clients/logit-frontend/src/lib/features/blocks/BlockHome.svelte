@@ -18,7 +18,8 @@
   import { isEasierWeek } from "@logit/core/domain/weekTypes";
   import { workoutWeek } from "@logit/core/domain/workout";
   import { deloadProposal, type Mesocycle } from "@logit/core/domain/mesocycle";
-  import { attempts } from "@logit/core/domain/season";
+  import { attempts, seasonView } from "@logit/core/domain/season";
+  import SeasonWelcomeBack from "./SeasonWelcomeBack.svelte";
   import { estimatesFrom } from "@logit/core/domain/programPlan";
   import { liftTrend } from "@logit/core/domain/goals";
   import { formatWeight } from "@logit/core/domain/units";
@@ -136,9 +137,11 @@
   // Seasons (B36, B37).
   function seasonLine(se: NonNullable<Mesocycle["season"]>): string {
     const weeks = Math.round((mondayOf(se.dateMs) - mondayOf(Date.now())) / WEEK);
-    const what = se.aim.kind === "event" ? se.aim.title : se.aim.kind === "goal" ? se.aim.text : new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    // A meet reads "Meet in 12 weeks" (board F3), not the bare date.
+    const what = se.aim.kind === "event" ? se.aim.title : se.aim.kind === "goal" ? se.aim.text : se.aim.kind === "meet" ? "Meet" : new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
     return weeks <= 0 ? `${what} ${new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "long" }) === new Date().toLocaleDateString(undefined, { weekday: "long" }) ? "today" : `on ${new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "long" })}`}${se.aim.kind === "event" && se.aim.group ? ` · ${se.aim.group}` : ""}` : `${what} in ${weeks} ${weeks === 1 ? "week" : "weeks"}`;
   }
+  const season = $derived(part === "cards" && t?.block.season ? seasonView($blocks, t.block.season.id, now) : null);
   const openers = $derived.by(() => {
     if (t?.block.season?.part !== "meet") return [];
     const est = estimatesFrom(sessions, Date.now());
@@ -155,6 +158,8 @@
   <a href="/blocks/season/{t.block.season.id}" class="flex flex-col text-left" data-testid="season-line">
     <span class="text-[13px] font-semibold">{seasonLine(t.block.season)} ›</span>
   </a>
+  <!-- F3: back after weeks off, the season carried on. -->
+  {#if season}<SeasonWelcomeBack v={season} {sessions} />{/if}
 {/if}
 {#if part === "tag"}
   {#if t && t.status === "running" && !coached && t.block.plan.kind === "split"}
