@@ -103,6 +103,10 @@ export type ProgramDay = {
   name?: string;
   /** Optional 0 (Sun)–6 (Sat) scheduling hint. */
   weekday?: number;
+  /** The same day on another weekday too (round 30: Day A on Mon and Thu): the id of the day it repeats. Its
+   * exercises and numbers are that day's, copied in by the builder (programBuilder mirrorTwins), so the two share
+   * one progression; to any app it's just another day with its own weekday. */
+  sameAs?: string;
   /** In order: a rest day, which takes a calendar day and has nothing to start. */
   rest?: boolean;
   /** In order: done on the same calendar day as the day before it (a second workout). */
@@ -154,7 +158,9 @@ export type GroupDraft = {
   clock?: GroupClock | null;
   /** In order. A member with a block id is changed; one without is added; members missing from
    * the list leave the group and stand alone. */
-  members: { blockId?: string; exerciseName: string; exerciseId?: string; reps?: number; durationSec?: number }[];
+  members: { blockId?: string; exerciseName: string; exerciseId?: string; reps?: number; durationSec?: number;
+    /** kg each round (round 30: the box took reps or a time but not weights); absent keeps what it has. */
+    weight?: number }[];
 };
 
 /** The block a phase runs each lift with. Find your weights made before 6.10 named none: it
@@ -1219,9 +1225,10 @@ export function applyGroupDraft(program: CoachProgram, weekId: string, dayId: st
         const sets = Array.from({ length: rounds }, (_, i): ProgramSet => {
           const prev = cur.sets.filter((s) => s.setType !== "warmup")[i] ?? like;
           const base: ProgramSet = { ...(prev ?? { setType: "normal" }), id: prev && cur.sets.filter((s) => s.setType !== "warmup")[i] ? prev.id : newId(), orderIndex: warm.length + i, setType: prev?.setType === "warmup" ? "normal" : (prev?.setType ?? "normal") } as ProgramSet;
-          if (m.durationSec != null) return { ...base, durationSec: m.durationSec, reps: undefined, repsMin: undefined, repsMax: undefined };
-          if (m.reps != null) return { ...base, reps: m.reps, repsMin: undefined, repsMax: undefined };
-          return base;
+          const loaded = m.weight != null ? { ...base, weight: m.weight, percent1RM: undefined } : base;
+          if (m.durationSec != null) return { ...loaded, durationSec: m.durationSec, reps: undefined, repsMin: undefined, repsMax: undefined };
+          if (m.reps != null) return { ...loaded, reps: m.reps, repsMin: undefined, repsMax: undefined };
+          return loaded;
         });
         return { ...cur, supersetGroup: groupId, ...(m.durationSec != null ? { measure: "time" as const } : {}), sets: [...warm, ...sets] };
       }
@@ -1231,7 +1238,7 @@ export function applyGroupDraft(program: CoachProgram, weekId: string, dayId: st
       const id = newId();
       if (m.durationSec != null) return { type: "mobility", id, orderIndex: 0, supersetGroup: groupId, drillName: m.exerciseName, sets: rounds, targetSec: m.durationSec, metric: "hold", minAppVersion: V2_BLOCKS_APP_VERSION } as ProgramBlock;
       return { type: "strength", id, orderIndex: 0, supersetGroup: groupId, exerciseName: m.exerciseName, ...(m.exerciseId ? { exerciseId: m.exerciseId } : {}),
-        sets: Array.from({ length: rounds }, (_, i) => ({ id: newId(), orderIndex: i, setType: "normal" as const, reps: m.reps ?? 10 })) } as ProgramBlock;
+        sets: Array.from({ length: rounds }, (_, i) => ({ id: newId(), orderIndex: i, setType: "normal" as const, reps: m.reps ?? 10, ...(m.weight != null ? { weight: m.weight } : {}) })) } as ProgramBlock;
     });
     // The group sits where its first member was (or at the end, for a new one).
     const firstAt = ordered.findIndex((b) => b.supersetGroup === groupId || keep.has(b.id));

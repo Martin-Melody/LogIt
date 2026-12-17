@@ -9,6 +9,8 @@ import { editTemplate, templateOf } from "./programBuilder";
 import { cellText, readCell, setsToKg, type CellSet } from "./planCell";
 import type { WeightUnit } from "./units";
 import { createId } from "./ids";
+import { planExercise } from "./programPlan";
+import { weekSets, weekTypeOf } from "./weekTypes";
 
 export type TableCell = {
   /** What the cell shows: the sets as you'd type them, or "—". */
@@ -41,6 +43,28 @@ export function tableCell(program: CoachProgram, blockId: string, week: number):
   return { text: cellText(sets), typed: week === 1 || !!own || !!pinned, none: false, sets };
 }
 
+/**
+ * A cell's sets as that week runs them, for the table's "What you typed": a week that changes the set count (a
+ * deload's half) shows that count, not the typed "3 × …" (round 30, Pat), and a row whose progression moves a typed
+ * weight (Linear +2.5 a week) shows the weight it reaches that week. Rules that need the lifter's numbers leave
+ * the weights as typed.
+ */
+export function runSets(program: CoachProgram, blockId: string, week: number, cell: TableCell): ProgramSet[] {
+  if (cell.none) return cell.sets;
+  const weeks = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber);
+  const at = weeks.findIndex((w) => w.weekNumber === week);
+  if (at < 0) return cell.sets;
+  const count = weekSets(weekTypeOf(weeks[at]!), cell.sets.length);
+  let sets = count <= cell.sets.length ? cell.sets.slice(0, count) : [...cell.sets, ...Array.from({ length: count - cell.sets.length }, () => cell.sets.at(-1)!)];
+  const plan = planExercise(program, blockId)[at];
+  const first = cell.sets[0];
+  if (plan?.source === "rule" && plan.weight != null && first?.weight != null && plan.weight !== first.weight) {
+    const by = plan.weight - first.weight;
+    sets = sets.map((s) => (s.weight != null && s.percent1RM == null ? { ...s, weight: Math.round((s.weight + by) * 1000) / 1000 } : s));
+  }
+  return sets;
+}
+
 /** Cell sets as the program's, keeping the ids (and rest, tempo, notes) of the sets they replace. */
 function toProgramSets(cell: CellSet[], old: ProgramSet[]): ProgramSet[] {
   const prev = working(old);
@@ -55,9 +79,10 @@ function toProgramSets(cell: CellSet[], old: ProgramSet[]): ProgramSet[] {
 
 export type TableEdit = { ok: true; program: CoachProgram } | { ok: false; error: string };
 
-/** What was typed into a cell. Week 1 changes the base every other week follows; a later week keeps its own. */
-/** A cell typed in `unit` (the person's; weights are stored in kg). */
-export function typeCell(program: CoachProgram, blockId: string, week: number, text: string, unit: WeightUnit = "kg"): TableEdit {
+/** What was typed into a cell, in `unit` (the person's; weights are stored in kg). Week 1 changes the base every
+ * other week follows; a later week keeps its own, or with `to` every week up to it shares them ("Weeks 3–8",
+ * round 30: the row's progression carries on from them). */
+export function typeCell(program: CoachProgram, blockId: string, week: number, text: string, unit: WeightUnit = "kg", to = week): TableEdit {
   const read0 = readCell(text);
   if (!read0.ok) return read0;
   const read = { ...read0, sets: setsToKg(read0.sets, unit) };
@@ -67,16 +92,19 @@ export function typeCell(program: CoachProgram, blockId: string, week: number, t
   // starts later in the program). Rest and tempo then come from the first week that has its own sets.
   const old = (week === 1 ? b : numbersAt(b, week)).sets;
   const sets = toProgramSets(read.sets, working(old).length ? old : (b.byWeeks?.[0]?.sets ?? old));
-  return { ok: true, program: setCellSets(program, blockId, week, sets) };
+  return { ok: true, program: setCellSets(program, blockId, week, sets, to) };
 }
 
 /** A week's working sets exactly (Per set: types, RPE, rest, tempo). Week 1 changes the base; a later week
- * keeps its own. Warm-ups stay as they are. */
-export function setCellSets(program: CoachProgram, blockId: string, week: number, sets: ProgramSet[]): CoachProgram {
+ * keeps its own, shared up to week `to`. Warm-ups stay as they are. */
+export function setCellSets(program: CoachProgram, blockId: string, week: number, sets: ProgramSet[], to = week): CoachProgram {
   const ordered = sets.map((s, i) => ({ ...s, orderIndex: i }));
-  return setRow(program, blockId, (x) => week === 1
+  const last = Math.max(week, to);
+  // Numbers typed over the rule on the older grid (pinned) in those weeks give way to these.
+  const unpinned = last > week ? { ...program, weeks: program.weeks.map((w) => (w.weekNumber <= week || w.weekNumber > last ? w : { ...w, days: w.days.map((d) => ({ ...d, blocks: d.blocks.map((x) => (x.id === blockId && x.type === "strength" ? { ...x, sets: x.sets.map(({ pinned: _p, ...s }) => s) } : x)) })) })) } : program;
+  return setRow(unpinned, blockId, (x) => week === 1
     ? { ...x, sets: [...x.sets.filter((s) => s.setType === "warmup"), ...ordered] }
-    : setNumbersInWeeks(x, { from: week, to: week }, (y) => ({ ...y, sets: ordered })));
+    : setNumbersInWeeks(x, { from: week, to: last }, (y) => ({ ...y, sets: ordered })));
 }
 
 /** A later week's own numbers taken away: it follows week 1 (or the rule) again. */
