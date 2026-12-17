@@ -7,6 +7,7 @@
   import * as Tabs from "$lib/components/ui/tabs";
   import { Button } from "$lib/components/ui/button";
   import { ChevronLeft, ChevronRight } from "lucide-svelte";
+  import WeightTile from "$lib/features/bodyweight/WeightTile.svelte";
   import WidgetViewRenderer from "$lib/features/widgets/render/WidgetViewRenderer.svelte";
   import { cardPeriod, coachCard, type CardCheckin, type CoachCardInput } from "@logit/core/domain/coachCards";
   import { coachHabitAsHabit } from "@logit/core/domain/CoachHabit";
@@ -89,6 +90,8 @@
 </script>
 
 <div class="flex flex-col gap-3">
+  <!-- Call D (round 30): weight has a home on Progress, not only under Nutrition. -->
+  <WeightTile />
   <div class="flex items-center gap-1">
     <Tabs.Root value={kind} onValueChange={(v) => { kind = v as typeof kind; monthsBack = 0; }} class="flex-1">
       <Tabs.List class="w-full">

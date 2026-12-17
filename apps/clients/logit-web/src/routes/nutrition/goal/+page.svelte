@@ -226,8 +226,8 @@
           {#each ["male", "female"] as s (s)}
             <button
               type="button"
-              class="flex-1 py-1.5 rounded text-sm capitalize {goal.sex === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}"
-              onclick={() => (goal.sex = s as Sex)}
+              class="flex-1 py-1.5 rounded text-sm capitalize {!goal.sexUnset && goal.sex === s ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}"
+              onclick={() => { goal.sex = s as Sex; goal.sexUnset = undefined; }}
             >{s}</button>
           {/each}
         </div>

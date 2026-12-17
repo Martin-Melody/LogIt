@@ -948,6 +948,8 @@ export type GoalType = "lose" | "maintain" | "gain";
 
 export type NutritionGoal = {
   sex: Sex;
+  /** Made from a goal weight alone (round 30, call D): `sex` is only the default, nobody picked it yet. */
+  sexUnset?: true;
   birthDateIso?: string;
   heightCm?: number;
   activityLevel: ActivityLevel;

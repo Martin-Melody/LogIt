@@ -10,11 +10,16 @@
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { liftGoalSeries, recentPoints, repsGoalSeries, robustTrend, type Goal, type GoalTarget } from "@logit/core/domain/goals";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
-  import { getExerciseRepo, getProgressionRepo, getWorkoutRepo } from "$lib/data/repoProvider";
+  import { getExerciseRepo, getNutritionRepo, getProgressionRepo, getWorkoutRepo } from "$lib/data/repoProvider";
+  import { goto } from "$app/navigation";
+  import type { NutritionGoal } from "@logit/core/domain/nutrition";
+  import { BODYWEIGHT_GOAL_KEY } from "@logit/core/domain/goalView";
+  import GoalWeightSheet from "$lib/features/bodyweight/GoalWeightSheet.svelte";
+  import { currentBodyweightKg } from "$lib/features/bodyweight/bodyweight";
 
   /**
    * Set or change a goal. Bodyweight isn't stored here: it's the nutrition goal's target
-   * weight, so that option just links there.
+   * weight, set in place with the weight page's own sheet (round 30, call D), then its goal page opens.
    */
   const {
     goal,
@@ -108,6 +113,14 @@
     }).catch(() => {});
   });
 
+  // Bodyweight: the goal weight sheet, in place. Leaving for another page came back to a reset "New goal" (30.159).
+  let weightSheet = $state<{ goal: NutritionGoal | null; currentKg: number | null } | null>(null);
+  async function openWeightSheet() {
+    const repo = getNutritionRepo();
+    const [g, entries] = await Promise.all([repo.getGoal().catch(() => null), repo.listWeightEntries().catch(() => [])]);
+    weightSheet = { goal: g, currentKg: currentBodyweightKg(entries.filter((e) => !e.deletedAtMs)) };
+  }
+
   const valid = $derived.by(() => {
     if (kind === "bodyweight") return false;
     if (hasDeadline && !deadlineIso) return false;
@@ -173,9 +186,9 @@
   {#if kind === "bodyweight"}
     <div class="flex flex-col gap-3 rounded-lg border border-border p-3">
       <p class="text-sm">
-        Your target weight lives on your nutrition goal, so calories and the goal stay in step. Set it there and it shows up here with a projection.
+        A weight to aim for. It shows here with a projection and on your weight page, and nutrition targets follow it.
       </p>
-      <Button href="/nutrition/goal" variant="outline">Set target weight</Button>
+      <Button variant="outline" onclick={() => void openWeightSheet()}>Set goal weight</Button>
     </div>
   {:else if kind === "count"}
     <div class="flex flex-col gap-1.5">
@@ -254,3 +267,8 @@
     <Button class="w-full" disabled={!valid || saving} onclick={save}>{seed ? "Save" : "Set goal"}</Button>
   {/if}
 </div>
+
+{#if weightSheet}
+  <GoalWeightSheet goal={weightSheet.goal} currentKg={weightSheet.currentKg} {unit} onclose={() => (weightSheet = null)}
+    onsaved={(g) => { weightSheet = null; if (g.targetWeightKg != null) void goto(`/progress/goals/${BODYWEIGHT_GOAL_KEY}`, { replaceState: true }); }} />
+{/if}

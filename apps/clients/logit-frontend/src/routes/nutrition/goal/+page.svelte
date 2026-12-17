@@ -219,6 +219,8 @@
 
     if (existing) {
       goal = existing;
+      // A goal made from a goal weight alone: nobody has picked sex yet.
+      sexPicked = !existing.sexUnset;
       if (goal.goalType !== "maintain") rateDisplay = String(kgToDisplay(goal.targetRateKgPerWeek, weightUnit).toFixed(2));
       if (goal.targetWeightKg) targetWeightDisplay = String(kgToDisplay(goal.targetWeightKg, weightUnit).toFixed(1));
       if (goal.heightCm) heightDisplay = String(heightUnit === "in" ? (goal.heightCm / 2.54).toFixed(1) : Math.round(goal.heightCm));
@@ -283,6 +285,7 @@
   async function save() {
     const next = touchGoal({
       ...goal,
+      sexUnset: undefined,
       heightCm: heightDisplay
         ? heightUnit === "in"
           ? Number(heightDisplay) * 2.54
