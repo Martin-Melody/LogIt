@@ -338,6 +338,17 @@
     popOpen = true;
   }
   const popText = (p: Pop) => (p.plain ? `${p.sets.trim()}x${p.reps.trim()}${p.kg.trim() ? ` @${p.kg.trim().replace(",", ".")}` : ""}` : p.text);
+  // "3x5 @60kg" typed into the Sets box fills Sets, Reps and kg (the inline cell's shorthand).
+  function applyShorthand(p: Pop) {
+    if (!p.plain || !/[x×@]/i.test(p.sets)) return;
+    const r = readCell(p.sets);
+    const f = r.ok ? r.sets[0] : null;
+    if (!r.ok || !f) { p.error = r.ok ? "Not this week" : r.error; return; }
+    p.sets = String(r.sets.length);
+    p.reps = f.reps != null ? String(f.reps) : f.repsMin != null ? `${f.repsMin}${f.repsMax != null && f.repsMax !== f.repsMin ? `-${f.repsMax}` : ""}` : p.reps;
+    if (f.weight != null) p.kg = String(f.weight); // already in the person's unit
+    p.error = null;
+  }
   const popReading = $derived.by(() => {
     if (!pop || pop.plain) return null;
     const r = readCell(pop.text);
@@ -356,6 +367,8 @@
   }
   function savePop() {
     if (!pop) return;
+    applyShorthand(pop);
+    if (pop.error) return;
     const to = pop.scope === "on" ? lastWeek : pop.at.week;
     const r = typeCell(program, pop.at.blockId, pop.at.week, popText(pop), weightUnit(), to);
     if (!r.ok) { pop.error = r.error; return; }
@@ -710,7 +723,7 @@
         <div class="grid grid-cols-3 gap-1.5">
           {#each [["sets", "Sets"], ["reps", "Reps"], ["kg", weightUnitLabel(weightUnit())]] as [k, label] (k)}
             <label class="flex flex-col gap-1 text-xs text-muted-foreground">{label}
-              <Input class="h-9 tabular-nums" inputmode={k === "reps" ? "text" : "decimal"} bind:value={p[k as "sets" | "reps" | "kg"]} oninput={() => (p.error = null)} onkeydown={(e) => { if (e.key === "Enter") savePop(); }} />
+              <Input class="h-9 tabular-nums" inputmode={k === "reps" ? "text" : "decimal"} bind:value={p[k as "sets" | "reps" | "kg"]} oninput={() => (p.error = null)} onblur={() => k === "sets" && applyShorthand(p)} onkeydown={(e) => { if (e.key === "Enter") savePop(); }} />
             </label>
           {/each}
         </div>
