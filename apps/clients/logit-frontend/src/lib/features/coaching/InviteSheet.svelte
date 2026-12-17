@@ -2,6 +2,7 @@
      screen, to scan in person), share or copy it, change its options, or invite by username. The links are
      the web's (Invite links), all of the one form …/c/CODE: ask, join straight away or pay, as the link says. -->
 <script lang="ts">
+  import LinkCode from "@logit/ui/LinkCode.svelte";
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import QRCode from "qrcode";
@@ -178,7 +179,7 @@
           {:else}
             <div class="size-56 rounded-xl bg-muted" aria-hidden="true"></div>
           {/if}
-          <p class="select-all break-all text-center font-mono text-[13px] text-muted-foreground">{shortUrl}</p>
+          <LinkCode {url} class="items-center text-center" />
         </div>
 
         <div class="mx-4 mt-3 flex items-center gap-2.5 rounded-[10px] bg-muted px-3 py-2">

@@ -20,6 +20,9 @@ public static class Registration
     /// Crockford base32 without I, L, O and U, so a code read aloud or typed by hand
     /// can't be confused (0/O, 1/I/L).
     private const string Alphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    /// What NEW codes are made from: also without 0, 1, 2, 5 and S, Z, so a code read aloud off a small screen can't be
+    /// mixed up (S/5, Z/2). Old codes keep working: they're still checked against the full Alphabet.
+    private const string ClearAlphabet = "346789ABCDEFGHJKMNPQRTVWXY";
     public const int CodeLength = 8;
 
     /// Sign-up attempts per address: plenty for a family, too few to guess invite codes.
@@ -44,11 +47,11 @@ public static class Registration
 
     public static string ModeName(RegistrationMode mode) => mode == RegistrationMode.Invite ? "invite" : "open";
 
-    /// A new random code, stored form ("K7M2Q9XH"). 8 characters of 32 = 40 bits.
+    /// A new random code, stored form ("K7M4Q9XH"). 8 characters of 26 = 37 bits.
     public static string NewCode()
     {
         Span<char> chars = stackalloc char[CodeLength];
-        for (var i = 0; i < CodeLength; i++) chars[i] = Alphabet[RandomNumberGenerator.GetInt32(Alphabet.Length)];
+        for (var i = 0; i < CodeLength; i++) chars[i] = ClearAlphabet[RandomNumberGenerator.GetInt32(ClearAlphabet.Length)];
         return new string(chars);
     }
 

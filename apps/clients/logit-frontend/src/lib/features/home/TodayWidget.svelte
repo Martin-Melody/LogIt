@@ -532,7 +532,7 @@
         <div class="flex flex-col gap-1.5">
           <div class="flex items-baseline justify-between gap-3">
             <h2 class="text-2xl font-bold tracking-tight">{programDayName(day)}</h2>
-            <span class="shrink-0 text-[13px] text-muted-foreground">Today</span>
+            <span class="shrink-0 text-[13px] text-muted-foreground">{due?.missed ? `Was ${WEEKDAYS[new Date(due.ms).getDay()]}` : "Today"}</span>
           </div>
           <p class="text-[13px] text-muted-foreground">{whose} · {coached.program.name} · {weekLine(coached)}{coached.stretch ? ` · ${coached.stretch}` : ""} · {coached.doneThisWeek} of {coached.daysThisWeek} this week{coached.skipped?.length ? ` · ${coached.skipped.length} skipped` : ""}</p>
           {#if moved && due && !due.missed}

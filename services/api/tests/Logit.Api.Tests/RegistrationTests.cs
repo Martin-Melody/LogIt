@@ -34,7 +34,7 @@ public class RegistrationTests
         {
             var code = Registration.NewCode();
             Assert.Equal(Registration.CodeLength, code.Length);
-            Assert.DoesNotContain(code, c => c is 'I' or 'L' or 'O' or 'U');
+            Assert.DoesNotContain(code, c => c is 'I' or 'L' or 'O' or 'U' or '0' or '1' or '2' or '5' or 'S' or 'Z');
             Assert.Equal(code, Registration.Normalize(code));
         }
     }

@@ -22,6 +22,7 @@
   import ProgressionsTab from "$lib/features/coaching/programs/ProgressionsTab.svelte";
   import SwapsTab from "$lib/features/coaching/programs/SwapsTab.svelte";
   import ExercisesTab from "$lib/features/coaching/programs/ExercisesTab.svelte";
+  import InviteLinkDialog from "$lib/features/coaching/links/InviteLinkDialog.svelte";
   import AssignProgramDialog from "$lib/features/coaching/programs/AssignProgramDialog.svelte";
   import StartFromProgramDialog from "$lib/features/coaching/programs/StartFromProgramDialog.svelte";
   import { communityPacks, logitPrograms } from "$lib/features/coaching/programs/programSources";
@@ -45,6 +46,9 @@
   let swapRule = $state<SwapRule>("any");
 
   let assignOpen = $state(false);
+  // No clients yet: the way to give this program to someone is an invite link that carries it.
+  let inviteOpen = $state(false);
+  let inviteProgramId = $state<string | undefined>(undefined);
   let assignFor = $state<CoachProgram | null>(null);
   let assignClientIds = $state<string[]>([]);
   type Source = "yours" | "logit" | "community";
@@ -130,7 +134,7 @@
 
   const rowActions = (p: CoachProgram): RowAction[] => [
     { id: "open", label: `Open ${p.name}`, run: () => select(p.id) },
-    { id: "assign", label: "Assign…", run: () => { assignClientIds = []; assignFor = p; assignOpen = true; }, disabled: p.archived ? "Archived" : clients.length === 0 ? "No clients yet" : undefined, separatorBefore: true },
+    { id: "assign", label: clients.length === 0 ? "Invite someone with this program" : "Assign…", run: () => { if (clients.length === 0) { inviteProgramId = p.id; inviteOpen = true; return; } assignClientIds = []; assignFor = p; assignOpen = true; }, disabled: p.archived ? "Archived" : undefined, separatorBefore: true },
     { id: "duplicate", label: "Duplicate", run: () => void duplicateOf(p) },
     p.archived
       ? { id: "unarchive", label: "Back in your programs", run: () => void setArchivedOf(p, false) }
@@ -248,11 +252,11 @@
           <Button size="sm" data-guide="programs-assign" onclick={async () => {
             const saved = await builder?.saveNow();
             if (clients.length === 0) {
-              toast("Programs go to clients. Someone becomes your client when they take a spot you offered.", { action: { label: "Clients", onClick: () => void goto("/clients") } });
+              inviteProgramId = saved?.id ?? selected.id; inviteOpen = true;
               return;
             }
             assignClientIds = []; assignFor = saved && saved.id === selected.id ? saved : selected; assignOpen = true;
-          }}>Assign…</Button>
+          }}>{clients.length === 0 ? "Invite someone with this program" : "Assign…"}</Button>
         {/if}
       </span>
     </header>
@@ -372,6 +376,7 @@
   {/if}
 </div>
 
+<InviteLinkDialog bind:open={inviteOpen} programId={inviteProgramId} onusername={() => void goto("/clients")} />
 <AssignProgramDialog bind:open={assignOpen} program={assignFor} clientIds={assignClientIds} onassigned={load} />
 <StartFromProgramDialog bind:open={startOpen} bind:tab={startTab} yours={active} oncopy={copyIn} />
 

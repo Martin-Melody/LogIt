@@ -91,9 +91,10 @@
 
   const p = $derived(status?.program ?? null);
   const start = $derived(p ? getProgramStartMs(p) : null);
-  const weekStart = $derived(start != null && status?.week ? start + (status.week - 1) * 7 * DAY : null);
-  // Counted from their start, like their phone's moves are keyed (programWeekMoves.ts).
-  const absWeek = $derived(start != null && weekStart != null ? Math.round((weekStart - start) / (7 * DAY)) + 1 : null);
+  // Counted from their start across rounds, like their phone's moves are keyed (programWeekMoves.ts; the week a
+  // plan that repeats is in is not its absolute week).
+  const absWeek = $derived(start != null && status?.week ? Math.max(1, Math.floor((Date.now() - start) / (7 * DAY)) + 1) : null);
+  const weekStart = $derived(start != null && absWeek != null ? start + (absWeek - 1) * 7 * DAY : null);
   const week = $derived(p && status?.week ? p.weeks.find((w) => w.weekNumber === status.week) ?? null : null);
   const nextLighter = $derived(p && status?.week ? p.weeks.filter((w) => w.lighter && w.weekNumber >= status.week!).map((w) => w.weekNumber)[0] ?? null : null);
 

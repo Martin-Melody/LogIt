@@ -10,9 +10,19 @@ import type { WidgetDataNeed, WidgetInput } from "@logit/core/plugins/widgetView
 import type { CardCheckin, CoachCardInput, ShareArea } from "@logit/core/domain/coachCards";
 import type { Sharing } from "@logit/core/api/coachApi";
 import { clientNutritionContext, targetsFor } from "../nutrition/clientNutrition";
+import { getProgramStartMs } from "@logit/core/domain/CoachProgram";
 import { parseSubmission, type ClientSummary, type CoachingOverview } from "../coachingData";
 
 export type ClientCardData = Omit<CoachCardInput, "now" | "period" | "diaryDays">;
+
+/** Days they skipped in the program week they're in (weeks counted from their start, as their phone keys them). */
+function skippedThisWeek(c: ClientSummary): number {
+  const p = c.program?.state === "running" ? c.program.program : null;
+  const start = p ? getProgramStartMs(p) : null;
+  if (!p || start == null) return 0;
+  const abs = Math.max(1, Math.floor((Date.now() - start) / (7 * 86_400_000)) + 1);
+  return (p.clientWeekMoves ?? []).filter((m) => m.week === abs && m.to === null).length;
+}
 
 export async function loadClientCardData(c: ClientSummary, o: CoachingOverview): Promise<ClientCardData> {
   const s = c.sharing;
@@ -42,6 +52,7 @@ export async function loadClientCardData(c: ClientSummary, o: CoachingOverview):
     sharing: { workouts: s.workouts, nutrition: s.nutrition, bodyweight: s.bodyweight, habits: s.habits, checkins: s.checkins },
     sessions,
     daysPerWeek: c.program?.state === "running" ? c.program.daysPerWeek : null,
+    skippedThisWeek: skippedThisWeek(c),
     weights,
     target,
     habits: habits.map((h) => h.habit).filter((h) => !h.archived).map(coachHabitAsHabit),
