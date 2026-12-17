@@ -1962,3 +1962,100 @@ Commits: ce23e4fb, 362984bb (API), 78f9684c, 4d812fcd, fed59511, 50450f2b, 4c5ff
 - Screens (dev servers, API :5307): 1-phone-*.png, 2-phone-home-sam.png, 3-phone-my-coach-since.png,
   4-web-*.png, 5-phone-form-editor.png, 6-web-*.png in this folder.
 - Not run: Playwright e2e/cuj suites; production builds (dev servers used).
+
+#### Wave 7: fresh testers on the merged build (17 Dec) and their fixes
+
+Four testers (cheap models): Nina (first week, two missed days), Tom (powerlifter, meet), Mia + Ciara (friends), Pat + Sam (program link). Fix notes follow; every suite green after the merges (core, phone unit, type checks, API, phone e2e 279, walkthroughs 3, journeys 10 + 9).
+
+##### r30/skip notes
+Job 1 skip/move coach program day: server column ClientWeekMovesJson + PUT moves endpoint + 2 migrations; core programWeekMoves.ts; programToday skipped/absWeek; phone Home (TodayWidget dayChange/skippedDays snippets), sync (pull/outbox/pushProgramMoves); coach web TrainingProgramCard shows Skipped / moved to. Screenshots: 2-move.png, 3-skipped.png here.
+Not built: coach notification, move/skip next week, day sheet (coach programs have no week strip), lifter-web "My coach" view of moves.
+Job 2: deleted /clients/[id]/checkins/[scheduleId] route, save/delete usecases, e2e spec, features.ts phone entry. Left: authoredCheckinRepo, pushCheckinSchedule + outbox type (sync still pushes listForPush).
+
+##### r30/week: Home's week, one source (Nina's findings on call A)
+
+###### The rule (decided here, every Home surface shows it)
+- `homeWeek(split, sessions, todayIso, planStartIso)` in `packages/core/src/domain/splitSchedule.ts` is the one answer to
+  "what's on which date" this week and next. Home's strip (both weeks), Missed box, Today card (today / Next / Then)
+  and the day sheet (it gets the strip's slot and week) all read it.
+- A workout missed this week is asked about one at a time, oldest first (Missed box: Do it today / Skip it).
+- Until it's answered it is left out, as if skipped: today is what today would be without it (never another missed
+  workout moved onto today), and next week is shown as it will be. So with B and C missed on Saturday: Missed B, today
+  "Rest day", Next "Full Body B · Monday (usually Wednesday, the days keep their order)", Then C Wed; next week's strip
+  B Mon, C Wed, A Fri. Skipping B (then C) changes nothing else; that's the "order moves on" rule made visible.
+- Next week = as it will be once the rest of this week is done (planNextWeek now adds this week's remaining slots as
+  if done before carrying on). Before, it was "each day on its own weekday" until the week ended and then flipped to
+  the carried-on order (a week ending on A showed A Mon until Sunday, then B Mon).
+- Do it today: the missed one is done today, the rest moves along one day, next week starts with A as normal.
+- "Week one · N of M": a missed one not answered yet still counts in M (1 of 3 → Skip B → 1 of 2 → Skip C → 1 of 1).
+
+###### Nina's 4 points
+1. Two answers for today: fixed. Missed box asks B; today's card is Rest day (not "C · Friday's workout moved to today").
+   After Skip, the box asks C.
+2. Missed box hidden while looking at next week.
+3. Card Next/Then and strip from the same slots; after moving next week's B to Thursday: strip C Wed, B Thu, A Fri;
+   card Next C Wednesday, Then B Thu 31 Dec.
+4. Next week's header: "Next week · 28 Dec – 3 Jan" on the left (like "Week one · 1 of 3"), "‹ This week" button on the
+   right where "Next week ›" sits.
+
+###### Files
+- packages/core/src/domain/splitSchedule.ts: `homeWeek` + `HomeWeek` (new).
+- packages/core/src/domain/weekPlan.ts: `planNextWeek` carries on as if this week's remaining workouts are done.
+- packages/core/src/domain/homeWeek.test.ts (new): invariant test (card today/Next/Then == strip, today never a
+  moved/missed workout, and planSplit on the split as Home reads it agrees) over: Nina step by step (missed B+C, skip
+  B, skip C, move next week's B to Thu, Do it today), 2-day split, 4-day split, done a day early, a skip, Sunday
+  carry-on, a week ending on A.
+- apps/clients/logit-frontend/src/lib/features/home/TodayWidget.svelte: reads homeWeek for weekday splits (falls back
+  to getSplitPlan for rotation splits / no weekdays yet); missed list (rings on every missed day in the strip); box
+  keyed per missed workout; box hidden on next week; header. weekPlanLine no longer used on Home (today is never a
+  moved workout there now); ThisWeekWidget still uses it.
+
+###### Not changed / left
+- getSplitPlan (centre Start button, widgets) still plans the split as it is: on Nina's Saturday Start would offer B
+  (= "Do it today"). Home's card and that agree on Nina's case; on a case like "A missed Monday, today Tuesday" the
+  card says B today (with Missed A) while centre Start starts A. Left alone (outside Home).
+- getSplitPlan only moves missed workouts for onboarding plans (movesMissed flag); Home now always does for weekday
+  splits, as Home's strip already did.
+
+###### Tests
+- core: 1641 passed. phone unit: 266 passed. svelte-check: 0 errors, 25 warnings (same as before).
+- UI walk-through at 412×915 with a shifted clock (onboarding on Mon 21 Dec, A done, then Sat 26): shots/01–10.
+
+###### Follow-up: Start and every other caller read the same weeks (after merging test/round-30)
+- core `daysOnDate` (behind planSplit / splitTimeline = getSplitPlan, getNextDay, centre Start, IdleStart, widgets,
+  onboarding "Start <day> now", pregenerate) now takes this week and next from `homeWeek`. So Start offers the card's
+  workout: today's, else on a rest/done day the card's Next (unchanged rule, now the same workout). "Do it today" still
+  starts the missed one (it picks the day by hand).
+  - A missed Monday, today Tuesday: card "Lower A · Today" under "Missed Upper A"; Start = Lower A.
+  - Superseded test updated: weekPlan.test "a missed Tuesday puts Lower A on Wednesday's card" → now Wednesday is a
+    rest day with the Missed box, Start = Upper B (the card's Next).
+- phone `progressOf`: every weekday split gets the week (was only onboarding plans, the movesMissed flag), so splits
+  set up by hand plan like Home. New splitRotation.test case (fails on the old code).
+- `startPlannedWorkout` refreshes the recent workouts first (Start no longer depends on Home having loaded them).
+- Split detail page ("Pull is on Tuesday", the this-week/next-week preview when changing a weekday) and the optional
+  "This week" Home widget read homeWeek too.
+- Invariant test now also checks: Start's workout (planSplit on the split as it is) == card's today workout, or the
+  card's Next on a rest/done day; splitTimeline's coming days == the strip. New cases: A missed Monday/today Tuesday,
+  a split set up by hand (out of weekday order, a Sunday day).
+- programWeekMoves / programToday: 13 tests pass (they don't use planNextWeek).
+- UI: "Do it today" walked at 412×915: shots2/01 (Missed B), 02 (centre Start on Saturday → "Start Full Body B", the
+  card's Next), 03 (Do it today → Today's plan: Full Body B), 05 (B done, Next C tomorrow, Then A Mon 28), 06 (next
+  week A/B/C).
+- Seen, not changed: "Week one · 2 of 2" right after Do it today while C is still tomorrow (first-week count only
+  counts workouts on their own days; was the same before).
+
+##### r30/tom notes
+Commits (branch r30/tom): weeks-to-meet (core weeksToMeet), shift always findable + injury sheet button, meet total on season page (phone + web), own Records count typed lifts (Records widget + profile Training tab; public push unchanged), goal date blank stays blank (NutritionGoal.targetDateIso), typed lift cap in Adaptive (0.9 factor + 10%/session while estimate rests on typed).
+Item 7 not reproducible in code: streak Pause opens an inline picker, the only sheet that pre-selects a lift is the exercise page's own Mark an injury sheet (by design).
+Shots in ./shots (l01 season page, m01-m03 shift/total, p02 injury sheet, q01 shift from injury, r01 records, s02 goal weight).
+
+##### r30/soc follow-up (fresh testers)
+1. Follow refreshes feed + all cards: new shared store lib/stores/followStatus.svelte.ts (by username); PostCard and PeopleStrip both use it and call onfollow -> social page load("refresh"). Verified: Following feed filled, 0 Follow buttons left (shots/1-*).
+2. Privacy row shows Your followers / Everyone / Only you; workouts section note says it covers profile + friends' feeds, not posts you share. shots/2-*.
+3. Share sheet row "Post to your feed", subtitle "your followers" (private) / "anyone" (public) from getSettings. Not screenshotted (needs a local finished workout); svelte-check only.
+4. Post payload built by core workoutPostBlocks (strength + cardio incl. weight x distance, workout name); opened view shows name and top sets. Unit test in packages/core messageCard.test.ts. Old posts (no top/name) fall back to set counts. Server FriendWorkout summary still strength-only (not changed).
+5. Tour: ends on overlayOpen, on a dialog/menu appearing (not its own popover, which has role=dialog), or on a route change. Verified with driver replay: ends on navigation and on an injected dialog.
+6. Verified: followed friend's workout shows on profile Workouts tab (tab is the 2nd of Posts/Workouts/Forum, easy to find) with Cheer + Comment, and in Following feed; with showWorkouts OnlyMe it is gone from the follower's feed. API tests already cover profile + feed.
+7. PlanTable popover: Sets box takes 3x5 @60kg (applyShorthand on blur and on Save), fills Sets/Reps/kg. Verified: cell shows 3 × 5 @ 60 kg.
+8. Invite/Link dialogs: min-w-0 on the content column (grid child grew to the Select's nowrap width). Measured: without fix scrollWidth 907 vs 520/358, with fix equal. Fix is inside commit 3683276b (swept in by git add -A).
+9. Not a bug: by-week view (kgMode) uses programPlan.cellText which shows the set count only when it differs from the row's usual count ("62.5 × 6 · 2 sets"). The "what you typed" view shows full text. Left alone.
