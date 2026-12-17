@@ -22,6 +22,8 @@ export interface FriendWorkout {
   canCheer: boolean;
   /** Your own workouts only: how many cheered it. */
   cheers: number | null;
+  /** The owner's id for the session; a post that shares it carries the same one. */
+  sessionId?: string;
 }
 
 export const workoutsApi = {

@@ -21,12 +21,13 @@ public static class WorkoutEndpoints
     /// A lift (top set: Weight × Reps) or a weighted push or carry (Weight × DistanceM, or its time).
     public record ExerciseDto(string Name, int Sets, double? Weight, int? Reps, double? DistanceM = null);
 
+    /// `SessionId` is the phone's id for it, which a post sharing the workout also carries.
     /// `Cheers` is the count, for the owner only (as with story cheers); `CanCheer` follows the
     /// owner's "Cheers and replies".
     public record WorkoutDto(
         Guid Id, string Username, string DisplayName, string? AvatarUrl,
         string? Name, long AtMs, long Duration, IReadOnlyList<ExerciseDto> Exercises,
-        bool Cheered, bool CanCheer, int? Cheers);
+        bool Cheered, bool CanCheer, int? Cheers, string SessionId = "");
 
     public record Summary(string? Name, long AtMs, long Duration, List<ExerciseDto> Exercises);
 
@@ -130,7 +131,7 @@ public static class WorkoutEndpoints
         {
             if (Summarise(r.DataJson) is not { } s) continue;
             list.Add(new(r.Id, r.User.Username, r.User.DisplayName, r.User.AvatarUrl, s.Name, s.AtMs, s.Duration, s.Exercises,
-                cheered.Contains(r.Id), canCheer[r.UserId], r.UserId == me ? counts.GetValueOrDefault(r.Id) : null));
+                cheered.Contains(r.Id), canCheer[r.UserId], r.UserId == me ? counts.GetValueOrDefault(r.Id) : null, r.ClientId));
         }
         return list;
     }
