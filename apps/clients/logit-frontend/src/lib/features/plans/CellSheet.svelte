@@ -39,7 +39,7 @@
       : [["×", "x"], ["+", "+"], ["@", "@"], ["%", "%"], [",", ", "], ["kg", "kg"], ["RPE", "RPE"]] as const);
   // The kinds of set (canvas row ST, board Phone · a cell with the new kinds): each adds its short form.
   const KINDS = $derived(kind === "cardio"
-    ? [["Pace", " @2:00/500m"], ["Zone", " @zone2"], ["Heart rate", " @hr140-150"], ["RPE", " @rpe7"]] as const
+    ? [["Pace", " @2:00/500m"], ["Zone", " @zone2"], ["Heart rate", " @hr140-150"], ["RPE", " @rpe7"], ["Easy", " easy"]] as const
     : kind === "drill" ? [] as const
       : [["Rest-pause", " RP"], ["Drops", " +2 drops"], ["Myo", " myo 4x5"], ["To failure", " F"], ["Each side", "/side"], ["In reserve", " @2rir"]] as const);
   function addKind(ins: string) {
