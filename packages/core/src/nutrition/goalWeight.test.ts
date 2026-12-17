@@ -32,8 +32,12 @@ describe("withGoalWeight (round 30, call D)", () => {
 });
 
 describe("goalWeightByIso", () => {
-  it("is when the pace gets there", () => {
-    expect(goalWeightByIso({ targetWeightKg: 85, targetRateKgPerWeek: 0.5 }, 88, today)).toBe("2027-01-12");
-    expect(goalWeightByIso({ targetWeightKg: 85, targetRateKgPerWeek: 0 }, 88, today)).toBeNull();
+  it("is the date the person gave, and nothing when they left it blank (round 30, Tom)", () => {
+    const withDate = withGoalWeight(null, 85, { currentKg: 88.4, byIso: "2027-02-23", todayIso: today });
+    expect(goalWeightByIso(withDate)).toBe("2027-02-23");
+    const blank = withGoalWeight(null, 90, { currentKg: 95, todayIso: today });
+    expect(blank.targetRateKgPerWeek).toBe(0.5);
+    expect(goalWeightByIso(blank)).toBeNull();
+    expect(goalWeightByIso(withGoalWeight(withDate, 85, { currentKg: 88.4, todayIso: today }))).toBeNull();
   });
 });

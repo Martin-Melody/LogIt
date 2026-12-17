@@ -50,7 +50,7 @@
   const last = $derived(latestWeight(entries));
   const goal = $derived(projectGoalDate({ currentKg: trend.currentKg, targetKg: goalKg ?? undefined, weeklyRateKg: trend.weeklyRateKg }));
   const nowKg = $derived(currentBodyweightKg(entries));
-  const goalBy = $derived(goalWeightByIso(nutGoal, nowKg, today));
+  const goalBy = $derived(goalWeightByIso(nutGoal));
   const goalProgress = $derived(bodyweightGoalView(nutGoal, entries)?.progress ?? 0);
   // "About 0.3 kg a week to get there; you're losing 0.15."
   const goalPace = $derived.by(() => {
