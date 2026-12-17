@@ -66,7 +66,7 @@
     busy = true;
     try {
       const id = await createSeason(aim.aim, aim.dateMs, seasonName(aim.aim, aim.dateMs), byPlugin);
-      if (!id) { toast.error("A season needs an active split and 3 weeks or more"); return; }
+      if (!id) { toast.error("A season needs 3 weeks or more"); return; }
       open = false;
       void goto(`/blocks/season/${id}`);
     } finally { busy = false; }
