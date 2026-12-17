@@ -127,6 +127,12 @@ public class FriendsWorkoutsTests : IDisposable
         Assert.False(await ProfileSays(liam, "ciara"));
         Assert.Empty(await FeedWorkouts(liam));
         Assert.Single(await Workouts(ciara, "ciara")); // yours are always yours
+
+        // A refresh follows the setting each time it changes: back to Followers and the item is back.
+        await Set(ciara, new { showWorkouts = "Followers" });
+        Assert.Single(await FeedWorkouts(liam));
+        await Set(ciara, new { showWorkouts = "OnlyMe" });
+        Assert.Empty(await FeedWorkouts(liam));
         Assert.Equal("OnlyMe", (await ciara.GetFromJsonAsync<JsonElement>("/users/me/social-settings", ApiFactory.Json)).GetProperty("showWorkouts").GetString());
     }
 
@@ -167,6 +173,15 @@ public class FriendsWorkoutsTests : IDisposable
         Assert.Equal(1, (await Workouts(ciara, "ciara"))[0].GetProperty("cheers").GetInt32());
         Assert.Equal(HttpStatusCode.NotFound, (await ciara.PostAsync($"/workouts/{id}/cheer", null)).StatusCode); // not your own
         await _api.WithDbAsync(async db => Assert.Equal(1, await db.Notifications.CountAsync(n => n.ActorId == liamId && n.Type == NotificationType.WorkoutCheer)));
+        // The notification names the workout (its day from the plan), and the push line says so too.
+        var note = (await ciara.GetFromJsonAsync<JsonElement>("/notifications", ApiFactory.Json)).GetProperty("notifications").EnumerateArray().Single(n => n.GetProperty("type").GetString() == "WorkoutCheer");
+        Assert.Equal("Pull", note.GetProperty("workout").GetProperty("name").GetString());
+        await _api.WithDbAsync(async db =>
+        {
+            var n = await db.Notifications.Include(x => x.Session).SingleAsync(x => x.ActorId == liamId && x.Type == NotificationType.WorkoutCheer);
+            n.CreatedAt = DateTimeOffset.FromUnixTimeMilliseconds(1765002880000).UtcDateTime.AddDays(1);
+            Assert.Equal("cheered your Pull workout from Saturday", Logit.Api.Features.Push.PushDispatcher.CheeredWorkout(n));
+        });
 
         await Set(ciara, new { cheersFrom = "Off" });
         Assert.False((await Workouts(ava, "ciara"))[0].GetProperty("canCheer").GetBoolean());
@@ -182,5 +197,19 @@ public class FriendsWorkoutsTests : IDisposable
         var s = WorkoutEndpoints.Summarise("""{"startedAtMs":1000,"endedAtMs":61000,"name":"Legs","blocks":[{"type":"strength","data":{"exerciseName":"Plank","sets":[{"setType":"normal","reps":0,"weight":0,"completed":true}]}}]}""");
         Assert.Equal(("Legs", 60_000L), (s!.Name, s.Duration));
         Assert.Equal(new WorkoutEndpoints.ExerciseDto("Plank", 1, null, null), Assert.Single(s.Exercises));
+    }
+
+    [Fact]
+    public void A_weighted_push_counts_with_its_load_and_the_name_falls_back_to_the_phones_title()
+    {
+        var s = WorkoutEndpoints.Summarise("""
+            {"startedAtMs":1000,"endedAtMs":61000,"autoTitle":"Push","blocks":[
+            {"type":"strength","orderIndex":0,"data":{"exerciseName":"Bench Press","sets":[{"setType":"normal","reps":3,"weight":20,"completed":true}]}},
+            {"type":"cardio","orderIndex":1,"data":{"activityName":"Sled Push","intervals":[{"distanceM":20,"durationMs":null,"weightKg":40},{"distanceM":20,"weightKg":50}]}},
+            {"type":"cardio","orderIndex":2,"data":{"activityName":"Running","intervals":[{"distanceM":5000,"durationMs":1800000}]}}]}
+            """);
+        Assert.Equal("Push", s!.Name);
+        Assert.Equal(["Bench Press", "Sled Push"], s.Exercises.Select(e => e.Name));
+        Assert.Equal(new WorkoutEndpoints.ExerciseDto("Sled Push", 2, 50, null, 20), s.Exercises[1]);
     }
 }

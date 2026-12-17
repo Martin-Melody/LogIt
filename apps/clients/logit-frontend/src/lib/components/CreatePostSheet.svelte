@@ -217,6 +217,7 @@
         const blk = w?.blockId ? (await loadBlocks()).find((b) => b.id === w.blockId) : null;
         const unit = get(profile).weightUnit;
         return JSON.stringify({
+          sessionId: selectedSession.id,
           duration: dur,
           name: selectedSession.name ?? selectedSession.source?.dayName ?? undefined,
           exercises: workoutPostBlocks(selectedSession, unit),

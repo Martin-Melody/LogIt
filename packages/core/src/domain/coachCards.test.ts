@@ -37,7 +37,7 @@ describe("Overview cards (canvas K3, W4, W11)", () => {
     const s = stats(v);
     expect(s[0]).toEqual(["Sessions", "2 of 4"]);
     expect(s[1]![0]).toBe("Squat estimate");
-    expect(s.at(-1)).toEqual(["Records", "1"]);
+    expect(s.at(-1)).toEqual(["New records", "1"]);
   });
   it("food: days logged, averages against targets, days within 10%", () => {
     const day = (kcal: number, proteinG: number) => ({ dateIso: "x", items: [{ computed: { kcal, proteinG, carbsG: 0, fatG: 0 } }] }) as never;

@@ -1,6 +1,6 @@
 import { writable, get } from "svelte/store";
-import type { WorkoutSession, StrengthBlockData, MobilityBlockData } from "@logit/core/domain/workout";
-import { mobilitySetGroups } from "@logit/core/domain/workout";
+import type { WorkoutSession, StrengthBlockData, MobilityBlockData, CardioBlockData } from "@logit/core/domain/workout";
+import { isLoadedInterval, mobilitySetGroups } from "@logit/core/domain/workout";
 import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 import type { MuscleGroup } from "@logit/core/domain/exercise";
 import {
@@ -30,7 +30,7 @@ export type HistoryEntry = {
   comparison: SessionComparison | undefined;
   prs: HistoryPR[];
   volumeKg: number;
-  /** Logged strength sets plus drill rounds done. */
+  /** Logged strength sets, weighted pushes and carries, and drill rounds done. */
   setCount: number;
   /** Exercises, drills and activities. */
   itemCount: number;
@@ -52,6 +52,7 @@ function loggedSetCount(s: WorkoutSession): number {
   let n = 0;
   for (const b of s.blocks) {
     if (b.type === "strength") n += (b.data as StrengthBlockData).sets.filter((x) => x.reps > 0 || x.completed).length;
+    else if (b.type === "cardio") n += (b.data as CardioBlockData).intervals.filter(isLoadedInterval).length;
     else if (b.type === "mobility") {
       n += mobilitySetGroups(b.data as MobilityBlockData).filter((g) =>
         g.kind === "single"

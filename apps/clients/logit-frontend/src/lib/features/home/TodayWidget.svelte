@@ -430,6 +430,7 @@
     return days >= BREAK_DAYS ? days : null;
   });
   import { BREAK_DAYS } from "@logit/core/usecases/progression/getSuggestion";
+  import { weeksAway } from "@logit/core/domain/mesocycle";
   import BeforeFirstSession from "$lib/features/howto/BeforeFirstSession.svelte";
   import { inFirstWeek as programInFirstWeek, showsHowTos } from "$lib/features/howto/howtos";
 </script>
@@ -440,7 +441,7 @@
     <BlockHome coached={(!!coached && !coached.own) || !!ended} coachName={coachName || "your coach"} split={split ?? null} sessions={$recentSessions} />
     {#if awayDays != null && !coached && !($blockNow && $blockNow.status === "paused")}
       <!-- Back after a break (call 3): said here as well as on each exercise, before they start. -->
-      <p class="rounded-lg bg-muted px-3 py-2 text-[13px]">{$blockNow?.block.season ? "" : "Welcome back. "}It's been {awayDays >= 14 ? `${Math.round(awayDays / 7)} weeks` : `${awayDays} days`}, so today starts about 10% lighter.</p>
+      <p class="rounded-lg bg-muted px-3 py-2 text-[13px]">{$blockNow?.block.season ? "" : "Welcome back. "}It's been {awayDays >= 14 ? `${weeksAway(awayDays)} weeks` : `${awayDays} days`}, so today starts about 10% lighter.</p>
     {/if}
     <!-- The client's own split's week, only while their own plan leads. -->
     {#if week && week.planned + (week.skipped?.length ?? 0) > 0 && !coached}

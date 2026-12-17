@@ -32,6 +32,8 @@ export interface PublicPersonalRecord {
   exerciseName: string;
   weight: number;
   reps: number;
+  /** Your own profile only: typed in at setup, not logged. Never sent to others. */
+  beforeLogIt?: boolean;
 }
 
 /** V1 is one current photo, not a gallery/timeline — no object storage exists yet. See
@@ -303,6 +305,8 @@ export interface ApiNotification {
   groupPostId?: string | null;
   /** The GroupEvent… kinds: which event. */
   event?: { id: string; title: string; startsAt: string } | null;
+  /** WorkoutCheer: which workout, so the line can name it. */
+  workout?: { name: string | null; atMs: number } | null;
 }
 
 export interface NotificationPage {

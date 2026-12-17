@@ -1919,6 +1919,9 @@ namespace Logit.Api.Migrations
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Type")
                         .HasColumnType("INTEGER");
 
@@ -1934,6 +1937,8 @@ namespace Logit.Api.Migrations
                     b.HasIndex("GroupId");
 
                     b.HasIndex("PushedAt");
+
+                    b.HasIndex("SessionId");
 
                     b.HasIndex("UserId", "CreatedAt");
 
@@ -4219,6 +4224,11 @@ namespace Logit.Api.Migrations
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("Logit.Api.Data.Entities.SyncedWorkoutSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Logit.Api.Data.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -4230,6 +4240,8 @@ namespace Logit.Api.Migrations
                     b.Navigation("Event");
 
                     b.Navigation("Group");
+
+                    b.Navigation("Session");
 
                     b.Navigation("User");
                 });

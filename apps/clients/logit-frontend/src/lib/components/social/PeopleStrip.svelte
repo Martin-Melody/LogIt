@@ -4,10 +4,9 @@
   import { X } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import { ApiError } from "@logit/core/api/client";
-  import { followStatus } from "$lib/stores/followStatus.svelte";
+  import { followChanges, followStatus, setFollowing } from "$lib/stores/followStatus.svelte";
   import { discoverApi, socialApi, type SuggestedPerson } from "@logit/core/api/socialApi";
 
-  let { onfollow }: { onfollow?: () => void } = $props();
 
   // "People you might know": a row of cards. X on a card is "not interested"; Hide closes the
   // whole row for this account (Social settings brings it back).
@@ -16,7 +15,10 @@
   // Shared with the post cards, so one tap updates every card for that person.
   const status = followStatus;
 
+  // Loads at first, and again when someone is followed from elsewhere (Search, a profile, a post).
   $effect(() => {
+    if (followChanges.by === "strip") return;
+    void followChanges.n;
     void discoverApi.people(10).then((r) => { people = r.people; hidden = r.hidden; }).catch(() => { people = []; });
   });
 
@@ -24,13 +26,9 @@
     const id = p.user.username;
     const before = status[id] ?? p.user.followStatus ?? "none";
     try {
-      if (before === "none") { status[id] = await socialApi.follow(id); onfollow?.(); }
-      else {
-        await socialApi.unfollow(id);
-        status[id] = "none";
-      }
+      await setFollowing(id, before === "none", "strip");
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409) { status[id] = "following"; onfollow?.(); }
+      if (e instanceof ApiError && e.status === 409) status[id] = "following";
       else toast.error("Couldn't do that");
     }
   }

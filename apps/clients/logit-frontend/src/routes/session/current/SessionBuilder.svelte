@@ -498,7 +498,7 @@
             fromWorkout: true,
             cards: [
               { label: "Record", type: "PersonalRecord", json: recordCard({ exerciseName: pr.exerciseName, weight: pr.weight, reps: pr.reps, atMs: Date.now() }) },
-              { label: "Whole workout", type: "WorkoutSession", json: workoutCard({ ...sessionSnapshot, endedAtMs: sessionSnapshot.endedAtMs ?? Date.now() }) },
+              { label: "Whole workout", type: "WorkoutSession", json: workoutCard({ ...sessionSnapshot, endedAtMs: sessionSnapshot.endedAtMs ?? Date.now() }, get(profile).weightUnit) },
             ],
           };
         } else offerInviteOnce();

@@ -13,6 +13,7 @@
   import { X, Search, UserPlus, UserCheck, Link2 } from "lucide-svelte";
   import { openInvite } from "$lib/features/friends/invite.svelte";
   import { socialApi, type UserSearchResult } from "@logit/core/api/socialApi";
+  import { setFollowing } from "$lib/stores/followStatus.svelte";
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
   import { groupsApi, type GroupSearchResult } from "@logit/core/api/groupsApi";
   import GroupAvatar from "$lib/components/social/GroupAvatar.svelte";
@@ -167,11 +168,11 @@
     const wasRequested = requestedIds.has(user.id);
     try {
       if (wasFollowing || wasRequested) {
-        await socialApi.unfollow(user.username);
+        await setFollowing(user.username, false);
         followingIds = new Set([...followingIds].filter((id) => id !== user.id));
         requestedIds = new Set([...requestedIds].filter((id) => id !== user.id));
       } else {
-        const status = await socialApi.follow(user.username);
+        const status = await setFollowing(user.username, true);
         if (status === "requested") requestedIds = new Set([...requestedIds, user.id]);
         else followingIds = new Set([...followingIds, user.id]);
       }

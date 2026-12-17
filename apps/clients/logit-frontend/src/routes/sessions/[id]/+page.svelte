@@ -227,7 +227,7 @@
   const shareItems = $derived.by((): ActionItem[] => {
     if (!session) return [];
     const s = session;
-    const json = workoutCard(s);
+    const json = workoutCard(s, unit);
     const social: ActionItem[] = authStore.isAuthenticated ? [
       { icon: Newspaper, label: "Post to your feed", value: feedWho, onSelect: () => (sharing = true) },
       { icon: CirclePlus, label: "Add to your story", value: "24 hours", onSelect: () => {
@@ -247,7 +247,7 @@
     if (!card || card.type !== "WorkoutSession") return;
     const text = [
       cardTitle(card, unit),
-      ...(card.data.exercises ?? []).map((e) => `${e.name}: ${e.sets} ${e.sets === 1 ? "set" : "sets"}`),
+      ...(card.data.exercises ?? []).map((e) => e.top ? `${e.name}: ${e.top}` : `${e.name}: ${e.sets} ${e.sets === 1 ? "set" : "sets"}`),
       ...(entry?.prs ?? []).map((pr) => `New record: ${pr.exerciseName} ${formatWeight(pr.weight, unit)} × ${pr.reps}`),
     ].join("\n");
     try {

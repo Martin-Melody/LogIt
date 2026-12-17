@@ -1,21 +1,21 @@
 // A workout or record shared into a chat (friends overhaul, design canvas M2). The same payload
 // formats as a post's WorkoutSession / PersonalRecord attachment, plus the day's name and when,
 // so "Lower A · last Tuesday" can be shown. A snapshot: editing the workout later doesn't change it.
-import { getExercises, type CardioBlockData, type StrengthBlockData, type WorkoutSession } from "./workout";
+import { type CardioBlockData, type StrengthBlockData, type WorkoutSession } from "./workout";
 import { formatDuration } from "./time";
 import { formatWeight, fromDisplayWeight, type WeightUnit } from "./units";
 
 export type CardType = "WorkoutSession" | "PersonalRecord";
-export type WorkoutCard = { name?: string | null; atMs?: number; duration?: number; exercises?: { name: string; sets: number }[] };
+export type WorkoutCard = { name?: string | null; atMs?: number; duration?: number; exercises?: { name: string; sets: number; top?: string }[] };
 export type RecordCard = { exerciseName: string; weight?: number; unit?: string; reps?: number; atMs?: number };
 export type Card = { type: "WorkoutSession"; data: WorkoutCard } | { type: "PersonalRecord"; data: RecordCard };
 
-export function workoutCard(s: WorkoutSession): string {
+export function workoutCard(s: WorkoutSession, unit: WeightUnit = "kg"): string {
   return JSON.stringify({
     name: s.name ?? s.source?.dayName ?? null,
     atMs: s.endedAtMs ?? s.startedAtMs,
     duration: s.endedAtMs ? s.endedAtMs - s.startedAtMs : 0,
-    exercises: getExercises(s).map((ex) => ({ name: ex.exerciseName, sets: ex.sets.length })),
+    exercises: workoutPostBlocks(s, unit),
   } satisfies WorkoutCard);
 }
 
@@ -35,6 +35,9 @@ export function readCard(type: string | null | undefined, json: string | null | 
   }
   return null;
 }
+
+/** "Bench Press (3)", or "Sled Push 40 kg × 20 m" when the card carries what was done. */
+export const cardExerciseText = (e: { name: string; sets: number; top?: string }): string => (e.top ? `${e.name} ${e.top}` : `${e.name} (${e.sets})`);
 
 /** "Squat 107.5 kg × 3" / "Push A · 52 min · 5 exercises". */
 /** In the reader's unit, rounded: the kg as stored read "Squat 113.39809249993702 kg × 6" to an lb lifter (round 30, Marcus). */

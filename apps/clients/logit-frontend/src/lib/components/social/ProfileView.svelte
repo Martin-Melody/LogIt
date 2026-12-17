@@ -8,6 +8,7 @@
   import { goto } from "$app/navigation";
   import { ChevronDown, CirclePlay, ImageIcon, Lock, Flag, Ban, Plus, Share2, Star, UserMinus } from "lucide-svelte";
   import { longpress } from "$lib/swipe";
+  import { setFollowing } from "$lib/stores/followStatus.svelte";
   import { socialApi, type ApiProfile, type ApiPost, type FollowStatus, type PublicProfileData } from "@logit/core/api/socialApi";
   import { storiesApi } from "@logit/core/api/storiesApi";
   import { trainingApi, type TrainingFriend } from "@logit/core/api/trainingApi";
@@ -163,13 +164,13 @@
     const before = profile;
     try {
       if (followStatus === "none") {
-        const status = await socialApi.follow(username);
+        const status = await setFollowing(username, true);
         profile = {
           ...profile, followStatus: status, isFollowing: status === "following",
           followerCount: profile.followerCount + (status === "following" ? 1 : 0),
         };
       } else {
-        await socialApi.unfollow(username);
+        await setFollowing(username, false);
         profile = {
           ...profile, followStatus: "none", isFollowing: false,
           followerCount: profile.followerCount - (followStatus === "following" ? 1 : 0),

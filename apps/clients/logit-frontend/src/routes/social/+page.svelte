@@ -10,7 +10,8 @@
   import { Search, PenSquare, Settings2, Check, MessagesSquare } from "lucide-svelte";
   import ActionSheet from "$lib/components/ActionSheet.svelte";
   import NewPostSheet from "$lib/components/social/NewPostSheet.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { followChanges } from "$lib/stores/followStatus.svelte";
   import CommentSheet from "$lib/components/CommentSheet.svelte";
   import PostCard from "$lib/components/social/PostCard.svelte";
   import { authStore } from "$lib/api/authStore.svelte";
@@ -193,6 +194,17 @@
     };
   }
 
+  // A feed left open goes stale: someone you follow may have set their workouts to Only me, or posted. Coming
+  // back to it after a couple of minutes reloads it (round 30: the "finished a workout" item stayed after they hid it).
+  let loadedAt = Date.now();
+  onMount(() => {
+    const back = () => {
+      if (document.visibilityState === "visible" && tab === "following" && status === "ready" && Date.now() - loadedAt > 120_000) void load("refresh");
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  });
+
   async function load(mode: "initial" | "refresh" | "more" = "initial") {
     if (!authStore.isAuthenticated) return;
     // "More" only continues a settled feed. A refresh or retry always wins: it bumps the
@@ -207,6 +219,7 @@
       forumCards = mode === "more" ? [...forumCards, ...(page.forum ?? [])] : (page.forum ?? []);
       workouts = mode === "more" ? [...workouts, ...(page.workouts ?? [])] : (page.workouts ?? []);
       nextCursor = page.nextCursor;
+      loadedAt = Date.now();
       status = "ready";
     } catch {
       if (request !== latestRequest) return;
@@ -229,6 +242,14 @@
     // if a notification arrived while already elsewhere in the app (see
     // docs/bugs/social-smoke-test-findings.md #2).
     void unreadNotifications.refresh();
+  });
+
+  // Following or unfollowing anyone, from anywhere, changes this feed: reload it.
+  let seenFollows = followChanges.n;
+  $effect(() => {
+    if (followChanges.n === seenFollows) return;
+    seenFollows = followChanges.n;
+    untrack(() => { suggested = null; showOlder = false; void load("refresh"); });
   });
 
   // Infinite scroll. Re-created each time the feed settles: a new observer reports straight
@@ -343,10 +364,10 @@
                 <p class="text-xs text-muted-foreground">{newPosts.length ? "You've seen every new post from people you follow." : "No new posts from people you follow."}{suggested?.length ? " Suggested posts below." : ""}</p>
               {/if}
             </div>
-            {#if posts.length === 0}<PeopleStrip onfollow={() => void load("refresh")} />{/if}
+            {#if posts.length === 0}<PeopleStrip />{/if}
             <div class="divide-y divide-border border-t border-border">
               {#each suggested ?? [] as s (s.post.id)}
-                <PostCard post={s.post} reason={s.reason} suggested follow onfollow={() => void load("refresh")} onopencomments={(p) => (commentPost = p)} onchange={(next) => onSuggestedChange(s.post.id, next)} />
+                <PostCard post={s.post} reason={s.reason} suggested follow onopencomments={(p) => (commentPost = p)} onchange={(next) => onSuggestedChange(s.post.id, next)} />
               {/each}
             </div>
             <div class="flex flex-wrap justify-center gap-2 px-4 py-4">
@@ -386,7 +407,7 @@
           </ForumList>
         {/key}
       {:else}
-        <PeopleStrip onfollow={() => void load("refresh")} />
+        <PeopleStrip />
         {#if discStatus === "idle" || (discStatus === "loading" && disc.length === 0)}
           <div class="flex justify-center py-16"><Spinner class="h-5 w-5 text-muted-foreground" /></div>
         {:else if discStatus === "error"}
@@ -399,7 +420,7 @@
         {:else}
           <div class="divide-y divide-border border-t border-border">
             {#each disc as d (d.post.id)}
-              <PostCard post={d.post} reason={d.reason} follow onfollow={() => void load("refresh")} onopencomments={(p) => (commentPost = p)} onchange={(next) => onDiscChange(d.post.id, next)} />
+              <PostCard post={d.post} reason={d.reason} follow onopencomments={(p) => (commentPost = p)} onchange={(next) => onDiscChange(d.post.id, next)} />
             {/each}
           </div>
           <div bind:this={discSentinel} class="h-px"></div>

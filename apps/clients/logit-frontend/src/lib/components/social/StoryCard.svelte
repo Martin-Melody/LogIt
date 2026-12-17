@@ -21,7 +21,7 @@
       {#each exercises.slice(0, compact ? 4 : 10) as e, i (i)}
         <li class="flex items-center justify-between gap-3 border-t border-border {compact ? 'py-1.5 text-[13px]' : 'py-2.5 text-[15px]'}">
           <span class="min-w-0 truncate">{e.name}</span>
-          <span class="shrink-0 tabular-nums text-muted-foreground">{e.sets} {e.sets === 1 ? "set" : "sets"}</span>
+          <span class="shrink-0 tabular-nums text-muted-foreground">{e.top ?? `${e.sets} ${e.sets === 1 ? "set" : "sets"}`}</span>
         </li>
       {/each}
     </ul>

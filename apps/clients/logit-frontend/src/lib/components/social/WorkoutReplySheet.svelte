@@ -8,11 +8,12 @@
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import { queueDm } from "$lib/features/friends/dmOutbox.svelte";
   import MessageCard from "./MessageCard.svelte";
+  import { profile } from "$lib/stores/profile.store";
 
   const { workout, onclose }: { workout: FriendWorkout; onclose: () => void } = $props();
 
   let body = $state("");
-  const json = $derived(workoutCardJson(workout));
+  const json = $derived(workoutCardJson(workout, $profile.weightUnit ?? "kg"));
   const card = $derived(readCard("WorkoutSession", json));
   const first = $derived((workout.displayName || workout.username).split(" ")[0]);
 

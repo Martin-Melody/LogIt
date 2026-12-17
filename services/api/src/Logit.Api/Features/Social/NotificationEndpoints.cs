@@ -44,6 +44,7 @@ public static class NotificationEndpoints
                 Group = n.Group == null ? null : new { n.Group.Id, n.Group.Name },
                 Event = n.Event == null ? null : new { n.Event.Id, n.Event.Title, n.Event.StartsAt },
                 n.GroupPostId,
+                n.SessionId,
             })
             .ToListAsync();
 
@@ -62,6 +63,13 @@ public static class NotificationEndpoints
             : await db.Posts.Where(p => postIds.Contains(p.Id))
                 .ToDictionaryAsync(p => p.Id, p => p.Body);
 
+        // The cheered workout's name and day, so "cheered your workout" can say which.
+        var sessionIds = rows.Where(r => r.SessionId != null).Select(r => r.SessionId!.Value).Distinct().ToList();
+        var workouts = sessionIds.Count == 0
+            ? new Dictionary<Guid, WorkoutEndpoints.Summary?>()
+            : (await db.SyncedWorkoutSessions.Where(s => sessionIds.Contains(s.Id)).Select(s => new { s.Id, s.DataJson }).ToListAsync())
+                .ToDictionary(s => s.Id, s => WorkoutEndpoints.Summarise(s.DataJson));
+
         // The caller's follow status for each actor, so a "Follow back" button shows the truth.
         var actorIds = rows.Select(r => r.Actor.Id).Distinct().ToList();
         var following = await db.Follows.Where(f => f.FollowerId == userId && actorIds.Contains(f.FollowedId))
@@ -77,6 +85,7 @@ public static class NotificationEndpoints
                 r.Actor.Id, r.Actor.Username, r.Actor.DisplayName, r.Actor.AvatarUrl, r.Actor.IsPrivate,
                 FollowStatus = following.Contains(r.Actor.Id) ? "following" : requested.Contains(r.Actor.Id) ? "requested" : "none",
             },
+            Workout = r.SessionId != null && workouts.GetValueOrDefault(r.SessionId.Value) is { } w ? new { w.Name, w.AtMs } : null,
             PostBody = r.PostId != null && bodies.TryGetValue(r.PostId.Value, out var b) ? b : null,
         });
 

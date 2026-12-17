@@ -1,6 +1,7 @@
 <script lang="ts">
   import { back } from "$lib/navigation";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
+  import { cheeredText } from "@logit/core/api/workoutsApi";
   import { photoSrc } from "@logit/core/api/photosApi";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
@@ -227,7 +228,7 @@
     if (n.type === "CoachPaymentFailed") return "couldn't take your coaching payment. Check your card in My coach";
     if (n.type === "Cheer") return "cheered you on";
     if (n.type === "StoryCheer") return "cheered your story";
-    if (n.type === "WorkoutCheer") return "cheered your workout";
+    if (n.type === "WorkoutCheer") return cheeredText(n.workout, Date.now());
     if (n.type === "GroupNote") return n.group ? `pinned a note in ${n.group.name}` : "pinned a note in a group";
     if (n.type === "GroupRequest") return n.group ? `asked to join ${n.group.name}` : "asked to join your group";
     if (n.type === "GroupApproved") return n.group ? `let you into ${n.group.name}` : "let you into the group";

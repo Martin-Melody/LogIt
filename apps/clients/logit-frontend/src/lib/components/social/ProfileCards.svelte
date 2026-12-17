@@ -4,6 +4,7 @@
 <script lang="ts">
   import { profile } from "$lib/stores/profile.store";
   import { formatWeight } from "@logit/core/domain/units";
+  import { Badge } from "$lib/components/ui/badge";
   import { photoSrc } from "@logit/core/api/photosApi";
   import type { PublicProfileData } from "@logit/core/api/socialApi";
   import { shownCards } from "@logit/core/domain/profileCards";
@@ -47,7 +48,7 @@
         <ul class="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
           {#each data.personalRecords as pr (pr.exerciseName)}
             <li class="flex items-center justify-between gap-2 px-3.5 py-2.5 text-[15px]">
-              <span class="truncate">{pr.exerciseName}</span>
+              <span class="flex min-w-0 items-center gap-2"><span class="truncate">{pr.exerciseName}</span>{#if pr.beforeLogIt}<Badge variant="outline" class="shrink-0 font-medium">Before LogIt</Badge>{/if}</span>
               <span class="shrink-0 font-semibold tabular-nums">{formatWeight(pr.weight, $profile.weightUnit)} × {pr.reps}</span>
             </li>
           {/each}

@@ -39,7 +39,7 @@
     if (!body.trim() || sending) return;
     sending = true;
     try {
-      await dmApi.send({ username: workout.username }, crypto.randomUUID(), body.trim(), { card: { type: "WorkoutSession", json: workoutCardJson(workout) } });
+      await dmApi.send({ username: workout.username }, crypto.randomUUID(), body.trim(), { card: { type: "WorkoutSession", json: workoutCardJson(workout, weightUnit()) } });
       toast.success(`Sent to ${first}`);
       replying = false;
       body = "";
