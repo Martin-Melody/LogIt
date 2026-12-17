@@ -13,6 +13,7 @@
   import { formatDuration } from "@logit/core/domain/time";
   import { toDisplayWeight, formatWeight, formatLoad, weightUnitLabel, formatEstimate } from "@logit/core/domain/units";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
+  import { getExerciseStats } from "@logit/core/usecases/progression/getExerciseStats";
   import { getSessionPRs, type SessionPR } from "@logit/core/usecases/progression/getSessionPRs";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { getExerciseRepo } from "$lib/data/repoProvider";
@@ -61,15 +62,31 @@
     // A coach's program says what's next (on Home); the app's own plan here disagreed with it (agent round 23, T1/T4).
     // Any program, own ones too: the app's 100 × 6/6/6 contradicted week 2's typed 3 × 3 @ 105 (round 30, Ciara).
     if (session.source?.kind !== "program" && !session.source?.coachId) void loadNextTime(repo);
+    void loadEstimates(repo);
   });
 
-  async function loadNextTime(repo: WorkoutRepo) {
-    // This workout isn't saved until Done, so the planner is shown it alongside the saved ones.
+  // This workout isn't saved until Done, so the planner and the estimate are shown it alongside the saved ones.
+  function depsWithToday(repo: WorkoutRepo) {
     const done = { ...session, endedAtMs: Date.now() };
     const withToday = Object.create(repo) as WorkoutRepo;
     withToday.listAllSessions = async () => [done, ...(await repo.listAllSessions()).filter((x) => x.id !== session.id)];
     withToday.listRecentSessions = async (o) => [done, ...(await repo.listRecentSessions(o)).filter((x) => x.id !== session.id)];
-    const deps = { ...getProgressionDeps(), workoutRepo: withToday };
+    return { ...getProgressionDeps(), workoutRepo: withToday };
+  }
+
+  // "Strength estimate" is the exercise page's number (typed "Before LogIt" lift included), not a one-off sum of this set:
+  // 112.5 here and 117.5 on Progress for the same lift on the same day (round 30, Tess).
+  let estimates = $state<Record<string, number>>({});
+  let estimatesLoaded = $state(false);
+  async function loadEstimates(repo: WorkoutRepo) {
+    const deps = depsWithToday(repo);
+    const found = await Promise.all(exercises.map((ex) => getExerciseStats({ id: ex.exerciseId, name: ex.exerciseName }, deps).then((st) => [ex.exerciseName, st.currentEstimateKg] as const).catch(() => null)));
+    estimates = Object.fromEntries(found.filter((f): f is readonly [string, number] => !!f && f[1] != null));
+    estimatesLoaded = true;
+  }
+
+  async function loadNextTime(repo: WorkoutRepo) {
+    const deps = depsWithToday(repo);
     const out: { name: string; text: string; change: string | null; up: boolean }[] = [];
     // A lift on a lighter block is planned at its % next time too: say so, not a green "+12.5" (round 29).
     const tags = await loadLighterTags().catch(() => []);
@@ -233,10 +250,10 @@
 
   // Only worth showing alongside the raw set once reps > 1 — at 1 rep the estimate
   // equals the weight already on screen, so a second "≈ Xkg 1RM" would be redundant.
-  function e1rmLabel(weight: number, reps: number): string | null {
-    if (reps <= 1) return null;
+  function e1rmLabel(name: string, weight: number, reps: number): string | null {
+    if (reps <= 1 || !estimatesLoaded) return null;
     // Not "max": it read as a test Orla hadn't done (round 30, call K).
-    return `strength estimate ${formatEstimate(estimated1RM(weight, reps), weightUnit)}`;
+    return `strength estimate ${formatEstimate(estimates[name] ?? estimated1RM(weight, reps), weightUnit)}`;
   }
 
   // Real PRs get a card each. Debuts are only news one at a time: on a first
@@ -265,7 +282,7 @@
   // work since the logged number is only the offset from bodyweight.
   function liftLine(name: string, weight: number, reps: number): { load: string; e1rm: string | null } {
     const bw = isBodyweightName(name);
-    return { load: formatLoad(weight, weightUnit, bw), e1rm: bw ? null : e1rmLabel(weight, reps) };
+    return { load: formatLoad(weight, weightUnit, bw), e1rm: bw ? null : e1rmLabel(name, weight, reps) };
   }
   function exerciseVolume(ex: ExerciseEntry): number {
     return Math.round(toDisplayWeight(exerciseVolumeKg(ex), weightUnit));
