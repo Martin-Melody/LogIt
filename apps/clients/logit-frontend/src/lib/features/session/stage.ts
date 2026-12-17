@@ -77,6 +77,10 @@ export function foldFor(stage: BlockStage, foldOthers: boolean): boolean {
  * last set makes it "done", but it stays open until that's answered or goes away (Martin 24 Nov). */
 export const effortOpenIn = writable<string | null>(null);
 
+/** The set ticked last, anywhere in the workout (a new object each tick): an open effort question folds into its
+ * row's tag at the next tick, and the rest bar's "Rest done" stays until then (round 30, calls E and G). */
+export const lastTick = writable<{ setId: string } | null>(null);
+
 /** The "Superset these?" card above the rest timer (canvas JnSiTTmdeKiEdWX7eUb6uj): a set ticked during another
  * exercise's rest. Shown while the rest of the set that was ticked (`restSetId`) runs. */
 export const supersetAsk = writable<(SupersetOffer & { restSetId: string }) | null>(null);

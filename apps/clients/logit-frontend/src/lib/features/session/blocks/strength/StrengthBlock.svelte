@@ -18,7 +18,7 @@
   import { sendMessage } from "$lib/usecases/messages/sendMessage";
   import { carriedWeight } from "./carryWeight";
   import { openAllSignal } from "$lib/features/session/openAll";
-  import { effortOpenIn, firstAskFor, foldFor, supersetAsk } from "$lib/features/session/stage";
+  import { effortOpenIn, firstAskFor, foldFor, lastTick, supersetAsk } from "$lib/features/session/stage";
   import FinishSetupCard from "$lib/features/exercise/FinishSetupCard.svelte";
   import { needsSetup } from "@logit/core/domain/exerciseGuess";
   import { hasStartingLift } from "$lib/features/onboarding/startingLifts";
@@ -97,6 +97,7 @@
   import SwipeRevealRow from "$lib/features/session/ui/SwipeRevealRow.svelte";
   import SetOptionsSheet from "$lib/features/session/ui/SetOptionsSheet.svelte";
   import EffortPrompt from "$lib/features/session/ui/EffortPrompt.svelte";
+  import { holdInPlace } from "$lib/features/session/ui/holdInPlace";
   import ActionSheet, { type ActionItem } from "$lib/components/ActionSheet.svelte";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
   import RestPickerSheet from "$lib/features/session/ui/RestPickerSheet.svelte";
@@ -451,7 +452,12 @@
     if (!effortSetId) untrack(() => { if (get(effortOpenIn) === blockId) effortOpenIn.set(null); });
   });
   onDestroy(() => { if (get(effortOpenIn) === blockId) effortOpenIn.set(null); });
-  let effortTimer: ReturnType<typeof setTimeout> | null = null;
+  // Answered or not, the question stays until the next tick anywhere in the workout, which folds it into the
+  // row's tag (round 30, call E): going on its own moved the sets under the thumb.
+  $effect(() => {
+    const t = $lastTick;
+    untrack(() => { if (t && effortSetId && effortSetId !== t.setId) effortSetId = null; });
+  });
   let focusSetId = $state<string | null>(null);
 
   // Weights relative to bodyweight (0 = BW, −25 = assisted): shown as BW / BW−25.
@@ -863,7 +869,7 @@
     await onMutate((s: WorkoutSession) => updateSet(s, blockId, setId, patch));
   }
 
-  /** "How many more could you have done?" after a tick (S-D), until answered, the next set, or the rest ends.
+  /** "How many more could you have done?" after a tick (S-D, round 30 E1), until the next tick anywhere.
    * Once per exercise, after its last set (decision 7); every set the first time on a lift, where the answer
    * moves the next set (decision 2). A set short of its aim already re-plans without asking. */
   // This exercise's own setting, read ahead so the question shows with the tick (the block folds after its last set).
@@ -874,7 +880,6 @@
     void getExerciseProgressionSettings(ex, getProgressionDeps()).then((r) => (ownAsk = r?.askEffort)).catch(() => {});
   });
   function askEffort(set: SetEntry) {
-    if (effortTimer) clearTimeout(effortTimer);
     effortSetId = null;
     // A lighter set's answer would say nothing about the plan (its sets don't count, domain/lighter.ts).
     if (set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null || set.lighter) return;
@@ -882,7 +887,24 @@
     if (!asksEffort({ setting: get(profile).askEffort, exercise: ownAsk, firstTime: firstTimeFlow, lastSet })) return;
     effortSetId = set.id;
     effortOpenIn.set(blockId);
-    effortTimer = setTimeout(() => { if (effortSetId === set.id) effortSetId = null; }, restFor(set) ?? 90_000);
+  }
+
+  /** A done set whose answer can be given or changed: the tag, or a tap on the set number, opens the question. */
+  function canRate(set: SetEntry): boolean {
+    return !!set.completed && set.setType !== "warmup" && !isContinuationSet(set.setType) && !set.lighter;
+  }
+  function toggleEffort(set: SetEntry) {
+    if (effortSetId === set.id) { effortSetId = null; return; }
+    optionsSetId = null;
+    effortSetId = set.id;
+    effortOpenIn.set(blockId);
+  }
+
+  function onEffortAnswer(set: SetEntry, rpe: number) {
+    void answerEffort(set, rpe);
+    // A done exercise folds once answered (it was waiting for this); otherwise the question stays, answer
+    // shown, so nothing below moves under the thumb.
+    if (stage === "done" && get(profile).blocksCollapsedByDefault) effortSetId = null;
   }
 
   async function triggerHaptic() {
@@ -907,9 +929,11 @@
   }
 
   async function answerEffort(set: SetEntry, rpe: number) {
+    // A changed answer moves the next sets only when it newly says "3+" (an easy set stepped them up once).
+    const was = data.sets.find((x) => x.id === set.id)?.rpe;
     await onMutate((s: WorkoutSession) => {
       const rated = updateSet(s, blockId, set.id, { rpe });
-      if (!firstTimeFlow || bodyweight) return rated;
+      if (!firstTimeFlow || bodyweight || (was != null && (was <= 7) === (rpe <= 7))) return rated;
       // A coach's sets with no weight have no plan to step: the card promised "the next set goes up" and the
       // boxes stayed empty (agent round 23, T4). The empty sets after it take the next weight, or this one.
       if (fromCoach && set.weight > 0) {
@@ -966,7 +990,13 @@
       b.type === "strength" ? (b.data as StrengthBlockData).sets.every((x) => x.completed || x.id === setId) : b.type === "note");
     const startsRest = groupRestMs !== 0 && effectiveRest !== undefined && !lastOfAll;
     // Before the save: ticking the last set makes the exercise "done", and it stays open for this.
-    if (!wasCompleted) askEffort(set);
+    if (!wasCompleted) {
+      // The question opening under this set (and the last one folding) moves what's above, not the next set.
+      const end = document.querySelector(`[data-set-extras="${CSS.escape(setId)}"]`);
+      if (end) holdInPlace(end);
+      lastTick.set({ setId });
+      askEffort(set);
+    }
     // Done in another exercise's rest, before this tick ends that rest: offer to superset them. Any tick
     // closes an open offer.
     if (!wasCompleted) {
@@ -1594,6 +1624,8 @@
           onRepsChange={(r) => handleRepsChange(roundSet.id, r)}
           onWeightChange={(w) => handleWeightChange(roundSet.id, w)}
           onComplete={() => handleComplete(roundSet.id)}
+          onEffort={canRate(roundSet) ? () => toggleEffort(roundSet) : undefined}
+          effortOpen={effortSetId === roundSet.id}
         />
       </SwipeRevealRow>
       {@render setExtras(roundSet, roundNum || null)}
@@ -1657,6 +1689,8 @@
               onRepsChange={(r) => handleRepsChange(lead.id, r)}
               onWeightChange={(w) => handleWeightChange(lead.id, w)}
               onComplete={() => handleComplete(lead.id)}
+              onEffort={canRate(lead) ? () => toggleEffort(lead) : undefined}
+              effortOpen={effortSetId === lead.id}
             />
           </SwipeRevealRow>
           {@render setExtras(lead, group.leadNum)}
@@ -1790,11 +1824,13 @@
 {/if}
 
 {#snippet setExtras(set: SetEntry, num: number | null)}
-  {#if effortSetId === set.id && optionsSetId !== set.id}
-    <div transition:reveal>
-      <EffortPrompt setNumber={num} onAnswer={(rpe) => { effortSetId = null; void answerEffort(set, rpe); }} />
-    </div>
-  {/if}
+  <div data-set-extras={set.id}>
+    {#if effortSetId === set.id && optionsSetId !== set.id}
+      <div transition:reveal>
+        <EffortPrompt setNumber={num} value={set.rpe ?? null} onAnswer={(rpe) => onEffortAnswer(set, rpe)} />
+      </div>
+    {/if}
+  </div>
 {/snippet}
 
 <Dialog.Root open={weightHelpOpen} onOpenChange={(v) => (weightHelpOpen = v)}>
