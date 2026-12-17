@@ -156,8 +156,8 @@ describe("next week", () => {
 
   it("a move next week shows there, and on the card's next date", () => {
     const moved = moveDayInWeek(mwf, a!.id, NEXT_MON, 2);
-    expect(names(planNextWeek(moved, [], "2026-12-19"))).toEqual(["-", "Full Body A:planned", "Full Body B:planned", "-", "Full Body C:planned", "-", "-"]);
     const done = [did(MON, a!.id), did("2026-12-16", b!.id), did("2026-12-18", c!.id)];
+    expect(names(planNextWeek(moved, done, "2026-12-19"))).toEqual(["-", "Full Body A:planned", "Full Body B:planned", "-", "Full Body C:planned", "-", "-"]);
     expect(planSplit(moved, { last: null, week: { sessions: done } }, "2026-12-19").next?.dateIso).toBe("2026-12-22");
   });
 });

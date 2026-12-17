@@ -119,6 +119,8 @@
   const missed = $derived(missedAll[0] ?? null);
   let nextWeek = $state<WeekPlan | null>(null);
   let showNext = $state(false);
+  /** "N of M": what this week holds as now planned (homeWeek), in every week. */
+  let weekCount = $state<number | null>(null);
   let upcoming = $state<TimelineEntry[]>([]);
   let streakWeeks = $state(was?.streakWeeks ?? 0);
   let card = $state<TodayCard>({ kind: "none" });
@@ -154,12 +156,13 @@
       const hw = homeWeek(split, all, todayIso, planStartIso());
       ({ week, nextWeek } = hw);
       missedAll = hw.missed;
+      weekCount = hw.of;
       card = todayCard(hw.plan, { inProgress });
       upcoming = hw.upcoming.slice(0, 3);
       return;
     }
     if (sessions) {
-      week = nextWeek = null;
+      week = nextWeek = weekCount = null;
       missedAll = [];
     }
     const shownSplit = split ? asShown(split) : null;
@@ -307,8 +310,9 @@
     ? `${blockTitle($blockNow.block, split.name)} · ${firstWeek && $blockNow.number === 1 ? "Week one" : `week ${$blockNow.number}${$blockNow.block.planner?.prefs?.deload === "when-needed" ? "" : ` of ${$blockNow.of}`}`} · ` : "");
   const name = (day: SplitDay) => (split ? splitDayName(split, day) : day.name ?? "Workout");
   const target = $derived(targetForWeek(weekStartIso(todayIso), $goalsStore.streak.targetHistory, $goalsStore.streak.weeklyTarget));
-  // Week one, a plan from onboarding started midweek: only what fits is asked for (a missed one not answered yet counts).
-  const goal = $derived(firstWeek && week ? Math.min(target, week.onSchedule + missedAll.length || target) : target);
+  // The workouts this week holds as now planned: done, still due, and a missed one not answered yet (round 30, Nora:
+  // "2 of 2" with C still due). The streak's own target is on Goals.
+  const goal = $derived(weekCount ?? target);
   const workoutDays = $derived(split ? sortedDays(split).filter((d) => !d.rest) : []);
 
   function when(iso: string): string {
@@ -332,6 +336,8 @@
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) showNext = dx < 0 && !!nextWeek;
   }
   // A missed workout, drawn on the day it was on in this week's strip.
+  // Last week's workouts opening this week and not done yet (homeWeek): said once under the strip.
+  const carried = $derived((week?.carriedOver ?? []).filter((c) => !week!.slots.some((x) => x.state === "done" && x.dayId === c.dayId)));
   const missedOn = (weekday: number) => (showNext ? undefined : missedAll.find((m) => m.movedFromWeekday === weekday));
 
   /** The date a program's next day is on (call A: "Next" always says when, round 30 Sam): next week's on its
@@ -351,8 +357,9 @@
   /** Why a weekday plan's workout is on this date when it isn't its own weekday (call A: say it). */
   function usually(day: SplitDay, dateIso = todayIso): string | null {
     if (split?.schedule !== "weekdays" || day.weekday == null || day.weekday === dayOfWeek(dateIso)) return null;
-    if (day.weekMoves?.some((m) => m.week === weekStartIso(dateIso))) return `Moved from ${WEEKDAYS[day.weekday]} this week.`;
-    return `Usually ${WEEKDAYS[day.weekday]}. The days keep their order.`;
+    if (day.weekMoves?.some((m) => m.week === weekStartIso(dateIso))) return `Moved from ${WEEKDAYS[day.weekday]}.`;
+    // Why in one go: the order moved it along (round 30, Nora read "Usually Wednesday. The days keep their order." as a contradiction).
+    return `Moved along from ${WEEKDAYS[day.weekday]}.`;
   }
 
   // After the card's next workout: the one after it, with its date.
@@ -445,11 +452,11 @@
             <button type="button" class="flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-border pl-1.5 pr-2.5 text-[13px] font-medium" onclick={() => (showNext = false)}><ChevronLeft class="size-4" aria-hidden="true" />This week</button>
           {:else}
             {#if streakWeeks > 0}
-              <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">{blockPrefix ? `${blockPrefix}${week.done} of ${goal}${firstWeek && goal < target ? " left this week" : " done"}` : `This week · ${week.done} of ${goal}`}</span>
+              <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">{blockPrefix ? `${blockPrefix}${week.done} of ${goal} done` : `This week · ${week.done} of ${goal}`}</span>
               <StreakLine weeks={streakWeeks} />
             {:else}
               <!-- Never "0-week streak" (bug hunt 3.14): the week so far instead. -->
-              <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">{blockPrefix && !headStart ? `${blockPrefix}${week.done} of ${goal}${firstWeek && goal < target ? " left this week" : " done"}` : headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
+              <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">{blockPrefix && !headStart ? `${blockPrefix}${week.done} of ${goal} done` : headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
             {/if}
             {#if nextWeek}
               <button type="button" class="flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-border pl-2.5 pr-1.5 text-[13px] font-medium" onclick={() => (showNext = true)}>Next week<ChevronRight class="size-4" aria-hidden="true" /></button>
@@ -480,6 +487,9 @@
             {/each}
           </div>
         {/key}
+        {#if !showNext && carried.length}
+          <p class="text-[13px] text-muted-foreground" transition:slide={{ duration: 180 }}>{carried.map((c) => c.dayName).join(" and ")} carried over from last week, so this week starts with {carried.length === 1 ? "it" : "them"}.</p>
+        {/if}
       </div>
     {/if}
 
@@ -492,6 +502,10 @@
           <span class={tagClass("warn")}>Missed</span>
           <span class="text-[15px] font-semibold">{missedDay ? name(missedDay) : missed.dayName} was {WEEKDAYS[missed.movedFromWeekday!]}</span>
         </div>
+        {#if missedAll.length > 1}
+          <!-- The other orange rings on the strip, said (round 30, Nora). -->
+          <p class="-mt-1 text-[13px]">{missedAll.slice(1).map((m) => `${m.dayName} (${WEEKDAYS[m.movedFromWeekday!]})`).join(" and ")} {missedAll.length > 2 ? "come" : "comes"} after it.</p>
+        {/if}
         <p class="text-[13px] text-muted-foreground">Do it today and the rest of the week moves along one day, or skip it and keep your week as it is.</p>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" class="h-11 rounded-[10px] bg-primary text-sm font-semibold text-primary-foreground" onclick={() => missedDay && void start(missedDay)}>Do it today</button>
@@ -522,7 +536,24 @@
     {/if}
     <!-- Lighter blocks on now (mock-up "How hard was that?", boards 6–7), whatever the card says. -->
     {#if card.kind !== "continue"}{@render lighterBanner()}{/if}
-    {#if ended && card.kind !== "continue"}
+    {#if showNext && nextWeek && !coached && card.kind !== "continue"}
+      <!-- Next week on the strip: its workouts in order with their dates, from the same plan, not today's card (round 30, Nora). -->
+      <div class="flex flex-col" in:fly={{ x: 24, duration: 200, easing: cubicOut }}>
+        {#each nextWeek.slots.filter((x) => x.dayId) as slot (slot.dateIso)}
+          {@const day = split?.days.find((d) => d.id === slot.dayId) ?? null}
+          {@const why = day ? usually(day, slot.dateIso) : null}
+          <button type="button" class="flex min-h-14 items-center justify-between gap-3 border-t border-border py-2 text-left first:border-t-0" onclick={() => (openSlot = slot)}>
+            <span class="flex min-w-0 flex-col">
+              <span class="text-[15px] font-semibold">{day ? name(day) : slot.dayName}</span>
+              {#if why}<span class="text-[13px] text-muted-foreground">{why}</span>{/if}
+            </span>
+            <span class="flex shrink-0 items-center gap-1 text-[13px] text-muted-foreground">{shortDate(slot.dateIso)}<ChevronRight class="size-4" aria-hidden="true" /></span>
+          </button>
+        {:else}
+          <p class="text-sm text-muted-foreground">Nothing planned next week.</p>
+        {/each}
+      </div>
+    {:else if ended && card.kind !== "continue"}
       <ProgramEndedCard end={ended} onchosen={() => { ended = null; void loadCoached(); }} />
     {:else if coached && card.kind !== "continue" && (coached.next || coached.doneToday.length)}
       {@const day = coached.doneToday.length ? null : coached.next?.day}

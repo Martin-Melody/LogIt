@@ -22,6 +22,8 @@ function home(split: WorkoutSplit, sessions: Sessions, todayIso: string, planSta
     .filter((x) => x.dateIso > todayIso && x.dayId && (x.state === "planned" || x.state === "today"))
     .map((x) => `${x.dateIso} ${x.dayId}`);
   expect(hw.upcoming.map((e) => `${e.dateIso} ${e.day!.id}`)).toEqual(strip);
+  // "N of M": M is what this week holds now; done never exceeds it.
+  expect(hw.of).toBeGreaterThanOrEqual(hw.week.done);
   const card = todayCard(hw.plan, { inProgress: false });
   const todaySlot = hw.week.slots.find((x) => x.dateIso === todayIso)!;
   if (card.kind === "start") {
@@ -53,6 +55,7 @@ describe("Nina: A done Monday, B and C missed, Saturday (Full Body A/B/C Mon/Wed
   it("asks about B first; today is a rest day, not C moved onto it; B still opens next week", () => {
     const hw = home(mwf, done, SAT, MON);
     expect(hw.missed.map((m) => [m.dayName, m.movedFromWeekday])).toEqual([["Full Body B", 3], ["Full Body C", 5]]);
+    expect([hw.week.done, hw.of]).toEqual([1, 3]);
     expect(todayCard(hw.plan, { inProgress: false }).kind).toBe("rest");
     expect(rows(hw)).toEqual(["2026-12-28 Full Body B", "2026-12-30 Full Body C", "2027-01-01 Full Body A"]);
   });
@@ -107,10 +110,10 @@ describe("the card and the strip agree", () => {
     expect(rows(hw)).toEqual(["2026-12-18 Full Body C", "2026-12-21 Full Body A", "2026-12-23 Full Body B"]);
   });
 
-  it("a day skipped this week", () => {
+  it("a day skipped this week opens next week (the order moves on)", () => {
     const hw = home(moveDayInWeek(mwf, c!.id, MON, null), [did(MON, a!.id)], "2026-12-16");
     expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: b!.id } });
-    expect(rows(hw)).toEqual(["2026-12-21 Full Body A", "2026-12-23 Full Body B", "2026-12-25 Full Body C"]);
+    expect(rows(hw)).toEqual(["2026-12-21 Full Body C", "2026-12-23 Full Body A", "2026-12-25 Full Body B"]);
   });
 
   it("Sunday: an extra A done, next week carries on with B", () => {
@@ -143,5 +146,40 @@ describe("the card and the strip agree", () => {
     expect(rows(hw)[0]).toBe("2026-12-20 Legs");
     home(own, [did(MON, "Push"), did("2026-12-17", "Pull")], "2026-12-17");
     home(own, [], "2026-12-20");
+  });
+});
+
+describe("Nora: the week ends with a workout still due, and next week was moved against the plan", () => {
+  const MON = "2026-12-21", SAT = "2026-12-26", NEXT_MON = "2026-12-28", TUE = "2026-12-29";
+  const did2 = [did(MON, a!.id), did(SAT, b!.id)];
+  // Saturday, B done ("Do it today"): C is tomorrow; next week shown as it will be once C is done.
+  const moved = moveDayInWeek(mwf, c!.id, NEXT_MON, 2);
+
+  it("Saturday: 2 of 3, C tomorrow; next week A Mon, C moved to Tue, B Wed", () => {
+    const hw = home(mwf, did2, SAT, MON);
+    expect([hw.week.done, hw.of]).toEqual([2, 3]);
+    expect(rows(home(moved, did2, SAT, MON))).toEqual(["2026-12-27 Full Body C", "2026-12-28 Full Body A", "2026-12-29 Full Body C"]);
+  });
+
+  it("Sunday not trained: the undone C opens the new week, her move to Tuesday kept on C, and Home says it carried over", () => {
+    const hw = home(moved, did2, TUE, MON);
+    expect(hw.missed).toEqual([]);
+    expect(hw.week.carriedOver.map((x) => x.dayName)).toEqual(["Full Body C"]);
+    expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: c!.id } });
+    expect(rows(hw)).toEqual(["2026-12-30 Full Body A", "2027-01-01 Full Body B", "2027-01-04 Full Body C"]);
+    expect([hw.week.done, hw.of]).toEqual([0, 3]);
+  });
+
+  it("without the move: C on Monday, A Wednesday, B Friday", () => {
+    const hw = home(mwf, did2, NEXT_MON, MON);
+    expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: c!.id } });
+    expect(hw.week.carriedOver.map((x) => x.dayName)).toEqual(["Full Body C"]);
+    expect(rows(hw)).toEqual(["2026-12-30 Full Body A", "2027-01-01 Full Body B", "2027-01-04 Full Body C"]);
+  });
+
+  it("a full week done carries nothing over", () => {
+    const hw = home(mwf, [...did2, did("2026-12-27", c!.id)], NEXT_MON, MON);
+    expect(hw.week.carriedOver).toEqual([]);
+    expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: a!.id } });
   });
 });

@@ -35,6 +35,8 @@ export type WeekPlan = {
   onSchedule: number;
   /** Workouts skipped this week ("Skip this day"), with the weekday they'd have been on. */
   skipped: { dayId: string; dayName: string; weekday: number }[];
+  /** Last week's workouts not done that open this week, the order moving on (round 30, Nora). */
+  carriedOver: { dayId: string; dayName: string }[];
 };
 
 type DoneSession = { startedAtMs: number; source?: { dayId?: string } | null };
@@ -50,16 +52,18 @@ const pos = (weekday: number) => (weekday + 6) % 7;
 
 /**
  * The week's workouts, the split going on from the last one done the week before (within a week of it),
- * each put on the plan's weekdays in order. The plan as it is unless that would repeat the workout just done.
+ * each put on the plan's weekdays in order: the week opens with the workout after it. `head`: the ones dealt
+ * before the plan's first (C left undone on Sunday after B: C, A, B; round 30, Nora). This replaces O8's
+ * "next week starts clean": the order moves on (call A).
  */
-function carryOn(workouts: SplitDay[], sessions: DoneSession[], mondayIso: string): SplitDay[] {
+function carryOn(workouts: SplitDay[], sessions: DoneSession[], mondayIso: string): { list: SplitDay[]; head: SplitDay[] } {
   const before = sessions
     .filter((s) => { const d = localIso(s.startedAtMs); return d < mondayIso && d >= addDays(mondayIso, -7) && workouts.some((w) => w.id === s.source?.dayId); })
     .sort((a, b) => b.startedAtMs - a.startedAtMs)[0];
-  // Only when the week would open with the workout just done; otherwise next week starts clean (O8).
-  if (!before || workouts.length < 2 || before.source?.dayId !== workouts[0]!.id) return workouts;
+  const k = before ? (workouts.findIndex((w) => w.id === before.source?.dayId) + 1) % workouts.length : 0;
+  if (k === 0) return { list: workouts, head: [] };
   const weekdays = workouts.map((w) => w.weekday!);
-  return [...workouts.slice(1), workouts[0]!].map((d, k) => ({ ...d, weekday: weekdays[k]! }));
+  return { list: [...workouts.slice(k), ...workouts.slice(0, k)].map((d, i) => ({ ...d, weekday: weekdays[i]! })), head: workouts.slice(k) };
 }
 
 /** The split days done on a local date, from the workouts' sources. */
@@ -100,7 +104,7 @@ export function planWeek(
   // workout before the first week counts): weekdays say when, the split's order says what, so Push on
   // Sunday makes Monday the day after Push, not Push again.
   const shaped = shape.filter((x) => x.wd != null).map((x) => ({ ...x.d, weekday: x.wd! })).sort(inOrder);
-  const carried = carryOn(shaped, sessions, monday);
+  const { list: carried, head } = carryOn(shaped, sessions, monday);
   // Each day's own weekday this week (where the lifter put it, if they moved it): a day dealt an earlier one
   // by carry-on isn't missed until its own has gone by.
   const ownOf = new Map(shaped.map((d) => [d.id, d.weekday]));
@@ -126,6 +130,10 @@ export function planWeek(
 
   // A device that didn't make the plan has no start saved: the split's own date is the start.
   const start = planStartIso ?? (split.createdAtMs ? localIso(split.createdAtMs) : undefined);
+  // Carried over: due last week (the plan ran all of it) and not done then.
+  const lastWeek = new Set(sessions.filter((s) => { const d = localIso(s.startedAtMs); return d < monday && d >= addDays(monday, -7); }).map((s) => s.source?.dayId));
+  const carriedOver = !start || start <= addDays(monday, -7)
+    ? head.filter((d) => !lastWeek.has(d.id)).map((d) => ({ dayId: d.id, dayName: dayLabel(split, d) })) : [];
   // Lay the workouts not done yet onto today and the days after it, in that order, each on
   // its own day or the first free day after the one before it.
   const remaining = workouts.filter((d) => !doneIds.has(d.id));
@@ -206,6 +214,7 @@ export function planWeek(
     leftOver,
     onSchedule: doneOn.size + [...placed.keys()].filter((i) => i === t || workouts.some((d) => pos(d.weekday!) === i)).length,
     skipped,
+    carriedOver,
   };
 }
 
@@ -251,7 +260,7 @@ export function weekPlanLine(plan: WeekPlan, todayWeekday: number, target?: numb
   if (toToday) parts.push(`${WEEKDAY_NAMES[toToday.fromWeekday]}'s workout moved to today.`);
   else if (plan.moves.length) parts.push(`${WEEKDAY_NAMES[plan.moves[0]!.fromWeekday]}'s workout moved to ${WEEKDAY_NAMES[plan.moves[0]!.toWeekday]}.`);
   if (plan.leftOver.length) {
-    parts.push(`${plan.leftOver.map((d) => d.dayName).join(" and ")} won't fit this week. Next week starts fresh.`);
+    parts.push(`${plan.leftOver.map((d) => d.dayName).join(" and ")} won't fit this week.`);
   } else if (toGo === 0) {
     parts.push("All done this week.");
   } else {

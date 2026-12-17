@@ -34,7 +34,7 @@ describe("this week of a weekday plan", () => {
     expect(names(p)).toEqual(["Upper A:done", "-", "-", "Lower A:today", "Upper B:planned", "Lower B:planned", "-"]);
     const late = planWeek(split, [], "2026-11-21");
     expect(late.leftOver.map((d) => d.dayName)).toEqual(["Upper B", "Lower B"]);
-    expect(weekPlanLine(late, 6)).toContain("Upper B and Lower B won't fit this week. Next week starts fresh.");
+    expect(weekPlanLine(late, 6)).toContain("Upper B and Lower B won't fit this week.");
   });
 
   it("training on a rest day counts and today's slot moves on", () => {
@@ -104,9 +104,9 @@ describe("this week of a weekday plan", () => {
     expect(p.moves).toEqual([]);
   });
 
-  it("a week that wouldn't repeat the last workout starts clean", () => {
+  it("a week opens with the workout after the last one done (the order moves on; round 30 replaced O8's clean start)", () => {
     const p = planWeek(split, [did("2026-11-14", loA!.id)], "2026-11-16");
-    expect(names(p)[0]).toBe("Upper A:today");
+    expect(names(p)[0]).toBe("Upper B:today");
   });
 
   it("all done", () => {
