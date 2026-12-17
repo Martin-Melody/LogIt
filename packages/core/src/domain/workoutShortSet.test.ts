@@ -229,4 +229,18 @@ describe("sets planned with a share of the first set's strength re-plan from the
     // 17.5 × 6 is ~21 kg; a set 4 keeps 0.73/0.85 of that, ~18 kg: 6 at 15.
     expect(sets(replanAfterSet(s, "b", "s3", loads))[3]).toMatchObject({ weight: 15, target: { reps: 6, weight: 15, replanned: { why: "short" } } });
   });
+
+  it("a set on its aim still moves a later set whose plan is far off what it showed (Martin, 2026-12-17)", () => {
+    // 175 lb × 10, 155 × 10, then 115 × 11 planned (scaled from another machine); he made 135 × 11.
+    const stack = { round: (kg: number) => [52.16, 61.23, 70.31, 79.38].reduce((a, b) => (Math.abs(b - kg) < Math.abs(a - kg) ? b : a)), down: (kg: number) => kg - 9.07 };
+    const s = session([
+      { reps: 10, weight: 79.38, completed: true, target: { reps: 9, weight: 79.38, share: 1 } },
+      { reps: 10, weight: 70.31, completed: true, target: { reps: 10, weight: 70.31, share: 0.883 } },
+      shared(11, 52.16, 0.794),
+    ]);
+    expect(sets(replanAfterSet(s, "b", "s2", stack))[2]).toMatchObject({ weight: 61.23, target: { reps: 11, weight: 61.23, replanned: { why: "over" } } });
+    // A later plan within a rep of it stays.
+    const near = session([sets(s)[0]!, sets(s)[1]!, shared(11, 61.23, 0.794)]);
+    expect(sets(replanAfterSet(near, "b", "s2", stack))[2]!.target).toEqual({ reps: 11, weight: 61.23, share: 0.794 });
+  });
 });

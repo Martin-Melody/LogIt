@@ -701,21 +701,30 @@ export function replanAfterSet(
     const t = done?.target;
     if (!done?.completed || !t || !(t.weight > 0) || done.setType === "warmup" || isContinuationSet(done.setType)) return data;
     const short = shortBy(done);
-    if (short === null || Math.abs(short) < SHORT_SET_REPS - 0.01) return undoShortReplans(sorted, data);
-    const over = short < 0;
+    const off = short !== null && Math.abs(short) >= SHORT_SET_REPS - 0.01;
+    // Near its aim, earlier short/over re-plans go back first; a set planned with a share can still be off on its own (below).
+    const base = off ? data : undoShortReplans(sorted, data);
+    if (!off && !t.share) return base;
     const planRatio = estimated1RM(done.weight, done.reps) / estimated1RM(t.weight, t.reps);
     // Strength this set showed, for the sets planned with a share of it.
     const doneKg = estimated1RM(done.weight, done.reps + repsLeft(done.rpe));
     const next = new Map<string, SetEntry>();
-    for (const set of sorted) {
+    for (const set of [...base.sets].sort((a, b) => a.orderIndex - b.orderIndex)) {
       if (set.orderIndex <= done.orderIndex || !isUntouchedPlannedSet(set) || !(set.target!.weight > 0)) continue;
       const current = set.target!;
+      const shared = !!(t.share && current.share);
+      if (!off && !shared) continue;
       // With shares, from what this set did: set 2 beating 17.5 × 8 with 10 scaled set 3 up to 17.5 × 10 when
       // a set 3 keeps about 90% of a set 2, and a set 3 missing that cut set 4 for the plan's mistake (Martin,
       // 2026-12-10). Without, the whole plan scales by how far off this set was.
-      const ratio = t.share && current.share ? (doneKg * current.share) / t.share / estimated1RM(current.weight, current.reps) : planRatio;
+      const ratio = shared ? (doneKg * current.share!) / t.share! / estimated1RM(current.weight, current.reps) : planRatio;
       // Each re-plan only goes the way this set went: the label says "short, so lighter" or "beat it, so up".
+      // A set on its aim moves a later one only when that one's plan is SHORT_SET_REPS or more off what this set says
+      // it's worth: 175 × 10 then 155 × 10 left set 3 at 115 × 11 (planned on another machine), and he made 135 × 11
+      // (Martin, 2026-12-17).
+      const over = off ? short! < 0 : ratio > 1;
       if (over ? ratio <= 1 : ratio >= 1) continue;
+      if (!off && Math.abs((repsAtLoad(current.reps, current.weight * ratio, current.weight) ?? current.reps) - current.reps) < SHORT_SET_REPS - 0.01) continue;
       const worth = current.weight * ratio;
       let weight = loads.round(worth);
       // Up never rounds past what the set was worth (unless it was lifted): 155 lb × 14 (11 planned) is ~166 lb, and the stack's 175 was too far (3 Dec).
@@ -732,8 +741,8 @@ export function replanAfterSet(
       if (weight === current.weight && reps === current.reps) continue;
       next.set(set.id, replanSet(set, reps, weight, over ? "over" : "short"));
     }
-    if (next.size === 0) return data;
-    return { ...data, sets: data.sets.map((x) => next.get(x.id) ?? x) };
+    if (next.size === 0) return base;
+    return { ...base, sets: base.sets.map((x) => next.get(x.id) ?? x) };
   });
 }
 
