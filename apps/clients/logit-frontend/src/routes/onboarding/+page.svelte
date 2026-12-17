@@ -45,8 +45,7 @@
   import { DateField } from "$lib/components/ui/date-field";
   import { createSeason, seasonName } from "$lib/features/blocks/seasons";
   import { newOwnPlan } from "$lib/features/plans/ownPlans";
-  import { seasonWeeks } from "@logit/core/domain/season";
-  import { mondayOf, nextMonday } from "@logit/core/domain/mesocycle";
+  import { weeksToMeet } from "@logit/core/domain/season";
   import { sourceFromSplitDay } from "@logit/core/domain/sessionHistory";
   import { planSplitDay } from "$lib/usecases/startSessionFromSplitDay";
   import ExerciseSearchInput from "$lib/components/ExerciseSearchInput.svelte";
@@ -399,7 +398,7 @@
   let meetIso = $state<string | undefined>(answers.meetIso ?? undefined);
   $effect(() => { const v = meetIso ?? null; if (v !== (answers.meetIso ?? null)) save({ meetIso: v }); });
   const pickedDays = $derived(answers.weekdays ?? [1, 3, 5]);
-  const meetWeeks = $derived(answers.meetIso ? seasonWeeks(mondayOf(Date.now()) === mondayOf(Date.now() - 86_400_000) ? nextMonday(Date.now()) : mondayOf(Date.now()), Date.parse(`${answers.meetIso}T12:00:00`)) : null);
+  const meetWeeks = $derived(answers.meetIso ? weeksToMeet(Date.now(), Date.parse(`${answers.meetIso}T12:00:00`)) : null);
   function toggleDay(wd: number) {
     const has = pickedDays.includes(wd);
     save({ weekdays: has ? pickedDays.filter((d) => d !== wd) : [...pickedDays, wd] });

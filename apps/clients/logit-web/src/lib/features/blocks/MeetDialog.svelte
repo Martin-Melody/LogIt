@@ -24,7 +24,7 @@
   import { estimatesFrom } from "@logit/core/domain/programPlan";
   import { blockToday, currentBlock, mondayOf, nextMonday, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { fromDisplayWeight, formatWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
-  import { PART_LABEL, bigThreeNames, fitSeason, planSeason, seasonIds, seasonView, seasonWeeks, totalKg, type MeetTotal, type SeasonPart } from "@logit/core/domain/season";
+  import { PART_LABEL, bigThreeNames, fitSeason, planSeason, seasonIds, seasonView, seasonWeeks, totalKg, weeksToMeet, type MeetTotal, type SeasonPart } from "@logit/core/domain/season";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -138,7 +138,7 @@
           <span class="text-sm font-medium">Meet day</span>
           <div class="flex items-center gap-3">
             <DateField bind:value={dateIso} minIso={iso(ready.start.fromMs + 14 * 86_400_000)} aria-label="Meet day" />
-            {#if weeks}<span class="shrink-0 whitespace-nowrap text-[13px] text-muted-foreground tabular-nums">{weeks} weeks</span>{/if}
+            {#if dateMs}{@const away = weeksToMeet(Date.now(), dateMs)}<span class="shrink-0 whitespace-nowrap text-[13px] text-muted-foreground tabular-nums">{away} {away === 1 ? "week" : "weeks"}</span>{/if}
           </div>
         </div>
         <div class="flex flex-col gap-1.5">

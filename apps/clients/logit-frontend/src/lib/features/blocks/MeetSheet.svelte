@@ -9,7 +9,7 @@
   import { slide } from "svelte/transition";
   import { profile } from "$lib/stores/profile.store";
   import { fromDisplayWeight, formatWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
-  import { PART_LABEL, fitSeason, seasonIds, seasonView, seasonWeeks, totalKg, type SeasonPart } from "@logit/core/domain/season";
+  import { PART_LABEL, fitSeason, seasonIds, seasonView, seasonWeeks, totalKg, weeksToMeet, type SeasonPart } from "@logit/core/domain/season";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { blocks, loadBlocks } from "./blocksStore";
   import { createSeason, seasonName, seasonPlan, seasonStart } from "./seasons";
@@ -39,6 +39,7 @@
   const running = $derived(seasonIds($blocks).map((id) => seasonView($blocks, id, now)).find((v) => v && v.parts.some((p) => p.status !== "done")) ?? null);
   const dateMs = $derived(dateIso ? Date.parse(`${dateIso}T12:00:00`) : null);
   const weeks = $derived(dateMs && start ? seasonWeeks(start.fromMs, dateMs) : null);
+  const away = $derived(dateMs ? weeksToMeet(now, dateMs) : null);
   const parts = $derived(weeks ? fitSeason(weeks) : null);
   const order: SeasonPart[] = ["build", "strength", "peak", "meet"];
   const kg = (s: string) => { const n = Number(s.replace(",", ".")); return n > 0 ? fromDisplayWeight(n, unit) : 0; };
@@ -70,7 +71,7 @@
         <span class="text-[13px] font-medium">Meet day</span>
         <div class="flex items-center gap-3">
           <DateField bind:value={dateIso} minIso={iso((start?.fromMs ?? now) + 14 * 86_400_000)} aria-label="Meet day" class="flex-1" />
-          {#if weeks}<span class="shrink-0 text-[13px] text-muted-foreground tabular-nums">{weeks} weeks</span>{/if}
+          {#if away}<span class="shrink-0 text-[13px] text-muted-foreground tabular-nums">{away} {away === 1 ? "week" : "weeks"}</span>{/if}
         </div>
       </div>
       <div class="flex flex-col gap-1.5">

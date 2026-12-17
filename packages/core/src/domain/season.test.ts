@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attempts, fitSeason, movePart, planSeason, resizePart, seasonFromPlugin, seasonView } from "./season";
+import { attempts, fitSeason, movePart, planSeason, resizePart, seasonFromPlugin, seasonView, weeksToMeet } from "./season";
 import { currentBlock, mondayOf } from "./mesocycle";
 
 const WEEK = 7 * 86_400_000;
@@ -155,5 +155,13 @@ describe("shifting a season after weeks off (F3)", () => {
     const re = refitSeason(sv, { build: 6, strength: 4, peak: 4, meet: 1 }, inStrength)!;
     expect(re[1]!.startedAtMs).toBe(r[0]!.startedAtMs);
     expect(re[0]!.startedAtMs).toBe(four[0]!.startedAtMs);
+  });
+});
+
+describe("weeks to the meet (round 30, Tom)", () => {
+  it("is Monday to Monday, the same on any day of the week and for seasonView", () => {
+    const meet = Date.parse("2027-03-13T12:00:00Z"); // Saturday
+    for (const d of ["2026-12-14", "2026-12-17", "2026-12-20"]) expect(weeksToMeet(Date.parse(`${d}T12:00:00Z`), meet)).toBe(12);
+    expect(weeksToMeet(meet + WEEK, meet)).toBe(0);
   });
 });

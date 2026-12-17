@@ -56,6 +56,11 @@ export function seasonWeeks(fromMs: number, dateMs: number): number {
   return Math.round((mondayOf(dateMs) - mondayOf(fromMs)) / WEEK) + 1;
 }
 
+/** Whole weeks from now to the meet's week (Monday to Monday): the one "weeks away" every screen shows. */
+export function weeksToMeet(nowMs: number, dateMs: number): number {
+  return Math.max(0, Math.round((mondayOf(dateMs) - mondayOf(nowMs)) / WEEK));
+}
+
 /** A season's blocks (not saved), back to back from `fromMs`'s Monday. */
 export function planSeason(input: { splitId?: string; /** What the blocks follow (F2: a program); else the split, else whatever's logged. */ plan?: Mesocycle["plan"]; dateMs: number; fromMs: number; nowMs: number; aim: SeasonAim; name: string; id: string; parts?: Record<SeasonPart, number>; weeksFor?: Partial<Record<SeasonPart, (WeekType | null)[]>>; plannedBy?: string }): Mesocycle[] | null {
   const parts = input.parts ?? fitSeason(seasonWeeks(input.fromMs, input.dateMs));
@@ -98,7 +103,7 @@ export function seasonView(blocks: readonly Mesocycle[], id: string, atMs: numbe
     // 0 before the season starts.
     : Math.min(of, Math.max(0, Math.round((mondayOf(atMs) - mondayOf(first.startedAtMs!)) / WEEK) + 1));
   const s = first.season;
-  return { id, name: s.name, dateMs: s.dateMs, aim: s.aim, parts, week, of, weeksToGo: Math.max(0, Math.round((mondayOf(s.dateMs) - mondayOf(atMs)) / WEEK)), now: parts.find((p) => p.status === "now")?.part ?? null };
+  return { id, name: s.name, dateMs: s.dateMs, aim: s.aim, parts, week, of, weeksToGo: weeksToMeet(atMs, s.dateMs), now: parts.find((p) => p.status === "now")?.part ?? null };
 }
 
 /** Every season among the blocks, newest first. */
