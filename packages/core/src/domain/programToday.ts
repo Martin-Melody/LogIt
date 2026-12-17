@@ -6,6 +6,7 @@ import { templateOf } from "./programBuilder";
 import { weekTypeOf, weekTypeLabel, weekTypeText, type WeekType } from "./weekTypes";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { inOrderNext } from "./plan";
+import { moveOfDay } from "./programWeekMoves";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -34,6 +35,10 @@ export type ProgramToday = {
   next: { day: ProgramDay; atMs: number } | null;
   /** A plan by weekday: when this program week began (a day's own date in it: `programDayDate`). */
   weekStartMs?: number;
+  /** A plan by weekday: this program week's number counted from the start across rounds (the key of the client's moves). */
+  absWeek?: number;
+  /** Days the client skipped this week: not done, and not what's next. */
+  skipped?: ProgramDay[];
 };
 
 const byOrder = (days: ProgramDay[]) => [...days].sort((a, b) => a.orderIndex - b.orderIndex);
@@ -58,7 +63,8 @@ export function programToday(program: CoachProgram, sessions: DoneSession[], now
   const days = byOrder(week.days).map((d) => dayForWeek(d, week.weekNumber, abs)).filter((d) => d.blocks.length > 0);
   const todayStart = new Date(nowMs).setHours(0, 0, 0, 0);
   const doneToday = days.filter((d) => mine.some((s) => s.source!.dayId === d.id && s.startedAtMs >= todayStart));
-  const open = days.find((d) => !doneIds.has(d.id));
+  const skipped = days.filter((d) => !doneIds.has(d.id) && moveOfDay(program, abs, d.id)?.to === null);
+  const open = days.find((d) => !doneIds.has(d.id) && !skipped.includes(d));
   // Next week: the program's next, or week 1 again when it goes round once more.
   const lastOfRound = progress.weekNumber === weeks.length;
   const following = lastOfRound ? (program.repeats && (rounds == null || round < rounds) ? weeks[0] : undefined) : weeks.find((w) => w.weekNumber === progress.weekNumber + 1);
@@ -77,6 +83,8 @@ export function programToday(program: CoachProgram, sessions: DoneSession[], now
     doneToday,
     next: open ? { day: open, atMs: nowMs } : nextWeekFirst ? { day: nextWeekFirst, atMs: weekStart + WEEK_MS } : null,
     weekStartMs: weekStart,
+    absWeek: abs,
+    skipped,
   };
 }
 

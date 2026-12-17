@@ -4,6 +4,7 @@ import type {
   MyCoachProgram,
 } from "../coachProgramRepo";
 import { parseProgram, type CoachProgram } from "../../domain/CoachProgram";
+import { movesFromJson } from "../../domain/programWeekMoves";
 import { coachProgramApi, type RemoteMyCoachProgram } from "../../api/coachProgramApi";
 
 function parse(entry: RemoteMyCoachProgram): MyCoachProgram | null {
@@ -12,8 +13,9 @@ function parse(entry: RemoteMyCoachProgram): MyCoachProgram | null {
     const program = parseProgram(entry.dataJson);
     // The client's Start lives outside the coach's JSON (see CoachProgram.clientStartedAtMs);
     // put it back so the coach sees which week the client is on.
+    const moves = movesFromJson(entry.weekMovesJson);
     return {
-      program: entry.startedAtMs ? { ...program, clientStartedAtMs: entry.startedAtMs } : program,
+      program: { ...program, ...(entry.startedAtMs ? { clientStartedAtMs: entry.startedAtMs } : {}), ...(moves.length ? { clientWeekMoves: moves } : {}) },
       recipientUserId: entry.recipientUserId,
     };
   } catch {

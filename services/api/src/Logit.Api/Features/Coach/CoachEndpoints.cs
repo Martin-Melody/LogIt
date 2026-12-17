@@ -32,6 +32,7 @@ public static class CoachEndpoints
         group.MapGet("/programs", GetMyPrograms).RequireCoaching();
         group.MapGet("/programs/assigned", GetAssignedPrograms);
         group.MapPost("/programs/assigned/{programId}/start", StartAssignedProgram);
+        group.MapPut("/programs/assigned/{programId}/moves", SetAssignedProgramMoves);
 
         // Coach-assigned nutrition targets — same shape/rules as programs.
         group.MapPost("/nutrition-plans", UpsertNutritionPlan).RequireCoaching();
@@ -562,6 +563,7 @@ public static class CoachEndpoints
             if (stored.RecipientUserId != recipientUserId)
             {
                 stored.StartedAtMs = null;
+                stored.ClientWeekMovesJson = null;
                 if (!req.DeletedAtMs.HasValue) NotifyProgram(db, coachId, recipientUserId.Value);
             }
             stored.RecipientUserId = recipientUserId;
@@ -599,7 +601,8 @@ public static class CoachEndpoints
                 p.DeletedAtMs == null ? p.DataJson : null,
                 p.DeletedAtMs,
                 p.RecipientUserId,
-                p.StartedAtMs))
+                p.StartedAtMs,
+                p.ClientWeekMovesJson))
             .ToListAsync();
 
         return Results.Ok(new { programs });
@@ -628,7 +631,8 @@ public static class CoachEndpoints
                 p.DeletedAtMs == null ? p.DataJson : null,
                 p.DeletedAtMs,
                 p.StartedAtMs,
-                p.CoachId))
+                p.CoachId,
+                p.ClientWeekMovesJson))
             .ToListAsync();
 
         return Results.Ok(new { programs });
@@ -660,6 +664,35 @@ public static class CoachEndpoints
         }
 
         return Results.Ok(new { programId, startedAtMs = program.StartedAtMs });
+    }
+
+    /// Client: save their moves and skips of an assigned program's days (the whole list, last write wins:
+    /// the client's phone is the only writer). Kept beside the coach's data so a coach edit doesn't wipe it.
+    private static async Task<IResult> SetAssignedProgramMoves(
+        string programId,
+        [FromBody] SetProgramMovesRequest req,
+        ClaimsPrincipal caller,
+        AppDbContext db)
+    {
+        var moves = req.Moves ?? [];
+        if (moves.Count > 200
+            || moves.Any(m => m.Week < 1 || string.IsNullOrWhiteSpace(m.DayId) || m.DayId.Length > 100 || (m.To is < 0 or > 6)))
+            return Results.BadRequest(new { error = "Invalid moves." });
+
+        var userId = caller.GetUserId();
+        var program = await db.CoachPrograms
+            .Where(p => p.RecipientUserId == userId && p.ProgramId == programId && p.DeletedAtMs == null)
+            .Where(p => db.CoachClientRelationships.Any(r =>
+                r.CoachId == p.CoachId && r.ClientId == userId && r.Status == CoachClientStatus.Active))
+            .FirstOrDefaultAsync();
+        if (program is null) return Results.NotFound();
+
+        program.ClientWeekMovesJson = moves.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(
+            moves.Select(m => new { week = m.Week, dayId = m.DayId, to = m.To }));
+        // Bump so the client's other devices pick the change up on their next pull.
+        program.SyncedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        return Results.Ok(new { programId, weekMovesJson = program.ClientWeekMovesJson });
     }
 
     // ── Nutrition plans ───────────────────────────────────────────────────────
@@ -1286,7 +1319,9 @@ public record ProgramDto(
     long? DeletedAtMs,
     Guid? RecipientUserId,
     // When the client tapped Start, so the coach sees which week they're on.
-    long? StartedAtMs = null);
+    long? StartedAtMs = null,
+    // The client's moves and skips of its days ([{ week, dayId, to }]), so the coach sees "Skipped".
+    string? WeekMovesJson = null);
 
 public record AssignedProgramDto(
     string ProgramId,
@@ -1295,9 +1330,14 @@ public record AssignedProgramDto(
     long? DeletedAtMs,
     long? StartedAtMs,
     // Whose program it is, so the client's phone applies that coach's swap rule.
-    Guid? CoachId = null);
+    Guid? CoachId = null,
+    string? WeekMovesJson = null);
 
 public record StartProgramRequest(long StartedAtMs);
+
+public record ProgramMoveDto(int Week, string DayId, int? To);
+
+public record SetProgramMovesRequest(List<ProgramMoveDto>? Moves);
 
 public record UpsertNutritionPlanRequest(
     string PlanId,

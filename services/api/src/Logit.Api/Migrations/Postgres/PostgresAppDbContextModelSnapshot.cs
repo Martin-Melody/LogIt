@@ -929,6 +929,9 @@ namespace Logit.Api.Migrations.Postgres
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ClientWeekMovesJson")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("CoachId")
                         .HasColumnType("uuid");
 

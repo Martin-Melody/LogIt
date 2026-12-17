@@ -1,3 +1,4 @@
+import type { ProgramWeekMove } from "@logit/core/domain/programWeekMoves";
 import { syncApi } from "@logit/core/api/syncApi";
 import type { RemoteSession, RemoteSplit, RemoteExercise, RemoteExerciseSetting, RemoteProfile } from "@logit/core/api/syncApi";
 import { coachProgramApi, type UpsertCoachProgramInput } from "@logit/core/api/coachProgramApi";
@@ -32,6 +33,7 @@ type OutboxEntry =
   | { type: "profile"; dto: RemoteProfile }
   | { type: "coachProgram"; dto: UpsertCoachProgramInput }
   | { type: "programStart"; dto: { programId: string; startedAtMs: number } }
+  | { type: "programMoves"; dto: { programId: string; moves: ProgramWeekMove[] } }
   | { type: "checkinSchedule"; dto: UpsertCheckinScheduleInput }
   | { type: "checkinSubmission"; dto: RemoteCheckinSubmission }
   // No longer queued (an unsynced message is re-sent from the messages table); kept so
@@ -143,6 +145,9 @@ export async function flush(): Promise<void> {
     if (e.type !== "programStart") continue;
     if (!programStartMap.has(e.dto.programId)) programStartMap.set(e.dto.programId, e.dto);
   }
+  // Moves and skips are the whole list each time: the latest queued per program is enough.
+  const programMovesMap = new Map<string, { programId: string; moves: ProgramWeekMove[] }>();
+  for (const e of entries) if (e.type === "programMoves") programMovesMap.set(e.dto.programId, e.dto);
   const checkinScheduleMap = new Map<string, UpsertCheckinScheduleInput>();
   for (const e of entries) {
     if (e.type !== "checkinSchedule") continue;
@@ -218,6 +223,10 @@ export async function flush(): Promise<void> {
   for (const dto of programStartMap.values()) {
     try { await coachProgramApi.startAssigned(dto.programId, dto.startedAtMs); }
     catch { failed.push({ type: "programStart", dto }); }
+  }
+  for (const dto of programMovesMap.values()) {
+    try { await coachProgramApi.setMoves(dto.programId, dto.moves); }
+    catch { failed.push({ type: "programMoves", dto }); }
   }
   for (const dto of checkinScheduleMap.values()) {
     try { await checkinApi.upsert(dto); }

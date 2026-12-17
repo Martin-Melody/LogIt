@@ -47,6 +47,8 @@
   import { moveDayInWeek, splitDayName, sortedDays, type TimelineEntry } from "@logit/core/domain/splitSchedule";
   import { touchSplit, type WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
   import { programDayDate } from "@logit/core/domain/programToday";
+  import { freeDatesForMove, moveOfDay, weekdayOfDay } from "@logit/core/domain/programWeekMoves";
+  import { moveAssignedProgramDay } from "$lib/usecases/coach/moveAssignedProgramDay";
   import { todayCard, type TodayCard } from "@logit/core/domain/todayCard";
   import type { SplitDay } from "@logit/core/domain/WorkoutSplit";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
@@ -185,7 +187,7 @@
   // By content: loadCoached refreshes the store itself, which hands back a new (equal) list.
   let seenPrograms: string | null = null;
   $effect(() => {
-    const key = $assignedPrograms.map((p) => `${p.id}:${p.updatedAtMs}:${p.clientStartedAtMs ?? ""}:${p.archived ? 1 : 0}`).join("|");
+    const key = $assignedPrograms.map((p) => `${p.id}:${p.updatedAtMs}:${p.clientStartedAtMs ?? ""}:${JSON.stringify(p.clientWeekMoves ?? "")}:${p.archived ? 1 : 0}`).join("|");
     if (key === seenPrograms) return;
     seenPrograms = key;
     void loadCoached();
@@ -331,7 +333,9 @@
   function programNextIso(c: NonNullable<typeof coached>): string {
     const now = Date.now();
     if (!c.next) return todayIso;
-    const due = c.program.schedule !== "in-order" ? programDayDate(c.next.atMs > now ? c.next.atMs : (c.weekStartMs ?? now), c.next.day, now) : null;
+    const thisWeek = c.next.atMs <= now && c.absWeek != null;
+    const day = thisWeek ? { weekday: weekdayOfDay(c.program, c.absWeek!, c.next.day) ?? undefined } : c.next.day;
+    const due = c.program.schedule !== "in-order" ? programDayDate(c.next.atMs > now ? c.next.atMs : (c.weekStartMs ?? now), day, now) : null;
     if (c.next.atMs > now) return msIso(due?.ms ?? c.next.atMs);
     const tomorrow = addDays(todayIso, 1);
     const own = due ? msIso(due.ms) : null;
@@ -351,7 +355,26 @@
     return n ? upcoming.filter((e) => !(e.dateIso === n.dateIso && e.day?.id === n.day.id) && e.dateIso >= n.dateIso).slice(0, 1) : [];
   });
 
-  /** A day's move or skip, this week (or next) only, with Undo. */
+  /** A day of a coach's program: moved or skipped this program week (`to` null), or put back (undefined), with Undo. */
+  let movingProgramDay = $state(false);
+  async function changeProgramDay(day: ProgramDay, to: number | null | undefined, said: string) {
+    const c = coached;
+    if (!c || c.absWeek == null) return;
+    const week = c.absWeek;
+    const before = moveOfDay(c.program, week, day.id);
+    try {
+      await moveAssignedProgramDay(c.program.id, week, day.id, to);
+      movingProgramDay = false;
+      await loadCoached();
+      toast(said, { action: { label: "Undo", onClick: () => void moveAssignedProgramDay(c.program.id, week, day.id, before?.to).then(loadCoached) } });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn't change the week");
+    }
+  }
+
+  // Only a coach's program on weekdays: one run in order has no weekday to move to, and a plan of their own has its own sheet.
+  const canChangeProgramDay = $derived(!!coached && !coached.own && coached.program.schedule !== "in-order" && coached.absWeek != null && coached.weekStartMs != null);
+  const programDayWeek = $derived(coached?.program.weeks.find((w) => w.weekNumber === coached!.weekNumber)?.days ?? []);
   async function changeWeek(dayId: string, dateIso: string, to: number | null, said: string) {
     const split = $activeSplit;
     if (!split) return;
@@ -495,17 +518,25 @@
     {:else if coached && card.kind !== "continue" && (coached.next || coached.doneToday.length)}
       {@const day = coached.doneToday.length ? null : coached.next?.day}
       {#if day && coached.next && coached.next.atMs <= Date.now()}
-        {@const due = coached.program.schedule !== "in-order" && coached.weekStartMs != null ? programDayDate(coached.weekStartMs, day, Date.now()) : null}
+        {@const moved = coached.absWeek != null ? moveOfDay(coached.program, coached.absWeek, day.id) : undefined}
+        {@const due = coached.program.schedule !== "in-order" && coached.weekStartMs != null ? programDayDate(coached.weekStartMs, { weekday: moved ? (moved.to ?? undefined) : day.weekday }, Date.now()) : null}
         <div class="flex flex-col gap-1.5">
           <div class="flex items-baseline justify-between gap-3">
             <h2 class="text-2xl font-bold tracking-tight">{programDayName(day)}</h2>
             <span class="shrink-0 text-[13px] text-muted-foreground">Today</span>
           </div>
-          <p class="text-[13px] text-muted-foreground">{whose} · {coached.program.name} · {weekLine(coached)}{coached.stretch ? ` · ${coached.stretch}` : ""} · {coached.doneThisWeek} of {coached.daysThisWeek} this week</p>
+          <p class="text-[13px] text-muted-foreground">{whose} · {coached.program.name} · {weekLine(coached)}{coached.stretch ? ` · ${coached.stretch}` : ""} · {coached.doneThisWeek} of {coached.daysThisWeek} this week{coached.skipped?.length ? ` · ${coached.skipped.length} skipped` : ""}</p>
+          {#if moved && due && !due.missed}
+            <p class="text-[13px] text-muted-foreground">Moved from {WEEKDAYS[day.weekday ?? 0]} this week.</p>
+          {/if}
           {#if due?.missed}
             <!-- Call A: the order moves on (D2), and the card says so (round 30, Sam: "Day B · Today" on a Sunday). -->
-            <p class="flex flex-wrap items-center gap-2 text-[13px]"><span class={tagClass("warn")}>Missed</span><span>{programDayName(day)} was {WEEKDAYS[new Date(due.ms).getDay()]}. It's still next: the days keep their order.</span></p>
+            <div class="flex flex-col gap-2.5 rounded-xl bg-muted/60 px-3.5 py-3">
+              <p class="flex flex-wrap items-center gap-2 text-[13px]"><span class={tagClass("warn")}>Missed</span><span>{programDayName(day)} was {WEEKDAYS[new Date(due.ms).getDay()]}. It's still next: the days keep their order.</span></p>
+              {#if canChangeProgramDay}{@render dayChange(day, "Skip it")}{/if}
+            </div>
           {/if}
+          {@render skippedDays()}
           {#if coached.weekType}
             <p class="flex items-center gap-2 text-[13px]"><span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold {coached.weekType.type.kind === 'deload' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{coached.weekType.label}</span><span>{coached.weekType.text}.</span></p>
           {/if}
@@ -515,6 +546,7 @@
         </div>
         {@render exerciseList(programLines(day), Math.max(0, day.blocks.length - SHOWN))}
         <button type="button" class="h-[52px] rounded-xl bg-primary text-base font-semibold text-primary-foreground" onclick={() => void startProgramDay(day)}>Start {programDayName(day)}</button>
+        {#if canChangeProgramDay && !due?.missed}{@render dayChange(day, "Skip this day")}{/if}
         <div class="flex gap-2">
           <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => { choice = split ? "plan" : "empty"; choosing = true; }}>{split && !coached.own ? "My own plan today" : "Something else"}</button>
           {#if coach}
@@ -532,6 +564,7 @@
             <h2 class="text-xl font-bold tracking-tight">This week's done</h2>
           {/if}
           <p class="text-[13px] text-muted-foreground">{whose} · {weekLine(coached)}{coached.stretch ? ` · ${coached.stretch}` : ""}</p>
+          {@render skippedDays()}
           {#if coached.weekType}
             <!-- Week types (canvas PB9): the week's type once, with what it means. -->
             <p class="flex items-center gap-2 text-[13px]"><span class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold {coached.weekType.type.kind === 'deload' ? 'bg-warning/15 text-warning' : 'bg-muted'}">{coached.weekType.label}</span><span>{coached.weekType.text}.</span></p>
@@ -656,6 +689,36 @@
   isToday={openSlot?.dateIso === todayIso} onStart={(d) => void start(d)} onClose={() => (openSlot = null)}
   week={slotWeek} {todayIso} nextWeek={slotWeek !== null && slotWeek === nextWeek}
   onMove={(dayId, to, said) => void changeWeek(dayId, slotWeek?.slots[0]?.dateIso ?? todayIso, to, said)} />
+
+<!-- A coach's program, one day, this week only: move it to a free day or skip it (call A's rows, for a program by weekday). -->
+{#snippet dayChange(day: ProgramDay, skipLabel: string)}
+  {@const c = coached!}
+  {@const free = freeDatesForMove(c.program, c.absWeek!, programDayWeek, day.id, c.weekStartMs!, Date.now())}
+  {@const name = programDayName(day)}
+  <div class="flex flex-col gap-2">
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="h-11 rounded-[10px] border border-border bg-background text-sm font-medium disabled:opacity-50" aria-expanded={movingProgramDay} disabled={!free.length} onclick={() => (movingProgramDay = !movingProgramDay)}>{free.length ? "Move to another day" : "No free day left"}</button>
+      <button type="button" class="h-11 rounded-[10px] border border-border bg-background text-sm font-medium" onclick={() => void changeProgramDay(day, null, `${name} skipped this week`)}>{skipLabel}</button>
+    </div>
+    {#if movingProgramDay && free.length}
+      <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="Move {name} to" transition:slide={{ duration: 160 }}>
+        {#each free as f (f.ms)}
+          <button type="button" class="h-11 rounded-[10px] border border-border bg-background text-[13px] font-medium" onclick={() => void changeProgramDay(day, f.weekday, `${name} moved to ${WEEKDAYS[f.weekday]}`)}>{WEEKDAYS[f.weekday]!.slice(0, 3)} {new Date(f.ms).getDate()}</button>
+        {/each}
+      </div>
+    {/if}
+  </div>
+{/snippet}
+
+<!-- The days skipped this program week, each with a way back. -->
+{#snippet skippedDays()}
+  {#each coached?.skipped ?? [] as d (d.id)}
+    <div class="flex items-center justify-between gap-3 text-[13px]" transition:slide={{ duration: 160 }}>
+      <span class="text-muted-foreground">{programDayName(d)} skipped this week</span>
+      <button type="button" class="h-9 shrink-0 rounded-md px-2 text-[13px] font-semibold text-info" onclick={() => void changeProgramDay(d, undefined, `${programDayName(d)} is back`)}>Put it back</button>
+    </div>
+  {/each}
+{/snippet}
 
 {#snippet lighterBanner()}
   {#each activeBlocks as g (g.id)}
