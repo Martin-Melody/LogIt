@@ -13,6 +13,8 @@
   import { createId } from "@logit/core/domain/ids";
   import { restText, parseRestText, type GroupClock, type GroupDraft } from "@logit/core/domain/CoachProgram";
   import OptionSelect from "$lib/components/option-select.svelte";
+  import { weightUnit } from "$lib/weightUnit.svelte";
+  import { formatWeight, fromDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
 
   let { open = $bindable(false), dayName, draft, fallback, isNew = false, index, onsave }: {
     open?: boolean;
@@ -26,7 +28,7 @@
     onsave: (d: GroupDraft) => void;
   } = $props();
 
-  type Row = { key: string; blockId?: string; exerciseName: string; exerciseId?: string; amount: string };
+  type Row = { key: string; blockId?: string; exerciseName: string; exerciseId?: string; amount: string; kg: string };
   let kind = $state<"superset" | "circuit">("circuit");
   let name = $state("");
   let rounds = $state(3);
@@ -52,7 +54,7 @@
     rounds = d.rounds || 3;
     memberRest = d.memberRestSec != null ? restText(d.memberRestSec) : "";
     roundRest = d.roundRestSec != null ? restText(d.roundRestSec) : "";
-    rows = d.members.map((m) => ({ key: m.blockId ?? createId("gm"), blockId: m.blockId, exerciseName: m.exerciseName, exerciseId: m.exerciseId, amount: m.durationSec ? restText(m.durationSec) : m.reps != null ? `${m.reps}` : "" }));
+    rows = d.members.map((m) => ({ key: m.blockId ?? createId("gm"), blockId: m.blockId, exerciseName: m.exerciseName, exerciseId: m.exerciseId, amount: m.durationSec ? restText(m.durationSec) : m.reps != null ? `${m.reps}` : "", kg: m.weight != null ? formatWeight(m.weight, weightUnit(), { withUnit: false }) : "" }));
     progression = d.progression;
     const c = d.clock ?? null;
     clockKind = c?.kind ?? "none";
@@ -81,7 +83,10 @@
     for (const r of rows) {
       const a = amountOf(r.amount);
       if (!a) { error = `${r.exerciseName}: use reps (15) or a time (0:40).`; return; }
-      members.push({ ...(r.blockId ? { blockId: r.blockId } : {}), exerciseName: r.exerciseName, ...(r.exerciseId ? { exerciseId: r.exerciseId } : {}), ...a });
+      // Round 30 (Pat): a weight each round too; empty leaves what it has.
+      const kg = r.kg.trim() ? Number(r.kg.trim().replace(",", ".")) : null;
+      if (kg != null && !(kg >= 0 && kg < 1000)) { error = `${r.exerciseName}: the weight is a number, like 35.`; return; }
+      members.push({ ...(r.blockId ? { blockId: r.blockId } : {}), exerciseName: r.exerciseName, ...(r.exerciseId ? { exerciseId: r.exerciseId } : {}), ...a, ...(kg != null ? { weight: fromDisplayWeight(kg, weightUnit()) } : {}) });
     }
     if (members.length < 2) { error = `A ${kind} needs two exercises or more.`; return; }
     const mr = memberRest.trim() ? parseRestText(memberRest) : undefined;
@@ -159,11 +164,12 @@
       </div>
 
       <div class="flex flex-col">
-        <div class="grid grid-cols-[1fr_7rem_2.25rem] gap-2 pb-1 text-xs font-medium text-muted-foreground"><span>Exercise</span><span>Each round</span><span></span></div>
+        <div class="grid grid-cols-[1fr_6.5rem_4.5rem_2.25rem] gap-2 pb-1 text-xs font-medium text-muted-foreground"><span>Exercise</span><span>Each round</span><span>{weightUnitLabel(weightUnit())}</span><span></span></div>
         {#each rows as r, i (r.key)}
-          <div class="grid grid-cols-[1fr_7rem_2.25rem] items-center gap-2 border-t border-border py-1.5 text-[13px]">
+          <div class="grid grid-cols-[1fr_6.5rem_4.5rem_2.25rem] items-center gap-2 border-t border-border py-1.5 text-[13px]">
             <span class="truncate font-medium">{r.exerciseName}</span>
             <input class="h-9 rounded-[7px] border border-input bg-background px-2" aria-label="{r.exerciseName} each round" bind:value={rows[i]!.amount} placeholder="15 or 0:40" />
+            <input class="h-9 rounded-[7px] border border-input bg-background px-2 tabular-nums" inputmode="decimal" aria-label="{r.exerciseName}, {weightUnitLabel(weightUnit())}" bind:value={rows[i]!.kg} placeholder="–" />
             <Button variant="ghost" size="icon" class="size-9" aria-label="Take {r.exerciseName} out" onclick={() => (rows = rows.filter((x) => x.key !== r.key))}>×</Button>
           </div>
         {/each}
@@ -171,7 +177,7 @@
           <div class="border-t border-border pt-2">
             <NamePicker id="gr-add" label="Exercise" placeholder="Search exercises" autofocus
               search={(q) => (index?.search(q, 8) ?? []).map((e) => ({ name: e.name, detail: e.primaryMuscles.slice(0, 2).join(", ") || undefined }))}
-              onPick={(n) => { rows = [...rows, { key: createId("gm"), exerciseName: n, exerciseId: index?.get(n)?.id, amount: /plank|hold|hang|carry|sprint|bike|rower|\brun\b/i.test(n) ? "0:30" : "10" }]; }}
+              onPick={(n) => { rows = [...rows, { key: createId("gm"), exerciseName: n, exerciseId: index?.get(n)?.id, amount: /plank|hold|hang|carry|sprint|bike|rower|\brun\b/i.test(n) ? "0:30" : "10", kg: "" }]; }}
               onCancel={() => (adding = false)} />
           </div>
         {:else}

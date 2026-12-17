@@ -52,6 +52,12 @@ describe("Overview cards (canvas K3, W4, W11)", () => {
     const v = coachCard("habits", input({ sharing: { ...share, checkins: false }, habits: [{ id: "h", name: "8,000 steps", cadence: { kind: "daily" } } as never], habitEntries: [{ habitId: "h", dateIso: "2026-11-23", done: true }, { habitId: "h", dateIso: "2026-11-24", done: true }] as never }));
     expect((v.body[0] as WidgetListNode).items[0]).toEqual({ label: "8,000 steps", trailing: "2 of 5 days" });
   });
+  it("no check-in this week says when the last one was (round 30)", () => {
+    const sunday = cardPeriod("week", now).fromMs - DAY / 2;
+    const c = { id: "x", clientId: "c", reviewed: true, schedule: null, submission: { id: "x", scheduleId: "s", periodIndex: 0, periodStartMs: 0, createdAtMs: 0, updatedAtMs: 0, submittedAtMs: sunday, asked: [], answers: [] } } as never;
+    const v = coachCard("habits", input({ checkins: [c] }));
+    expect((v.body[0] as WidgetListNode).items.at(-1)).toEqual({ label: "Check-ins", trailing: "0 · last one Sun 22 Nov" });
+  });
   it("flags a Yes to a health question", () => {
     const c = { id: "x", clientId: "c", reviewed: false, schedule: null, submission: { id: "x", scheduleId: "s", periodIndex: 0, periodStartMs: 0, createdAtMs: 0, updatedAtMs: 0, submittedAtMs: 1,
       asked: [{ id: "q1", prompt: "Has a doctor ever said you have a heart condition?", type: "boolean" }, { id: "q2", prompt: "Chest pain or dizziness when you exercise?", type: "boolean" }],

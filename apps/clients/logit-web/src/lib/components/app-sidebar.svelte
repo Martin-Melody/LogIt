@@ -44,12 +44,13 @@
 
   const sidebar = useSidebar();
 
-  // "3 of 8" on the Guide button: chapters done across this plan's walkthroughs.
+  // "3 of 8" on the Guide button: chapters done across this plan's walkthroughs, once one is.
   const guideCount = $derived.by(() => {
     const ws = walkthroughsFor(tier, apiClient.isSelfHosted());
     const total = ws.reduce((n, w) => n + chaptersOf(w).length, 0);
     const done = ws.reduce((n, w) => n + guide.doneCount(w), 0);
-    return total > 0 && done < total ? `${done} of ${total}` : null;
+    // Not "0 of 22" before any is started: it read as a second checklist beside Get set up's "2 of 4" (round 30, Rory).
+    return total > 0 && done > 0 && done < total ? `${done} of ${total}` : null;
   });
 
   const adminGroups = $derived(adminNav(apiClient.isSelfHosted()));

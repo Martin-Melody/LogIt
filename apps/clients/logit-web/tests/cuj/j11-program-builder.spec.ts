@@ -56,9 +56,11 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   await step("pick exercises");
   await tap(add.getByRole("button", { name: "Add 2" }));
   // Week 1 is the plan the other weeks follow: the squat's cell, typed like a coach writes it.
+  // A click opens its box: Sets, Reps, kg, for just this week or from here on (round 30).
   await tap(page.getByRole("button", { name: /^Squat, week 1: 3 × 8/ }));
-  await page.getByRole("textbox", { name: "Squat, week 1" }).fill("3x5");
-  await page.getByRole("textbox", { name: "Squat, week 1" }).press("Enter");
+  const cell = page.getByRole("dialog", { name: "Squat, week 1" });
+  await cell.getByRole("textbox", { name: "Reps" }).fill("5");
+  await tap(cell.getByRole("button", { name: "Save" }));
   await expect(page.getByRole("button", { name: "Squat, week 3: 3 × 5" })).toBeVisible();
   await step("day 1");
 

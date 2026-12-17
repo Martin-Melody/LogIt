@@ -3,6 +3,7 @@ import {
   autoSessionName,
   compareBest,
   comparePlan,
+  planRowWords,
   compareSessions,
   historyPRs,
   inferSplitDay,
@@ -222,6 +223,11 @@ describe("comparePlan", () => {
     expect(cmp.rows[3]!.doneName).toBe("Hack Squat");
     expect(cmp.added.map((b) => (b.data as { exerciseName: string }).exerciseName)).toEqual(["Bike"]);
     expect(cmp.followed).toBe(2);
+    // The coach's planned-and-done view (round 30) says it in a few words.
+    const kg = (w: number) => `${w} kg`;
+    expect(cmp.rows.map((r) => planRowWords(r, kg))).toEqual(["As planned", "1 set not done", "Beat the plan", "Swapped", "Skipped"]);
+    const short = comparePlan({ ...done, blocks: done.blocks.map((b, i) => (i === 0 ? log(b, [set(142.5, 5), set(142.5, 5), set(142.5, 4)]) : b)) })!;
+    expect(planRowWords(short.rows[0]!, kg)).toBe("Set 3 short");
   });
 
   it("is null without a plan", () => {
