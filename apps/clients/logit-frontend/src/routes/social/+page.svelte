@@ -335,7 +335,7 @@
           {#if caughtUp !== null}
             <div class="flex flex-col items-center gap-1 border-t border-border px-6 pt-6 pb-3 text-center">
               <span aria-hidden="true" class="flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] border-emerald-500 text-emerald-500"><Check class="h-3.5 w-3.5" /></span>
-              {#if posts.length === 0}
+              {#if items.length === 0}
                 <p class="text-sm font-semibold">Your feed is empty</p>
                 <p class="text-xs text-muted-foreground">Follow people to see their workouts and posts here.{suggested?.length ? " Some suggestions below." : ""}</p>
               {:else}

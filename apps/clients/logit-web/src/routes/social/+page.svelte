@@ -201,7 +201,7 @@
         {#if caughtUp !== null}
           <div class="flex flex-col items-center gap-1 pt-4 pb-1.5 text-center">
             <span aria-hidden="true" class="flex size-7 items-center justify-center rounded-full border-[1.5px] border-emerald-500 text-emerald-500"><CheckIcon class="size-3.5" /></span>
-            {#if feed.length === 0}
+            {#if items.length === 0}
               <span class="text-sm font-semibold">Nothing here yet</span>
               <span class="text-xs text-muted-foreground">Follow people to see their workouts and posts. Some suggestions below.</span>
             {:else}
