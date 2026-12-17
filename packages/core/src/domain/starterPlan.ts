@@ -201,7 +201,8 @@ export function buildStarterPlan(answers: StarterAnswers, kind: PlanKind = planK
       const name = SLOT_EXERCISES[slot][answers.equipment];
       if (!name || used.has(name)) continue;
       used.add(name);
-      const main = MAIN_SLOTS.has(slot);
+      // Powerlifting: only the competition lifts are heavy; rows and presses are accessories there.
+      const main = kind === "powerlifting" ? slot === "squat" || slot === "press" || slot === "deadlift" : MAIN_SLOTS.has(slot);
       const core = BY_NAME.get(name);
       const emptyBar = answers.experience === "new" && core?.equipment === "barbell" && !NOT_FROM_EMPTY_BAR.has(core.id);
       exercises.push({

@@ -101,6 +101,7 @@ describe("the plan onboarding builds", () => {
     const all = plan.days.flatMap((d) => d.exercises);
     for (const lift of ["Squat", "Bench Press", "Deadlift"]) expect(all.filter((e) => e.name === lift)).toHaveLength(2);
     expect(all.find((e) => e.name === "Squat")!.repRange).toEqual([3, 6]);
+    expect(all.find((e) => e.name === "Barbell Row")!.repRange).toEqual([10, 15]);
     expect(all.some((e) => /curl/i.test(e.name))).toBe(false);
     expect(plan.days.every((d) => ["Squat", "Bench Press", "Deadlift"].includes(d.exercises[0]!.name))).toBe(true);
     expect(otherPlanKinds("upperlower4").some((k) => k.kind === "powerlifting")).toBe(false);
