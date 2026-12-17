@@ -18,6 +18,10 @@ namespace Logit.Api.Migrations
                 nullable: false,
                 defaultValue: 0);
 
+            // Accounts that exist before this ships never chose to show workouts: they start on "only you" (2).
+            // New accounts get Followers from the entity default.
+            migrationBuilder.Sql("UPDATE \"Users\" SET \"ShowWorkouts\" = 2;");
+
             migrationBuilder.CreateTable(
                 name: "WorkoutCheers",
                 columns: table => new
