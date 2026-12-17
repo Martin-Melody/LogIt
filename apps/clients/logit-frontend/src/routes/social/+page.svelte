@@ -346,7 +346,7 @@
             {#if posts.length === 0}<PeopleStrip />{/if}
             <div class="divide-y divide-border border-t border-border">
               {#each suggested ?? [] as s (s.post.id)}
-                <PostCard post={s.post} reason={s.reason} suggested follow onopencomments={(p) => (commentPost = p)} onchange={(next) => onSuggestedChange(s.post.id, next)} />
+                <PostCard post={s.post} reason={s.reason} suggested follow onfollow={() => void load("refresh")} onopencomments={(p) => (commentPost = p)} onchange={(next) => onSuggestedChange(s.post.id, next)} />
               {/each}
             </div>
             <div class="flex flex-wrap justify-center gap-2 px-4 py-4">
@@ -399,7 +399,7 @@
         {:else}
           <div class="divide-y divide-border border-t border-border">
             {#each disc as d (d.post.id)}
-              <PostCard post={d.post} reason={d.reason} follow onopencomments={(p) => (commentPost = p)} onchange={(next) => onDiscChange(d.post.id, next)} />
+              <PostCard post={d.post} reason={d.reason} follow onfollow={() => void load("refresh")} onopencomments={(p) => (commentPost = p)} onchange={(next) => onDiscChange(d.post.id, next)} />
             {/each}
           </div>
           <div bind:this={discSentinel} class="h-px"></div>
