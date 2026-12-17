@@ -156,13 +156,13 @@
 <div class="flex flex-col gap-3 p-3 pb-24">
   <PageHeader>
     <BackButton onclick={() => back("/settings")} />
-    <h1 class="page-title">Customise navigation</h1>
+    <h1 class="page-title">Bottom bar</h1>
   </PageHeader>
 
   <!-- Bottom bar -->
   <Card.Root>
     <Card.Header class="pb-2">
-      <Card.Title class="text-sm">Bottom bar</Card.Title>
+      <Card.Title class="text-sm">On the bar</Card.Title>
       <Card.Description class="text-xs">
         Up to {BAR_SLOTS} items shown alongside the Start button.
       </Card.Description>

@@ -224,6 +224,19 @@ function createNavConfigStore() {
     });
   }
 
+  /** Put an item in a bar slot (Nutrition, canvas X4); what was there moves to the top of More. */
+  function placeInBar(id: NavItemId, slot: number) {
+    update((c) => {
+      if (c.bar.includes(id)) return c;
+      const bar = [...c.bar];
+      const out = bar[slot];
+      if (out) bar[slot] = id;
+      else bar.push(id);
+      const more = c.more.filter((x) => x !== id && x !== out);
+      return { ...c, bar: bar.slice(0, BAR_SLOTS), more: out ? [out, ...more] : more };
+    });
+  }
+
   function setSwipe(on: boolean) {
     update((c) => ({ ...c, swipe: on }));
   }
@@ -241,6 +254,7 @@ function createNavConfigStore() {
     reorderBar,
     reorderMore,
     promoteCoaching,
+    placeInBar,
     moveToBar,
     moveToMore,
     moveBarUp,

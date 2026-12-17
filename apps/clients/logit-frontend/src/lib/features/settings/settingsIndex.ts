@@ -104,7 +104,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { page: "Privacy", href: "/settings/privacy#discover", title: "Discover and suggestions", detail: "Whether people who don't follow you find your posts", keywords: "discover suggest" },
 
   { page: "Appearance", href: "/settings/appearance#theme", title: "Theme", detail: "System, light or dark", keywords: "dark mode light mode colour color" },
-  { page: "Appearance", href: "/settings/navbar", title: "Customise navigation", detail: "The tabs in the bottom bar", keywords: "bottom bar tabs nav" },
+  { page: "Appearance", href: "/settings/navbar", title: "Bottom bar", detail: "Which tabs it shows, and what's in More", keywords: "bottom bar tabs nav navigation customise" },
 
   { page: "Insights", href: "/settings/insights#muscle-groups", title: "Muscle groups", detail: "Learns your volume sweet spot per muscle", keywords: "volume frequency" },
   { page: "Insights", href: "/settings/insights#analytics", title: "Analytics", detail: "How progress charts are worked out", keywords: "charts 1rm e1rm" },
