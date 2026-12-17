@@ -86,6 +86,8 @@ const LAYOFF_MS = BREAK_MS;
 const LAYOFF_FACTOR = 0.95;
 /** Day one from a typed-in best lift: about 10% under it, not every set to failure (decision D4). */
 const FIRST_SESSION_FACTOR = 0.9;
+/** The most a session's top weight goes up on the last while the estimate still rests on a typed-in lift. The algorithm has no other limit on a step (its steps follow the estimate), so this is 10% a session. */
+const MAX_STEP_UP = 1.1;
 /** Short of the plan this many sessions running: say so (decision D4). */
 const STALL_SESSIONS = 3;
 /** Push-ups, dips with no weight added…: reps go up to this before weight is added (decision D4). */
@@ -298,7 +300,10 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const measured = strengthEstimate(withBeforeLogIt(input.history, input.beforeLogIt), now);
   // Nothing logged yet, only the best lift typed in: plan about 10% under it (bug hunt 14.3).
   const fromStartingLift = last?.sessionId === STARTING_LIFT_SESSION_ID;
-  const estimate = measured && fromStartingLift ? { ...measured, kg: measured.kg * FIRST_SESSION_FACTOR } : measured;
+  // Still resting on the typed lift after sessions are logged (nothing logged has reached it): the same caution, and
+  // below, a step of at most MAX_STEP_UP on last session's weight (Tom: 127.5 × 5 jumped to 160 × 3).
+  const onTyped = !!measured && !!input.beforeLogIt && !fromStartingLift && measured.from.performedAtMs === input.beforeLogIt.performedAtMs;
+  const estimate = measured && (fromStartingLift || onTyped) ? { ...measured, kg: measured.kg * FIRST_SESSION_FACTOR } : measured;
   const lastWorking = last ? workingSetsOf(last) : [];
   const setCount = plannedSets ?? Math.max(prefs.workingSets, Math.min(lastWorking.length, 6));
 
@@ -341,6 +346,7 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   // even off the step grid (4 kg when steps are 2.5).
   const lastUsed = lastWorking.length > 0 ? Math.max(...lastWorking.map((s) => s.weight)) : 0;
   if (lastUsed > topWeight && repsAt(lastUsed) >= lo) topWeight = lastUsed;
+  if (onTyped && lastUsed > 0 && topWeight > lastUsed * MAX_STEP_UP) topWeight = Math.max(lastUsed, roundTo(lastUsed * MAX_STEP_UP, step));
   // The reps the estimate supports at the weight there is, so the plan moves before the weight
   // can (dumbbells in 2.5s). While the next step up is out of reach (10 → 12.5 kg is a 25% jump)
   // the reps go past the range until the estimate carries the next weight for the range's fewest.
@@ -515,6 +521,7 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const summary = [
     `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}, from ${formatWeight(estimate.from.weight, unit, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${estimate.from.performedAtMs === input.beforeLogIt?.performedAtMs ? "(the best lift you entered; your own sets take over as you log them)" : whenLabel(estimate.from.performedAtMs, now)}.`,
     ...(estimate.layoff ? ["It's been over three weeks since you trained this, so the estimate is taken 5% lower."] : []),
+    ...(onTyped ? ["Your estimate still rests on the best lift you entered, so it's planned about 10% lighter, and up at most 10% on last time. It goes up as your own sets reach it."] : []),
     ...(fromStartingLift ? ["It's your first session from the best lift you entered, so it's planned about 10% lighter. From the next one, your own sets plan it."] : []),
     `For ${rangeText} ${effortText}, that's about ${fmtKg(topWeight)}.`,
     sharesUsed
