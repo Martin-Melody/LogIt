@@ -67,7 +67,7 @@ export async function buildPublicProfileData(opts: { own?: boolean } = {}): Prom
           })),
         }
       : null,
-    personalRecords: records.map((r) => ({ exerciseName: r.exerciseName, weight: r.weight, reps: r.reps })),
+    personalRecords: records.map((r) => ({ exerciseName: r.exerciseName, weight: r.weight, reps: r.reps, ...(r.beforeLogIt ? { beforeLogIt: true } : {}) })),
     // `dataUrl` is the field's old name: on the server it holds a /photos/ address.
     progressPhoto: p.progressPhotoDataUrl ? { dataUrl: p.progressPhotoDataUrl, updatedAtMs: Date.now() } : null,
     weightTrend,

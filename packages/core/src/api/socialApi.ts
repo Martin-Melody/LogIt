@@ -32,6 +32,8 @@ export interface PublicPersonalRecord {
   exerciseName: string;
   weight: number;
   reps: number;
+  /** Your own profile only: typed in at setup, not logged. Never sent to others. */
+  beforeLogIt?: boolean;
 }
 
 /** V1 is one current photo, not a gallery/timeline — no object storage exists yet. See

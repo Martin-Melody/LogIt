@@ -8,6 +8,8 @@ export type PersonalRecord = {
   weight: number;
   reps: number;
   achievedAtMs: number;
+  /** The lift was typed in at setup, not logged. */
+  beforeLogIt?: boolean;
 };
 
 /** Heaviest completed set per exercise. `before`: best lifts typed in at setup; one heavier than anything logged
@@ -39,7 +41,7 @@ export function personalRecordsFrom(sessions: readonly WorkoutSession[], limit =
     const have = byName.get(l.exerciseName.trim().toLowerCase());
     if (have && l.weightKg <= have.weight) continue;
     if (have) records.delete(have.exerciseName);
-    records.set(l.exerciseName, { exerciseName: l.exerciseName, weight: l.weightKg, reps: l.reps, achievedAtMs: l.enteredAtMs });
+    records.set(l.exerciseName, { exerciseName: l.exerciseName, weight: l.weightKg, reps: l.reps, achievedAtMs: l.enteredAtMs, beforeLogIt: true });
   }
 
   return [...records.values()]
