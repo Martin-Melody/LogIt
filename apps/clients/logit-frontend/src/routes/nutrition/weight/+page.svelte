@@ -40,6 +40,10 @@
   let sheet = $state<{ entry: WeightEntry | null; value: string; dateIso: string } | null>(null);
   // Rows added after the first load slide in; the first load doesn't animate every row.
   let animateRows = $state(false);
+  // After Log the form gives way to "Today": it keeps the form's height so nothing moves up under the thumb, and
+  // taps in the first moment are ignored, so a second tap on Log's spot can't open the new row (round 30, Tess).
+  let formHeight = $state(0);
+  let loggedAt = 0;
 
   const unit = $derived(($profile.weightUnit ?? "kg") as WeightUnit);
   const today = localDateIso();
@@ -116,6 +120,7 @@
     toast(`Logged ${formatWeighIn(entry.weightKg, unit)}${on}`, {
       action: { label: "Undo", onClick: () => void undoTo(replaced ? [replaced] : [], replaced ? [] : [entry])() },
     });
+    loggedAt = performance.now();
     form.dateIso = today;
     form.pickDate = false;
     animateRows = true;
@@ -123,6 +128,7 @@
   }
 
   function openSheet(entry: WeightEntry | null) {
+    if (performance.now() - loggedAt < 600) return;
     sheet = entry
       ? { entry, value: numberOnly(entry.weightKg), dateIso: entry.dateIso }
       : { entry: null, value: form.prefill, dateIso: addDays(today, -1) };
@@ -176,7 +182,7 @@
     <p class="px-4 py-4 text-sm text-muted-foreground">Loading…</p>
   {:else}
     {#if todayEntry && form.dateIso === today}
-      <section class="flex flex-col gap-2 border-b border-border px-4 py-3.5" in:reveal>
+      <section class="flex flex-col gap-2 border-b border-border px-4 py-3.5" style:min-height={formHeight ? `${formHeight}px` : undefined} in:reveal>
         <div class="flex items-center gap-3">
           <div class="flex flex-1 flex-col gap-0.5">
             <span class="text-xs text-muted-foreground">Today</span>
@@ -187,7 +193,7 @@
         <button type="button" class="{addButton} self-start" onclick={() => openSheet(null)}><Plus class="size-4" />Add a day you missed</button>
       </section>
     {:else}
-      <section class="flex flex-col gap-3 border-b border-border p-4" in:reveal>
+      <section class="flex flex-col gap-3 border-b border-border p-4" bind:clientHeight={formHeight} in:reveal>
         <div class="flex min-h-10 items-center justify-between gap-3">
           <h2 class="text-[15px] font-semibold">Weigh in</h2>
           {#if form.pickDate || form.dateIso !== today}
