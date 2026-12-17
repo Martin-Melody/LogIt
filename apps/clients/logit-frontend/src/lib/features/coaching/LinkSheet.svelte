@@ -1,13 +1,18 @@
 <!-- New link / Edit link on the phone (canvas Hb4rzcNx34mo6QmE5WHNTu, B2): the web's options (LinkDialog) —
-     a name only you see, the package to pick for them, when it ends, how many people, pay and start. -->
+     a name only you see, the package to pick for them, when it ends, how many people, the program it
+     brings and "Join straight away" (round 30, B1; with a package that means paying first). -->
 <script lang="ts">
-  import { coachApi, type InviteLink } from "@logit/core/api/coachApi";
+  import { coachApi, type InviteLink, type LinkProgramStart } from "@logit/core/api/coachApi";
+  import { programSummary } from "@logit/core/domain/CoachProgram";
+  import { createRemoteCoachProgramRepo } from "@logit/core/data/remote/remoteCoachProgramRepo";
   import { formatMoney, type CoachPackage } from "@logit/core/domain/coachPayments";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
   import DateField from "$lib/components/ui/date-field";
   import Switch from "$lib/components/ui/switch/Switch.svelte";
   import { Button } from "$lib/components/ui/button";
+  import { chip } from "$lib/components/ui/choice";
+  import { reveal } from "$lib/transitions";
   import { toast } from "$lib/components/ui/sonner/index";
   import { localDateIso } from "@logit/core/domain/nutrition";
 
@@ -35,10 +40,26 @@
   // svelte-ignore state_referenced_locally
   let max = $state(link?.maxUses ? String(link.maxUses) : "");
   // svelte-ignore state_referenced_locally
-  let payAndStart = $state(!!link?.payAndStart);
+  let join = $state(!!link?.payAndStart || !!link?.joinStraightAway);
+  // svelte-ignore state_referenced_locally
+  let program = $state(link?.programId ?? NONE);
+  // svelte-ignore state_referenced_locally
+  let start = $state<LinkProgramStart>(link?.programStart ?? "monday");
+  // svelte-ignore state_referenced_locally
+  let startsOn = $state<string | undefined>(link?.programStartsOn?.slice(0, 10));
+  // Your library's programs (not clients' copies). From the server: programs made on the web aren't kept on the phone.
+  let programs = $state<{ id: string; label: string }[]>([]);
+  void createRemoteCoachProgramRepo().listMyPrograms().then((rows) => {
+    programs = rows.filter((r) => r.recipientUserId === null && !r.program.archived)
+      .map((r) => r.program).sort((a, b) => a.name.localeCompare(b.name))
+      .map((p) => ({ id: p.id, label: `${p.name} · ${programSummary(p)}` }));
+  }).catch(() => {});
+  const STARTS: [LinkProgramStart, string][] = [["join", "The day they join"], ["monday", "The Monday after"], ["date", "A date"]];
   let saving = $state(false);
   let error = $state<string | null>(null);
 
+  // The link's own program keeps its name while the list loads (or if it has left the library).
+  const programLabel = (id: string) => id === NONE ? "No program yet" : programs.find((p) => p.id === id)?.label ?? (id === link?.programId ? link.programName : null) ?? "Program";
   const pkgLabel = (id: string) => {
     const k = packages.find((p) => p.id === id);
     return k ? `${k.name} · ${formatMoney(k.amountCents, k.currency)}${k.interval === "month" ? " a month" : ""}` : "None";
@@ -49,17 +70,22 @@
     if (ends === "date" && !endsOn) return void (error = "Pick the day it ends.");
     const maxUses = max.trim() ? Number(max) : null;
     if (maxUses !== null && (!Number.isInteger(maxUses) || maxUses < 1)) return void (error = "Max people is a whole number, or empty for no limit.");
+    const programId = program === NONE ? "" : program;
+    if (programId && start === "date" && !startsOn) return void (error = "Pick the day they start.");
     saving = true;
     error = null;
     try {
       const packageId = pkg === NONE ? null : pkg;
+      // With a package, joining straight away is paying first; that needs payments.
+      const joining = join && !(packageId && !paymentsReady);
+      const brings = { joinStraightAway: joining, programStart: programId ? start : null, programStartsOn: programId && start === "date" ? startsOn : null };
       const saved = link
         ? await coachApi.editLink(link.id, {
             name: name.trim(), expiresAt: ends === "date" ? `${endsOn}T23:59:59Z` : null, maxUses, packageId,
-            payAndStart: payAndStart && !!packageId, on,
+            payAndStart: joining && !!packageId, on, ...brings, programId,
           })
         : await coachApi.createLink({
-            name: name.trim(), packageId, payAndStart: payAndStart && !!packageId, maxUses,
+            name: name.trim(), packageId, payAndStart: joining && !!packageId, maxUses, ...brings, programId: programId || null,
             expiresInDays: ends === "date" && endsOn ? Math.max(1, Math.ceil((Date.parse(`${endsOn}T23:59:59`) - Date.now()) / 86_400_000)) : null,
           });
       toast.success(!link ? `"${saved.name}" made` : on === (link.state !== "off") ? "Link saved" : on ? `"${saved.name}" works again` : `"${saved.name}" is off. People who asked through it stay.`);
@@ -86,7 +112,7 @@
     <div class="flex flex-col gap-1.5">
       <span class="text-[13px] font-medium" id="link-pkg">Package to pick for them</span>
       {#if packages.length}
-        <Select.Root type="single" value={pkg} onValueChange={(v) => { pkg = v; if (v === NONE) payAndStart = false; }}>
+        <Select.Root type="single" value={pkg} onValueChange={(v) => (pkg = v)}>
           <Select.Trigger aria-labelledby="link-pkg" class="h-11 w-full">{pkgLabel(pkg)}</Select.Trigger>
           <Select.Content>
             <Select.Item value={NONE} label="None" />
@@ -114,14 +140,36 @@
       </label>
     </div>
     {#if ends === "date"}<DateField bind:value={endsOn} minIso={today} aria-label="Ends on" />{/if}
+    <div class="flex flex-col gap-1.5">
+      <span class="text-[13px] font-medium" id="link-program">Program</span>
+      <Select.Root type="single" value={program} onValueChange={(v) => (program = v)}>
+        <Select.Trigger aria-labelledby="link-program" class="h-11 w-full">{programLabel(program)}</Select.Trigger>
+        <Select.Content>
+          {#each programs as p (p.id)}<Select.Item value={p.id} label={p.label} />{/each}
+          <Select.Item value={NONE} label="No program yet" />
+        </Select.Content>
+      </Select.Root>
+      <span class="text-xs text-muted-foreground">Or "No program yet" to set one after they join.</span>
+    </div>
+    {#if program !== NONE}
+      <div transition:reveal class="flex flex-col gap-1.5">
+        <span class="text-[13px] font-medium" id="link-start">They start</span>
+        <div class="flex flex-wrap gap-2" role="radiogroup" aria-labelledby="link-start">
+          {#each STARTS as [v, l] (v)}
+            <button type="button" role="radio" aria-checked={start === v} class={chip(start === v)} onclick={() => (start = v)}>{l}</button>
+          {/each}
+        </div>
+        {#if start === "date"}<div transition:reveal><DateField bind:value={startsOn} minIso={today} aria-label="Program starts on" /></div>{/if}
+      </div>
+    {/if}
     <div class="flex items-start justify-between gap-3 rounded-[10px] border border-border px-3.5 py-3">
       <span class="flex flex-col gap-0.5">
-        <span class="text-sm font-medium">Pay and start straight away</span>
+        <span class="text-sm font-medium">Join straight away</span>
         <span class="text-xs text-muted-foreground">
-          {pkg === NONE ? "Pick a package first." : !paymentsReady ? "Needs payments set up on the web." : "Skips asking and the conversation. For a set program you sell to anyone, not one-to-one coaching."}
+          {pkg !== NONE && !paymentsReady ? "A link with a package needs payments set up to join straight away." : !join ? "Off: you approve each request, as now." : pkg !== NONE ? "On: they pay for the package, then they're your client." : "On: they're your client as soon as they join."}
         </span>
       </span>
-      <Switch checked={payAndStart} label="Pay and start straight away" disabled={pkg === NONE || !paymentsReady} onchange={(v: boolean) => (payAndStart = v)} />
+      <Switch checked={join} label="Join straight away" disabled={pkg !== NONE && !paymentsReady} onchange={(v: boolean) => (join = v)} />
     </div>
     {#if link}
       <Button variant="outline" class="h-11 self-start {link.state === 'off' ? '' : 'text-destructive'}" disabled={saving}
