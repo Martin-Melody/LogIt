@@ -1791,3 +1791,174 @@ and the free-account prompt without "lose" ("Keep today's progress on any phone"
 
 ##### Not built
 - 30.16 ("Total" goal) is in call F (powerlifters) too; left to that builder.
+
+#### Follow-ups after the merge (17 Dec)
+
+Found by the suites on the merged branch: a stretch rest nudged to 0 restarted at 60 s (fixed); in a short workout the page cannot scroll to hold the next tick still, so the reps-left answers stop short of the tick column; J3 false "Missed · Legs was Monday" after a workout done a day early (fixed, carry-on weeks put days on their own weekdays); journey budgets raised for the start-day sheet (J7, J11) and Home next days (J1); the journey word count skips pages hidden behind a full-screen dialog (J6).
+
+#### Round 30 follow-ups, phone side (branch r30/a2)
+
+##### 1. Welcome back on Home (F3) — built, 341bc2bc
+- New `lib/features/blocks/SeasonWelcomeBack.svelte`: the card ("N weeks off · Welcome back", Shift my season /
+  Carry on from week N), the 10+ days rule, the Carry on memory and the ShiftSeasonSheet, moved out of the season
+  page. Used by the season page (its menu opens the same sheet through `bind:shifting`) and by `BlockHome` under
+  Home's season line.
+- Home's season line for a meet: "Meet in 12 weeks" (was "Sat 13 Mar in 12 weeks").
+- Home's grey "Welcome back. It's been 2 weeks, so today starts about 10% lighter" drops its "Welcome back." when a
+  season is on (the card above says it).
+- Changed from the board: the board's Home copy is "Your plan carried on without you"; one component, so it keeps
+  the season page's "Your season carried on without you".
+- Not changed: the card (like the season line) isn't shown while a coach's program leads Home.
+
+##### 2. Moving a day in a week that carries on — fixed, d6b0f911 + 0ca7f2dc
+- d6b0f911: `planWeek` carried the week on AFTER applying the lifter's move/skip, so moving B (shown Monday) to
+  Tuesday left B on Monday and put C on Tuesday; skipping B pulled C to Monday. Now: the week's shape is carried on
+  first, the move/skip is laid over the week as shown. `weekMoves` entries get an optional `own: true` (set by
+  "change the weekday from next week", A3: the weekday the day keeps this week is part of the shape). Same JSON
+  blob, no API change. `moveDayInWeek` no longer drops a move onto the day's usual weekday (in a carried week that
+  is a real move); `skipped[].weekday` is where the day was shown, so "Put it back" returns it there.
+- 0ca7f2dc (coordinator's J3 case): Push Mon / Legs Wed / Pull Fri, Push done Sunday. Carry-on dealt Legs to
+  Monday, so Wednesday said "Missed · Legs was Monday" and offered Pull. Now a day whose dealt slot went by is due
+  on its own weekday while that's still to come, and a day pushed off its dealt slot sits on its own weekday when
+  that's ahead. Wednesday: Legs (nothing missed), Pull Friday, Push Saturday. Monday still offers Legs (decision 1:
+  not Push again). "Missed" names the day's own weekday.
+- Known limit (shortcut comment in splitSchedule.ts): one weekMoves entry per day per week, so moving a day whose
+  weekday was changed "from next week" forgets the kept weekday; only visible if that week also carries on.
+- Tests: weekMoves.test.ts +9 (5 carry-on move/skip cases, 3 J3 cases; 3 of the first group fail without the fix).
+
+##### 3. Onboarding's day row is editable — built, 1dbd3c01
+- The plan step's M–S row is now seven buttons (aria-pressed, "Tuesday: rest"): tap to train on a day or not, on
+  every path. The plan keeps its days in turn on the days picked (F's rule: buildStarterPlan `weekdays`). At least
+  two days (toast otherwise). Hint under the row: "Tap a day to change which days you train."
+- Picking a day count again, or another plan from "Other plans", goes back to that plan's own days (a competitor's
+  picked days stay, they chose them a step earlier).
+- Changed from "reuse the chips": the row itself is the control (no second Mon–Sun chip row on the same screen).
+
+##### 4. An own plan with a future start is named on Home — built, ec0a3114
+- `TodayWidget.loadCoached`: when no program runs and no coach's program waits, an own plan with a start date
+  ahead becomes `waiting` (own). With a split: the "Strength base starts Monday, 21 Dec · See it" row above the
+  Today card; without one, it leads the card ("Your plan · 8 weeks · starts …", See the plan). See it opens
+  /programs/own/[id].
+
+##### 5. A coach's program: Skip / Move a day for one week — NOT built (needs a decision and a new store)
+What's there: a client's copy of a coach's program is the coach's row (`CoachProgram.DataJson`, overwritten by
+every coach edit). The only client-owned state is one column, `StartedAtMs`, written once by
+`POST /coach/programs/assigned/{id}/start`. Done-marks aren't stored: they're the client's sessions
+(`source.kind = "program"`). So there is nowhere client-side to put a per-week move or skip; it can't ride on the
+split's `weekMoves` pattern.
+What building it takes: a client-owned column on the assignment (e.g. `ClientWeekChangesJson`, [{ week, dayId, to
+| null }]) + an endpoint the client writes + two migrations (SQLite, Postgres) + the phone's assigned-program
+store + `programToday`/`programDayDate` reading it + the day sheet rows + the coach's web client view + the
+tier-gate snapshot.
+Decisions needed first:
+- May a client skip a coach's day at all? Options: (a) always; (b) only when the coach allows it (a program or
+  client setting on the web, default on); (c) move yes, skip no (skip = message the coach).
+- What a skip means for the coach's numbers: a skipped day counts as missed in adherence ("2 of 3"), or the week
+  becomes "2 of 2 · 1 skipped"?
+- Does the coach get told (notification / Today feed row "Sam skipped Day B this week"), or only see it on the
+  client's page?
+- In-order programs: there is no weekday to move to; is "skip" there "go on to the next day" (the day is never
+  done), or not offered?
+- Cheaper first step if wanted: Move/Skip for the lifter's OWN plans only (their own row, so it can store
+  `weekMoves` the way a split does; no decision needed), and for a coach's program a "Can't make it? Tell Pat"
+  button that opens the chat.
+
+##### 6. Progress › Summary shows weight once — built, 2b6d6257
+- `ProgressSummary.svelte` gives the Body card no weights (the tile on top has them); the card is left out when it
+  then has no measurements or photos. `bodyCard` in core is unchanged, so the coach's Overview still shows weight.
+- Lost on this screen: the period's change ("82 → 81" for a month); the tile shows the trend and this month's change.
+
+##### 7. The planner and typed best lifts — built, 259a0a67
+- `getSuggestion` passes the typed best to the algorithm as `beforeLogIt` once the exercise has logged sessions;
+  LogIt Adaptive counts it in its strength estimate only (`withBeforeLogIt`), so the window is strengthEstimate's
+  own: the newest four sessions within six weeks, the same as the exercise page. "Last time", set counts, learned
+  rep drops and the break rule still read logged sets only. Not counted across a break (3 weeks).
+- Kept: the first session is planned 10% under the typed lift; the first set still checks the weight (live re-plan);
+  sets that fell short last time are still capped.
+- "Why?" says "from 150 × 5 (the best lift you entered; your own sets take over as you log them)".
+- Not changed: recipes/waves (their training max is their own state once set), Linear, plugins (they get
+  `input.beforeLogIt` and may read it).
+- Worth knowing: session 2 can now step up from "90% of typed" to "typed" even after a hard first session, because
+  that's what the shown estimate says. If that's too eager, the place to soften it is the estimate itself (both
+  screens), not the planner.
+- Tests: getSuggestion.test.ts +3 (holds after the first session, gone after four sessions, gone after six weeks).
+
+##### Checks
+- packages/core vitest: 208 files, 1631 passed. Phone vitest: 266 passed. Phone svelte-check: 0 errors.
+- impeccable detect on the changed files: only the app's usual advisories (none new from these edits).
+- Screenshots (412×915, dark, no account, vite dev on :4301) in shots/: 1-home-meet-line, 1-home-welcome-back,
+  1-home-shift-sheet, 1-home-carried-on, 3-onboarding-row, 3-onboarding-row-tue-not-mon, 4-start-sheet,
+  4-home-own-plan-starts, 6-progress-summary.
+- Seen once, not reproduced: a "Cannot access 'profile' before initialization" page error on the dev server
+  between onboarding and Progress (dev-mode module order; a second run was clean).
+- Commit trailers say Claude Fable 5.2 (the session's attribution rule), not the brief's Opus 5.5.
+
+##### Journeys (after 0ca7f2dc; build with VITE_API_URL=127.0.0.1:5219, my own preview on :4301 because :5193 was in use)
+- J3 kg and J3-lb: pass.
+- J1 and J1-lb: fail only on the words budget (maxWords 285 over 258, measured on Home), which the coordinator is
+  raising on test/round-30; no other failure in them. The onboarding hint from item 3 adds 9 words to the plan step.
+- J10 ran by accident (the "j1" filter matches it) and failed on its hard-coded phone URL :5193, which my run
+  didn't serve; not a product failure.
+
+#### Round 30 follow-up: coaching-side leftovers (branch r30/j2)
+
+Commits: ce23e4fb, 362984bb (API), 78f9684c, 4d812fcd, fed59511, 50450f2b, 4c5ff34f, 24805391. Commit trailer is
+"Claude Fable 5.2" (the session's attribution rule), not the brief's "Opus 5.5".
+
+##### 1 · Phone link screen (78f9684c) — built
+- `LinkSheet.svelte`: Program (house Select, the coach's library programs from the server), They start (chips: The day
+  they join / The Monday after / A date + DateField), Join straight away (Switch; with a package it pays first, needs
+  payments). Same words and save rules as the web's LinkDialog. "Pay and start" switch gone.
+- `InviteSheet.svelte` link line: "Joins straight away · No package · Strength base · …".
+- Checked: edit on the phone saved programStart "monday" and kept program + join (read back over the API).
+
+##### 2 · Server-made program copies get the coach's how-tos (ce23e4fb) — built
+- `CoachForms.StartLinkProgramAsync` adds the coach's own how-tos for the copy's strength lifts (core howTosForProgram's rule).
+- Left (shortcut comment): how-tos from the coach's installed how-to packs. Only the web can read a pack's file, so
+  those still reach the copy on the coach's next how-to change.
+- Test: InviteLinkJoinTests.A_program_from_a_link_comes_with_the_coachs_how_tos_for_its_lifts.
+
+##### 3 · 30.94 "since 16 Dec" (362984bb) — built
+- Cause: SQLite hands times back with no kind, so the API sent them without "Z" and apps read UTC as local time.
+  Postgres (prod) already sends the Z, so this was a lab / self-hosted bug only.
+- Fix at the root: `UtcDateTimeConverter` on the API's JSON options; every time goes out as UTC. Test: Times_go_out_marked_as_utc.
+- Day-only values (a link's programStartsOn) are read by their first 10 characters in core, as on prod.
+
+##### 4 · Call J leftovers — built
+- fed59511: Overview Training card counts "This week" against the whole week's plan ("2 of 3", was pro-rated: "1 of 1"
+  on a Tuesday; month/block stay pro-rated). Today's sidebar badge re-counts after a reply (MessageThread). Starting
+  point: each lift says "Your plan starts at 100 kg", amber + "above this guess" / "above their estimated max" when so.
+- 50450f2b: cardio cells take easy / steady / hard ("20 min easy", "30:00 @hard"); new `CardioTarget.feel`, shown as the
+  word on the phone (old builds leave it out). Hints: web WritingPanel example, phone CellSheet "Easy" chip.
+- 4c5ff34f: builder day view: day list says "Mon + Tue · 2 blocks"; under the weekday chips "Also on [Tue ×] [+ Day]
+  same day, twice a week" (add/remove; the table still changes a twin's weekday).
+- Not looked at: the superset box itself (30.34 first half was done in call J).
+
+##### 5 · Phone form editor scale labels (4d812fcd) — built, but the screen can't be reached
+- "1 means" / "10 means" under a scale question, saved on blur.
+- Found: nothing in the phone app links to `/clients/[id]/checkins/[scheduleId]` and nothing puts a coach's forms in
+  the phone's authored-check-in store, so this editor is dead code today (screenshot made by putting a form in
+  localStorage by hand). Either give it an entry point or delete the route.
+
+##### 6 · Web "Training for a meet" (24805391) — built
+- `features/blocks/MeetDialog.svelte`, opened from Plan (header) and Habits & goals (header). Phone's fields and words:
+  meet day + weeks, total (S/B/D, optional, placeholders from estimates, "now about"), what the season follows, Set the
+  meet → /plan/season/[id]. Same core planSeason; a season already on offers "Open the season".
+- Web DateField with only a min date started in 1995; now starts from the min.
+- Not done: no ⌘K entry / right-click for it.
+
+##### 7 · Repeated week on released builds — not built
+- Released builds count every non-deload week as a progression step (`++k` in planExercise). Nothing they understand
+  holds the count for one week without side effects: a pausing week type reads as a deload (bottom-of-range reps,
+  drops out of history); taking the lift out of the week removes it; a new phase restarts the progression.
+- Writing the numbers into the copy (pinned sets) fixes only that week: old builds then jump two steps in the week
+  after, and stay one step ahead. Fixing that means pinning every later week too, which replaces the rule with typed
+  numbers (and can't be done for rules that plan from the lifter's estimate: Adaptive, wave, own, plugin).
+- So `again` stays; old builds plan one step heavier from the repeated week on until they update.
+
+##### Tests
+- API full suite: 467 passed. core vitest: 1620 passed. svelte-check: web 0 errors, phone 0 errors (25 old warnings).
+- impeccable detect: only the codebase-wide font-size advisories.
+- Screens (dev servers, API :5307): 1-phone-*.png, 2-phone-home-sam.png, 3-phone-my-coach-since.png,
+  4-web-*.png, 5-phone-form-editor.png, 6-web-*.png in this folder.
+- Not run: Playwright e2e/cuj suites; production builds (dev servers used).
