@@ -133,6 +133,21 @@ async function groupWith(page: Page, names: string[], menuIndex = 0) {
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 
+/** The rest panel while a rest runs (round 30 board G1: it reads "Rest done" at 0:00). */
+const restTimer = (page: Page) => page.getByRole("timer", { name: /^Rest timer/ });
+
+/** No Skip on the rest panel (board G1): −15 until it's done. */
+async function endRest(page: Page) {
+  const done = page.getByRole("timer", { name: "Rest done" });
+  const less = restTimer(page).getByRole("button", { name: "15 seconds less" });
+  await expect(less).toBeVisible();
+  for (let i = 0; i < 60 && !(await done.count()); i++) {
+    if (await less.isEnabled().catch(() => false)) await less.click().catch(() => {});
+    await page.waitForTimeout(100);
+  }
+  await expect(done).toBeVisible();
+}
+
 async function goToSession(page: Page) {
   await page.goto("/session/current");
   await page.waitForLoadState("networkidle");
@@ -694,14 +709,14 @@ test.describe("supersets", () => {
 
     // Not the last drill of the round: ticking it moves on without a rest.
     await page.getByRole("button", { name: "Mark complete" }).first().click();
-    await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
+    await expect(restTimer(page)).toHaveCount(0);
     // The last drill's first side goes straight on to the other side…
     await page.getByRole("button", { name: "Mark complete" }).first().click();
-    await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
+    await expect(restTimer(page)).toHaveCount(0);
     // …and the end of the round rests with the drill's own rest.
     await page.getByRole("button", { name: "Mark complete" }).first().click();
-    await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(1);
-    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(restTimer(page)).toHaveCount(1);
+    await endRest(page);
 
     await page.getByRole("button", { name: "Add a round" }).click();
     await expect(page.getByText("2 exercises · 2 rounds")).toBeVisible();
@@ -788,11 +803,54 @@ test.describe("supersets", () => {
 
     // First member — completing it flows straight on, no rest.
     await page.getByRole("button", { name: "Mark complete" }).first().click();
-    await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
+    await expect(restTimer(page)).toHaveCount(0);
 
     // Anchor (last member) — completing starts the one shared round rest.
     await page.getByRole("button", { name: "Mark complete" }).first().click();
-    await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(1);
+    await expect(restTimer(page)).toHaveCount(1);
+  });
+
+  test("Add stays beside the rest, and the rest reads Rest done at zero until the next tick", async ({ page }) => {
+    await seedSession(page, {
+      session: makeSession([
+        makeStrengthBlock("b1", 0, "Bench Press", [
+          { ...makeSet("s1", 0, 8, 60), restDurationMs: 30_000 },
+          { ...makeSet("s3", 1, 8, 60), restDurationMs: 30_000 },
+        ]),
+      ]),
+    });
+    await goToSession(page);
+    const add = page.getByTestId("add-to-workout");
+
+    // Round 30 board G1: a small Add beside the rest panel the whole time.
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    await expect(restTimer(page)).toContainText("Next: Bench Press, set 2");
+    await expect(add).toBeVisible();
+    const at = await add.boundingBox();
+    await endRest(page);
+    // At 0:00 nothing swaps under the thumb: "Rest done" stays and Add hasn't moved.
+    expect(await add.boundingBox()).toEqual(at);
+    await expect(page.getByRole("timer", { name: "Rest done" })).toContainText("Next: Bench Press, set 2");
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    await expect(page.getByRole("timer", { name: "Rest done" })).toHaveCount(0);
+  });
+
+  test("a superset member ticked during the round's rest ends that rest (30.148)", async ({ page }) => {
+    await seedSession(page, {
+      session: makeSession([
+        makeStrengthBlock("b1", 0, "Bench Press", [makeSet("s1", 0, 8, 60), makeSet("s3", 1, 8, 60)]),
+        makeStrengthBlock("b2", 1, "Row", [makeSet("s2", 0, 8, 40), makeSet("s4", 1, 8, 40)]),
+      ]),
+    });
+    await goToSession(page);
+    await groupWith(page, ["Row"]);
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    await expect(restTimer(page)).toContainText("Next: Bench Press, set 2");
+    // Bench done early, in Row's rest: the rest bar said "Rest, then Bench Press" while Row was next.
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    await expect(restTimer(page)).toHaveCount(0);
+    await expect(page.getByRole("timer", { name: "Rest done" })).toHaveCount(0);
   });
 
   test("a circuit rests between exercises by default; the edit sheet changes it", async ({ page }) => {
@@ -826,7 +884,7 @@ test.describe("supersets", () => {
 
     // The first exercise now starts the 15 s rest between exercises.
     await page.getByRole("button", { name: "Mark complete" }).first().click();
-    await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(1);
+    await expect(restTimer(page)).toHaveCount(1);
     await expect.poll(async () =>
       page.evaluate(() => {
         const draft = JSON.parse(localStorage.getItem("logit:draft:v1")!);
@@ -839,10 +897,10 @@ test.describe("supersets", () => {
     await page.getByRole("button", { name: "Edit Push pull" }).click();
     await page.getByRole("dialog", { name: "Edit circuit" }).getByRole("button", { name: "Off", exact: true }).first().click();
     await page.getByRole("dialog", { name: "Edit circuit" }).getByRole("button", { name: "Close" }).last().click();
-    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await endRest(page);
     // Bench's second set, not the last exercise of its round.
     await page.getByRole("button", { name: "Mark complete" }).first().click();
-    await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(0);
+    await expect(restTimer(page)).toHaveCount(0);
   });
 
   test("by round: the round being worked on is open, and each round opens and closes", async ({ page }) => {
@@ -872,8 +930,8 @@ test.describe("supersets", () => {
     await page.getByRole("button", { name: "Mark complete" }).first().click();
     await expect(round1).toContainText("Done");
     await expect(round2).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("button", { name: "Skip", exact: true })).toHaveCount(1);
-    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(restTimer(page)).toHaveCount(1);
+    await endRest(page);
     await expect(round1).toHaveAttribute("aria-expanded", "false");
 
     // Any round can be opened or closed by hand.

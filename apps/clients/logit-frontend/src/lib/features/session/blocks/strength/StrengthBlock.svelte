@@ -1015,8 +1015,9 @@
         restStartedAtMs: !wasCompleted && startsRest ? Date.now() : null,
       });
       const planned = wasCompleted ? next : withSetReplan(withFirstSetPlan(next, setId), setId);
-      // One rest at a time: a new rest replaces the previous set's.
-      return !wasCompleted && startsRest ? clearOtherRests(planned, setId) : planned;
+      // One rest at a time: a new rest replaces the previous set's, and a tick with no rest (a superset's first
+      // exercise) ends it too: the bar went on saying "then Bench Press" with Row next (round 30, 30.148).
+      return !wasCompleted ? clearOtherRests(planned, setId) : planned;
     });
 
     // The rest service (restTimerService.ts) sees restStartedAtMs change and schedules or
