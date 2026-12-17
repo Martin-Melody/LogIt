@@ -98,15 +98,15 @@ describe("this week of a weekday plan", () => {
 
   it("a workout before the week counts: the week carries on after it, on the plan's weekdays (decision 1)", () => {
     // Upper A on Sunday 15th: Monday is Lower A, not Upper A again; Upper A comes round last.
-    const p = planWeek(split, [did("2026-11-15", upA!.id)], "2026-11-16");
+    const p = planWeek(split, [did("2026-11-15", upA!.id)], "2026-11-16", "2026-11-15");
     expect(names(p)).toEqual(["Lower A:today", "Upper B:planned", "-", "Lower B:planned", "Upper A:planned", "-", "-"]);
     expect(p.done).toBe(0);
     expect(p.moves).toEqual([]);
   });
 
-  it("a week opens with the workout after the last one done (the order moves on; round 30 replaced O8's clean start)", () => {
+  it("a new week starts on its own weekdays, whatever was done last (weekdays win, Martin 17 Dec)", () => {
     const p = planWeek(split, [did("2026-11-14", loA!.id)], "2026-11-16");
-    expect(names(p)[0]).toBe("Upper B:today");
+    expect(names(p)[0]).toBe("Upper A:today");
   });
 
   it("all done", () => {
@@ -134,7 +134,7 @@ describe("Today's plan follows the moved week (canvas O8)", () => {
 
   it("a workout on Sunday before the plan's first week: tomorrow is the day after it, not it again (decision 1)", async () => {
     const { planSplit } = await import("./splitSchedule");
-    const progress = { last: null, week: { sessions: [did("2026-11-15", upA!.id)] } };
+    const progress = { last: null, week: { sessions: [did("2026-11-15", upA!.id)], planStartIso: "2026-11-15" } };
     const plan = planSplit(split, progress, "2026-11-15");
     expect(plan.next).toMatchObject({ dateIso: "2026-11-16" });
     expect(plan.next!.days[0]!.name).toBe("Lower A");
@@ -145,7 +145,8 @@ describe("Today's plan follows the moved week (canvas O8)", () => {
     const progress = { last: null, week: { sessions: [did("2026-11-17", upA!.id)] } };
     const plan = planSplit(split, progress, "2026-11-17");
     expect(plan.doneToday.map((d) => d.name)).toEqual(["Upper A"]);
-    expect(plan.laterToday).toEqual([]);
+    // Monday's Upper A done on Tuesday is an extra: Tuesday's own Lower A is still today's (weekdays win).
+    expect(plan.laterToday.map((d) => d.name)).toEqual(["Lower A"]);
     expect(plan.startNext?.name).toBe("Lower A");
     expect(splitTimeline(split, progress, "2026-11-17")[0]).toMatchObject({ done: true });
   });

@@ -77,12 +77,17 @@ export function homeWeek(
   const missed: WeekSlot[] = [];
   let shown = split;
   let week = planWeek(shown, sessions, todayIso, planStartIso);
-  // A workout moved onto today was missed: ask about it, and see what today is without it (then the next one).
+  // A workout from a day gone by was missed: ask about it, and see what the week is without it (then the next
+  // one). Usually it has moved onto today; with today trained it would push tomorrow's along instead.
   const movedOntoToday = () => {
-    const slot = week.slots.find((x) => x.dateIso === todayIso);
-    const e = slot && slotEntries(slot).find((x) => x.state === "today" && x.movedFromWeekday !== undefined);
-    // As a slot of its own (one workout): what the Missed box and the strip read.
-    return e && slot ? { dateIso: slot.dateIso, weekday: slot.weekday, ...e } : undefined;
+    const t = (dayOfWeek(todayIso) + 6) % 7;
+    for (const slot of week.slots) {
+      if (slot.dateIso < todayIso) continue;
+      const e = slotEntries(slot).find((x) => x.state !== "done" && x.movedFromWeekday !== undefined && (x.movedFromWeekday + 6) % 7 < t);
+      // As a slot of its own (one workout): what the Missed box and the strip read.
+      if (e) return { dateIso: slot.dateIso, weekday: slot.weekday, ...e };
+    }
+    return undefined;
   };
   for (let m = movedOntoToday(); m?.dayId && missed.length < 7; m = movedOntoToday()) {
     missed.push(m);
@@ -246,7 +251,8 @@ function planWeekdays(split: WorkoutSplit, progress: SplitProgress, todayIso: st
   const onDate = daysOnDate(split, scheduled, progress, todayIso);
 
   const today = onDate(todayIso);
-  const laterToday = openToday(today, doneToday, done);
+  // With the week known, its slots already say what is still today's (a missed one done today is an extra).
+  const laterToday = progress.week ? today.filter((d) => !done.has(d.id)) : openToday(today, doneToday, done);
   let next: SplitPlan["next"] = null;
   for (let i = 1; i <= 7 && !next; i++) {
     const iso = addDays(todayIso, i);

@@ -52,19 +52,19 @@ describe("Nina: A done Monday, B and C missed, Saturday (Full Body A/B/C Mon/Wed
   const MON = "2026-12-21", SAT = "2026-12-26", NEXT_MON = "2026-12-28";
   const done = [did(MON, a!.id)];
 
-  it("asks about B first; today is a rest day, not C moved onto it; B still opens next week", () => {
+  it("asks about B first; today is a rest day, not C moved onto it; next week is on its weekdays", () => {
     const hw = home(mwf, done, SAT, MON);
     expect(hw.missed.map((m) => [m.dayName, m.movedFromWeekday])).toEqual([["Full Body B", 3], ["Full Body C", 5]]);
     expect([hw.week.done, hw.of]).toEqual([1, 3]);
     expect(todayCard(hw.plan, { inProgress: false }).kind).toBe("rest");
-    expect(rows(hw)).toEqual(["2026-12-28 Full Body B", "2026-12-30 Full Body C", "2027-01-01 Full Body A"]);
+    expect(rows(hw)).toEqual(["2026-12-28 Full Body A", "2026-12-30 Full Body B", "2027-01-01 Full Body C"]);
   });
 
   it("Skip B: C is asked about next, and nothing else changes", () => {
     const skipB = moveDayInWeek(mwf, b!.id, MON, null);
     const hw = home(skipB, done, SAT, MON);
     expect(hw.missed.map((m) => m.dayName)).toEqual(["Full Body C"]);
-    expect(rows(hw)).toEqual(["2026-12-28 Full Body B", "2026-12-30 Full Body C", "2027-01-01 Full Body A"]);
+    expect(rows(hw)).toEqual(["2026-12-28 Full Body A", "2026-12-30 Full Body B", "2027-01-01 Full Body C"]);
     const skipC = moveDayInWeek(skipB, c!.id, MON, null);
     const after = home(skipC, done, SAT, MON);
     expect(after.missed).toEqual([]);
@@ -74,26 +74,26 @@ describe("Nina: A done Monday, B and C missed, Saturday (Full Body A/B/C Mon/Wed
   it("moving next week's B to Thursday moves it on the strip and on the card", () => {
     const split = moveDayInWeek(moveDayInWeek(moveDayInWeek(mwf, b!.id, MON, null), c!.id, MON, null), b!.id, NEXT_MON, 4);
     const hw = home(split, done, SAT, MON);
-    expect(rows(hw)).toEqual(["2026-12-30 Full Body C", "2026-12-31 Full Body B", "2027-01-01 Full Body A"]);
+    expect(rows(hw)).toEqual(["2026-12-28 Full Body A", "2026-12-31 Full Body B", "2027-01-01 Full Body C"]);
   });
 
-  it("Do it today: B done, C tomorrow, next week starts with A", () => {
+  it("Do it today: B done, C is asked about next (not put on tomorrow), next week starts with A", () => {
     const hw = home(mwf, [...done, did(SAT, b!.id)], SAT, MON);
-    expect(hw.missed).toEqual([]);
+    expect(hw.missed.map((m) => m.dayName)).toEqual(["Full Body C"]);
     expect(todayCard(hw.plan, { inProgress: false }).kind).toBe("done");
-    expect(rows(hw)).toEqual(["2026-12-27 Full Body C", "2026-12-28 Full Body A", "2026-12-30 Full Body B"]);
+    expect(rows(hw)).toEqual(["2026-12-28 Full Body A", "2026-12-30 Full Body B", "2027-01-01 Full Body C"]);
   });
 });
 
 describe("the card and the strip agree", () => {
   const MON = "2026-12-14";
 
-  it("a 2-day split: B missed Thursday is next Monday's", () => {
+  it("a 2-day split: B missed Thursday is asked about, and next week is A then B", () => {
     const two = starter(2);
     const [x, y] = two.days.filter((d) => !d.rest);
     const hw = home(two, [did(MON, x!.id)], "2026-12-18");
     expect(hw.missed.map((m) => m.dayId)).toEqual([y!.id]);
-    expect(rows(hw)).toEqual(["2026-12-21 Full Body B", "2026-12-24 Full Body A"]);
+    expect(rows(hw)).toEqual(["2026-12-21 Full Body A", "2026-12-24 Full Body B"]);
   });
 
   it("a 4-day split: one missed, today's own workouts keep their days", () => {
@@ -110,22 +110,21 @@ describe("the card and the strip agree", () => {
     expect(rows(hw)).toEqual(["2026-12-18 Full Body C", "2026-12-21 Full Body A", "2026-12-23 Full Body B"]);
   });
 
-  it("a day skipped this week opens next week (the order moves on)", () => {
+  it("a day skipped this week is gone: next week is on its weekdays", () => {
     const hw = home(moveDayInWeek(mwf, c!.id, MON, null), [did(MON, a!.id)], "2026-12-16");
     expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: b!.id } });
-    expect(rows(hw)).toEqual(["2026-12-21 Full Body C", "2026-12-23 Full Body A", "2026-12-25 Full Body B"]);
+    expect(rows(hw)).toEqual(["2026-12-21 Full Body A", "2026-12-23 Full Body B", "2026-12-25 Full Body C"]);
   });
 
-  it("Sunday: an extra A done, next week carries on with B", () => {
+  it("Sunday: an extra A done, next week is still A, B, C on their weekdays", () => {
     const hw = home(mwf, [did(MON, a!.id), did("2026-12-16", b!.id), did("2026-12-18", c!.id), did("2026-12-20", a!.id)], "2026-12-20");
-    expect(rows(hw)).toEqual(["2026-12-21 Full Body B", "2026-12-23 Full Body C", "2026-12-25 Full Body A"]);
+    expect(rows(hw)).toEqual(["2026-12-21 Full Body A", "2026-12-23 Full Body B", "2026-12-25 Full Body C"]);
   });
 
-  it("a week that ends on A shows next week carrying on before it's over, not only once it is", () => {
-    // Last week ended with an extra A on Sunday, so this week is B, C, A.
-    const hw = home(mwf, [did("2026-12-13", a!.id), did(MON, b!.id)], "2026-12-16");
+  it("a plan made on Sunday with A done that day: week one is B, C, A, then the weekdays win", () => {
+    const hw = home(mwf, [did("2026-12-13", a!.id), did(MON, b!.id)], "2026-12-16", "2026-12-13");
     expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: c!.id } });
-    expect(rows(hw)).toEqual(["2026-12-18 Full Body A", "2026-12-21 Full Body B", "2026-12-23 Full Body C"]);
+    expect(rows(hw)).toEqual(["2026-12-18 Full Body A", "2026-12-21 Full Body A", "2026-12-23 Full Body B"]);
   });
 
   it("A missed Monday, today Tuesday: the card and Start offer Tuesday's own workout, Missed asks about Monday's", () => {
@@ -134,6 +133,17 @@ describe("the card and the strip agree", () => {
     expect(hw.missed.map((m) => m.dayName)).toEqual(["Upper A"]);
     expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { name: "Lower A" } });
     expect(planSplit(four, { last: null, week: { sessions: [] } }, "2026-12-15").startNext?.name).toBe("Lower A");
+  });
+
+  it("a missed workout done today is an extra: today's own is still today's, and nothing moves", () => {
+    const four = starter(4);
+    const [ua, la, ub] = four.days.filter((d) => !d.rest);
+    // Upper A missed Monday, done Tuesday ("Do it today"): Lower A is still Tuesday's.
+    const hw = home(four, [did("2026-12-15", ua!.id)], "2026-12-15");
+    expect(hw.missed).toEqual([]);
+    expect(hw.plan.laterToday.map((d) => d.id)).toEqual([la!.id]);
+    expect(hw.week.moves).toEqual([]);
+    expect(rows(hw)[0]).toBe(`2026-12-17 ${ub!.name}`);
   });
 
   it("a split set up by hand (days listed out of weekday order, a day on Sunday)", () => {
@@ -149,37 +159,22 @@ describe("the card and the strip agree", () => {
   });
 });
 
-describe("Nora: the week ends with a workout still due, and next week was moved against the plan", () => {
-  const MON = "2026-12-21", SAT = "2026-12-26", NEXT_MON = "2026-12-28", TUE = "2026-12-29";
+describe("Nora: the week ends with a workout still due", () => {
+  const MON = "2026-12-21", SAT = "2026-12-26", NEXT_MON = "2026-12-28";
   const did2 = [did(MON, a!.id), did(SAT, b!.id)];
-  // Saturday, B done ("Do it today"): C is tomorrow; next week shown as it will be once C is done.
-  const moved = moveDayInWeek(mwf, c!.id, NEXT_MON, 2);
 
-  it("Saturday: 2 of 3, C tomorrow; next week A Mon, C moved to Tue, B Wed", () => {
+  it("Saturday, B done: 2 of 3, Friday's C is asked about; next week A Mon, her move of C to Tue, B Wed", () => {
     const hw = home(mwf, did2, SAT, MON);
     expect([hw.week.done, hw.of]).toEqual([2, 3]);
-    expect(rows(home(moved, did2, SAT, MON))).toEqual(["2026-12-27 Full Body C", "2026-12-28 Full Body A", "2026-12-29 Full Body C"]);
+    expect(hw.missed.map((m) => m.dayName)).toEqual(["Full Body C"]);
+    expect(rows(home(moveDayInWeek(mwf, c!.id, NEXT_MON, 2), did2, SAT, MON))).toEqual(["2026-12-28 Full Body A", "2026-12-29 Full Body C", "2026-12-30 Full Body B"]);
   });
 
-  it("Sunday not trained: the undone C opens the new week, her move to Tuesday kept on C, and Home says it carried over", () => {
-    const hw = home(moved, did2, TUE, MON);
-    expect(hw.missed).toEqual([]);
-    expect(hw.week.carriedOver.map((x) => x.dayName)).toEqual(["Full Body C"]);
-    expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: c!.id } });
-    expect(rows(hw)).toEqual(["2026-12-30 Full Body A", "2027-01-01 Full Body B", "2027-01-04 Full Body C"]);
-    expect([hw.week.done, hw.of]).toEqual([0, 3]);
-  });
-
-  it("without the move: C on Monday, A Wednesday, B Friday", () => {
+  it("C never done: the new week starts with A on Monday, nothing carried over (weekdays win, Martin 17 Dec)", () => {
     const hw = home(mwf, did2, NEXT_MON, MON);
-    expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: c!.id } });
-    expect(hw.week.carriedOver.map((x) => x.dayName)).toEqual(["Full Body C"]);
-    expect(rows(hw)).toEqual(["2026-12-30 Full Body A", "2027-01-01 Full Body B", "2027-01-04 Full Body C"]);
-  });
-
-  it("a full week done carries nothing over", () => {
-    const hw = home(mwf, [...did2, did("2026-12-27", c!.id)], NEXT_MON, MON);
-    expect(hw.week.carriedOver).toEqual([]);
+    expect(hw.missed).toEqual([]);
     expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: a!.id } });
+    expect(rows(hw)).toEqual(["2026-12-30 Full Body B", "2027-01-01 Full Body C", "2027-01-04 Full Body A"]);
+    expect([hw.week.done, hw.of]).toEqual([0, 3]);
   });
 });

@@ -115,12 +115,12 @@ describe("getSplitPlan on a weekday split set up by hand (round 30 call A)", () 
   });
   afterEach(() => vi.useRealTimers());
 
-  it("Push done Monday, Pull and Legs missed: Start offers Monday's Pull, as Home's card does (the order moves on)", () => {
+  it("Push done Monday, Pull and Legs missed: Start offers Monday's Push, as Home's card does (weekdays win)", () => {
     const weekdays = { ...split, schedule: "weekdays", days: split.days.map((d, i) => ({ ...d, weekday: [1, 3, 5][i] })) } as unknown as WorkoutSplit;
     sessions = [done("push", new Date(2026, 11, 14, 18, 0))];
     const plan = getSplitPlan(weekdays);
     expect(plan.restToday).toBe(true);
     expect(plan.next?.dateIso).toBe("2026-12-21");
-    expect(plan.startNext?.id).toBe("pull");
+    expect(plan.startNext?.id).toBe("push");
   });
 });

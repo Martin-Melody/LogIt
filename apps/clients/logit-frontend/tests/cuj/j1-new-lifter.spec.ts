@@ -136,8 +136,9 @@ for (const unit of ["kg", "lb"] as const) {
     await page.goto("/");
     await expect(page.getByText("This week · 0 of 3")).toBeVisible();
     await expect(page.getByText("1-week streak").first()).toBeVisible();
-    // Friday was Full Body A, so the new week starts with B.
-    await expect(page.getByRole("heading", { name: "Full Body B", exact: true }).first()).toBeVisible();
+    // Weekdays win (Martin, 17 Dec): from the second week each workout is on its own weekday, so Monday is A
+    // again though Friday was A (week one carried on from the workout done before it, decision 1).
+    await expect(page.getByRole("heading", { name: "Full Body A", exact: true }).first()).toBeVisible();
     await noKg(page);
     await step("next monday");
   });

@@ -2173,3 +2173,15 @@ Screenshots: this folder (A*, B*, C*, D*, W*, R1, M2).
 - **Block line:** "Martin PPL Block · week 2 of 6" has its own row; the name cuts off with …, the week and the streak never wrap. Next / Then rows cut the workout name, never the date.
 - **Rule from Martin:** every displayed text is checked with a short, an average and a long value. The new e2e spec runs all three.
 - Full suites green (core, phone unit, both type checks, API, phone e2e 282, web e2e 3, journeys 10 + 9).
+
+### Weekdays win (Martin, 17 Dec, after the phone build): call A's carry-over undone
+
+- **What he saw:** Friday rest, Mobility on Saturday and Sunday, Friday's Push gone, "Mobility carried over from last week", while the plan's rows said otherwise. Cause: call A's rule "a missed workout opens the next week and the order moves on". Last Saturday's Mobility wasn't done, so all seven workouts were dealt one weekday along, and the last fell off the week. My first fix was tested only with a fully done week, so it missed this. It is now tested with his real weeks.
+- **Decision (Martin):** on a "By weekday" plan every workout stays on its own weekday, every week. "In order" plans keep rolling on.
+  - A new week starts on the plan's weekdays whatever was or wasn't done before it. Nothing is carried over (`carriedOver` and its Home line are gone).
+  - A workout from a day gone by is asked about in the Missed box ("Do it today" / "Skip it") even when today is already trained; before, it was put on tomorrow and pushed the rest along. Done today it is an extra: today's own workout is still today's.
+  - Missed box copy: "Do it today as an extra, or skip it. Your other days stay where they are."
+  - Kept from decision 1: a workout done before a plan's first week counts, so week one carries on after it (plan made Sunday, A done Sunday: Monday is B). From the second full week the weekdays win.
+- Tests: 23 core tests that held the old rule rewritten (`homeWeek.test.ts`, `weekMoves.test.ts`, `weekPlan.test.ts`), new cases from his data in `twoOnOneDay.test.ts`, e2e "a missed workout leaves every other workout on its own weekday".
+- Known wart, left for Martin: a new lifter who trains on sign-up day (A on Sunday) gets B, C, A in week one, then A again on the next Monday. Cleaner would be counting Sunday's A as Monday's done early (week one = B, C on their own days). Journey J1 now expects A on the second Monday.
+- Run for this change (suites it can reach): core 1671, phone unit 273, phone type check, phone e2e 283, phone journeys 10. API and coach web not run (untouched).

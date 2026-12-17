@@ -63,9 +63,11 @@ describe("moving a day within the week", () => {
   });
 });
 
-describe("a week that carries on (A done last Sunday: B Mon, C Wed, A Fri)", () => {
+// Only around the plan's start (decision 1): once it has run a week, weekdays win (Martin, 17 Dec).
+describe("a week that carries on (plan made last Sunday and A done then: B Mon, C Wed, A Fri)", () => {
+  const START = "2026-12-13";
   const sunday = [did("2026-12-13", a!.id)];
-  const shown = (s: typeof mwf, today = MON) => names(planWeek(s, sunday, today)).map((n) => n.split(":")[0]!.replace("Full Body ", ""));
+  const shown = (s: typeof mwf, today = MON) => names(planWeek(s, sunday, today, START)).map((n) => n.split(":")[0]!.replace("Full Body ", ""));
 
   it("carries on", () => expect(shown(mwf)).toEqual(["B", "-", "C", "-", "A", "-", "-"]));
 
@@ -75,7 +77,7 @@ describe("a week that carries on (A done last Sunday: B Mon, C Wed, A Fri)", () 
   });
 
   it("skipping a day leaves the others where they were shown", () => {
-    const p = planWeek(moveDayInWeek(mwf, b!.id, MON, null), sunday, MON);
+    const p = planWeek(moveDayInWeek(mwf, b!.id, MON, null), sunday, MON, START);
     expect(names(p).map((n) => n.split(":")[0])).toEqual(["-", "-", "Full Body C", "-", "Full Body A", "-", "-"]);
     // "Put it back" goes back to where it was shown, not its usual Wednesday.
     expect(p.skipped).toEqual([{ dayId: b!.id, dayName: "Full Body B", weekday: 1 }]);
@@ -96,7 +98,7 @@ describe("a workout a day early (journey J3: Push Mon / Legs Wed / Pull Fri, Pus
   const push = did("2026-11-29", a!.id);
 
   it("Wednesday is Legs on its own day: nothing was missed", () => {
-    const p = planWeek(mwf, [push], "2026-12-02");
+    const p = planWeek(mwf, [push], "2026-12-02", "2026-11-29");
     expect(p.slots[2]).toMatchObject({ dayId: b!.id, state: "today" });
     expect(p.slots[2]!.movedFromWeekday).toBeUndefined();
     expect(p.moves).toEqual([]);
@@ -106,16 +108,16 @@ describe("a workout a day early (journey J3: Push Mon / Legs Wed / Pull Fri, Pus
   });
 
   it("Friday is Pull, after Legs on Wednesday", () => {
-    const p = planWeek(mwf, [push, did("2026-12-02", b!.id)], "2026-12-04");
+    const p = planWeek(mwf, [push, did("2026-12-02", b!.id)], "2026-12-04", "2026-11-29");
     expect(p.slots[4]).toMatchObject({ dayId: c!.id, state: "today" });
     expect(p.slots[4]!.movedFromWeekday).toBeUndefined();
     expect(p.moves).toEqual([]);
   });
 
   it("Monday still carries on (Legs, not Push again), and a day really gone by is missed", () => {
-    expect(planWeek(mwf, [push], "2026-11-30").slots[0]).toMatchObject({ dayId: b!.id, state: "today" });
+    expect(planWeek(mwf, [push], "2026-11-30", "2026-11-29").slots[0]).toMatchObject({ dayId: b!.id, state: "today" });
     // Thursday: Legs's own Wednesday went by without it.
-    const p = planWeek(mwf, [push], "2026-12-03");
+    const p = planWeek(mwf, [push], "2026-12-03", "2026-11-29");
     expect(p.slots[3]).toMatchObject({ dayId: b!.id, state: "today" });
     expect(p.slots[3]!.movedFromWeekday).toBe(3);
   });
@@ -148,10 +150,9 @@ describe("next week", () => {
     expect(names(p)).toEqual(["Full Body A:planned", "-", "Full Body B:planned", "-", "Full Body C:planned", "-", "-"]);
   });
 
-  it("carries on from this week's last workout once this week is over (decision 1)", () => {
-    // A done Sunday as an extra: next week doesn't open with A again.
+  it("an extra workout on Sunday changes nothing: next week is on its weekdays (weekdays win)", () => {
     const p = planNextWeek(mwf, [did(MON, a!.id), did("2026-12-16", b!.id), did("2026-12-18", c!.id), did("2026-12-20", a!.id)], "2026-12-20");
-    expect(p.slots[0]!.dayId).toBe(b!.id);
+    expect(p.slots[0]!.dayId).toBe(a!.id);
   });
 
   it("a move next week shows there, and on the card's next date", () => {

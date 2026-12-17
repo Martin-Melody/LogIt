@@ -6,9 +6,9 @@ import { test, expect, type Page } from "@playwright/test";
 const NOW = new Date("2026-12-17T12:00:00"); // Thursday
 const SHOTS = process.env.HOME_SHOTS;
 
-async function seed(page: Page, planName: string, dayNames: [string, string, string]) {
+async function seed(page: Page, planName: string, dayNames: [string, string, string], real = false) {
   await page.clock.setFixedTime(NOW);
-  await page.addInitScript(({ planName, dayNames, now }) => {
+  await page.addInitScript(({ planName, dayNames, now, real }) => {
     const [push, back, mobility] = dayNames;
     localStorage.setItem("logit:onboarding:v1", JSON.stringify({ completed: true }));
     localStorage.setItem("logit:progression:config-seeded:v1", "1");
@@ -33,12 +33,16 @@ async function seed(page: Page, planName: string, dayNames: [string, string, str
     };
     const week = (from: number) => [did("push1", from, 7), did("mob1", from, 9), did("back1", from + 1, 7), did("mob2", from + 2, 7), did("back2", from + 3, 7), did("push2", from + 4, 7), did("mob3", from + 5, 7)];
     // Three full weeks before this one, then Monday's two, Tuesday and Wednesday.
-    localStorage.setItem("logit:sessions:v1", JSON.stringify([...week(-21), ...week(-14), ...week(-7), ...week(0).slice(0, 4)]));
+    // `real` (Martin's own weeks): last Saturday's Mobility never done, nor Monday's second workout; today's is done.
+    const gaps = (w: ReturnType<typeof week>) => w.filter((x) => x.source.dayId !== "mob1" && x.source.dayId !== "mob3");
+    localStorage.setItem("logit:sessions:v1", JSON.stringify(real
+      ? [...week(-21), ...week(-14), ...gaps(week(-7)), ...gaps(week(0).slice(0, 5))]
+      : [...week(-21), ...week(-14), ...week(-7), ...week(0).slice(0, 4)]));
     localStorage.setItem("logit:blocks:v1", JSON.stringify({ m1: {
       id: "m1", plan: { kind: "split", splitId: "split-m" }, planner: { id: "build-deload", prefs: { deload: "planned" } },
       weeks: [null, null, null, null, null, null], startedAtMs: monday - 7 * 86_400_000, endsWith: "ask", createdAtMs: created, updatedAtMs: created,
     } }));
-  }, { planName, dayNames, now: NOW.getTime() });
+  }, { planName, dayNames, now: NOW.getTime(), real });
 }
 
 const NAMES: [string, string, [string, string, string]][] = [
@@ -94,3 +98,30 @@ for (const [label, planName, dayNames] of NAMES) {
     await expect(sheet.getByRole("button", { name: `${dayNames[0]} To do` })).toBeVisible();
   });
 }
+
+// Weekdays win (Martin, 17 Dec): last Saturday's Mobility was missed and the whole week moved a day along, so Friday
+// showed rest, Saturday and Sunday Mobility, and Friday's Push was gone. Each workout stays on its own weekday; the
+// one missed this week is asked about and moves nothing.
+test("a missed workout leaves every other workout on its own weekday", async ({ page }) => {
+  const [, planName, dayNames] = NAMES[1]!;
+  await seed(page, planName, dayNames, true);
+  await page.goto("/");
+  await expect(page.getByText("This week · 4 of 7", { exact: true })).toBeVisible();
+  const strip = page.getByRole("group", { name: "This week" });
+  await expect(strip.getByRole("button", { name: `Friday: ${dayNames[0]}, planned` })).toBeVisible();
+  await expect(strip.getByRole("button", { name: `Saturday: ${dayNames[2]}, planned` })).toBeVisible();
+  await expect(strip.getByRole("button", { name: "Sunday: rest" })).toBeVisible();
+  await expect(page.getByText(/carried over|Moved along|moved to/)).toHaveCount(0);
+  // Monday's second workout is asked about, and skipping it changes nothing else.
+  await expect(page.getByText(`${dayNames[2]} was Monday`)).toBeVisible();
+  await expect(page.getByText("Do it today as an extra, or skip it. Your other days stay where they are.")).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-real-missed.png`, fullPage: true });
+  await page.getByRole("button", { name: "Skip it" }).click();
+  await expect(page.getByText(`${dayNames[2]} was Monday`)).toHaveCount(0);
+  await expect(strip.getByRole("button", { name: `Friday: ${dayNames[0]}, planned` })).toBeVisible();
+  await expect(strip.getByRole("button", { name: "Sunday: rest" })).toBeVisible();
+  // The plan's page shows the same week.
+  await page.goto("/splits/split-m");
+  await expect(page.getByText(/keep their order/)).toHaveCount(0);
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/plan-real.png` });
+});

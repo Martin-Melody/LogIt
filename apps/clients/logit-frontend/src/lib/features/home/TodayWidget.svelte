@@ -334,8 +334,6 @@
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) showNext = dx < 0 && !!nextWeek;
   }
   // A missed workout, drawn on the day it was on in this week's strip.
-  // Last week's workouts opening this week and not done yet (homeWeek): said once under the strip.
-  const carried = $derived((week?.carriedOver ?? []).filter((c) => !workoutSlots(week!.slots).some((x) => x.state === "done" && x.dayId === c.dayId)));
   const missedOn = (weekday: number) => (showNext ? undefined : missedAll.find((m) => m.movedFromWeekday === weekday));
 
   /** The date a program's next day is on (call A: "Next" always says when, round 30 Sam): next week's on its
@@ -493,14 +491,11 @@
             {/each}
           </div>
         {/key}
-        {#if !showNext && carried.length}
-          <p class="text-[13px] text-muted-foreground" transition:slide={{ duration: 180 }}>{carried.map((c) => c.dayName).join(" and ")} carried over from last week, so this week starts with {carried.length === 1 ? "it" : "them"}.</p>
-        {/if}
       </div>
     {/if}
 
     {#if missed && !showNext && !coached && card.kind !== "continue"}
-      <!-- Call A, board A1: the order still moves on (D2), and Home says so and asks: one missed workout at a time, oldest first. -->
+      <!-- Call A, board A1: Home asks about one missed workout at a time, oldest first. Weekdays win: the others never move. -->
       {@const missedDay = split?.days.find((d) => d.id === missed!.dayId) ?? null}
       {#key missed.dayId}
       <div class="flex flex-col gap-2.5 rounded-xl bg-muted/60 px-3.5 py-3" transition:slide={{ duration: 180 }}>
@@ -512,7 +507,7 @@
           <!-- The other orange rings on the strip, said (round 30, Nora). -->
           <p class="-mt-1 text-[13px]">{missedAll.slice(1).map((m) => `${m.dayName} (${WEEKDAYS[m.movedFromWeekday!]})`).join(" and ")} {missedAll.length > 2 ? "come" : "comes"} after it.</p>
         {/if}
-        <p class="text-[13px] text-muted-foreground">Do it today and the rest of the week moves along one day, or skip it and keep your week as it is.</p>
+        <p class="text-[13px] text-muted-foreground">Do it today as an extra, or skip it. Your other days stay where they are.</p>
         <div class="grid grid-cols-2 gap-2">
           <button type="button" class="h-11 rounded-[10px] bg-primary text-sm font-semibold text-primary-foreground" onclick={() => missedDay && void start(missedDay)}>Do it today</button>
           <button type="button" class="h-11 rounded-[10px] border border-border bg-background text-sm font-medium" onclick={() => void changeWeek(missed!.dayId!, todayIso, null, `${missed!.dayName} skipped this week`)}>Skip it</button>

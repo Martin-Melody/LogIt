@@ -62,3 +62,31 @@ describe("two workouts on one weekday", () => {
     expect(hw.plan.laterToday.map((d) => d.id)).toEqual(["back1"]);
   });
 });
+
+// Martin's real weeks: last Saturday's Mobility not done, Monday's second workout (added since) not done.
+describe("a missed workout doesn't shift the plan's weekdays", () => {
+  const real = [did("2026-12-07", "push1"), did("2026-12-08", "back1"), did("2026-12-09", "mob2"), did("2026-12-10", "back2"), did("2026-12-11", "push2"),
+    did("2026-12-14", "push1"), did("2026-12-15", "back1"), did("2026-12-16", "mob2"), did("2026-12-17", "back2")];
+
+  it("Thursday done: Friday is Push, Saturday Mobility, Sunday rest, and Monday's Mobility is asked about", () => {
+    const hw = homeWeek(split, real, "2026-12-17");
+    expect(ids(hw.week)).toEqual(["push1:done", "back1:done", "mob2:done", "back2:done", "push2:planned", "mob3:planned", "rest"]);
+    expect(hw.missed.map((m) => m.dayId)).toEqual(["mob1"]);
+    expect(hw.week.leftOver).toEqual([]);
+    expect(hw.of).toBe(7);
+    expect(ids(hw.nextWeek)).toEqual(["push1:planned+mob1:planned", "back1:planned", "mob2:planned", "back2:planned", "push2:planned", "mob3:planned", "rest"]);
+  });
+
+  it("Friday, Monday's Mobility done as an extra: Push is still Friday's, Saturday and Sunday unchanged", () => {
+    const hw = homeWeek(split, [...real, did("2026-12-18", "mob1")], "2026-12-18");
+    expect(hw.missed).toEqual([]);
+    expect(hw.plan.laterToday.map((d) => d.id)).toEqual(["push2"]);
+    expect(ids(hw.week).slice(4)).toEqual(["push2:today+mob1:done", "mob3:planned", "rest"]);
+  });
+
+  it("last Saturday missed, new week: Monday is Monday's workouts", () => {
+    const hw = homeWeek(split, real.slice(0, 5), "2026-12-14");
+    expect(ids(hw.week)[0]).toBe("push1:today+mob1:today");
+    expect(ids(hw.week)[5]).toBe("mob3:planned");
+  });
+});
