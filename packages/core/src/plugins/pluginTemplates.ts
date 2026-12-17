@@ -258,7 +258,7 @@ export const cards = {
           formatVersion: 1,
           pluginId,
           questions: [
-            { prompt: "Finger pain", type: "scale", scaleMin: 1, scaleMax: 10, help: "1 = none, 10 = stop climbing" },
+            { prompt: "Finger pain", type: "scale", scaleMin: 1, scaleMax: 10, scaleLowLabel: "None", scaleHighLabel: "Stop climbing" },
             { prompt: "Skin", type: "choice", options: ["Fine", "Thin", "Split"] },
           ],
         },

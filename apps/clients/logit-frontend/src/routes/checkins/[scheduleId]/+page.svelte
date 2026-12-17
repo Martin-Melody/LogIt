@@ -7,7 +7,7 @@
   import { back } from "$lib/navigation";
   import { Button } from "$lib/components/ui/button";
   import type { CheckinSchedule, CheckinSubmission, CheckinQuestion } from "@logit/core/domain/Checkin";
-  import { currentPeriodIndex, createSubmission, setAnswer, markSubmitted, missedCheckin, missingAnswers } from "@logit/core/domain/Checkin";
+  import { currentPeriodIndex, createSubmission, setAnswer, markSubmitted, missedCheckin, missingAnswers, scaleEnds } from "@logit/core/domain/Checkin";
   import { page } from "$app/state";
   import { profile } from "$lib/stores/profile.store";
   import { fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
@@ -195,6 +195,9 @@
                     onclick={() => update(q, { number: n })}>{n}</button>
                 {/each}
               </div>
+              <!-- Which end is which (round 30, Sam): the coach's words, else Low and High. -->
+              {@const [low, high] = scaleEnds(q)}
+              <p class="flex justify-between gap-3 text-xs text-muted-foreground"><span>{min} · {low}</span><span class="text-right">{max} · {high}</span></p>
             {:else if q.type === "boolean"}
               <div class={segmentTrack}>
                 {#each [{ v: true, l: "Yes" }, { v: false, l: "No" }] as opt}

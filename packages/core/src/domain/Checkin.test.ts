@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkinPeriodLabel, checkinRows, createCheckinSchedule, missedCheckin, periodDueMs, type CheckinSubmission, anchorForFirstDue, dueDay } from "./Checkin";
+import { checkinPeriodLabel, checkinRows, createCheckinSchedule, missedCheckin, periodDueMs, type CheckinSubmission, anchorForFirstDue, dueDay, scaleEnds } from "./Checkin";
 
 const DAY = 24 * 60 * 60 * 1000;
 const ANCHOR = Date.UTC(2026, 10, 2); // Monday 2 Nov
@@ -142,5 +142,12 @@ describe("a check-in due on a day is due by the end of that day", () => {
     expect(dueDay(s).getDay()).toBe(0);
     expect(missedCheckin(s, [], new Date(2026, 11, 6, 19).getTime())).toBeNull();
     expect(missedCheckin(s, [], new Date(2026, 11, 7, 9).getTime())).not.toBeNull();
+  });
+});
+
+describe("scaleEnds (round 30, Sam: which end is good?)", () => {
+  it("uses the coach's words, else Low and High", () => {
+    expect(scaleEnds({ scaleLowLabel: "Very badly", scaleHighLabel: "Really well" })).toEqual(["Very badly", "Really well"]);
+    expect(scaleEnds({ scaleLowLabel: "  " })).toEqual(["Low", "High"]);
   });
 });

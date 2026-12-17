@@ -110,7 +110,7 @@
     const k = KINDS.find((x) => x.id === id)!;
     const made = k.make();
     // Keep what they wrote; take the new type's shape.
-    patch(q, { ...made, prompt: q.prompt, help: q.help, required: q.required, long: made.long, multi: made.multi, options: made.options ?? undefined, measure: made.measure, poses: made.poses });
+    patch(q, { ...made, prompt: q.prompt, help: q.help, required: q.required, long: made.long, multi: made.multi, options: made.options ?? undefined, measure: made.measure, poses: made.poses, scaleLowLabel: made.type === "scale" ? q.scaleLowLabel : undefined, scaleHighLabel: made.type === "scale" ? q.scaleHighLabel : undefined });
   }
 
   function move(i: number, by: -1 | 1) {
@@ -182,6 +182,17 @@
                   <Label for="measure-{q.id}">Which</Label>
                   <OptionSelect id="measure-{q.id}" value={q.measure ?? "waist"} options={MEASUREMENTS.map((m) => ({ value: m, label: m[0]!.toUpperCase() + m.slice(1) }))}
                     onValueChange={(v) => patch(q, { measure: v as Measurement, prompt: v[0]!.toUpperCase() + v.slice(1) })} />
+                </div>
+              {/if}
+              {#if q.type === "scale"}
+                <!-- What each end means, shown under the numbers (round 30: which end is good?). -->
+                <div class="flex flex-col gap-1.5 sm:col-start-1">
+                  <Label for="low-{q.id}">{q.scaleMin ?? 1} means <span class="font-normal text-muted-foreground">optional</span></Label>
+                  <Input id="low-{q.id}" value={q.scaleLowLabel ?? ""} placeholder="Low" maxlength={40} oninput={(e) => patch(q, { scaleLowLabel: e.currentTarget.value || undefined })} />
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <Label for="high-{q.id}">{q.scaleMax ?? 10} means <span class="font-normal text-muted-foreground">optional</span></Label>
+                  <Input id="high-{q.id}" value={q.scaleHighLabel ?? ""} placeholder="High" maxlength={40} oninput={(e) => patch(q, { scaleHighLabel: e.currentTarget.value || undefined })} />
                 </div>
               {/if}
               {#if q.type === "choice"}

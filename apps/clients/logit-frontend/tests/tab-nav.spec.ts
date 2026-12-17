@@ -133,9 +133,9 @@ test("the shared header follows the page on in-app navigation", async ({ page })
   await page.getByRole("link", { name: /^Appearance/ }).click();
   await expect(page.locator("header.page-header")).toContainText("Appearance");
 
-  await page.getByText("Customise navigation").first().click();
+  await page.getByText("Bottom bar").first().click();
   await expect(page).toHaveURL(/\/settings\/navbar$/);
-  await expect(page.locator("header.page-header")).toContainText("Customise navigation");
+  await expect(page.locator("header.page-header")).toContainText("Bottom bar");
 
   await page.getByRole("button", { name: "Back" }).click();
   await expect(page.locator("header.page-header")).toContainText("Appearance");

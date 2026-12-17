@@ -225,6 +225,8 @@ export type CardioInterval = {
   durationMs: number | null;
   distanceM: number | null;
   note: string | null;
+  /** The load, stored kg, for a weighted push or carry (CardioMeasure "weight-distance"). */
+  weightKg?: number | null;
 };
 
 export type CardioBlockData = {

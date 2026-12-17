@@ -126,8 +126,9 @@
       <div class="flex flex-col gap-2 rounded-md bg-muted/60 p-3">
         <p class="text-sm font-medium">New: “{name.trim()}”</p>
         <div class={segmentTrack}>
-          <button type="button" class={segment(measures === "time-distance")} aria-pressed={measures === "time-distance"} onclick={() => (measures = "time-distance")}>Time and distance</button>
+          <button type="button" class={segment(measures === "time-distance")} aria-pressed={measures === "time-distance"} onclick={() => (measures = "time-distance")}>Time, distance</button>
           <button type="button" class={segment(measures === "time")} aria-pressed={measures === "time"} onclick={() => (measures = "time")}>Time</button>
+          <button type="button" class={segment(measures === "weight-distance")} aria-pressed={measures === "weight-distance"} onclick={() => (measures = "weight-distance")}>Weight, distance</button>
         </div>
       </div>
     {/if}
