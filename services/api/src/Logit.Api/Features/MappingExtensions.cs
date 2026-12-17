@@ -24,7 +24,9 @@ public record ProfileDto(
     // up to two people the caller follows who follow this account, plus how many in all.
     int? PostCount = null, IReadOnlyList<string>? FollowedBy = null, int FollowedByCount = 0,
     // Set on GET /users/{username} only, for a coach who shows one (Coach/CoachProfileEndpoints).
-    Coach.CoachProfileEndpoints.CoachingSectionDto? Coaching = null);
+    Coach.CoachProfileEndpoints.CoachingSectionDto? Coaching = null,
+    // Set on GET /users/{username} only: the caller may see this account's workouts (Privacy.CanSeeWorkoutsAsync).
+    bool CanSeeWorkouts = false);
 
 public record PostDto(Guid Id, Guid AuthorId, string AuthorUsername, string AuthorDisplayName, string? AuthorAvatarUrl, string Type, string? Body, string? PayloadJson, DateTime CreatedAt, DateTime? EditedAt, int LikeCount, bool IsLikedByMe, int CommentCount, RepostSourceDto? RepostOf, bool AuthorIsPrivate = false);
 

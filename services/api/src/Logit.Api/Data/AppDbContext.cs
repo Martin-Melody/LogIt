@@ -37,6 +37,7 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<DmReaction> DmReactions => Set<DmReaction>();
     public DbSet<Story> Stories => Set<Story>();
     public DbSet<StoryView> StoryViews => Set<StoryView>();
+    public DbSet<WorkoutCheer> WorkoutCheers => Set<WorkoutCheer>();
     public DbSet<CloseFriend> CloseFriends => Set<CloseFriend>();
     public DbSet<StoryHide> StoryHides => Set<StoryHide>();
     public DbSet<Photo> Photos => Set<Photo>();
@@ -494,6 +495,13 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
             e.HasIndex(v => v.ViewerId);
             e.HasOne(v => v.Story).WithMany().HasForeignKey(v => v.StoryId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(v => v.Viewer).WithMany().HasForeignKey(v => v.ViewerId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<WorkoutCheer>(e =>
+        {
+            e.HasKey(c => new { c.SessionId, c.UserId });
+            e.HasIndex(c => c.UserId);
+            e.HasOne(c => c.Session).WithMany().HasForeignKey(c => c.SessionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<CloseFriend>(e =>
         {

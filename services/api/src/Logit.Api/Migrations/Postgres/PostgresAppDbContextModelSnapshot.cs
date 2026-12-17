@@ -3426,6 +3426,9 @@ namespace Logit.Api.Migrations.Postgres
                     b.Property<bool>("ShowTraining")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("ShowWorkouts")
+                        .HasColumnType("integer");
+
                     b.Property<string>("StripeCustomerId")
                         .HasColumnType("text");
 
@@ -3491,6 +3494,24 @@ namespace Logit.Api.Migrations.Postgres
                     b.HasIndex("OwnerId");
 
                     b.ToTable("VoiceNotes");
+                });
+
+            modelBuilder.Entity("Logit.Api.Data.Entities.WorkoutCheer", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("SessionId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("WorkoutCheers");
                 });
 
             modelBuilder.Entity("Logit.Api.Data.Entities.BillingSubscription", b =>
@@ -4587,6 +4608,25 @@ namespace Logit.Api.Migrations.Postgres
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Logit.Api.Data.Entities.WorkoutCheer", b =>
+                {
+                    b.HasOne("Logit.Api.Data.Entities.SyncedWorkoutSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Logit.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Session");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Logit.Api.Data.Entities.CoachClientRelationship", b =>

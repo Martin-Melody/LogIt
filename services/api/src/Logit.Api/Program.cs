@@ -363,6 +363,7 @@ api.MapGuideEndpoints();
 api.MapFoodSearchEndpoints();
 api.MapPushEndpoints();
 api.MapTrainingEndpoints();
+api.MapWorkoutEndpoints();
 api.MapFriendInviteEndpoints();
 api.MapDirectMessageEndpoints();
 api.MapStoryEndpoints();
