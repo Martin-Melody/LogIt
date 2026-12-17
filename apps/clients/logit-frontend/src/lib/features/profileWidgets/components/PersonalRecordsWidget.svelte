@@ -10,7 +10,7 @@
   let loading = $state(true);
 
   onMount(async () => {
-    records = await getPersonalRecords(8);
+    records = await getPersonalRecords(8, { withBeforeLogIt: true });
     loading = false;
   });
 

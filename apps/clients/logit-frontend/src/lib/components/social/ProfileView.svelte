@@ -103,7 +103,7 @@
     // A private account you can't see: its posts would only answer "private".
     if (!locked) void loadPosts();
     else postsLoading = false;
-    if (isSelf) liveData = await buildPublicProfileData().catch(() => null);
+    if (isSelf) liveData = await buildPublicProfileData({ own: true }).catch(() => null);
     else if (authStore.isAuthenticated && profile && !locked) {
       if (!stories.row.length) void loadStories();
       trainingApi.friends().then((f) => (trainingFriend = f.find((t) => t.username === profile?.username) ?? null)).catch(() => {});

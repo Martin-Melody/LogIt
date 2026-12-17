@@ -1,5 +1,5 @@
 import { defaultNutritionGoal, touchGoal, type GoalType, type NutritionGoal } from "../domain/nutrition";
-import { addDays, daysBetween } from "../domain/dateIso";
+import { daysBetween } from "../domain/dateIso";
 
 // Goal weight, set where the weight is (round 30, call D). It lives on the nutrition goal, so calorie targets
 // follow it, but setting it never needs sex, birth date or height: those are only for the calorie maths and are
@@ -23,7 +23,7 @@ export function withGoalWeight(
   opts: { currentKg: number | null; byIso?: string | null; todayIso: string },
 ): NutritionGoal {
   const base: NutritionGoal = goal ?? { ...defaultNutritionGoal(), sexUnset: true };
-  if (targetKg == null) return touchGoal({ ...base, targetWeightKg: undefined });
+  if (targetKg == null) return touchGoal({ ...base, targetWeightKg: undefined, targetDateIso: undefined });
   const cur = opts.currentKg;
   const goalType: GoalType = cur == null ? base.goalType : Math.abs(targetKg - cur) < AT_GOAL_KG ? "maintain" : targetKg < cur ? "lose" : "gain";
   let rate = 0;
@@ -32,11 +32,10 @@ export function withGoalWeight(
     const weeks = opts.byIso ? daysBetween(opts.todayIso, opts.byIso) / 7 : 0;
     if (cur != null && weeks > 0) rate = Math.min(MAX_RATE[goalType], Math.max(MIN_RATE, Math.abs(targetKg - cur) / weeks));
   }
-  return touchGoal({ ...base, targetWeightKg: targetKg, goalType, targetRateKgPerWeek: Math.round(rate * 100) / 100 });
+  return touchGoal({ ...base, targetWeightKg: targetKg, goalType, targetRateKgPerWeek: Math.round(rate * 100) / 100, targetDateIso: goalType !== "maintain" && opts.byIso ? opts.byIso : undefined });
 }
 
-/** The day the goal weight is reached at the goal's pace ("85 kg by 1 Mar"), or null without a pace. */
-export function goalWeightByIso(goal: Pick<NutritionGoal, "targetWeightKg" | "targetRateKgPerWeek"> | null, currentKg: number | null, todayIso: string): string | null {
-  if (!goal?.targetWeightKg || currentKg == null || !(goal.targetRateKgPerWeek > 0)) return null;
-  return addDays(todayIso, Math.round((Math.abs(goal.targetWeightKg - currentKg) / goal.targetRateKgPerWeek) * 7));
+/** The day the person asked to reach the goal weight by ("85 kg by 1 Mar"), or null when they gave none: a blank date stays blank. */
+export function goalWeightByIso(goal: Pick<NutritionGoal, "targetWeightKg" | "targetDateIso"> | null): string | null {
+  return goal?.targetWeightKg && goal.targetDateIso ? goal.targetDateIso : null;
 }

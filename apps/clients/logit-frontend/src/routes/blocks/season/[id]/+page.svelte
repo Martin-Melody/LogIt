@@ -9,6 +9,8 @@
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { ChevronRight, MoreHorizontal, CircleX, CalendarClock } from "lucide-svelte";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import MeetTotalFields from "$lib/features/blocks/MeetTotalFields.svelte";
   import SeasonWelcomeBack from "$lib/features/blocks/SeasonWelcomeBack.svelte";
   import { bigThreeNow } from "$lib/features/blocks/seasonPace";
   import { listOwnPlans } from "$lib/features/plans/ownPlans";
@@ -19,11 +21,11 @@
   import { profile } from "$lib/stores/profile.store";
   import { formatWeight, formatWeightChange } from "@logit/core/domain/units";
   import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
-  import { endSeason } from "$lib/features/blocks/seasons";
+  import { endSeason, setSeasonTotal } from "$lib/features/blocks/seasons";
   import { liftPace } from "$lib/features/blocks/seasonPace";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { blockSoFar } from "@logit/core/domain/blockReview";
-  import { PART_LABEL, seasonView, totalKg } from "@logit/core/domain/season";
+  import { PART_LABEL, seasonView, totalKg, type MeetTotal } from "@logit/core/domain/season";
   import { weekTypeLabel } from "@logit/core/domain/weekTypes";
   import type { WorkoutSession } from "@logit/core/domain/workout";
 
@@ -68,7 +70,11 @@
     return n ? `Follows ${n}` : "Follows your split";
   });
   // F2: the meet's total, squat + bench + deadlift, against the estimate now.
-  const total = $derived(v?.aim.kind === "meet" && v.aim.total ? { goal: totalKg(v.aim.total), now: bigThreeNow(sessions, now).total } : null);
+  const three = $derived(bigThreeNow(sessions, now));
+  const total = $derived(v?.aim.kind === "meet" && v.aim.total ? { goal: totalKg(v.aim.total), now: three.total } : null);
+  let settingTotal = $state(false);
+  let typedTotal = $state<MeetTotal | null>(null);
+  async function saveTotal() { if (!v || !typedTotal) return; await setSeasonTotal(v.id, typedTotal); settingTotal = false; toast("Total set"); }
   let shifting = $state(false);
 </script>
 
@@ -82,7 +88,7 @@
     <DropdownMenu.Root>
       <DropdownMenu.Trigger class="flex size-11 items-center justify-center rounded-md text-muted-foreground" aria-label="More for {v.name}"><MoreHorizontal class="size-5" /></DropdownMenu.Trigger>
       <DropdownMenu.Content align="end">
-        {#if v.now && v.week > 1}<DropdownMenu.Item onSelect={() => (shifting = true)}><CalendarClock /> Shift the season</DropdownMenu.Item>{/if}
+        <DropdownMenu.Item onSelect={() => (shifting = true)}><CalendarClock /> Shift the season</DropdownMenu.Item>
         <DropdownMenu.Item class="text-destructive" onSelect={() => void end()}><CircleX /> End the season</DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu.Root>
@@ -119,13 +125,27 @@
         <p class="text-[13px]">Estimated {formatWeight(goal.pace.now, unit)} now. The season planner expects about {formatWeight(goal.pace.expected, unit)} by meet week; the goal stays your call.</p>
       </section>
     {/if}
-    {#if total}
-      <section class="flex flex-col gap-1 rounded-2xl border border-border p-3.5">
+    {#if v.aim.kind === "meet"}
+      <button type="button" class="flex flex-col gap-1 rounded-2xl border border-border p-3.5 text-left" onclick={() => (settingTotal = true)} aria-label={total ? "Change the total" : "Set your total"}>
+        {#if total && v.aim.kind === "meet" && v.aim.total}
         <span class="flex justify-between text-[15px]"><b class="font-semibold">Total</b><span class="tabular-nums"><b>{formatWeight(total.goal, unit)}</b>{#if total.now} <span class="text-muted-foreground">· now about {formatWeight(total.now, unit)}</span>{/if}</span></span>
-        {#if v.aim.kind === "meet" && v.aim.total}<p class="text-[13px] text-muted-foreground tabular-nums">Squat {formatWeight(v.aim.total.squat, unit)} · bench {formatWeight(v.aim.total.bench, unit)} · deadlift {formatWeight(v.aim.total.deadlift, unit)}</p>{/if}
-      </section>
+        <p class="text-[13px] text-muted-foreground tabular-nums">Squat {formatWeight(v.aim.total.squat, unit)} · bench {formatWeight(v.aim.total.bench, unit)} · deadlift {formatWeight(v.aim.total.deadlift, unit)}</p>
+        {:else}
+        <span class="flex justify-between text-[15px]"><b class="font-semibold">Set your total</b>{#if three.total}<span class="tabular-nums text-muted-foreground">now about {formatWeight(three.total, unit)}</span>{/if}</span>
+        <p class="text-[13px] text-muted-foreground">Squat, bench and deadlift you're aiming for at the meet. Optional.</p>
+        {/if}
+      </button>
     {/if}
     <p class="text-[13px] text-muted-foreground">{follows}. Easier weeks (deloads and the taper) don't count against the pace.</p>
   </div>
 {/if}
 
+{#if v?.aim.kind === "meet"}
+  <Dialog.Root bind:open={settingTotal}>
+    <Dialog.Content sheet showCloseButton={false} class="max-h-[92svh] gap-3 overflow-y-auto bg-card px-4" aria-describedby={undefined}>
+      <Dialog.Title class="text-lg font-semibold">{total ? "Your total" : "Set your total"}</Dialog.Title>
+      <MeetTotalFields bind:total={typedTotal} estimate={three} initial={v.aim.total ?? null} optional={false} />
+      <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={!typedTotal} onclick={saveTotal}>Save</button>
+    </Dialog.Content>
+  </Dialog.Root>
+{/if}

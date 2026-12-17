@@ -58,7 +58,7 @@
       nutGoal = g;
       if (g?.targetWeightKg) {
         goalValue = kgToDisplay(g.targetWeightKg, unit).toFixed(1);
-        goalBy = goalWeightByIso(g, smoothWeightSeries(list).currentKg, localDateIso()) ?? undefined;
+        goalBy = goalWeightByIso(g) ?? undefined;
       }
       const last = [...live].pop();
       if (last) value = kgToDisplay(last.weightKg, unit).toFixed(1);

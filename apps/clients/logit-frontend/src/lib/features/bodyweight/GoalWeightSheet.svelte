@@ -23,7 +23,7 @@
   const today = localDateIso();
   const had = goal?.targetWeightKg ?? null;
   let value = $state(had != null ? formatWeighIn(had, unit, { withUnit: false }) : "");
-  let byIso = $state<string | undefined>(goalWeightByIso(goal, currentKg, today) ?? undefined);
+  let byIso = $state<string | undefined>(goalWeightByIso(goal) ?? undefined);
   let saving = $state(false);
 
   const targetKg = $derived.by(() => { const v = parseWeighIn(value); return v == null ? null : fromDisplayWeight(v, unit); });
