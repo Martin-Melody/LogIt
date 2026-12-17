@@ -52,8 +52,7 @@ describe("moving a day within the week", () => {
     expect(p.slots[5]).toMatchObject({ dayId: b!.id, state: "today" });
   });
 
-  it("back on its own weekday drops the move; an old week's move is let go", () => {
-    expect(moveDayInWeek(moveDayInWeek(mwf, b!.id, MON, 4), b!.id, MON, 3).days.find((d) => d.id === b!.id)!.weekMoves).toBeUndefined();
+  it("an old week's move is let go", () => {
     const later = moveDayInWeek(moveDayInWeek(mwf, b!.id, "2026-11-30", 4), b!.id, MON, null);
     expect(later.days.find((d) => d.id === b!.id)!.weekMoves).toEqual([{ week: MON, to: null }]);
   });
@@ -61,6 +60,64 @@ describe("moving a day within the week", () => {
   it("a day listed out of weekday order stays on its own weekday (Monday's workout isn't laid on Saturday)", () => {
     const swapped = { ...mwf, days: mwf.days.map((d) => (d.id === a!.id ? { ...d, weekday: 5 } : d.id === c!.id ? { ...d, weekday: 1 } : d)) };
     expect(names(planWeek(swapped, [], MON))).toEqual(["Full Body C:today", "-", "Full Body B:planned", "-", "Full Body A:planned", "-", "-"]);
+  });
+});
+
+describe("a week that carries on (A done last Sunday: B Mon, C Wed, A Fri)", () => {
+  const sunday = [did("2026-12-13", a!.id)];
+  const shown = (s: typeof mwf, today = MON) => names(planWeek(s, sunday, today)).map((n) => n.split(":")[0]!.replace("Full Body ", ""));
+
+  it("carries on", () => expect(shown(mwf)).toEqual(["B", "-", "C", "-", "A", "-", "-"]));
+
+  it("moving a day moves that day, and the others stay where they were shown", () => {
+    expect(shown(moveDayInWeek(mwf, b!.id, MON, 2))).toEqual(["-", "B", "C", "-", "A", "-", "-"]);
+    expect(shown(moveDayInWeek(mwf, b!.id, MON, 4))).toEqual(["-", "-", "C", "B", "A", "-", "-"]);
+  });
+
+  it("skipping a day leaves the others where they were shown", () => {
+    const p = planWeek(moveDayInWeek(mwf, b!.id, MON, null), sunday, MON);
+    expect(names(p).map((n) => n.split(":")[0])).toEqual(["-", "-", "Full Body C", "-", "Full Body A", "-", "-"]);
+    // "Put it back" goes back to where it was shown, not its usual Wednesday.
+    expect(p.skipped).toEqual([{ dayId: b!.id, dayName: "Full Body B", weekday: 1 }]);
+    expect(shown(moveDayInWeek(mwf, b!.id, MON, p.skipped[0]!.weekday))).toEqual(["B", "-", "C", "-", "A", "-", "-"]);
+  });
+
+  it("a move onto its usual weekday is a move (B skipped frees nothing; C skipped frees Wednesday for B)", () => {
+    const s = moveDayInWeek(moveDayInWeek(mwf, c!.id, MON, null), b!.id, MON, 3);
+    expect(shown(s)).toEqual(["-", "-", "B", "-", "A", "-", "-"]);
+  });
+
+  it("a weekday changed from next week still keeps this week's shape", () => {
+    expect(shown(setDayWeekday(mwf, c!.id, 6, MON))).toEqual(["B", "-", "C", "-", "A", "-", "-"]);
+  });
+});
+
+describe("a workout a day early (journey J3: Push Mon / Legs Wed / Pull Fri, Push done Sunday 29 Nov)", () => {
+  const push = did("2026-11-29", a!.id);
+
+  it("Wednesday is Legs on its own day: nothing was missed", () => {
+    const p = planWeek(mwf, [push], "2026-12-02");
+    expect(p.slots[2]).toMatchObject({ dayId: b!.id, state: "today" });
+    expect(p.slots[2]!.movedFromWeekday).toBeUndefined();
+    expect(p.moves).toEqual([]);
+    // Pull stays on its Friday; Push comes round again after it.
+    expect(p.slots[4]).toMatchObject({ dayId: c!.id, state: "planned" });
+    expect(p.slots.findIndex((x) => x.dayId === a!.id)).toBe(5);
+  });
+
+  it("Friday is Pull, after Legs on Wednesday", () => {
+    const p = planWeek(mwf, [push, did("2026-12-02", b!.id)], "2026-12-04");
+    expect(p.slots[4]).toMatchObject({ dayId: c!.id, state: "today" });
+    expect(p.slots[4]!.movedFromWeekday).toBeUndefined();
+    expect(p.moves).toEqual([]);
+  });
+
+  it("Monday still carries on (Legs, not Push again), and a day really gone by is missed", () => {
+    expect(planWeek(mwf, [push], "2026-11-30").slots[0]).toMatchObject({ dayId: b!.id, state: "today" });
+    // Thursday: Legs's own Wednesday went by without it.
+    const p = planWeek(mwf, [push], "2026-12-03");
+    expect(p.slots[3]).toMatchObject({ dayId: b!.id, state: "today" });
+    expect(p.slots[3]!.movedFromWeekday).toBe(3);
   });
 });
 

@@ -16,7 +16,7 @@ import { nowMs } from "../../domain/time";
 import { shortOfStrength } from "../../domain/workout";
 import { MAX_FATIGUE_DISCOUNT, calibrateSensitivity, computeFatigueScore } from "../fatigue";
 import { linearProgression } from "./linearProgression";
-import { STARTING_LIFT_SESSION_ID } from "../../domain/startingLift";
+import { STARTING_LIFT_SESSION_ID, withBeforeLogIt } from "../../domain/startingLift";
 
 // LogIt Adaptive: every working set is planned from a current strength estimate, not from
 // last session's sets. The estimate is the best estimated 1RM (Epley) from the last few
@@ -295,7 +295,7 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   }
 
   const last = input.history[0];
-  const measured = strengthEstimate(input.history, now);
+  const measured = strengthEstimate(withBeforeLogIt(input.history, input.beforeLogIt), now);
   // Nothing logged yet, only the best lift typed in: plan about 10% under it (bug hunt 14.3).
   const fromStartingLift = last?.sessionId === STARTING_LIFT_SESSION_ID;
   const estimate = measured && fromStartingLift ? { ...measured, kg: measured.kg * FIRST_SESSION_FACTOR } : measured;
@@ -513,7 +513,7 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const shortSet = (s: (typeof lastWorking)[number]) => !!s.target && s.reps < s.target.reps;
   const lightSets = lastWorking.filter((s) => s.weight < topWeight * 0.9 && !shortSet(s) && !sets.some((x) => Math.abs(x.weight - s.weight) < 0.01));
   const summary = [
-    `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}, from ${formatWeight(estimate.from.weight, unit, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${whenLabel(estimate.from.performedAtMs, now)}.`,
+    `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}, from ${formatWeight(estimate.from.weight, unit, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${estimate.from.performedAtMs === input.beforeLogIt?.performedAtMs ? "(the best lift you entered; your own sets take over as you log them)" : whenLabel(estimate.from.performedAtMs, now)}.`,
     ...(estimate.layoff ? ["It's been over three weeks since you trained this, so the estimate is taken 5% lower."] : []),
     ...(fromStartingLift ? ["It's your first session from the best lift you entered, so it's planned about 10% lighter. From the next one, your own sets plan it."] : []),
     `For ${rangeText} ${effortText}, that's about ${fmtKg(topWeight)}.`,

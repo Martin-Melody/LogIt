@@ -95,6 +95,9 @@ export type ProgressionInput = {
   /** The lifter's current strength for this exercise: the best estimated 1RM from the last
    * few sessions (see LogIt Adaptive), with the set it came from. */
   strengthEstimate?: { kg: number; fromWeightKg: number; fromReps: number; performedAtMs: number };
+  /** A best lift typed in at setup that the strength estimate still holds, once the exercise has logged
+   * sessions (it is not in `history`: it counts for the estimate only, see withBeforeLogIt). */
+  beforeLogIt?: ExerciseHistoryEntry;
   /** Where this exercise's numbers come from and how sure they are (Phase 6.2): "logged" (their own
    * sets), "typed" (a best lift they entered), "related" (worked out from another lift: a guess),
    * or "none". Plugins read it to stay further from failure while it's a guess. */

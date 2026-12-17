@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toast } from "svelte-sonner";
   import { repRangesFromHistory } from "@logit/core/import/repRangesFromHistory";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { saveExerciseProgressionSettings } from "@logit/core/usecases/progression/exerciseProgressionSettings";
@@ -214,7 +215,7 @@
   const plan = $derived(
     answers.goal && answers.experience && answers.days
       ? buildStarterPlan(
-          { goal: answers.goal, experience: answers.experience, days: answers.days, equipment: answers.equipment, minutes: answers.minutes, ...(competes && answers.weekdays?.length ? { weekdays: answers.weekdays } : {}) },
+          { goal: answers.goal, experience: answers.experience, days: answers.days, equipment: answers.equipment, minutes: answers.minutes, ...(answers.weekdays?.length ? { weekdays: answers.weekdays } : {}) },
           answers.kind ?? planKindFor(answers.days),
         )
       : null,
@@ -277,7 +278,7 @@
     go(3);
   }
   function pickDays(days: DaysPerWeek) {
-    save({ days, kind: null });
+    save({ days, kind: null, weekdays: undefined });
     go(4);
   }
 
@@ -402,6 +403,15 @@
   function toggleDay(wd: number) {
     const has = pickedDays.includes(wd);
     save({ weekdays: has ? pickedDays.filter((d) => d !== wd) : [...pickedDays, wd] });
+  }
+  /** The plan's day row (30.13): tap a day to train on it or not, on every path. The plan keeps its days in
+   * turn on the days picked. */
+  function togglePlanDay(wd: number) {
+    if (!plan) return;
+    const now = plan.days.map((d) => d.weekday).filter((d): d is number => d !== undefined);
+    const next = now.includes(wd) ? now.filter((d) => d !== wd) : [...now, wd];
+    if (next.length < 2) return void toast("A plan needs at least two days");
+    save({ weekdays: next, days: Math.max(2, Math.min(5, next.length)) as DaysPerWeek });
   }
   async function continueTraining() {
     const n = pickedDays.length;
@@ -910,20 +920,23 @@
         <ul class="grid grid-cols-7 gap-1 text-center" aria-label="Training days">
           {#each WEEK as wd, i (wd)}
             {@const day = plan.days.find((d) => d.weekday === wd)}
-            <li class="flex flex-col gap-1 text-[11px] text-muted-foreground" aria-label="{WEEKDAY_NAMES[wd]}: {day ? day.name : 'rest'}">
-              <span aria-hidden="true">{WEEK_LETTERS[wd]}</span>
-              <span aria-hidden="true" class="h-7 rounded-md flex items-center justify-center text-[11px] font-semibold {day ? (i % 2 ? 'bg-primary/80 text-primary-foreground' : 'bg-primary text-primary-foreground') : 'bg-muted'}">
-                {#if day && !building}{day.short}{/if}
-              </span>
+            <li>
+              <button type="button" class="flex min-h-11 w-full flex-col gap-1 text-[11px] text-muted-foreground" aria-pressed={!!day} aria-label="{WEEKDAY_NAMES[wd]}: {day ? day.name : 'rest'}" disabled={building} onclick={() => togglePlanDay(wd)}>
+                <span aria-hidden="true">{WEEK_LETTERS[wd]}</span>
+                <span aria-hidden="true" class="h-7 w-full rounded-md flex items-center justify-center text-[11px] font-semibold transition-colors motion-reduce:transition-none {day ? (i % 2 ? 'bg-primary/80 text-primary-foreground' : 'bg-primary text-primary-foreground') : 'bg-muted'}">
+                  {#if day && !building}{day.short}{/if}
+                </span>
+              </button>
             </li>
           {/each}
         </ul>
+        <p class="text-[13px] text-muted-foreground">Tap a day to change which days you train.</p>
         {#if showOtherPlans}
           <ul class="flex flex-col border-t border-border pt-2">
             {#each otherPlanKinds(plan.kind) as other (other.kind)}
               <li>
                 <button type="button" class="flex w-full min-h-11 items-center justify-between text-left text-sm"
-                  onclick={() => { save({ kind: other.kind }); showOtherPlans = false; }}>
+                  onclick={() => { save({ kind: other.kind, ...(competes ? {} : { weekdays: undefined }) }); showOtherPlans = false; }}>
                   <span class="font-medium">{other.name}</span>
                   <span class="text-muted-foreground">{other.daysPerWeek} days</span>
                 </button>

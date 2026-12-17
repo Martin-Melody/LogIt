@@ -9,14 +9,11 @@
   import { onMount } from "svelte";
   import { get } from "svelte/store";
   import { ChevronRight, MoreHorizontal, CircleX, CalendarClock } from "lucide-svelte";
-  import { slide } from "svelte/transition";
-  import ShiftSeasonSheet from "$lib/features/blocks/ShiftSeasonSheet.svelte";
+  import SeasonWelcomeBack from "$lib/features/blocks/SeasonWelcomeBack.svelte";
   import { bigThreeNow } from "$lib/features/blocks/seasonPace";
   import { listOwnPlans } from "$lib/features/plans/ownPlans";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
   import { splits } from "$lib/stores/splits.store";
-  import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
-  import { BREAK_DAYS } from "@logit/core/domain/mesocycle";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { toast } from "svelte-sonner";
   import { profile } from "$lib/stores/profile.store";
@@ -72,15 +69,7 @@
   });
   // F2: the meet's total, squat + bench + deadlift, against the estimate now.
   const total = $derived(v?.aim.kind === "meet" && v.aim.total ? { goal: totalKg(v.aim.total), now: bigThreeNow(sessions, now).total } : null);
-  // F3: back after weeks off. The season carried on (its blocks never wait, B35); offer to shift it.
   let shifting = $state(false);
-  let carryOn = $state(0);
-  const last = $derived(sessions.filter((s) => s.endedAtMs).map((s) => s.startedAtMs).sort((a, b) => b - a)[0] ?? 0);
-  const off = $derived(v && v.now && v.week > 1 ? Math.floor((now - Math.max(last, v.parts[0]!.from)) / WEEK) : 0);
-  const CARRY = (id: string) => `logit:season:carry-on:${id}`;
-  const gap = $derived(v && off >= 1 && now - Math.max(last, v.parts[0]!.from) > BREAK_DAYS * 86_400_000
-    && Number(getAccountItem(CARRY(v.id)) ?? 0) < last + 1 && carryOn < last + 1 ? off : 0);
-  function carry() { if (!v) return; setAccountItem(CARRY(v.id), String(last + 1)); carryOn = last + 1; }
 </script>
 
 <PageHeader>
@@ -104,14 +93,7 @@
   <p class="px-4 py-6 text-sm text-muted-foreground">This season isn't here any more.</p>
 {:else}
   <div class="flex flex-col gap-4 px-3 pb-10 pt-2">
-    {#if gap}
-      <section class="flex flex-col gap-2.5 rounded-2xl border border-border p-3.5" transition:slide={{ duration: 160 }} data-testid="season-welcome-back">
-        <div class="flex items-center gap-2"><span class="rounded-md bg-warning/15 px-1.5 py-0.5 text-[11px] font-semibold text-warning">{gap} {gap === 1 ? "week" : "weeks"} off</span><b class="text-[15px] font-semibold">Welcome back</b></div>
-        <p class="text-[13px] text-muted-foreground">Your season carried on without you: it thinks you're in week {v.week} of {v.of}.</p>
-        <button type="button" class="h-11 rounded-[10px] bg-primary text-sm font-semibold text-primary-foreground" onclick={() => (shifting = true)}>Shift my season</button>
-        <button type="button" class="h-11 rounded-[10px] border border-border text-sm font-medium" onclick={carry}>Carry on from week {v.week}</button>
-      </section>
-    {/if}
+    <SeasonWelcomeBack {v} {sessions} bind:shifting />
     <div class="flex flex-col gap-1">
       <div class="flex gap-1" role="img" aria-label="Week {v.week} of {v.of}">
         {#each v.parts as p (p.block.id)}
@@ -147,4 +129,3 @@
   </div>
 {/if}
 
-{#if v && v.now && v.week > 1}<ShiftSeasonSheet bind:open={shifting} {v} weeks={Math.max(1, off)} onshifted={carry} />{/if}

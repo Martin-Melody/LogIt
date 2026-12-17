@@ -27,17 +27,18 @@ function daysOnDate(split: WorkoutSplit, scheduled: SplitDay[], progress: SplitP
 
 /**
  * Move a day to another weekday (or skip it: `to` null) in one week only (round 30 call A: "Move to…",
- * "Skip this day", "Skip it"). Back on its own weekday drops the move. Moves from weeks gone by are dropped.
+ * "Skip this day", "Skip it"). Moves from weeks gone by are dropped. A move onto its own weekday is kept:
+ * in a week that carries on the day isn't shown on its own weekday, so that's a real move.
  */
-export function moveDayInWeek(split: WorkoutSplit, dayId: string, mondayIso: string, to: number | null): WorkoutSplit {
+export function moveDayInWeek(split: WorkoutSplit, dayId: string, mondayIso: string, to: number | null, own = false): WorkoutSplit {
   return touchSplit({
     ...split,
     days: split.days.map((d) => {
       if (d.id !== dayId) return d;
       const kept = (d.weekMoves ?? []).filter((m) => m.week !== mondayIso && m.week >= addDays(mondayIso, -7));
-      const moves = to === d.weekday ? kept : [...kept, { week: mondayIso, to }];
-      const { weekMoves: _w, ...rest } = d;
-      return moves.length ? { ...rest, weekMoves: moves } : rest;
+      // shortcut: one entry a week, so moving a day whose weekday changed "from next week" forgets the weekday
+      // it kept (only shows if that week also carries on); keep both entries if that ever matters.
+      return { ...d, weekMoves: [...kept, { week: mondayIso, to, ...(own ? { own } : {}) }] };
     }),
   });
 }
@@ -290,7 +291,7 @@ export function setDayWeekday(split: WorkoutSplit, dayId: string, weekday: numbe
     ...split,
     days: split.days.map((d) => (d.id === dayId ? { ...d, weekday: weekday ?? undefined } : d)),
   });
-  return monday && keep !== undefined ? moveDayInWeek(next, dayId, monday, keep) : next;
+  return monday && keep !== undefined ? moveDayInWeek(next, dayId, monday, keep, true) : next;
 }
 
 export function setSameDayAsPrevious(split: WorkoutSplit, dayId: string, on: boolean): WorkoutSplit {

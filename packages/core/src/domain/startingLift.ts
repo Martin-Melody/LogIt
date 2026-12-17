@@ -48,3 +48,11 @@ export function startingLiftEntry(lift: StartingLift, opts: { workingReps?: numb
 export function startingLiftLine(lift: StartingLift, u: WeightUnit = "kg"): string {
   return `Planned from the best lift you entered: ${formatWeight(lift.weightKg, u)} × ${lift.reps}. Once you've logged this exercise, your own sets take over.`;
 }
+
+/**
+ * History (newest first) with the typed best in its place in time, for the strength estimate only: the
+ * planner holds it for the same window the on-screen estimate does (the newest four sessions within six weeks).
+ */
+export function withBeforeLogIt(newestFirst: ExerciseHistoryEntry[], entry?: ExerciseHistoryEntry | null): ExerciseHistoryEntry[] {
+  return entry ? [...newestFirst, entry].sort((a, b) => b.performedAtMs - a.performedAtMs) : newestFirst;
+}

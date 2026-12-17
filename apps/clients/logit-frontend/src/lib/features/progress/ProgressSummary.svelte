@@ -86,7 +86,14 @@
   });
   const key = $derived.by(() => { const d = new Date(period.fromMs); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
   const sentNote = $derived(kind === "month" ? (reports.filter((r) => r.report.month === key).at(-1) ?? null) : null);
-  const views = $derived(base ? (["training", "body", "food", "habits"] as const).map((id) => coachCard(id, { ...base!, now: Date.now(), period, diaryDays: days, weightUnit: $profile.weightUnit })) : []);
+  // Weight is the tile on top (call D), so the Body card keeps measurements and photos only here, and goes
+  // when it has neither.
+  const views = $derived(base
+    ? (["training", "body", "food", "habits"] as const)
+        .map((id) => ({ id, view: coachCard(id, { ...base!, ...(id === "body" ? { weights: [] } : {}), now: Date.now(), period, diaryDays: days, weightUnit: $profile.weightUnit }) }))
+        .filter((x) => !(x.id === "body" && x.view.empty))
+        .map((x) => x.view)
+    : []);
 </script>
 
 <div class="flex flex-col gap-3">
