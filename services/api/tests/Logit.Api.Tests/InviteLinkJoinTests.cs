@@ -38,6 +38,20 @@ public class InviteLinkJoinTests : IClassFixture<ApiFactory>
     private Task<List<CoachProgram>> CopiesAsync(Guid clientId) =>
         _api.WithDbAsync(db => db.CoachPrograms.AsNoTracking().Where(p => p.RecipientUserId == clientId).ToListAsync());
 
+    /// 30.94: a time read back from SQLite went out without its "Z", so apps read UTC as the
+    /// viewer's local time ("since 16 Dec" on the 17th).
+    [Fact]
+    public async Task Times_go_out_marked_as_utc()
+    {
+        var (coach, _) = await CoachWithProgramAsync("utc");
+        var link = await Json(await coach.PostAsJsonAsync("/coach/links", new { name = "Join", joinStraightAway = true }));
+        var (client, _, _) = await _api.SignUpAsync("client_utc");
+        await Json(await client.PostAsJsonAsync($"/coach/links/code/{link.GetProperty("code").GetString()}/request", new { }));
+
+        var mine = await Json(await client.GetAsync("/coach/coaches"));
+        Assert.EndsWith("Z", mine[0].GetProperty("since").GetString());
+    }
+
     [Fact]
     public async Task A_program_from_a_link_comes_with_the_coachs_how_tos_for_its_lifts()
     {
