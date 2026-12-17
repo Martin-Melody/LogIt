@@ -26,6 +26,9 @@ export type CheckinQuestion = {
   /** For "scale": the endpoints (default 1–10). */
   scaleMin?: number;
   scaleMax?: number;
+  /** For "scale": what each end means ("Very badly", "Really well"); unset = "Low" and "High". */
+  scaleLowLabel?: string;
+  scaleHighLabel?: string;
   /** Shown under the question: how to measure, what to include. */
   help?: string;
   /** "text": a long answer box. */
@@ -76,6 +79,11 @@ export type CheckinAnswer = {
   photoDataUrls?: string[];
 };
 
+/** A scale's two end labels, as the form shows them under the numbers (round 30, Sam: which end is good?). */
+export function scaleEnds(q: Pick<CheckinQuestion, "scaleLowLabel" | "scaleHighLabel">): [string, string] {
+  return [q.scaleLowLabel?.trim() || "Low", q.scaleHighLabel?.trim() || "High"];
+}
+
 /** A question as it was when the answers were sent (the form may change later). */
 export type AskedQuestion = Pick<CheckinQuestion, "id" | "prompt" | "type" | "measure" | "poses" | "options">;
 
@@ -117,7 +125,7 @@ export function createCheckinSchedule(name: string = "Weekly check-in"): Checkin
     questions: [
       { id: createId("ckq"), prompt: "How did training go this week?", type: "text", required: true },
       { id: createId("ckq"), prompt: "Bodyweight", type: "weight" },
-      { id: createId("ckq"), prompt: "Energy (1–10)", type: "scale", scaleMin: 1, scaleMax: 10 },
+      { id: createId("ckq"), prompt: "Energy (1–10)", type: "scale", scaleMin: 1, scaleMax: 10, scaleLowLabel: "Very low", scaleHighLabel: "Very high" },
     ],
     archived: false,
     createdAtMs: now,
