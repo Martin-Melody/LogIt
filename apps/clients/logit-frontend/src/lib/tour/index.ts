@@ -14,7 +14,6 @@ import { onActiveOwnerChange } from "$lib/data/activeOwner";
 import { currentSession } from "$lib/stores/currentSession.store";
 import { apiClient } from "@logit/core/api/client";
 import { overlayOpen } from "$lib/stores/overlay.store";
-import { page } from "$app/stores";
 
 type DriverInstance = ReturnType<typeof createDriver>;
 let currentDriver: DriverInstance | null = null;
@@ -28,15 +27,13 @@ export function destroyActiveTour() {
 // (the bubble swallowed the first tap on Add exercise, round 30, Ciara).
 if (browser) {
   overlayOpen.subscribe((open) => open && destroyActiveTour());
+  // A screen change or a dialog appearing changes the DOM, so one observer covers both.
   new MutationObserver(() => {
-    if (currentDriver?.isActive() && document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) destroyActiveTour();
+    if (!currentDriver?.isActive()) return;
+    if (location.pathname !== tourPath || document.querySelector('[role="dialog"]:not(.driver-popover), [role="alertdialog"], [role="menu"]')) destroyActiveTour();
   }).observe(document.documentElement, { childList: true, subtree: true });
-  let path: string | null = null;
-  page.subscribe((p) => {
-    if (path !== null && p.url.pathname !== path) destroyActiveTour();
-    path = p.url.pathname;
-  });
 }
+let tourPath = "";
 
 const STORAGE_KEY = "logit:tours:v2";
 const LEGACY_KEY = "logit:tours:v1";
@@ -166,6 +163,7 @@ export function startChapter(id: string, force = false) {
       opts.driver.destroy();
     },
   });
+  tourPath = location.pathname;
   currentDriver.drive();
 }
 

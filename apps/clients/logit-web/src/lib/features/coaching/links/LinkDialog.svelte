@@ -102,7 +102,7 @@
       <Dialog.Title>{link ? "Edit link" : "New link"}</Dialog.Title>
       <Dialog.Description>Make one per place (your bio, a poster, a chat) so you know where people came from.</Dialog.Description>
     </Dialog.Header>
-    <div class="flex flex-col gap-4">
+    <div class="flex min-w-0 flex-col gap-4">
       <div class="flex flex-col gap-1.5">
         <Label for="link-name">Name, only you see it</Label>
         <Input id="link-name" bind:value={name} maxlength={80} placeholder="Instagram bio" />

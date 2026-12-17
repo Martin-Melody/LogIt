@@ -343,7 +343,7 @@
                 <p class="text-xs text-muted-foreground">{newPosts.length ? "You've seen every new post from people you follow." : "No new posts from people you follow."}{suggested?.length ? " Suggested posts below." : ""}</p>
               {/if}
             </div>
-            {#if posts.length === 0}<PeopleStrip />{/if}
+            {#if posts.length === 0}<PeopleStrip onfollow={() => void load("refresh")} />{/if}
             <div class="divide-y divide-border border-t border-border">
               {#each suggested ?? [] as s (s.post.id)}
                 <PostCard post={s.post} reason={s.reason} suggested follow onfollow={() => void load("refresh")} onopencomments={(p) => (commentPost = p)} onchange={(next) => onSuggestedChange(s.post.id, next)} />
@@ -386,7 +386,7 @@
           </ForumList>
         {/key}
       {:else}
-        <PeopleStrip />
+        <PeopleStrip onfollow={() => void load("refresh")} />
         {#if discStatus === "idle" || (discStatus === "loading" && disc.length === 0)}
           <div class="flex justify-center py-16"><Spinner class="h-5 w-5 text-muted-foreground" /></div>
         {:else if discStatus === "error"}

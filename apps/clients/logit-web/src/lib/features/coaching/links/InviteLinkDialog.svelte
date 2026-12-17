@@ -104,7 +104,7 @@
         {join ? "Anyone who opens it can join you." : "Anyone who opens it can ask you to coach them."} Send it in a message, put it in your bio, or print the QR.
       </Dialog.Description>
     </Dialog.Header>
-    <div class="flex flex-col gap-4">
+    <div class="flex min-w-0 flex-col gap-4">
       <LinkProgramFields {programs} bind:program bind:start bind:startsOn bind:join />
       <Separator />
       <div class="flex flex-wrap gap-2">
