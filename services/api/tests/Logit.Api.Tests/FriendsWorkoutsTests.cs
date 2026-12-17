@@ -127,6 +127,12 @@ public class FriendsWorkoutsTests : IDisposable
         Assert.False(await ProfileSays(liam, "ciara"));
         Assert.Empty(await FeedWorkouts(liam));
         Assert.Single(await Workouts(ciara, "ciara")); // yours are always yours
+
+        // A refresh follows the setting each time it changes: back to Followers and the item is back.
+        await Set(ciara, new { showWorkouts = "Followers" });
+        Assert.Single(await FeedWorkouts(liam));
+        await Set(ciara, new { showWorkouts = "OnlyMe" });
+        Assert.Empty(await FeedWorkouts(liam));
         Assert.Equal("OnlyMe", (await ciara.GetFromJsonAsync<JsonElement>("/users/me/social-settings", ApiFactory.Json)).GetProperty("showWorkouts").GetString());
     }
 

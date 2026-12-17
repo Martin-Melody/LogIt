@@ -194,6 +194,17 @@
     };
   }
 
+  // A feed left open goes stale: someone you follow may have set their workouts to Only me, or posted. Coming
+  // back to it after a couple of minutes reloads it (round 30: the "finished a workout" item stayed after they hid it).
+  let loadedAt = Date.now();
+  onMount(() => {
+    const back = () => {
+      if (document.visibilityState === "visible" && tab === "following" && status === "ready" && Date.now() - loadedAt > 120_000) void load("refresh");
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  });
+
   async function load(mode: "initial" | "refresh" | "more" = "initial") {
     if (!authStore.isAuthenticated) return;
     // "More" only continues a settled feed. A refresh or retry always wins: it bumps the
@@ -208,6 +219,7 @@
       forumCards = mode === "more" ? [...forumCards, ...(page.forum ?? [])] : (page.forum ?? []);
       workouts = mode === "more" ? [...workouts, ...(page.workouts ?? [])] : (page.workouts ?? []);
       nextCursor = page.nextCursor;
+      loadedAt = Date.now();
       status = "ready";
     } catch {
       if (request !== latestRequest) return;
