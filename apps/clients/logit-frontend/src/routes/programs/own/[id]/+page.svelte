@@ -17,12 +17,14 @@
   import { deleteOwnPlan, getOwnPlan, saveOwnPlan } from "$lib/features/plans/ownPlans";
   import { getExerciseRepo } from "$lib/data/repoProvider";
   import type { OwnPlan } from "@logit/core/data/planRepo";
-  import { addDay, addStrengthBlock, startOfLocalDayMs, type ProgramBlock, type ProgramDay } from "@logit/core/domain/CoachProgram";
+  import { addDay, addStrengthBlock, type ProgramBlock, type ProgramDay } from "@logit/core/domain/CoachProgram";
   import { applyTemplate, setLength, templateOf } from "@logit/core/domain/programBuilder";
   import { otherCell, tableCell, typeCell, typeOtherCell } from "@logit/core/domain/planTable";
   import { cellTextIn, cellWordsIn, readCell } from "@logit/core/domain/planCell";
   import { profile } from "$lib/stores/profile.store";
   import AfterLastSheet from "$lib/features/plans/AfterLastSheet.svelte";
+  import StartPlanSheet from "$lib/features/plans/StartPlanSheet.svelte";
+  import { activeSplit } from "$lib/stores/activeSplit.store";
   import { weekTypeOf, weekTypeLabel } from "@logit/core/domain/weekTypes";
 
   const id = $derived(page.params.id ?? "");
@@ -91,6 +93,8 @@
     });
   }
   const started = $derived(plan?.clientStartedAtMs != null);
+  // The first day is picked (call A, board A4).
+  let picking = $state(false);
 </script>
 
 <div class="flex min-h-dvh flex-col pb-24">
@@ -98,7 +102,7 @@
     <BackButton onclick={() => back("/splits")} />
     <div class="flex min-w-0 flex-1 flex-col">
       <h1 class="page-title truncate">{plan?.name ?? "Plan"}</h1>
-      {#if plan}<span class="text-xs text-muted-foreground">{started ? "Running on Home" : "Not started"} · {weeks.length} {weeks.length === 1 ? "week" : "weeks"}</span>{/if}
+      {#if plan}<span class="text-xs text-muted-foreground">{started ? (plan.clientStartedAtMs! > Date.now() ? `Starts ${new Date(plan.clientStartedAtMs!).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}` : "Running on Home") : "Not started"} · {weeks.length} {weeks.length === 1 ? "week" : "weeks"}</span>{/if}
     </div>
   </PageHeader>
 
@@ -137,7 +141,7 @@
         {#if started}
           <button type="button" class="h-11 flex-1 rounded-lg border border-border text-sm font-medium" onclick={() => { const { clientStartedAtMs: _c, ...rest } = plan!; void put(rest as OwnPlan); }}>Stop</button>
         {:else}
-          <button type="button" class="h-11 flex-1 rounded-lg bg-primary text-sm font-semibold text-primary-foreground" onclick={() => void put({ ...plan!, startMode: "manual", clientStartedAtMs: startOfLocalDayMs() })}>Start today</button>
+          <button type="button" class="h-11 flex-1 rounded-lg bg-primary text-sm font-semibold text-primary-foreground" onclick={() => (picking = true)}>Start</button>
         {/if}
         <button type="button" class="h-11 rounded-lg border border-border px-4 text-sm font-medium text-destructive" onclick={() => void deleteOwnPlan(plan!).then(() => goto("/splits"))}>Delete</button>
       </div>
@@ -190,6 +194,8 @@
 {#if fill && plan}
   <FillSheet open={fillOpen} onOpenChange={(v) => (fillOpen = v)} program={plan} blockId={fill.id} name={fill.type === "strength" ? fill.exerciseName : ""} onfill={(p) => void put(p as OwnPlan)} />
 {/if}
+{#if plan}<StartPlanSheet open={picking} onOpenChange={(v) => (picking = v)} name={plan.name} weekdays={plan.schedule === "in-order" ? [] : days.filter((d) => !d.rest && d.weekday != null).map((d) => d.weekday!)}
+  keepsSplit={!!$activeSplit} onstart={(ms) => void put({ ...plan!, startMode: "manual", clientStartedAtMs: ms })} />{/if}
 {#if plan}<AfterLastSheet open={afterOpen} onOpenChange={(v) => (afterOpen = v)} program={plan} onsave={(next) => void put({ ...plan!, repeats: next.repeats, afterLast: next.afterLast })} />{/if}
 {#if suggestion && plan}
   {@const b = blockOf(suggestion.blockId)}

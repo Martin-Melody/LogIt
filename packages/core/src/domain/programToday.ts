@@ -32,6 +32,8 @@ export type ProgramToday = {
   doneToday: ProgramDay[];
   /** The day to start next, and the earliest time it's due (now, or the next week's start). */
   next: { day: ProgramDay; atMs: number } | null;
+  /** A plan by weekday: when this program week began (a day's own date in it: `programDayDate`). */
+  weekStartMs?: number;
 };
 
 const byOrder = (days: ProgramDay[]) => [...days].sort((a, b) => a.orderIndex - b.orderIndex);
@@ -74,6 +76,7 @@ export function programToday(program: CoachProgram, sessions: DoneSession[], now
     daysThisWeek: days.length,
     doneToday,
     next: open ? { day: open, atMs: nowMs } : nextWeekFirst ? { day: nextWeekFirst, atMs: weekStart + WEEK_MS } : null,
+    weekStartMs: weekStart,
   };
 }
 
@@ -110,6 +113,19 @@ function inOrderToday(program: CoachProgram, sessions: DoneSession[], nowMs: num
     doneToday: allDays.filter((d) => mine.some((s) => s.source!.dayId === d.id && s.startedAtMs >= todayStart)),
     next: { day: next.day, atMs: nowMs },
   };
+}
+
+/**
+ * When a plan's day falls (round 30 call A): the first date on its weekday from `fromMs` (the program week's
+ * start, or the week after), and whether that date has gone by (missed: "Day B · was Wed"). Null for a day
+ * without a weekday. The order still moves on (D2): a missed day is still the one offered.
+ */
+export function programDayDate(fromMs: number, day: Pick<ProgramDay, "weekday">, nowMs: number): { ms: number; missed: boolean } | null {
+  if (day.weekday == null) return null;
+  const d = new Date(fromMs);
+  d.setHours(0, 0, 0, 0);
+  for (let i = 0; i < 7 && d.getDay() !== day.weekday; i++) d.setDate(d.getDate() + 1);
+  return { ms: d.getTime(), missed: d.getTime() < new Date(nowMs).setHours(0, 0, 0, 0) };
 }
 
 /** "week 2 of 6", or for a plan that repeats "round 2 of 4 · week 2 of 3" ("round 5 · week 1 of 3" until they stop). */

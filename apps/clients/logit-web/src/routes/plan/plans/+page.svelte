@@ -14,11 +14,12 @@
   import PlanTable from "$lib/features/plans/PlanTable.svelte";
   import PasteSheetDialog from "$lib/features/plans/PasteSheetDialog.svelte";
   import AfterLastDialog, { afterLastText } from "$lib/features/plans/AfterLastDialog.svelte";
+  import StartPlanDialog from "$lib/features/plans/StartPlanDialog.svelte";
   import AddToDayDialog, { type AddPick } from "$lib/features/coaching/programs/AddToDayDialog.svelte";
   import { loadPlans, savePlan } from "$lib/features/plans/plans";
   import { loadExerciseIndex, type ExerciseIndex } from "$lib/features/plan/exerciseIndex";
   import type { OwnPlan } from "@logit/core/data/planRepo";
-  import { addCardioBlock, addDay, addStrengthBlock, createCoachProgram, startOfLocalDayMs, updateDay, type ProgramDay } from "@logit/core/domain/CoachProgram";
+  import { addCardioBlock, addDay, addStrengthBlock, createCoachProgram, updateDay, type ProgramDay } from "@logit/core/domain/CoachProgram";
   import { applyTemplate, setLength, templateOf } from "@logit/core/domain/programBuilder";
   import { typeCell } from "@logit/core/domain/planTable";
   import { addSheet } from "@logit/core/domain/planSheet";
@@ -64,9 +65,11 @@
     await goto(`/plan/plans?id=${own.id}`, { noScroll: true });
   }
   const started = (p: OwnPlan) => p.clientStartedAtMs != null;
-  function start(p: OwnPlan) {
-    put({ ...p, startMode: "manual", clientStartedAtMs: startOfLocalDayMs() }, true);
-    toast.message(`${p.name} starts today on your phone`);
+  // The first day is picked (round 30 call A, board A4).
+  let startOpen = $state(false);
+  function start(p: OwnPlan, startMs: number) {
+    put({ ...p, startMode: "manual", clientStartedAtMs: startMs }, true);
+    toast.message(`${p.name} starts ${startMs <= Date.now() ? "today" : new Date(startMs).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })} on your phone`);
   }
   function stop(p: OwnPlan) {
     const { clientStartedAtMs: _c, ...rest } = p;
@@ -135,7 +138,7 @@
             <input class="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-[17px] font-semibold" aria-label="Plan name" value={plan.name} onchange={(e) => { const v = e.currentTarget.value.trim(); if (v) put({ ...plan!, name: v }); }} />
             <span class="text-xs text-muted-foreground" role="status">{status === "saving" ? "Saving…" : status === "error" ? "Couldn't save" : "Saved"}</span>
             <Button variant="outline" size="sm" onclick={() => (pasteOpen = true)}>Paste from a sheet</Button>
-            {#if started(plan)}<Button variant="outline" size="sm" onclick={() => stop(plan!)}>Stop</Button>{:else}<Button size="sm" onclick={() => start(plan!)}>Start today</Button>{/if}
+            {#if started(plan)}<Button variant="outline" size="sm" onclick={() => stop(plan!)}>Stop</Button>{:else}<Button size="sm" onclick={() => (startOpen = true)}>Start</Button>{/if}
             <Button variant="ghost" size="sm" class="text-destructive" onclick={() => remove(plan!)}>Delete</Button>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-[13px]">
@@ -148,7 +151,7 @@
             </ToggleGroup.Root>
             <span class="ml-2 text-muted-foreground">After week {plan.weeks.length}</span>
             <Button variant="outline" size="sm" onclick={() => (afterOpen = true)}>{afterLastText(plan).replace("they stop", "I stop")}</Button>
-            <span class="ml-2 text-muted-foreground">{started(plan) ? "Running on your phone since " + new Date(plan.clientStartedAtMs!).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "Start it and your phone's Home runs it"}</span>
+            <span class="ml-2 text-muted-foreground">{started(plan) ? (plan.clientStartedAtMs! > Date.now() ? "Starts on your phone " : "Running on your phone since ") + new Date(plan.clientStartedAtMs!).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "Start it and your phone's Home runs it"}</span>
           </div>
           <PlanTable program={plan} mode="own" edit={(fn) => edit((p) => fn(p) as OwnPlan)}
             onadd={(id) => { addDayId = id; addOpen = true; }}
@@ -164,6 +167,7 @@
 </div>
 
 <AddToDayDialog bind:open={addOpen} dayName={dayName(plan ? templateOf(plan).days.find((d) => d.id === addDayId) : undefined)} {searchExercises} {searchActivities} {searchDrills} onadd={addPicks} range={null} onplugin={() => {}} />
+{#if plan}<StartPlanDialog bind:open={startOpen} name={plan.name} onstart={(ms) => start(plan!, ms)} />{/if}
 {#if plan}<AfterLastDialog bind:open={afterOpen} program={plan} who="I" onsave={(next) => put({ ...plan!, repeats: next.repeats, afterLast: next.afterLast })} />{/if}
 <PasteSheetDialog bind:open={pasteOpen} search={(q) => (index?.search(q, 6) ?? []).map((e) => ({ name: e.name, ...(e.id ? { id: e.id } : {}) }))}
   onadd={(sheet, match) => { if (plan) put(addSheet(plan, sheet, match, weightUnit()) as OwnPlan); }} />

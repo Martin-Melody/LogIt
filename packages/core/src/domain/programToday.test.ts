@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CoachProgram, ProgramDay } from "./CoachProgram";
-import { programToday } from "./programToday";
+import { programDayDate, programToday } from "./programToday";
+import { getProgramProgress } from "./CoachProgram";
 
 const DAY = 86_400_000;
 const START = new Date("2026-11-16T00:00:00").getTime(); // a Monday
@@ -38,5 +39,36 @@ describe("a coach's program on Home (decision D2)", () => {
   it("isn't there before Start or after the last week", () => {
     expect(programToday({ ...program, clientStartedAtMs: undefined }, [], START)).toBeNull();
     expect(programToday(program, [], START + 15 * DAY)).toBeNull();
+  });
+});
+
+describe("what's today and what's next on a plan by weekday (round 30 call A)", () => {
+  const byDay = { ...program, weeks: program.weeks.map((w) => ({ ...w, days: w.days.map((d, i) => ({ ...d, weekday: [1, 3, 5][i] })) })) };
+
+  it("a missed day is still the one offered, and says when it was (Pull · was Wed)", () => {
+    const sat = START + 5 * DAY + 10 * 3_600_000;
+    const t = programToday(byDay, [did("Push", START + 9 * 3_600_000)], sat)!;
+    expect(t.next?.day.id).toBe("Pull");
+    const when = programDayDate(t.weekStartMs!, t.next!.day, sat)!;
+    expect(new Date(when.ms).getDay()).toBe(3);
+    expect(when.missed).toBe(true);
+    expect(programDayDate(t.weekStartMs!, byDay.weeks[0]!.days[2]!, sat)!.missed).toBe(true);
+    expect(programDayDate(t.weekStartMs!, { weekday: undefined }, sat)).toBeNull();
+  });
+
+  it("a day still ahead isn't missed; next week's day is dated on its weekday", () => {
+    const tue = START + DAY + 10 * 3_600_000;
+    const t = programToday(byDay, [did("Push", START + 9 * 3_600_000)], tue)!;
+    expect(programDayDate(t.weekStartMs!, t.next!.day, tue)).toEqual({ ms: START + 2 * DAY, missed: false });
+    expect(programDayDate(START + 7 * DAY, { weekday: 3 }, tue)!.ms).toBe(START + 9 * DAY);
+  });
+
+  it("a start date in the future: nothing on Home until then (the split keeps it), week 1 day 1 on the day", () => {
+    const future = { ...byDay, clientStartedAtMs: START + 7 * DAY };
+    expect(getProgramProgress(future, START + 3 * DAY)).toEqual({ status: "scheduled", startsAtMs: START + 7 * DAY });
+    expect(programToday(future, [], START + 3 * DAY)).toBeNull();
+    const t = programToday(future, [], START + 7 * DAY + 3_600_000)!;
+    expect(t).toMatchObject({ weekNumber: 1, doneThisWeek: 0 });
+    expect(t.next?.day.id).toBe("Push");
   });
 });

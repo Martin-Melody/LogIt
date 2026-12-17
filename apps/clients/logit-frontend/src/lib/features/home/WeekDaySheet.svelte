@@ -7,13 +7,13 @@
   import { fade, slide } from "svelte/transition";
   import { ArrowDown, ArrowUp, ChevronRight, Ellipsis, Minus, Plus } from "lucide-svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import { segment, segmentTrack } from "$lib/components/ui/choice";
+  import { menuRow, segment, segmentTrack } from "$lib/components/ui/choice";
   import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
   import { toast } from "$lib/components/ui/sonner/index";
   import { sheetUp } from "$lib/transitions";
   import { backDismiss, sheetDrag } from "$lib/components/sheet/sheet";
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
-  import type { WeekSlot } from "@logit/core/domain/weekPlan";
+  import type { WeekPlan, WeekSlot } from "@logit/core/domain/weekPlan";
   import {
     addPlannedStrength, orderPlannedBlocks, removePlannedBlock, sortPlannedBlocks, updateSplitDay,
     plannedBlockName, type PlannedBlock, type SplitDay, type WorkoutSplit,
@@ -38,7 +38,7 @@
   import WhySheet from "$lib/features/session/ui/WhySheet.svelte";
   import ExerciseDetailSheet from "$lib/features/exercise/components/ExerciseDetailSheet.svelte";
 
-  const { slot, day, dayName, sessionId, isToday, onStart, onClose }: {
+  const { slot, day, dayName, sessionId, isToday, onStart, onClose, week = null, todayIso = "", nextWeek = false, onMove }: {
     slot: WeekSlot | null;
     /** The plan's day on that date (planned or today), if any: the split's own, without this workout's changes. */
     day: SplitDay | null;
@@ -48,7 +48,24 @@
     isToday: boolean;
     onStart: (day: SplitDay) => void;
     onClose: () => void;
+    /** The week the slot is in, on a plan by weekday: "Move to another day" and "Skip this day" (call A, board A2). */
+    week?: WeekPlan | null;
+    todayIso?: string;
+    /** The slot is in next week. */
+    nextWeek?: boolean;
+    /** Move a day to a weekday that week only; null skips it that week. Called before onClose (the slot is still set). */
+    onMove?: (dayId: string, to: number | null, said: string) => void;
   } = $props();
+
+  // Move or skip, that week only (call A, board A2): only days still ahead, onto a free day still ahead.
+  const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const canChange = $derived(!!week && !!onMove && !!slot?.dayId && (slot.state === "today" || slot.state === "planned"));
+  const freeDays = $derived(week && slot ? week.slots.filter((x) => x.dateIso >= todayIso && x.state === "rest" && x.dateIso !== slot.dateIso) : []);
+  const skippedHere = $derived(slot?.state === "rest" && slot.dateIso >= todayIso ? (week?.skipped?.find((x) => x.weekday === slot.weekday) ?? null) : null);
+  let moving = $state(false);
+  $effect(() => { void slot; moving = false; });
+  const dayShort = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric" });
 
   $effect(() => {
     if (!slot) return;
@@ -59,12 +76,15 @@
   const when = $derived(
     slot ? new Date(`${slot.dateIso}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" }) : "",
   );
-  const stateWord = $derived(slot?.state === "done" ? "done" : slot?.state === "rest" ? "rest" : isToday ? "today" : "planned");
+  const stateWord = $derived(slot?.state === "done" ? "done" : slot?.state === "rest" ? (skippedHere ? "skipped" : "rest") : isToday ? "today" : nextWeek ? "next week" : "planned");
   const planned = $derived(!!day && !!slot && slot.state !== "done" && slot.state !== "rest");
   const unit = $derived($profile.weightUnit);
 
   // This workout's changes, and the day with them made.
-  const changes = $derived(day ? ($dayChanges[day.id] ?? changesFor(day.id)) : []);
+  // Loaded into the store in an effect: changesFor writes the store, which a $derived may not (state_unsafe_mutation
+  // stopped the sheet opening for a day not looked at yet, e.g. next week's).
+  $effect(() => { if (day) changesFor(day.id); });
+  const changes = $derived(day ? ($dayChanges[day.id] ?? []) : []);
   const shown = $derived(day ? applyDayChanges(day, changes) : null);
 
   type Item = {
@@ -269,7 +289,10 @@
       {/if}
     </div>
 
-    {#if slot.state === "rest"}
+    {#if slot.state === "rest" && skippedHere}
+      <p class="text-sm text-muted-foreground">{skippedHere.dayName} is skipped this week. Next week it's back on {LONG[skippedHere.weekday]}.</p>
+      <button type="button" class="h-11 rounded-lg border border-border text-sm font-medium" onclick={() => { const s = skippedHere!; onMove?.(s.dayId, s.weekday, `${s.dayName} is back on ${LONG[s.weekday]}`); onClose(); }}>Put it back</button>
+    {:else if slot.state === "rest"}
       <p class="text-sm text-muted-foreground">Nothing planned. Rest is part of the plan.</p>
     {:else if slot.state === "done"}
       <p class="text-sm text-muted-foreground">Done that day.</p>
@@ -350,6 +373,28 @@
           </button>
         {/if}
       </div>
+      {#if nextWeek && day}
+        <p class="text-xs text-muted-foreground">Weights are a guess until the workouts before it are done.</p>
+      {/if}
+      {#if canChange && day}
+        <div class="flex flex-col">
+          <button type="button" class={menuRow} aria-expanded={moving} disabled={!freeDays.length} onclick={() => (moving = !moving)}>
+            <span class="flex-1 font-medium">Move to another day</span>
+            <span class="text-[13px] text-muted-foreground">{freeDays.length ? `${nextWeek ? "next" : "this"} week only` : "no free day left"}</span>
+          </button>
+          {#if moving}
+            <div class="grid grid-cols-4 gap-1.5 pb-2" role="group" aria-label="Move {dayName ?? 'it'} to" transition:slide={{ duration: 160 }}>
+              {#each freeDays as f (f.dateIso)}
+                <button type="button" class="h-11 rounded-[10px] border border-border text-[13px] font-medium" onclick={() => { onMove?.(day.id, f.weekday, `${dayName ?? "It"} moved to ${LONG[f.weekday]}`); onClose(); }}>{SHORT[f.weekday]} {dayShort(f.dateIso)}</button>
+              {/each}
+            </div>
+          {/if}
+          <button type="button" class="{menuRow} border-b" onclick={() => { onMove?.(day.id, null, `${dayName ?? "It"} skipped ${nextWeek ? "next" : "this"} week`); onClose(); }}>
+            <span class="flex-1 font-medium">Skip this day</span>
+            <span class="text-[13px] text-muted-foreground">the week keeps its shape</span>
+          </button>
+        </div>
+      {/if}
       {#if day}
         <div class="grid grid-cols-2 gap-2">
           <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium" onclick={onClose}>Close</button>
