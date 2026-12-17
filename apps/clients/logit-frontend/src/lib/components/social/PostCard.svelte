@@ -6,7 +6,7 @@
     Heart, MessageCircle, MoreHorizontal, Loader2, Check, X,
     Link2, Flag, Ban, Pencil, Trash2, Repeat2, Quote, EyeOff,
   } from "lucide-svelte";
-  import { followStatus as followStatuses } from "$lib/stores/followStatus.svelte";
+  import { followStatus as followStatuses, setFollowing } from "$lib/stores/followStatus.svelte";
   import { discoverApi, socialApi, type ApiPost, type FollowStatus } from "@logit/core/api/socialApi";
   import { ApiError } from "@logit/core/api/client";
   import { authStore } from "$lib/api/authStore.svelte";
@@ -28,7 +28,6 @@
     /** null = the post is gone (deleted or author blocked); a post = updated in place. */
     onchange?: (post: ApiPost | null) => void;
     /** Called after a follow or request, so the feed can refresh. */
-    onfollow?: () => void;
     /** Why Discover picked it ("Popular this week"). Adds "Not interested" to the menu. */
     reason?: string | null;
     /** Under "You're all caught up": prefix the reason with "Suggested". */
@@ -37,7 +36,7 @@
     follow?: boolean;
   }
 
-  const { post, href = true, onopencomments, onchange, reason = null, suggested = false, follow = false, onfollow }: Props = $props();
+  const { post, href = true, onopencomments, onchange, reason = null, suggested = false, follow = false }: Props = $props();
 
   // Local snapshot for optimistic like / edit; re-synced if the prop changes.
   let p = $state({ ...post });
@@ -51,20 +50,15 @@
   const canRepost = $derived(!p.authorIsPrivate && !p.repostOf?.authorIsPrivate && !p.repostOf?.unavailable);
 
   const followStatus = $derived(followStatuses[p.authorUsername] ?? "none");
-  const setFollow = (st: FollowStatus) => { followStatuses[p.authorUsername] = st; if (st !== "none") onfollow?.(); };
   let followBusy = $state(false);
   async function toggleFollow(e: MouseEvent) {
     e.stopPropagation();
     if (followBusy) return;
     followBusy = true;
     try {
-      if (followStatus === "none") setFollow(await socialApi.follow(p.authorUsername));
-      else {
-        await socialApi.unfollow(p.authorUsername);
-        setFollow("none");
-      }
+      await setFollowing(p.authorUsername, followStatus === "none");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setFollow("following");
+      if (err instanceof ApiError && err.status === 409) followStatuses[p.authorUsername] = "following";
       else toast.error("Couldn't do that");
     } finally {
       followBusy = false;
