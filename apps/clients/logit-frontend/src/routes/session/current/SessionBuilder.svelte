@@ -143,6 +143,18 @@
   let whereOpen = $state(false);
   let noteEl = $state<HTMLTextAreaElement | null>(null);
 
+  // The app doesn't resize for the keypad (adjustNothing), so it covered the set being typed in and a tap meant
+  // for reps went on into the weight: "4010" (round 30, 30.152). Room under the sets for it, and the box in view.
+  $effect(() => {
+    const k = $keyboard;
+    if (!k.visible || !k.height) return;
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement) || !el.matches("input, textarea")) return;
+    requestAnimationFrame(() => {
+      if (el.getBoundingClientRect().bottom > window.innerHeight - k.height - 8) el.scrollIntoView({ block: "center" });
+    });
+  });
+
   function openNote() {
     noteOpen = true;
     setTimeout(() => {
@@ -771,7 +783,7 @@
 
 <div
   class="flex flex-col"
-  style="padding-bottom: {dockHeight + (circuitBarShown ? CIRCUIT_BAR_SPACE : 0) + 16}px"
+  style="padding-bottom: {$keyboard.visible ? $keyboard.height + 16 : dockHeight + (circuitBarShown ? CIRCUIT_BAR_SPACE : 0) + 16}px"
   onpointerdown={(e) => {
     if (!(e.target as HTMLElement).closest("input, textarea")) {
       const active = document.activeElement as HTMLElement | null;
