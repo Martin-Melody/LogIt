@@ -832,6 +832,10 @@
       <div class="mt-4 flex flex-col gap-2 rounded-xl bg-muted p-4">
         <!-- The length is the chip above; a second "about 40 min" for the same thing read as a contradiction (21.16). -->
         <p class="text-sm font-semibold">First up: {firstDay.name}</p>
+        {#if firstDay.weekday !== undefined && firstDay.weekday !== new Date().getDay()}
+          <!-- Call A (round 30, Dev: Wednesday shows B on the row but "First up: A"): say why. -->
+          <p class="-mt-1 text-[13px] text-muted-foreground">Usually {WEEKDAY_NAMES[firstDay.weekday]}. Your first workout is the first day, whenever you start; the days after keep their order.</p>
+        {/if}
         <ul class="flex flex-col gap-1.5 text-sm">
           {#each firstDay.exercises as ex, i (ex.name)}
             {#if building}

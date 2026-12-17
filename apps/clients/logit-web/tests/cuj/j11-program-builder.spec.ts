@@ -98,6 +98,9 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   await expect(phone.page.getByText("From Pat Coach · 4 weeks")).toBeVisible();
   await phone.step("home");
   await phone.tap(phone.page.getByRole("button", { name: "Start the program" }));
+  // Its first day (round 30 call A): today.
+  await phone.tap(phone.page.getByRole("radio", { name: "Today" }));
+  await phone.tap(phone.page.getByRole("button", { name: "Start today" }));
   await expect(phone.page.getByText("Find your weights").first()).toBeVisible();
   await phone.step("week 1");
   await phone.tap(phone.page.getByRole("button", { name: /^Start Day 1/ }));

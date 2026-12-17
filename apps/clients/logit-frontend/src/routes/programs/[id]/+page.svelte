@@ -20,6 +20,8 @@
   import { weekSets, weekTypeOf, type WeekType } from "@logit/core/domain/weekTypes";
   import { stretchesOf, stretchTitle, stretchWhatText } from "@logit/core/domain/stretches";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
+  import StartPlanSheet from "$lib/features/plans/StartPlanSheet.svelte";
+  import { activeSplit } from "$lib/stores/activeSplit.store";
   import { getCoachProgramRepo } from "$lib/data/repoProvider";
   import { pullAndMergeCoachPrograms } from "$lib/sync/syncService";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -41,12 +43,14 @@
     return new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   }
 
-  async function startProgram() {
+  // The first day is picked (call A, board A4): today, next Monday or a date.
+  let picking = $state(false);
+  async function startProgram(startMs: number) {
     if (ui.starting) return;
     ui.starting = true;
     ui.error = null;
     try {
-      program = await startAssignedProgram(programId);
+      program = await startAssignedProgram(programId, startMs);
       openWeekId = currentWeek?.id ?? openWeekId;
     } catch (e) {
       ui.error = e instanceof Error ? e.message : "Couldn't start the program";
@@ -182,13 +186,13 @@
           {:else if progress.status === "finished"}
             Finished
           {:else if canStart}
-            Not started. Starting makes today week 1, day 1.
+            Not started. Pick its first day: today or a later date.
           {:else}
             Your coach hasn't set a start date yet.
           {/if}
         </p>
         {#if canStart}
-          <Button size="sm" class="shrink-0" disabled={ui.starting} onclick={() => void startProgram()}>
+          <Button size="sm" class="shrink-0" disabled={ui.starting} onclick={() => (picking = true)}>
             Start program
           </Button>
         {/if}
@@ -294,3 +298,9 @@
     {/if}
   </Dialog.Content>
 </Dialog.Root>
+
+{#if program}
+  {@const w1 = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber)[0]}
+  <StartPlanSheet open={picking} onOpenChange={(v) => (picking = v)} name={program.name} weekdays={(w1?.days ?? []).filter((d) => !d.rest && d.weekday != null).map((d) => d.weekday!)}
+    keepsSplit={!!$activeSplit} onstart={(ms) => void startProgram(ms)} />
+{/if}
