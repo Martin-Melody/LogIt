@@ -210,13 +210,15 @@ export function planWeek(
 }
 
 /**
- * Next week, as Home's strip and Today card show it: it carries on from this week's last workout once
- * this week is over (decision 1); while this week still has workouts to do, each day is on its own weekday.
+ * Next week, as Home's strip and Today card show it: it carries on from this week's last workout (decision 1),
+ * so while this week still has workouts to do it's shown as it will be once they're done.
  */
 export function planNextWeek(split: WorkoutSplit, sessions: DoneSession[], todayIso: string, planStartIso?: string): WeekPlan {
   const now = planWeek(split, sessions, todayIso, planStartIso);
-  const over = !now.slots.some((x) => x.state === "today" || x.state === "planned");
-  const next = planWeek(split, over ? sessions : [], addDays(weekStartIso(todayIso), 7), planStartIso);
+  const toDo = now.slots
+    .filter((x) => (x.state === "today" || x.state === "planned") && x.dayId)
+    .map((x) => ({ startedAtMs: new Date(`${x.dateIso}T12:00:00`).getTime(), source: { dayId: x.dayId } }));
+  const next = planWeek(split, [...sessions, ...toDo], addDays(weekStartIso(todayIso), 7), planStartIso);
   // Nothing in it is today.
   return { ...next, slots: next.slots.map((x) => (x.state === "today" ? { ...x, state: "planned" } : x)) };
 }

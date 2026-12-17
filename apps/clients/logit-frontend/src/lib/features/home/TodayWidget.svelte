@@ -36,15 +36,15 @@
   import { toast } from "$lib/components/ui/sonner/index";
   import { tagClass } from "$lib/components/ui/choice";
   import { startEmptyWorkout, startPlannedWorkout } from "$lib/features/session/startWorkout";
-  import { refreshWeekSessions } from "$lib/features/onboarding/weekSessions";
+  import { refreshWeekSessions, weekSessions } from "$lib/features/onboarding/weekSessions";
   import { inFirstWeek, planStartIso, firstWeekEndIso } from "$lib/features/onboarding/firstWeek";
   import { goalsStore } from "$lib/features/goals/goalsStore";
   import { loadWeeklyStreak } from "$lib/features/goals/streak";
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { addDays, dayOfWeek, weekStartIso } from "@logit/core/domain/dateIso";
   import { targetForWeek } from "@logit/core/domain/weeklyStreak";
-  import { planNextWeek, planWeek, weekChipLabel, weekPlanLine, type WeekPlan, type WeekSlot } from "@logit/core/domain/weekPlan";
-  import { moveDayInWeek, splitDayName, sortedDays, type TimelineEntry } from "@logit/core/domain/splitSchedule";
+  import { weekChipLabel, type WeekPlan, type WeekSlot } from "@logit/core/domain/weekPlan";
+  import { homeWeek, moveDayInWeek, splitDayName, sortedDays, type TimelineEntry } from "@logit/core/domain/splitSchedule";
   import { touchSplit, type WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
   import { programDayDate } from "@logit/core/domain/programToday";
   import { freeDatesForMove, moveOfDay, weekdayOfDay } from "@logit/core/domain/programWeekMoves";
@@ -105,7 +105,7 @@
 
   // What the card showed last time, straight away (no flash of empty weights on every visit); kept below.
   type Shown = {
-    week: WeekPlan | null; streakWeeks: number; missed?: WeekSlot | null;
+    week: WeekPlan | null; streakWeeks: number; missed?: WeekSlot[];
     coached: import("$lib/features/coaching/coachedToday").RunningProgram | null;
     programTarget: ((b: ProgramStrength) => string | null) | null;
     waiting: { program: CoachProgram; progress: ProgramProgress; own?: boolean } | null;
@@ -113,9 +113,10 @@
   };
   const was = lastShown<Shown>("logit:shown:today");
   let week = $state<WeekPlan | null>(was?.week ?? null);
-  // A workout missed earlier this week that the plan moved to today (call A, board A1): asked about, not
-  // silently swapped in. Today's card shows the day as if it were skipped until they choose.
-  let missed = $state<WeekSlot | null>(was?.missed?.dateIso === localDateIso() ? was.missed : null);
+  // Workouts missed earlier this week (call A, board A1): asked about one at a time, oldest first, not silently
+  // swapped in. Until they choose, Home shows the week as if they were skipped (homeWeek).
+  let missedAll = $state<WeekSlot[]>(Array.isArray(was?.missed) && was.missed[0]?.dateIso === localDateIso() ? was.missed : []);
+  const missed = $derived(missedAll[0] ?? null);
   let nextWeek = $state<WeekPlan | null>(null);
   let showNext = $state(false);
   let upcoming = $state<TimelineEntry[]>([]);
@@ -142,20 +143,26 @@
   let choosing = $state(false);
   let choice = $state<"program" | "plan" | "empty">("program");
   let checkin = $state<CheckinRow | null>(was?.checkin ?? null);
-  $effect(() => void keepShown<Shown>("logit:shown:today", { week, streakWeeks, missed, coached, programTarget, waiting, ended, checkin }));
+  $effect(() => void keepShown<Shown>("logit:shown:today", { week, streakWeeks, missed: missedAll, coached, programTarget, waiting, ended, checkin }));
 
-  /** The split as today's card reads it: a missed workout moved to today is left out until they choose. */
-  const asShown = (split: WorkoutSplit, m: WeekSlot | null) => (m?.dayId ? moveDayInWeek(split, m.dayId, weekStartIso(todayIso), null) : split);
-  function lay(split: WorkoutSplit | null, inProgress: boolean, sessions: Parameters<typeof planWeek>[1] | null) {
-    if (sessions && split?.schedule === "weekdays") {
-      const real = planWeek(split, sessions, todayIso, planStartIso());
-      missed = real.slots.find((x) => x.dateIso === todayIso && x.state === "today" && x.movedFromWeekday !== undefined) ?? null;
-      week = missed ? planWeek(asShown(split, missed), sessions, todayIso, planStartIso()) : real;
-      nextWeek = planNextWeek(split, sessions, todayIso, planStartIso());
-    } else if (sessions) {
-      week = nextWeek = missed = null;
+  /** The split as today's card reads it before the workouts are in: the missed ones shown last time left out. */
+  const asShown = (split: WorkoutSplit) => missedAll.reduce((s, m) => (m.dayId ? moveDayInWeek(s, m.dayId, weekStartIso(todayIso), null) : s), split);
+  function lay(split: WorkoutSplit | null, inProgress: boolean, sessions: Parameters<typeof homeWeek>[1] | null) {
+    const all = sessions ?? (weekSessions().length ? weekSessions() : null);
+    if (all && split?.schedule === "weekdays" && split.days.some((d) => !d.rest && d.weekday != null)) {
+      // One answer for the strip (both weeks), the Missed box, today / Next / Then and the day sheet (round 30, Nina).
+      const hw = homeWeek(split, all, todayIso, planStartIso());
+      ({ week, nextWeek } = hw);
+      missedAll = hw.missed;
+      card = todayCard(hw.plan, { inProgress });
+      upcoming = hw.upcoming.slice(0, 3);
+      return;
     }
-    const shownSplit = split ? asShown(split, missed) : null;
+    if (sessions) {
+      week = nextWeek = null;
+      missedAll = [];
+    }
+    const shownSplit = split ? asShown(split) : null;
     card = todayCard(shownSplit ? getSplitPlan(shownSplit) : null, { inProgress });
     upcoming = shownSplit ? getSplitTimeline(shownSplit).filter((e) => e.day && !e.done && e.dateIso > todayIso).slice(0, 3) : [];
   }
@@ -165,7 +172,7 @@
     const inProgress = $currentSession !== null;
     void $recentSessions;
     void $lastSyncedAt;
-    // Untracked: lay() reads and sets `missed`, which would run this again for ever.
+    // Untracked: lay() reads and sets `missedAll`, which would run this again for ever.
     untrack(() => lay(split, inProgress, null));
     // Again once the finished workouts are in: they say what's already done today.
     void refreshWeekSessions()
@@ -300,9 +307,8 @@
     ? `${blockTitle($blockNow.block, split.name)} · ${firstWeek && $blockNow.number === 1 ? "Week one" : `week ${$blockNow.number}${$blockNow.block.planner?.prefs?.deload === "when-needed" ? "" : ` of ${$blockNow.of}`}`} · ` : "");
   const name = (day: SplitDay) => (split ? splitDayName(split, day) : day.name ?? "Workout");
   const target = $derived(targetForWeek(weekStartIso(todayIso), $goalsStore.streak.targetHistory, $goalsStore.streak.weeklyTarget));
-  const todaySlot = $derived(week?.slots.find((s) => s.dateIso === todayIso) ?? null);
-  // Week one, a plan from onboarding started midweek: only what fits is asked for.
-  const goal = $derived(firstWeek && week ? Math.min(target, week.onSchedule || target) : target);
+  // Week one, a plan from onboarding started midweek: only what fits is asked for (a missed one not answered yet counts).
+  const goal = $derived(firstWeek && week ? Math.min(target, week.onSchedule + missedAll.length || target) : target);
   const workoutDays = $derived(split ? sortedDays(split).filter((d) => !d.rest) : []);
 
   function when(iso: string): string {
@@ -325,8 +331,8 @@
     const dx = t.clientX - swipeX, dy = t.clientY - swipeY;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) showNext = dx < 0 && !!nextWeek;
   }
-  // The weekday a missed workout was on, drawn on its day in the strip.
-  const missedOn = $derived(!showNext && missed?.movedFromWeekday !== undefined ? missed.movedFromWeekday : null);
+  // A missed workout, drawn on the day it was on in this week's strip.
+  const missedOn = (weekday: number) => (showNext ? undefined : missedAll.find((m) => m.movedFromWeekday === weekday));
 
   /** The date a program's next day is on (call A: "Next" always says when, round 30 Sam): next week's on its
    * weekday in that week, this week's on its own weekday if that's still ahead, else tomorrow. */
@@ -434,8 +440,9 @@
       <div class="flex flex-col gap-2.5">
         <div class="flex min-h-8 items-center justify-between gap-3">
           {#if showNext}
+            <!-- Laid out like this week's header (round 30, Nina read "‹ This week" as the title): the title left, the button right. -->
+            <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">Next week · {range}</span>
             <button type="button" class="flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-border pl-1.5 pr-2.5 text-[13px] font-medium" onclick={() => (showNext = false)}><ChevronLeft class="size-4" aria-hidden="true" />This week</button>
-            <span class="text-[13px] font-semibold tabular-nums">{range}</span>
           {:else}
             {#if streakWeeks > 0}
               <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">{blockPrefix ? `${blockPrefix}${week.done} of ${goal}${firstWeek && goal < target ? " left this week" : " done"}` : `This week · ${week.done} of ${goal}`}</span>
@@ -455,13 +462,13 @@
             in:fly={{ x: showNext ? 24 : -24, duration: 200, easing: cubicOut }}>
             {#each strip?.slots ?? [] as slot (slot.dateIso)}
               {@const letter = weekChipLabel(slot.dayName, stripNames)}
-              {@const wasMissed = slot.weekday === missedOn && slot.state === "rest" && slot.dateIso < todayIso}
-              <button type="button" class="flex w-10 flex-col items-center gap-1 py-0.5" aria-label="{WEEKDAYS[slot.weekday]}: {wasMissed ? `${missed?.dayName} missed` : slot.state === 'rest' ? 'rest' : `${slot.dayName ?? 'workout'}, ${slot.state}`}" onclick={() => (openSlot = slot)}>
+              {@const wasMissed = slot.state === "rest" && slot.dateIso < todayIso ? missedOn(slot.weekday) : undefined}
+              <button type="button" class="flex w-10 flex-col items-center gap-1 py-0.5" aria-label="{WEEKDAYS[slot.weekday]}: {wasMissed ? `${wasMissed.dayName} missed` : slot.state === 'rest' ? 'rest' : `${slot.dayName ?? 'workout'}, ${slot.state}`}" onclick={() => (openSlot = slot)}>
                 <span class="text-[11px] {slot.dateIso === todayIso ? 'font-semibold text-foreground' : 'text-muted-foreground'}">{LETTERS[slot.weekday]}</span>
                 {#if slot.state === "done"}
                   <span class="flex size-[26px] items-center justify-center rounded-full bg-success text-background"><Check class="size-3.5" strokeWidth={3} /></span>
                 {:else if wasMissed}
-                  <span class="flex size-[26px] items-center justify-center rounded-full text-[11px] font-semibold text-warning ring-[1.5px] ring-inset ring-warning">{weekChipLabel(missed?.dayName, stripNames)}</span>
+                  <span class="flex size-[26px] items-center justify-center rounded-full text-[11px] font-semibold text-warning ring-[1.5px] ring-inset ring-warning">{weekChipLabel(wasMissed.dayName, stripNames)}</span>
                 {:else if slot.state === "today"}
                   <span class="flex size-[26px] items-center justify-center rounded-full text-[11px] font-semibold ring-2 ring-inset ring-foreground">{letter}</span>
                 {:else if slot.state === "planned"}
@@ -476,9 +483,10 @@
       </div>
     {/if}
 
-    {#if missed && !coached && card.kind !== "continue"}
-      <!-- Call A, board A1: the order still moves on (D2), and Home says so and asks. -->
+    {#if missed && !showNext && !coached && card.kind !== "continue"}
+      <!-- Call A, board A1: the order still moves on (D2), and Home says so and asks: one missed workout at a time, oldest first. -->
       {@const missedDay = split?.days.find((d) => d.id === missed!.dayId) ?? null}
+      {#key missed.dayId}
       <div class="flex flex-col gap-2.5 rounded-xl bg-muted/60 px-3.5 py-3" transition:slide={{ duration: 180 }}>
         <div class="flex flex-wrap items-center gap-2">
           <span class={tagClass("warn")}>Missed</span>
@@ -490,6 +498,7 @@
           <button type="button" class="h-11 rounded-[10px] border border-border bg-background text-sm font-medium" onclick={() => void changeWeek(missed!.dayId!, todayIso, null, `${missed!.dayName} skipped this week`)}>Skip it</button>
         </div>
       </div>
+      {/key}
     {/if}
 
     {#if checkin && card.kind !== "continue"}
@@ -613,9 +622,7 @@
           <h2 class="text-2xl font-bold tracking-tight">{name(card.day)}</h2>
           <span class="shrink-0 text-[13px] text-muted-foreground">Today</span>
         </div>
-        {#if todaySlot?.movedFromWeekday !== undefined && week}
-          <p class="text-[13px] text-muted-foreground">{weekPlanLine(week, dayOfWeek(todayIso), target)}</p>
-        {:else if usually(card.day)}
+        {#if usually(card.day)}
           <p class="text-[13px] text-muted-foreground">{usually(card.day)}</p>
         {:else if split && split.schedule !== "weekdays"}
           <p class="text-[13px] text-muted-foreground">Next in your rotation</p>
