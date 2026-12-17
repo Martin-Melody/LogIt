@@ -2,7 +2,8 @@
 // the Today card's today / Next / Then can never name another workout or date than the week strip.
 import { describe, expect, it } from "vitest";
 import { buildStarterPlan, starterPlanToSplit } from "./starterPlan";
-import { homeWeek, moveDayInWeek, planSplit, type HomeWeek } from "./splitSchedule";
+import { addDays } from "./dateIso";
+import { homeWeek, moveDayInWeek, planSplit, splitTimeline, type HomeWeek } from "./splitSchedule";
 import { todayCard } from "./todayCard";
 import type { WorkoutSplit } from "./WorkoutSplit";
 
@@ -31,10 +32,16 @@ function home(split: WorkoutSplit, sessions: Sessions, todayIso: string, planSta
     expect(card.next ? `${card.next.dateIso} ${card.next.day.id}` : undefined).toBe(strip[0]);
     expect(todaySlot.state).toBe(card.kind === "done" ? "done" : "rest");
   }
-  // The scheduler's own answer on the split as Home reads it (Start, widgets) agrees too.
-  const p = planSplit(hw.split, { last: null, week: { sessions, planStartIso } }, todayIso);
+  // Start, the widgets and the split's page plan the split as it is (planSplit / splitTimeline): they read the same
+  // weeks, so Start starts the card's workout (today's, else on a rest or done day the card's Next) and the
+  // coming days are the strip's.
+  const progress = { last: null, week: { sessions, planStartIso } };
+  const p = planSplit(split, progress, todayIso);
   expect(p.laterToday.map((d) => d.id)).toEqual(hw.plan.laterToday.map((d) => d.id));
   expect(p.next && `${p.next.dateIso} ${p.next.days.map((d) => d.id)}`).toBe(hw.plan.next && `${hw.plan.next.dateIso} ${hw.plan.next.days.map((d) => d.id)}`);
+  expect(p.startNext?.id).toBe(card.kind === "start" ? card.day.id : card.kind === "done" || card.kind === "rest" ? card.next?.day.id : undefined);
+  const timeline = splitTimeline(split, progress, todayIso).filter((e) => e.day && !e.done && e.dateIso > todayIso);
+  expect(timeline.map((e) => `${e.dateIso} ${e.day!.id}`)).toEqual(strip.filter((x) => x.slice(0, 10) <= addDays(todayIso, 6)));
   return hw;
 }
 const rows = (hw: HomeWeek) => hw.upcoming.slice(0, 3).map((e) => `${e.dateIso} ${e.day!.name}`);
@@ -116,5 +123,25 @@ describe("the card and the strip agree", () => {
     const hw = home(mwf, [did("2026-12-13", a!.id), did(MON, b!.id)], "2026-12-16");
     expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: c!.id } });
     expect(rows(hw)).toEqual(["2026-12-18 Full Body A", "2026-12-21 Full Body B", "2026-12-23 Full Body C"]);
+  });
+
+  it("A missed Monday, today Tuesday: the card and Start offer Tuesday's own workout, Missed asks about Monday's", () => {
+    const four = starter(4);
+    const hw = home(four, [], "2026-12-15");
+    expect(hw.missed.map((m) => m.dayName)).toEqual(["Upper A"]);
+    expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { name: "Lower A" } });
+    expect(planSplit(four, { last: null, week: { sessions: [] } }, "2026-12-15").startNext?.name).toBe("Lower A");
+  });
+
+  it("a split set up by hand (days listed out of weekday order, a day on Sunday)", () => {
+    const day = (id: string, orderIndex: number, weekday: number) => ({ id, orderIndex, name: id, weekday, blocks: [] });
+    const own = { id: "own", name: "PPL", archived: false, createdAtMs: 0, updatedAtMs: 0, schedule: "weekdays",
+      days: [day("Push", 0, 1), day("Legs", 1, 0), day("Pull", 2, 3)] } as unknown as WorkoutSplit;
+    // Push done Monday, Pull missed Wednesday; Thursday: Missed Pull, today a rest day, Sunday's Legs next.
+    const hw = home(own, [did(MON, "Push")], "2026-12-17");
+    expect(hw.missed.map((m) => m.dayName)).toEqual(["Pull"]);
+    expect(rows(hw)[0]).toBe("2026-12-20 Legs");
+    home(own, [did(MON, "Push"), did("2026-12-17", "Pull")], "2026-12-17");
+    home(own, [], "2026-12-20");
   });
 });

@@ -118,13 +118,14 @@ describe("this week of a weekday plan", () => {
 });
 
 describe("Today's plan follows the moved week (canvas O8)", () => {
-  it("a missed Tuesday puts Lower A on Wednesday's card and keeps the order after it", async () => {
+  it("a missed Tuesday is asked about on Wednesday (Home's Missed box), not put on Wednesday's card", async () => {
+    // Round 30 call A: Start offers what Home's card does (the next workout on a rest day); "Do it today" starts Lower A.
     const { planSplit, splitTimeline } = await import("./splitSchedule");
     const progress = { last: null, week: { sessions: [did("2026-11-16", upA!.id)] } };
-    expect(planSplit(split, progress, "2026-11-18").startNext?.name).toBe("Lower A");
+    expect(planSplit(split, progress, "2026-11-18").startNext?.name).toBe("Upper B");
     const timeline = splitTimeline(split, progress, "2026-11-18");
     expect(timeline.slice(0, 4).map((e) => [e.dateIso, e.day?.name ?? "rest"])).toEqual([
-      ["2026-11-18", "Lower A"], ["2026-11-19", "Upper B"], ["2026-11-20", "Lower B"], ["2026-11-21", "rest"],
+      ["2026-11-18", "rest"], ["2026-11-19", "Upper B"], ["2026-11-20", "Lower B"], ["2026-11-21", "rest"],
     ]);
     // Next week is back on the plan's own days.
     expect(timeline.at(-1)).toMatchObject({ dateIso: "2026-11-24" });

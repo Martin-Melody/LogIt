@@ -5,17 +5,15 @@ import { dayIdsDoneOn, planNextWeek, planWeek, weekdayInWeek, type WeekPlan, typ
 export { weekdayInWeek };
 
 /**
- * Which of a weekday split's workouts fall on a date. With `progress.week`, this week's
- * missed workouts have moved forward; otherwise (and from next week) each is on its weekday.
+ * Which of a weekday split's workouts fall on a date. With `progress.week`, this week and next are Home's
+ * (homeWeek: missed workouts asked about, not moved onto today), so Start, the widgets and the split's page
+ * offer what Home's card does. Without it, and after next week, each is on its weekday.
  */
 function daysOnDate(split: WorkoutSplit, scheduled: SplitDay[], progress: SplitProgress, todayIso: string) {
-  // This week's plan and next week's, as Home's week strip shows them (next week carries on from this
-  // week's last workout once this week is over: decision 1). Later weeks: each day on its weekday.
-  const week = progress.week ? planWeek(split, progress.week.sessions, todayIso, progress.week.planStartIso) : null;
+  const hw = progress.week ? homeWeek(split, progress.week.sessions, todayIso, progress.week.planStartIso) : null;
   const thisMonday = weekStartIso(todayIso);
   const nextMonday = addDays(thisMonday, 7);
-  const nextWeek = progress.week ? planNextWeek(split, progress.week.sessions, todayIso, progress.week.planStartIso) : null;
-  const weekOf = (iso: string) => (weekStartIso(iso) === thisMonday ? week : weekStartIso(iso) === nextMonday ? nextWeek : null);
+  const weekOf = (iso: string) => (weekStartIso(iso) === thisMonday ? hw?.week : weekStartIso(iso) === nextMonday ? hw?.nextWeek : null);
   return (iso: string): SplitDay[] => {
     const slot = weekOf(iso)?.slots.find((s) => s.dateIso === iso);
     if (!slot) return scheduled.filter((d) => weekdayInWeek(d, weekStartIso(iso)) === dayOfWeek(iso));

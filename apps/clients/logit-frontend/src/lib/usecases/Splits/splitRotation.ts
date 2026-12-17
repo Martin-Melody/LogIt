@@ -2,7 +2,7 @@ import type { WorkoutSplit, SplitDay } from "@logit/core/domain/WorkoutSplit";
 import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
 import { planSplit, splitTimeline, type SplitPlan, type SplitProgress, type TimelineEntry } from "@logit/core/domain/splitSchedule";
 import { localDateIso } from "@logit/core/domain/nutrition";
-import { movesMissed, weekSessions } from "$lib/features/onboarding/weekSessions";
+import { weekSessions } from "$lib/features/onboarding/weekSessions";
 import { planStartIso } from "$lib/features/onboarding/firstWeek";
 import { currentSession } from "$lib/stores/currentSession.store";
 import { get } from "svelte/store";
@@ -110,8 +110,9 @@ function progressOf(split: WorkoutSplit, todayIso: string): SplitProgress {
   const newest = fromSplit[0];
   const last = newest ? { dayId: newest.source!.dayId, dateIso: localDateIso(new Date(newest.startedAtMs)) } : null;
   const doneTodayIds = fromSplit.filter((s) => localDateIso(new Date(s.startedAtMs)) === todayIso).map((s) => s.source!.dayId);
-  // A plan from onboarding carries a missed workout forward through the week.
-  if (split.schedule === "weekdays" && movesMissed(split.id)) {
+  // A weekday split (from onboarding or set up by hand) plans this week and next as Home does (homeWeek), so
+  // Start offers the workout Home's card names (round 30 call A).
+  if (split.schedule === "weekdays") {
     return { last, doneTodayIds, week: { sessions: weekSessions(), planStartIso: planStartIso() } };
   }
   return { last, doneTodayIds };

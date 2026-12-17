@@ -28,6 +28,7 @@
   import {
     addRestDay,
     duplicateDay,
+    homeWeek,
     removeDay,
     setDayWeekday,
     setSameDayAsPrevious,
@@ -44,7 +45,7 @@
   import { currentSession } from "$lib/stores/currentSession.store";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { tagClass } from "$lib/components/ui/choice";
-  import { planNextWeek, planWeek, type WeekPlan } from "@logit/core/domain/weekPlan";
+  import { planWeek, type WeekPlan } from "@logit/core/domain/weekPlan";
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { refreshWeekSessions } from "$lib/features/onboarding/weekSessions";
   import { planStartIso } from "$lib/features/onboarding/firstWeek";
@@ -178,7 +179,9 @@
   // This week as Home lays it out (call A: Home and the split agree on which day is which, round 30 Tyler).
   const todayIso = localDateIso();
   let sessions = $state<Parameters<typeof planWeek>[1] | null>(null);
-  const weekOf = (s: WorkoutSplit) => (sessions ? planWeek(s, sessions, todayIso, planStartIso()) : null);
+  // Home's weeks (homeWeek): a missed workout is asked about on Home, not shown as moved here.
+  const weeksOf = (s: WorkoutSplit) => (sessions ? homeWeek(s, sessions, todayIso, planStartIso()) : null);
+  const weekOf = (s: WorkoutSplit) => weeksOf(s)?.week ?? null;
   const thisWeek = $derived(split && split.schedule === "weekdays" && sessions && $activeSplit?.id === split.id ? weekOf(split) : null);
   /** This week's days that aren't on their own weekday: "Pull is on Tuesday". */
   const shifted = $derived(thisWeek && split ? thisWeek.slots.filter((x) => x.dayId && x.state !== "done" && x.dateIso >= todayIso && split!.days.find((d) => d.id === x.dayId)?.weekday !== x.weekday) : []);
@@ -199,7 +202,7 @@
   function preview(s: WorkoutSplit): { dateIso: string; dayId: string; name: string }[] {
     if (!sessions) return [];
     const rows = [...(weekOf(s)?.slots ?? []).filter((x) => x.dateIso >= todayIso && (x.state === "today" || x.state === "planned")),
-      ...planNextWeek(s, sessions, todayIso, planStartIso()).slots.filter((x) => x.state === "planned")];
+      ...(weeksOf(s)?.nextWeek.slots ?? []).filter((x) => x.state === "planned")];
     return rows.slice(0, 4).map((x) => ({ dateIso: x.dateIso, dayId: x.dayId!, name: x.dayName ?? "" }));
   }
   const askRows = $derived(ask ? preview(ask.from === "this" ? ask.now : ask.later) : []);
