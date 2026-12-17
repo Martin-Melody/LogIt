@@ -64,7 +64,7 @@
   {:else if !settings}
     <div class="flex justify-center py-16"><Spinner class="size-5 text-muted-foreground" /></div>
   {:else}
-    <SettingsSection id="workouts" title="Who sees your workouts" note="Finished workouts show on your profile and in your followers' feed, with the lifts and heaviest sets, never your notes. On a private account, only the followers you accepted see them.">
+    <SettingsSection id="workouts" title="Who sees your workouts" note="Covers the workouts on your profile and in your friends' feeds, with the lifts and heaviest sets, never your notes. Not posts you share yourself: those follow your account. On a private account, only the followers you accepted see them.">
       <RadioGroup.Root value={settings.showWorkouts ?? "Followers"} aria-label="Who sees your workouts" onValueChange={(v) => set({ showWorkouts: v as SocialSettings["showWorkouts"] })}>
         {#each WORKOUTS as w (w.value)}
           <label class={option}>

@@ -36,6 +36,7 @@
   import { stories } from "$lib/features/friends/stories.svelte";
   import { toast } from "$lib/components/ui/sonner/index";
   import { authStore } from "$lib/api/authStore.svelte";
+  import { socialApi } from "@logit/core/api/socialApi";
   import { profile } from "$lib/stores/profile.store";
   import { activeSplit } from "$lib/stores/activeSplit.store";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -217,6 +218,9 @@
   let saveAsOpen = $state(false);
   let saveAsReplace = $state<string | null>(null);
   let sharing = $state(false);
+  // Who sees a post follows the account's privacy.
+  let feedWho = $state("your followers");
+  $effect(() => { if (authStore.isAuthenticated) socialApi.getSettings().then((s) => { feedWho = s.isPrivate ? "your followers" : "anyone"; }).catch(() => {}); });
   // Board H2: Share opens one sheet: post, story, message or another app.
   let shareMenu = $state(false);
   let sendCard = $state<{ type: string; json: string } | null>(null);
@@ -225,7 +229,7 @@
     const s = session;
     const json = workoutCard(s);
     const social: ActionItem[] = authStore.isAuthenticated ? [
-      { icon: Newspaper, label: "Post to friends", value: "your feed", onSelect: () => (sharing = true) },
+      { icon: Newspaper, label: "Post to your feed", value: feedWho, onSelect: () => (sharing = true) },
       { icon: CirclePlus, label: "Add to your story", value: "24 hours", onSelect: () => {
         stories.adding = { fromWorkout: true, cards: [
           ...(entry?.prs ?? []).map((pr) => ({ label: pr.exerciseName, type: "PersonalRecord", json: recordCard({ exerciseName: pr.exerciseName, weight: pr.weight, reps: pr.reps, atMs: s.endedAtMs ?? s.startedAtMs }) })),

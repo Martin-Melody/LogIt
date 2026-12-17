@@ -303,15 +303,15 @@
         {#if payload.description}<p class="text-sm text-muted-foreground">{payload.description}</p>{/if}
 
       {:else if source.type === "WorkoutSession"}
-        {#if payload.duration}
-          <h2 class="text-xl font-bold -mt-1">{Math.round(payload.duration / 60000)} min</h2>
+        {#if payload.name || payload.duration}
+          <h2 class="text-xl font-bold -mt-1">{[payload.name, payload.duration ? `${Math.round(payload.duration / 60000)} min` : ""].filter(Boolean).join(" · ")}</h2>
         {/if}
         {#if (payload.exercises ?? []).length}
           <ul class="rounded-lg border border-border divide-y divide-border">
             {#each payload.exercises as ex (ex.name)}
               <li class="flex items-center justify-between px-3 py-2 text-sm">
                 <span class="truncate">{ex.name}</span>
-                <span class="text-muted-foreground text-xs shrink-0">{ex.sets} set{ex.sets === 1 ? "" : "s"}</span>
+                <span class="text-muted-foreground text-xs shrink-0">{ex.top ?? `${ex.sets} set${ex.sets === 1 ? "" : "s"}`}</span>
               </li>
             {/each}
           </ul>

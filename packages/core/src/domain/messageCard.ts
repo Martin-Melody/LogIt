@@ -1,7 +1,8 @@
 // A workout or record shared into a chat (friends overhaul, design canvas M2). The same payload
 // formats as a post's WorkoutSession / PersonalRecord attachment, plus the day's name and when,
 // so "Lower A · last Tuesday" can be shown. A snapshot: editing the workout later doesn't change it.
-import { getExercises, type WorkoutSession } from "./workout";
+import { getExercises, type CardioBlockData, type StrengthBlockData, type WorkoutSession } from "./workout";
+import { formatDuration } from "./time";
 import { formatWeight, fromDisplayWeight, type WeightUnit } from "./units";
 
 export type CardType = "WorkoutSession" | "PersonalRecord";
@@ -107,4 +108,27 @@ export function readStoryPhoto(json: string | null | undefined): { url: string; 
   } catch {
     return null;
   }
+}
+
+/** The lifts and cardio blocks of a workout as a post carries them: name, sets, and the top set
+ * ("3 × 5 · 60 kg", "40 kg × 20 m"). Cardio counts too, so a sled push is not dropped. */
+export function workoutPostBlocks(s: WorkoutSession, unit: WeightUnit): { name: string; sets: number; top?: string }[] {
+  const out: { name: string; sets: number; top?: string }[] = [];
+  for (const b of [...s.blocks].sort((x, y) => x.orderIndex - y.orderIndex)) {
+    if (b.type === "strength") {
+      const d = b.data as StrengthBlockData;
+      const done = d.sets.filter((x) => x.completed && x.setType !== "warmup");
+      const t = done[0];
+      out.push({ name: d.exerciseName, sets: d.sets.length, ...(t ? { top: `${done.length} × ${t.reps}${t.weight > 0 ? ` · ${formatWeight(t.weight, unit)}` : ""}` } : {}) });
+    } else if (b.type === "cardio") {
+      const d = b.data as CardioBlockData;
+      const iv = d.intervals.find((i) => i.distanceM || i.durationMs);
+      const dist = (m: number) => (m >= 1000 ? `${Math.round(m / 10) / 100} km` : `${Math.round(m)} m`);
+      const top = !iv ? undefined
+        : iv.distanceM ? `${iv.weightKg ? `${formatWeight(iv.weightKg, unit)} × ` : ""}${dist(iv.distanceM)}`
+        : formatDuration(iv.durationMs!);
+      out.push({ name: d.activityName, sets: d.intervals.length, ...(top ? { top } : {}) });
+    }
+  }
+  return out;
 }
