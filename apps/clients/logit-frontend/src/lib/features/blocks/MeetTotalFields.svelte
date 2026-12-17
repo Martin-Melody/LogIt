@@ -23,8 +23,9 @@
       {@const est = estimate?.lifts[k as "squat"]}
       <label class="flex flex-col gap-1">
         <span class="text-[12px] text-muted-foreground">{label}</span>
-        <input class={input} type="text" inputmode="decimal" placeholder={est ? String(Math.round(toDisplayWeight(est, unit))) : weightUnitLabel(unit)}
+        <input class={input} type="text" inputmode="decimal" placeholder={weightUnitLabel(unit)}
           aria-label="{label} for the meet, {weightUnitLabel(unit)}" bind:value={typed[k as "squat"]} />
+        {#if est}<span class="text-right text-[11px] text-muted-foreground tabular-nums">now about {Math.round(toDisplayWeight(est, unit))}</span>{/if}
       </label>
     {/each}
   </div>
