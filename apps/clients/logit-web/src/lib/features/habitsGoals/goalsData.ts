@@ -94,7 +94,7 @@ export async function goalSeries(goal: Pick<Goal, "target">, sessions: WorkoutSe
       { metric: t.metric, target: t.target, startMs: isoToUtcMs(t.startIso) },
     );
   }
-  const { history } = await getExerciseHistory({ id: t.exerciseId, name: t.exerciseName }, getWebDeps(clientId), { includeExcluded: true });
+  const { history } = await getExerciseHistory({ id: t.exerciseId, name: t.exerciseName }, getWebDeps(clientId), { includeExcluded: true, beforeLogIt: true });
   return t.type === "lift" ? liftGoalSeries(history, t) : repsGoalSeries(history, t);
 }
 

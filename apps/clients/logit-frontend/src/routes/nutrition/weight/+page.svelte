@@ -9,7 +9,10 @@
   import { reveal } from "$lib/transitions";
   import DateField from "$lib/components/ui/date-field";
   import { addButton, segment, segmentTrack } from "$lib/components/ui/choice";
-  import { localDateIso, type WeightEntry } from "@logit/core/domain/nutrition";
+  import { localDateIso, type NutritionGoal, type WeightEntry } from "@logit/core/domain/nutrition";
+  import { goalWeightByIso } from "@logit/core/nutrition/goalWeight";
+  import { bodyweightGoalView } from "@logit/core/domain/goalView";
+  import GoalWeightSheet from "$lib/features/bodyweight/GoalWeightSheet.svelte";
   import { addDays, daysBetween } from "@logit/core/domain/dateIso";
   import { projectGoalDate, smoothWeightSeries } from "@logit/core/nutrition/trend";
   import { trendInRange, weighInWeeks, type TrendRange } from "@logit/core/nutrition/weighIns";
@@ -19,13 +22,16 @@
   import WeightTrendChart from "$lib/features/nutrition/WeightTrendChart.svelte";
   import WeighInField from "$lib/features/bodyweight/WeighInField.svelte";
   import { parseWeighIn } from "$lib/features/bodyweight/weighIn";
-  import { putWeightEntry, removeWeightEntry, saveBodyweight } from "$lib/features/bodyweight/bodyweight";
+  import { currentBodyweightKg, putWeightEntry, removeWeightEntry, saveBodyweight } from "$lib/features/bodyweight/bodyweight";
   import { latestWeight, type WeightUnit } from "$lib/features/nutrition/nutrition";
 
   const RANGES: TrendRange[] = ["1M", "3M", "1Y", "All"];
 
   let entries = $state<WeightEntry[]>([]);
-  let goalKg = $state<number | null>(null);
+  let nutGoal = $state<NutritionGoal | null>(null);
+  const goalKg = $derived(nutGoal?.targetWeightKg ?? null);
+  // Goal weight lives here, where the weight is (round 30, call D); it's the nutrition goal's target weight.
+  let goalSheet = $state(false);
   let loading = $state(true);
   let range = $state<TrendRange>("3M");
   // The weigh-in at the top: prefilled with a guess (`prefill`), blue until it's changed.
@@ -43,6 +49,19 @@
   const todayEntry = $derived(entries.find((e) => e.dateIso === today) ?? null);
   const last = $derived(latestWeight(entries));
   const goal = $derived(projectGoalDate({ currentKg: trend.currentKg, targetKg: goalKg ?? undefined, weeklyRateKg: trend.weeklyRateKg }));
+  const nowKg = $derived(currentBodyweightKg(entries));
+  const goalBy = $derived(goalWeightByIso(nutGoal, nowKg, today));
+  const goalProgress = $derived(bodyweightGoalView(nutGoal, entries)?.progress ?? 0);
+  // "About 0.3 kg a week to get there; you're losing 0.15."
+  const goalPace = $derived.by(() => {
+    const g = nutGoal;
+    if (!g || g.targetWeightKg == null || nowKg == null) return "";
+    const need = g.goalType !== "maintain" && g.targetRateKgPerWeek > 0 ? `About ${formatRate(g.targetRateKgPerWeek, unit)} a week to get there` : "";
+    const r = trend.weeklyRateKg;
+    const doing = trend.points.length < 2 ? "" : Math.abs(r) < 0.05 ? "you're holding steady" : `you're ${r < 0 ? "losing" : "gaining"} ${formatRate(r, unit)}`;
+    const line = need && doing ? `${need}; ${doing}.` : need ? `${need}.` : doing ? `${doing[0]!.toUpperCase()}${doing.slice(1)}.` : "";
+    return `${line}${line ? " " : ""}Nutrition targets follow this goal.`;
+  });
   // Only when the trend heads for the goal, and not "about 300 weeks".
   const goalWeeks = $derived.by(() => {
     const w = goal.weeksRemaining;
@@ -63,7 +82,7 @@
     const repo = getNutritionRepo();
     const [list, g] = await Promise.all([repo.listWeightEntries(), repo.getGoal()]);
     entries = list.filter((e) => !e.deletedAtMs);
-    goalKg = g?.targetWeightKg ?? null;
+    nutGoal = g;
     loading = false;
   }
 
@@ -218,6 +237,26 @@
       {/if}
     </section>
 
+    <section class="flex flex-col gap-2.5 border-b border-border px-4 py-4" aria-labelledby="goal-weight-h">
+      <div class="flex min-h-9 items-center justify-between gap-3">
+        <h2 id="goal-weight-h" class="text-[15px] font-semibold">Goal weight</h2>
+        {#if goalKg != null}<button type="button" class="h-9 rounded-md border border-input px-3.5 text-sm font-medium" onclick={() => (goalSheet = true)}>Change</button>{/if}
+      </div>
+      {#if goalKg != null}
+        <div class="flex items-baseline justify-between gap-3 text-sm tabular-nums" in:reveal>
+          <span><span class="font-semibold">{formatBodyweight(goalKg, unit)}</span>{#if goalBy}{" "}<span class="text-muted-foreground">by {dayMonth(goalBy)}</span>{/if}</span>
+          {#if nowKg != null}<span>{Math.abs(nowKg - goalKg) < 0.05 ? "There" : `${formatBodyweight(Math.abs(nowKg - goalKg), unit)} to go`}</span>{/if}
+        </div>
+        <span class="block h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Toward your goal weight" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(goalProgress * 100)}>
+          <span class="block h-full rounded-full bg-success motion-safe:transition-[width] motion-safe:duration-500" style="width: {Math.round(goalProgress * 100)}%"></span>
+        </span>
+        <p class="text-xs text-muted-foreground">{goalPace}</p>
+      {:else}
+        <p class="text-[13px] text-muted-foreground">Optional. Pick a weight to aim for and see how far you are from it. Nutrition targets follow it.</p>
+        <button type="button" class="{addButton} self-start" onclick={() => (goalSheet = true)}><Plus class="size-4" />Set a goal weight</button>
+      {/if}
+    </section>
+
     {#each weeks as w (w.startIso)}
       <section aria-label={w.which === "this" ? "This week" : w.which === "last" ? "Last week" : `${dayMonth(w.startIso)} to ${dayMonth(w.endIso)}`}>
         <div class="flex items-baseline justify-between px-4 pb-1.5 pt-5">
@@ -268,4 +307,9 @@
       {/if}
     </div>
   </BottomSheet>
+{/if}
+
+{#if goalSheet}
+  <GoalWeightSheet goal={nutGoal} currentKg={nowKg} {unit} onclose={() => (goalSheet = false)}
+    onsaved={(g) => { nutGoal = g; goalSheet = false; toast(g.targetWeightKg != null ? `Goal weight ${formatBodyweight(g.targetWeightKg, unit)}` : "Goal weight removed"); }} />
 {/if}

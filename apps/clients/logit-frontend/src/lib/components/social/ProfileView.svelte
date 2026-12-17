@@ -25,6 +25,7 @@
   import MentionText from "./MentionText.svelte";
   import ProfileCards from "./ProfileCards.svelte";
   import { shownCards } from "@logit/core/domain/profileCards";
+  import WeightTile from "$lib/features/bodyweight/WeightTile.svelte";
   import ShareProfileSheet from "./ShareProfileSheet.svelte";
   import TrainingNowSheet from "./TrainingNowSheet.svelte";
   import AvatarViewer from "./AvatarViewer.svelte";
@@ -326,6 +327,8 @@
     {#if isSelf}
       <button type="button" class="h-10 rounded-lg bg-muted text-sm font-semibold" data-guide="profile-edit" onclick={() => goto("/profile/edit")}>Edit profile</button>
       <button type="button" class="h-10 rounded-lg bg-muted text-sm font-semibold" onclick={() => (shareOpen = true)}>Share profile</button>
+      <!-- Yours only, never on the public profile (round 30, call D). -->
+      <WeightTile class="col-span-2" />
     {:else}
       {#if followStatus === "following"}
         <button type="button" class="flex h-10 items-center justify-center gap-1 rounded-lg bg-muted text-sm font-semibold disabled:opacity-50" disabled={followLoading} onclick={openFollowMenu}>Following <ChevronDown class="size-4" /></button>

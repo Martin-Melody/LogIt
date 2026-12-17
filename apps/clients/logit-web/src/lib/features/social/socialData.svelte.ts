@@ -19,7 +19,7 @@ import {
   type SharedLibraryItem,
   type SharedSplit,
 } from "@logit/core/domain/sharedContent";
-import { getWebDeps } from "$lib/deps";
+import { getWebDeps, loadStartingLifts } from "$lib/deps";
 import { loadWebLibrary, saveLibraryItem } from "$lib/features/library/libraryData";
 import { loadSplits, saveSplit } from "$lib/features/plan/splits";
 import { loadHabits, saveHabit } from "$lib/features/habitsGoals/habitsData";
@@ -97,14 +97,15 @@ export type ComposerSources = {
 
 /** Your recent sessions, PRs, splits, own library items and habits (all synced data). */
 export async function loadComposerSources(): Promise<ComposerSources> {
-  const [all, splits, lib, habits] = await Promise.all([
+  const [all, splits, lib, habits, before] = await Promise.all([
     getWebDeps().workoutRepo.listAllSessions().catch(() => [] as WorkoutSession[]),
     loadSplits().catch(() => [] as WorkoutSplit[]),
     loadWebLibrary().catch(() => null),
     loadHabits().then((h) => h.habits).catch(() => [] as Habit[]),
+    loadStartingLifts(),
   ]);
   const sessions = all.filter((s) => s.endedAtMs != null).sort((a, b) => b.startedAtMs - a.startedAtMs);
-  const prMap = historyPRs(sessions);
+  const prMap = historyPRs(sessions, before);
   const prs: PrChoice[] = [];
   for (const s of sessions) {
     for (const pr of prMap.get(s.id) ?? []) prs.push({ exerciseName: pr.exerciseName, weight: pr.weight, reps: pr.reps, atMs: s.startedAtMs });

@@ -46,4 +46,14 @@ describe("getSessionPRs", () => {
     const cur = sessionWith("Bench", 95, 5);
     expect(await getSessionPRs(cur, deps([prev]))).toEqual([]);
   });
+
+  it("a best lift typed in at setup is the one to beat (round 30, call C)", async () => {
+    const withTyped = {
+      ...deps([]),
+      progressionRepo: { getExerciseSettings: async (key: string) => (key === "squat" ? { key, exerciseName: "Squat", createdAtMs: 0, updatedAtMs: 0, startingLift: { weightKg: 142.5, reps: 5, enteredAtMs: 500 } } : null) } as never,
+    };
+    expect(await getSessionPRs(sessionWith("Squat", 112.5, 6), withTyped)).toEqual([]);
+    expect(await getSessionPRs(sessionWith("Squat", 145, 2), withTyped)).toMatchObject([{ kind: "weight", weight: 145 }]);
+    expect(await getSessionPRs(sessionWith("Squat", 142.5, 6), withTyped)).toMatchObject([{ kind: "reps", reps: 6 }]);
+  });
 });

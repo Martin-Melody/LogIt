@@ -8,6 +8,7 @@
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import ProfileView from "$lib/components/social/ProfileView.svelte";
   import ProfileCards from "$lib/components/social/ProfileCards.svelte";
+  import WeightTile from "$lib/features/bodyweight/WeightTile.svelte";
   import { shownCards } from "@logit/core/domain/profileCards";
   import CreatePostSheet from "$lib/components/CreatePostSheet.svelte";
   import { Button } from "$lib/components/ui/button";
@@ -62,6 +63,7 @@
     <div class="px-4 pb-3">
       <button type="button" class="h-10 w-full rounded-lg bg-muted text-sm font-semibold" data-guide="profile-edit" onclick={() => goto("/profile/edit")}>Edit profile</button>
     </div>
+    <WeightTile class="mx-4 mb-3" />
     <div class="mx-4 mb-2 flex flex-col gap-3 rounded-xl border border-border p-3.5">
       <div class="flex items-start gap-2.5">
         <Cloud class="mt-0.5 size-5 shrink-0 text-muted-foreground" />

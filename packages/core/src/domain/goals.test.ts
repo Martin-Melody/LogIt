@@ -11,6 +11,7 @@ import {
   type GoalPoint,
 } from "./goals";
 import type { ExerciseHistoryEntry } from "./progression";
+import { STARTING_LIFT_SESSION_ID } from "./startingLift";
 import type { SetEntry } from "./workout";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -63,6 +64,17 @@ describe("liftGoalSeries", () => {
     const s = liftGoalSeries([entry(0, [set(120, 1, { completed: false })])], { weightKg: 100, reps: 1 });
     expect(s.points).toEqual([]);
     expect(s.achievedAtMs).toBeNull();
+  });
+
+  it("counts a best lift typed in at setup, held for the next three sessions (round 30, call C)", () => {
+    const typed = { ...entry(0, [set(142.5, 5)]), sessionId: STARTING_LIFT_SESSION_ID };
+    const later = [1, 2, 3, 4].map((d) => entry(d, [set(112.5, 6)]));
+    const s = liftGoalSeries([typed, ...later], { weightKg: 185, reps: 1 });
+    const typedMax = Math.round(142.5 * (1 + 5 / 30) * 10) / 10;
+    expect(s.points.map((p) => p.value)).toEqual([typedMax, typedMax, typedMax, typedMax, 135]);
+    expect(s.achievedAtMs).toBeNull();
+    // Already there by the typed lift: reached when it was typed.
+    expect(liftGoalSeries([typed], { weightKg: 140, reps: 5 }).achievedAtMs).toBe(T0);
   });
 });
 

@@ -28,7 +28,8 @@ export function bestWorkingSet(sets: SetEntry[]): SetEntry | null {
  */
 export async function getSessionPRs(
   session: WorkoutSession,
-  deps: Pick<ProgressionDeps, "workoutRepo" | "exerciseRepo">,
+  // With progressionRepo, a best lift typed in at setup counts as the one to beat (round 30, call C).
+  deps: Pick<ProgressionDeps, "workoutRepo" | "exerciseRepo"> & Partial<Pick<ProgressionDeps, "progressionRepo">>,
 ): Promise<SessionPR[]> {
   const prs: SessionPR[] = [];
 

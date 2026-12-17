@@ -16,6 +16,8 @@ import { getExerciseRepo, getWorkoutRepo } from "$lib/data/repoProvider";
 import { listSplits } from "$lib/usecases/Splits/listSplits";
 import { loadVolumeContext, sessionVolumeKg, type VolumeContext } from "$lib/features/bodyweight/bodyweight";
 import { trainedDayIso } from "$lib/features/goals/streak";
+import { listStartingLifts } from "$lib/features/onboarding/startingLifts";
+import type { StartingLift } from "@logit/core/domain/startingLift";
 
 /** One workout as the Sessions pages show it. */
 export type HistoryEntry = {
@@ -66,9 +68,10 @@ export function buildHistory(
   splits: WorkoutSplit[],
   musclesOf: MusclesOf,
   volumeCtx: VolumeContext | null,
+  before: StartingLift[] = [],
 ): History {
   const comparisons = compareSessions(sessions);
-  const prs = historyPRs(sessions);
+  const prs = historyPRs(sessions, before);
   const entries: HistoryEntry[] = sessions.map((session) => {
     const inferred = session.source ? null : inferSplitDay(session, splits);
     const autoTitle = sessionTitle({ ...session, name: null }, { musclesOf, inferredDayName: inferred?.dayName });
@@ -104,13 +107,14 @@ async function loadMusclesOf(): Promise<MusclesOf> {
 }
 
 async function loadHistory(): Promise<History> {
-  const [sessions, splits, musclesOf, volumeCtx] = await Promise.all([
+  const [sessions, splits, musclesOf, volumeCtx, before] = await Promise.all([
     getWorkoutRepo().listAllSessions(),
     listSplits().catch(() => [] as WorkoutSplit[]),
     loadMusclesOf(),
     loadVolumeContext().catch(() => null),
+    listStartingLifts(),
   ]);
-  return buildHistory(sessions, splits, musclesOf, volumeCtx);
+  return buildHistory(sessions, splits, musclesOf, volumeCtx, before);
 }
 
 /**

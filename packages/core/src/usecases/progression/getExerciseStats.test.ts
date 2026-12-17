@@ -11,17 +11,21 @@ function session(weight: number, reps: number, endedAtMs: number): WorkoutSessio
   return finishSession(s, endedAtMs);
 }
 
-function deps(history: WorkoutSession[]): Pick<ProgressionDeps, "workoutRepo" | "exerciseRepo"> {
+function deps(history: WorkoutSession[], typed?: { weightKg: number; reps: number; enteredAtMs: number }): Pick<ProgressionDeps, "workoutRepo" | "exerciseRepo" | "progressionRepo"> {
   return {
     workoutRepo: { listAllSessions: async () => history, listRecentSessions: async () => history },
     exerciseRepo: { getById: async () => null, getByName: async () => null },
-  } as unknown as Pick<ProgressionDeps, "workoutRepo" | "exerciseRepo">;
+    progressionRepo: {
+      getExerciseSettings: async (key: string) =>
+        typed && key === "bench" ? { key, exerciseName: "Bench", createdAtMs: 0, updatedAtMs: 0, startingLift: typed } : null,
+    },
+  } as unknown as Pick<ProgressionDeps, "workoutRepo" | "exerciseRepo" | "progressionRepo">;
 }
 
 describe("getExerciseStats", () => {
   it("returns nulls/zeros with no history", async () => {
     const stats = await getExerciseStats({ name: "Bench" }, deps([]));
-    expect(stats).toEqual({ bestSet: null, strongestSet: null, bestEstimated1RM: null, currentEstimateKg: null, totalSessions: 0, lastPerformedMs: null });
+    expect(stats).toMatchObject({ bestSet: null, strongestSet: null, bestEstimated1RM: null, currentEstimateKg: null, totalSessions: 0, lastPerformedMs: null, beforeLogIt: null });
   });
 
   it("picks the heaviest working set as bestSet, and the highest estimated 1RM independently", async () => {
@@ -36,5 +40,38 @@ describe("getExerciseStats", () => {
     expect(stats.bestEstimated1RM).toBeCloseTo(126, 1);
     expect(stats.totalSessions).toBe(3);
     expect(stats.lastPerformedMs).toBe(3000);
+  });
+
+  describe("a best lift typed in at setup (round 30, call C)", () => {
+    const DAY = 86_400_000;
+    const now = Date.now();
+
+    it("is the best set and the estimate before anything is logged", async () => {
+      const stats = await getExerciseStats({ name: "Bench" }, deps([], { weightKg: 140, reps: 5, enteredAtMs: now - DAY }));
+      expect(stats).toMatchObject({ bestSet: { weight: 140, reps: 5 }, strongestSet: { weight: 140, reps: 5 }, bestSetBeforeLogIt: true, strongestSetBeforeLogIt: true, estimateBeforeLogIt: true, totalSessions: 0, strongestInLogIt: null });
+      expect(stats.currentEstimateKg).toBeCloseTo(140 * (1 + 5 / 30), 1);
+    });
+
+    it("stays the record and the estimate over a lighter logged set", async () => {
+      const stats = await getExerciseStats({ name: "Bench" }, deps([session(112.5, 6, now - DAY)], { weightKg: 140, reps: 5, enteredAtMs: now - 3 * DAY }));
+      expect(stats).toMatchObject({ bestSet: { weight: 140, reps: 5 }, bestSetBeforeLogIt: true, estimateBeforeLogIt: true, totalSessions: 1 });
+      expect(stats.strongestInLogIt).toMatchObject({ weight: 112.5, reps: 6 });
+      expect(stats.lastPerformedMs).toBe(now - DAY);
+    });
+
+    it("gives way to a logged set that beats it", async () => {
+      const stats = await getExerciseStats({ name: "Bench" }, deps([session(145, 3, now - DAY)], { weightKg: 140, reps: 5, enteredAtMs: now - 3 * DAY }));
+      expect(stats).toMatchObject({ bestSet: { weight: 145, reps: 3 }, bestSetBeforeLogIt: false });
+      // 140 × 5 still shows more strength than 145 × 3.
+      expect(stats.strongestSetBeforeLogIt).toBe(true);
+    });
+
+    it("leaves the estimate to logged sets once four sessions have come after it", async () => {
+      const history = [4, 3, 2, 1].map((d) => session(100, 5, now - d * DAY));
+      const stats = await getExerciseStats({ name: "Bench" }, deps(history, { weightKg: 140, reps: 5, enteredAtMs: now - 10 * DAY }));
+      expect(stats.estimateBeforeLogIt).toBe(false);
+      expect(stats.currentEstimateKg).toBeCloseTo(100 * (1 + 5 / 30), 1);
+      expect(stats.bestSetBeforeLogIt).toBe(true);
+    });
   });
 });

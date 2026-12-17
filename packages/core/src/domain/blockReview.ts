@@ -8,6 +8,7 @@ import { estimated1RM } from "./oneRepMax";
 import { isEasierWeek } from "./weekTypes";
 import { workoutWeek, type WorkoutSession } from "./workout";
 import { bestWorkingSet, historyPRs, type HistoryPR } from "./sessionHistory";
+import type { StartingLift } from "./startingLift";
 import type { MuscleGroup } from "./exercise";
 import type { WorkoutSplit } from "./WorkoutSplit";
 import { plannedSetCount } from "./WorkoutSplit";
@@ -92,9 +93,9 @@ export function blockHeadline(so: BlockSoFar): { name: string; changeKg: number 
 export type MusclesOf = (exerciseName: string) => MuscleGroup[] | undefined;
 
 /** Records set during the block: heaviest yet, or most reps at the heaviest weight yet. */
-export function blockRecords(b: Mesocycle, all: readonly WorkoutSession[]): HistoryPR[] {
+export function blockRecords(b: Mesocycle, all: readonly WorkoutSession[], before: readonly StartingLift[] = []): HistoryPR[] {
   const ids = new Set(blockSessions(b, all).map((s) => s.id));
-  const prs = historyPRs(all);
+  const prs = historyPRs(all, before);
   return [...prs.entries()].filter(([id]) => ids.has(id)).flatMap(([, p]) => p).filter((p) => p.kind === "weight");
 }
 

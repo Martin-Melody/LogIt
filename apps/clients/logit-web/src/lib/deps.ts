@@ -1,4 +1,5 @@
 import { createRemoteWorkoutRepo } from "@logit/core/data/remote/remoteWorkoutRepo";
+import { startingLiftsFrom, type StartingLift } from "@logit/core/domain/startingLift";
 import { createRemoteSplitRepo } from "@logit/core/data/remote/remoteSplitRepo";
 import { createRemoteCoachProgramRepo } from "@logit/core/data/remote/remoteCoachProgramRepo";
 import { createRemoteCheckinRepo, fetchClientCheckinSubmissions } from "@logit/core/data/remote/remoteCheckinRepo";
@@ -64,7 +65,7 @@ function withCoreExercises(repo: ExerciseRepo): ExerciseRepo {
 export function getWebDeps(clientId?: string): ProgressionDeps {
   return {
     workoutRepo: createRemoteWorkoutRepo(clientId),
-    progressionRepo: createRemoteProgressionRepo(),
+    progressionRepo: createRemoteProgressionRepo(clientId),
     exerciseRepo: withCoreExercises(createRemoteExerciseRepo(clientId)),
     algorithmRegistry: createLocalAlgorithmRegistry(),
     analyticsRegistry: createLocalAnalyticsRegistry(),
@@ -72,6 +73,11 @@ export function getWebDeps(clientId?: string): ProgressionDeps {
     trainingBlockTagRepo: stubTrainingBlockTagRepo,
     muscleGroupInsightAlgorithmRegistry: createLocalMuscleGroupInsightAlgorithmRegistry(),
   };
+}
+
+/** Your best lifts typed in at setup (a client's aren't shared): records start from these (round 30, call C). */
+export async function loadStartingLifts(clientId?: string): Promise<StartingLift[]> {
+  return startingLiftsFrom((await getWebDeps(clientId).progressionRepo.listExerciseSettings?.().catch(() => [])) ?? []);
 }
 
 export function getWebSplitRepo(clientId?: string) {

@@ -2,6 +2,7 @@ import type { ProgressStatus, ProgressionNudge } from "../../domain/progression"
 import { classifyTrend, exerciseKey } from "../../domain/progression";
 import type { Reasoning } from "../../domain/reasoning";
 import { nowMs } from "../../domain/time";
+import { formatWeight } from "../../domain/units";
 import type { AnalyticsDataPoint, AnalyticsSeries } from "../../domain/analytics";
 import { sinceLastBreak } from "../../domain/strengthEstimate";
 import type { MuscleGroup } from "../../domain/exercise";
@@ -11,6 +12,7 @@ import { getSuggestion } from "./getSuggestion";
 import { bestWorkingSet } from "./getSessionPRs";
 import type { ExerciseHistoryEntry } from "../../domain/progression";
 import type { ProgressionDeps } from "./deps";
+import { getExerciseProgressionSettings } from "./exerciseProgressionSettings";
 
 export type ExerciseProgressStory = {
   exerciseName: string;
@@ -20,7 +22,8 @@ export type ExerciseProgressStory = {
   /** `kg` when the metric is a weight (see lastPr). */
   headline: { label: string; value: string; kg?: number };
   /** `kg` when the metric is a weight, so screens show it like every other weight (unit, rounding). */
-  lastPr?: { value: string; whenMs: number; kg?: number; label: string; estimate: boolean };
+  /** beforeLogIt: the record is still the best lift typed in at setup (round 30, call C). */
+  lastPr?: { value: string; whenMs: number; kg?: number; label: string; estimate: boolean; beforeLogIt?: boolean };
   nextTarget?: string;
   nextNote?: string;
   lastTrainedMs: number;
@@ -167,9 +170,10 @@ export function trendInput(metricId: string, sorted: AnalyticsDataPoint[], recor
  * even when 15 reps at bodyweight months ago estimates higher. Not for assisted lifts, where a
  * heavier number is more help.
  */
-export function recordDates(history: ExerciseHistoryEntry[]): Set<number> {
+export function recordDates(history: ExerciseHistoryEntry[], before?: { weightKg: number; reps: number } | null): Set<number> {
   const out = new Set<number>();
-  let best: { weight: number; reps: number } | null = null;
+  // A best lift typed in at setup is the one to beat (round 30, call C).
+  let best: { weight: number; reps: number } | null = before ? { weight: before.weightKg, reps: before.reps } : null;
   for (const h of [...history].sort((a, b) => a.performedAtMs - b.performedAtMs)) {
     const set = bestWorkingSet(h.sets.filter((s) => s.completed !== false));
     if (!set) continue;
@@ -211,9 +215,10 @@ export async function getExerciseProgressStory(
   exercise: { id?: string; name: string },
   deps: ProgressionDeps,
 ): Promise<ExerciseProgressStory | null> {
-  const [analytics, suggestion] = await Promise.all([
+  const [analytics, suggestion, typed] = await Promise.all([
     getExerciseAnalytics(exercise, deps),
     getSuggestion(exercise, deps).catch(() => null),
+    getExerciseProgressionSettings(exercise, deps).then((r) => r?.startingLift ?? null).catch(() => null),
   ]);
   if (!analytics) return null;
 
@@ -226,7 +231,7 @@ export async function getExerciseProgressStory(
   const lastTrainedMs = points[points.length - 1]!.date;
 
   const ladder = (suggestion?.nextState as LinearTrialState | null)?.repRangeLadder;
-  const input = trendInput(primary.metricId, points, recordDates(analytics.history));
+  const input = trendInput(primary.metricId, points, recordDates(analytics.history, typed));
   const regimeComparable = computeComparableToCurrent(input.points, ladder);
 
   const tags = await deps.trainingBlockTagRepo.listForExercise(exerciseKey(exercise));
@@ -267,6 +272,8 @@ export async function getExerciseProgressStory(
   recordValues.forEach((v, i) => {
     if (v > runningMax) { runningMax = v; lastPrIdx = i; }
   });
+  // Nothing logged is heavier than the best lift typed in at setup: that's still the record.
+  const typedRecord = !!typed && recordSeries.metricId === "max_weight" && typed.weightKg >= runningMax;
 
   const def = analytics.metricDefinitions.find((d) => d.id === primary.metricId);
   const headlineMetric = analytics.output.metrics.find((m) => m.id === primary.metricId)
@@ -292,8 +299,9 @@ export async function getExerciseProgressStory(
         ? { kg: (headlineMetric?.value ?? values.at(-1)) as number }
         : {}),
     },
-    lastPr:
-      lastPrIdx >= 0
+    lastPr: typedRecord
+      ? { value: formatWeight(typed!.weightKg, "kg"), whenMs: typed!.enteredAtMs, kg: typed!.weightKg, ...recordKind("max_weight"), beforeLogIt: true }
+      : lastPrIdx >= 0
         ? {
             value: `${Math.round(recordValues[lastPrIdx]! * 10) / 10}${recordDef?.unit ? ` ${recordDef.unit}` : ""}`,
             whenMs: recordPoints[lastPrIdx]!.date,

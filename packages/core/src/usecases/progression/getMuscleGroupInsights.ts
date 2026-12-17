@@ -11,6 +11,7 @@ import type {
 import { weekBucket, nowMs } from "../../domain/time";
 import { getExerciseAnalytics } from "./getExerciseAnalytics";
 import { pickPrimarySeries, recordDates, trendInput } from "./getExerciseProgressStory";
+import { getExerciseProgressionSettings } from "./exerciseProgressionSettings";
 import { DEFAULT_MUSCLE_GROUP_INSIGHT_ALGORITHM_ID } from "./getMuscleGroupInsightConfig";
 import type { ProgressionDeps } from "./deps";
 
@@ -167,11 +168,12 @@ export async function getMuscleGroupInsights(
 
     for (const ref of exerciseRefs.values()) {
       const analytics = await getExerciseAnalytics({ id: ref.exerciseId, name: ref.exerciseName }, deps);
+      const typed = (await getExerciseProgressionSettings({ id: ref.exerciseId, name: ref.exerciseName }, deps).catch(() => null))?.startingLift;
       const primarySeries = analytics ? pickPrimarySeries(analytics.output.series) : undefined;
       if (!primarySeries || primarySeries.points.length === 0) continue;
 
       const points = [...primarySeries.points].sort((a, b) => a.date - b.date);
-      const { values, sessionPositions, dates, records } = trendInput(primarySeries.metricId, points, recordDates(analytics!.history));
+      const { values, sessionPositions, dates, records } = trendInput(primarySeries.metricId, points, recordDates(analytics!.history, typed));
       const trend = classifyTrend({
         values,
         sessionPositions,

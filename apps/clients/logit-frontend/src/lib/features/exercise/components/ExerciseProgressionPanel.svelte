@@ -165,7 +165,7 @@
         {#if story.lastPr}
           <p class="text-xs text-muted-foreground">
             {story.lastPr.label} {story.lastPr.kg != null ? (story.lastPr.estimate ? formatEstimate(story.lastPr.kg, $profile.weightUnit, { about: false }) : formatWeight(story.lastPr.kg, $profile.weightUnit)) : story.lastPr.value} ·
-            {new Date(story.lastPr.whenMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+            {story.lastPr.beforeLogIt ? "before LogIt" : new Date(story.lastPr.whenMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
           </p>
         {/if}
         {#if story.plateauNextSteps}
