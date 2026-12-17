@@ -444,9 +444,6 @@
             {/each}
           </div>
         {/key}
-        {#if !showNext && nextWeek}
-          <span class="text-xs text-muted-foreground">Swipe the days to see next week</span>
-        {/if}
       </div>
     {/if}
 

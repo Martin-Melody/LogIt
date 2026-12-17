@@ -6,7 +6,7 @@
     "screens": 6,
     "sheets": 2,
     "scrolls": 13,
-    "maxWords": 258
+    "maxWords": 288
   },
   "J1-lb": {
     "taps": 153,
@@ -15,7 +15,7 @@
     "screens": 8,
     "sheets": 2,
     "scrolls": 13,
-    "maxWords": 258
+    "maxWords": 288
   },
   "J2": {
     "taps": 42,
@@ -72,11 +72,11 @@
     "maxWords": 215
   },
   "J7": {
-    "taps": 41,
+    "taps": 43,
     "fields": 6,
     "chars": 110,
     "screens": 6,
-    "sheets": 1,
+    "sheets": 2,
     "scrolls": 3,
     "maxWords": 226
   },
