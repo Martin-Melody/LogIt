@@ -12,6 +12,7 @@
   import { toast } from "$lib/components/ui/sonner";
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import { archiveCoachProgram, dayForWeek, getProgramStartMs, renameExercise, revertSwap, ruleLabel, usesProgramRule, type CoachProgram, type ProgramRule } from "@logit/core/domain/CoachProgram";
+  import { moveOfDay } from "@logit/core/domain/programWeekMoves";
   import { activeLastingSwaps } from "@logit/core/domain/swaps";
   import { pluginsNeeded } from "@logit/core/domain/programPlan";
   import type { PluginConsent } from "@logit/core/api/coachApi";
@@ -91,6 +92,8 @@
   const p = $derived(status?.program ?? null);
   const start = $derived(p ? getProgramStartMs(p) : null);
   const weekStart = $derived(start != null && status?.week ? start + (status.week - 1) * 7 * DAY : null);
+  // Counted from their start, like their phone's moves are keyed (programWeekMoves.ts).
+  const absWeek = $derived(start != null && weekStart != null ? Math.round((weekStart - start) / (7 * DAY)) + 1 : null);
   const week = $derived(p && status?.week ? p.weeks.find((w) => w.weekNumber === status.week) ?? null : null);
   const nextLighter = $derived(p && status?.week ? p.weeks.filter((w) => w.lighter && w.weekNumber >= status.week!).map((w) => w.weekNumber)[0] ?? null : null);
 
@@ -204,13 +207,18 @@
         <h3 class="pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">This week</h3>
         {#each [...week.days].sort((a, b) => a.orderIndex - b.orderIndex) as d, i (d.id)}
           {@const s = shared ? doneFor(d.id) : null}
-          {@const gone = !s && shared && d.weekday != null && (d.weekday + 6) % 7 < (new Date().getDay() + 6) % 7}
+          {@const move = absWeek != null ? moveOfDay(p!, absWeek, d.id) : undefined}
+          {@const weekday = move ? move.to : d.weekday}
+          {@const gone = !s && shared && weekday != null && (weekday + 6) % 7 < (new Date().getDay() + 6) % 7}
           <div class="flex items-center justify-between gap-3 border-t border-border py-2 text-[13px]">
-            <span><b class="font-medium">{d.name ?? `Day ${i + 1}`}</b>{#if d.weekday != null}<span class="ml-1 text-muted-foreground">{WEEKDAYS[d.weekday]}</span>{/if}</span>
+            <span><b class="font-medium">{d.name ?? `Day ${i + 1}`}</b>{#if d.weekday != null}<span class="ml-1 text-muted-foreground">{WEEKDAYS[d.weekday]}</span>{/if}{#if move && move.to !== null}<span class="ml-1 text-muted-foreground">moved to {WEEKDAYS[move.to]}</span>{/if}</span>
             <!-- A day gone by without it isn't "Planned" (agent round 23, N3: Wed and Fri still said so on Saturday). -->
             {#if s}
               <!-- Round 30 (board J1): opens the workout, planned next to done. -->
               <Button variant="ghost" size="sm" class="h-7 px-2 text-success" href="/clients/{clientId}/sessions/{s.id}">Done · {doneSets(s)} of {planned(dayForWeek(d, week.weekNumber))} sets</Button>
+            {:else if move?.to === null}
+              <!-- They chose to skip it: not a plain miss. -->
+              <span class="text-muted-foreground">Skipped</span>
             {:else}
               <span class={gone ? "text-warning" : "text-muted-foreground"}>{gone ? "Not done" : shared ? "Planned" : ""}</span>
             {/if}

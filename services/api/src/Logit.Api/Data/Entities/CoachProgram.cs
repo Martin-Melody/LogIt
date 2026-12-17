@@ -32,6 +32,11 @@ public class CoachProgram
     /// DataJson. Cleared when the program is reassigned to a different client.
     public long? StartedAtMs { get; set; }
 
+    /// The client's own moves and skips of this program's days, one program week each
+    /// ([{ week, dayId, to }], to = a weekday 0-6 or null for skipped). Client-owned like StartedAtMs, so a
+    /// coach edit leaves it; the coach reads it to show "Skipped" / "Moved to Thu". Cleared on reassignment.
+    public string? ClientWeekMovesJson { get; set; }
+
     public string DataJson { get; set; } = string.Empty;
     public long? DeletedAtMs { get; set; }
     public DateTime SyncedAt { get; set; } = DateTime.UtcNow;

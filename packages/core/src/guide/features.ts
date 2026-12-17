@@ -520,9 +520,7 @@ export const FEATURES: Feature[] = [
     freeWithSamples: true,
     summary: "Shared forms clients fill in on a schedule or once, read next to their week.",
     web: ["/coaching/checkins", "/coaching/checkins/forms/[id]", "/clients/[id]/checkins/[scheduleId]"],
-    phone: ["/clients/[id]/checkins/[scheduleId]"],
     whereWeb: "Coaching › Check-ins",
-    wherePhone: "Settings › Account › Coaching › a client",
     docs: "/docs/coaching/checkins",
     server: ["/coach/checkins", "/coach/checkins/inbox", "/coach/checkins/reviews"],
     can: [

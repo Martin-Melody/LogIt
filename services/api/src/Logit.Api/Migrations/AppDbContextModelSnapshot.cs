@@ -924,6 +924,9 @@ namespace Logit.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ClientWeekMovesJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("CoachId")
                         .HasColumnType("TEXT");
 

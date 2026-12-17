@@ -49,6 +49,9 @@ export type CoachProgram = {
    * client's own copy, from the server's StartedAtMs column; the coach never authors it.
    * Only read when startMode is "manual". */
   clientStartedAtMs?: number;
+  /** The client's own moves and skips of this program's days, one week each (programWeekMoves.ts). Like
+   * `clientStartedAtMs` it lives outside the coach's data, so a coach edit doesn't wipe it. */
+  clientWeekMoves?: import("./programWeekMoves").ProgramWeekMove[];
   /** On a client's copy: the library program it was assigned from. Lets the coach push a
    * library edit to the copies (see updateCopyFromTemplate). */
   sourceProgramId?: string;
@@ -468,7 +471,7 @@ export function copyProgramForClient(
   start: { mode: "manual" } | { mode: "fixed-date"; startDateMs: number },
 ): CoachProgram {
   const now = nowMs();
-  const { startDateMs: _d, clientStartedAtMs: _c, libraryBase: _b, sourceProgramId: _s, coachId: _k, ...rest } = template;
+  const { startDateMs: _d, clientStartedAtMs: _c, clientWeekMoves: _w, libraryBase: _b, sourceProgramId: _s, coachId: _k, ...rest } = template;
   const copy: CoachProgram = {
     ...rest,
     id: createId("cprog"),
@@ -485,7 +488,7 @@ export function copyProgramForClient(
 /** A program of your own made from another (Duplicate, start from one): new ids, no link. */
 export function duplicateProgram(source: CoachProgram, name = source.name): CoachProgram {
   const now = nowMs();
-  const { startDateMs: _d, clientStartedAtMs: _c, libraryBase: _b, sourceProgramId: _s, coachId: _k, ...rest } = source;
+  const { startDateMs: _d, clientStartedAtMs: _c, clientWeekMoves: _w, libraryBase: _b, sourceProgramId: _s, coachId: _k, ...rest } = source;
   return { ...rest, name, startMode: "manual", id: createId("cprog"), archived: false, weeks: source.weeks.map(cloneWeek), createdAtMs: now, updatedAtMs: now };
 }
 
@@ -1565,7 +1568,7 @@ export const UPDATE_LINE = "Update LogIt to see this part";
  * kept for "From LogIt: …". The original stays as it was. */
 export function copyToMyPrograms(source: CoachProgram, origin: NonNullable<CoachProgram["origin"]>): CoachProgram {
   const now = nowMs();
-  const { sourceProgramId: _s, startDateMs: _d, clientStartedAtMs: _c, coachId: _k, libraryBase: _b, ...rest } = upgradeProgram(source);
+  const { sourceProgramId: _s, startDateMs: _d, clientStartedAtMs: _c, clientWeekMoves: _w, coachId: _k, libraryBase: _b, ...rest } = upgradeProgram(source);
   return { ...rest, id: createId("cprog"), origin, archived: false, startMode: "manual", weeks: source.weeks.map(cloneWeek), createdAtMs: now, updatedAtMs: now };
 }
 

@@ -1,4 +1,5 @@
 import { apiClient, type ApiFetcher } from "./client";
+import type { ProgramWeekMove } from "../domain/programWeekMoves";
 
 /** Wire shape of a coach program row — `dataJson` is a serialised `CoachProgram`
  * (domain/CoachProgram.ts), null on a tombstone. */
@@ -9,6 +10,8 @@ export interface RemoteCoachProgram {
   deletedAtMs?: number | null;
   /** When the client tapped Start. See CoachProgram.clientStartedAtMs. */
   startedAtMs?: number | null;
+  /** The client's moves and skips of the program's days (JSON list), see programWeekMoves.ts. */
+  weekMovesJson?: string | null;
   /** Whose program it is (assigned pull only). See CoachProgram.coachId. */
   coachId?: string | null;
 }
@@ -58,6 +61,14 @@ export function coachProgramApiFor(api: ApiFetcher) {
       return api.fetch(`/coach/programs/assigned/${encodeURIComponent(programId)}/start`, {
         method: "POST",
         body: JSON.stringify({ startedAtMs }),
+      });
+    },
+
+    /** Client: save their moves and skips of an assigned program's days (the whole list). */
+    async setMoves(programId: string, moves: ProgramWeekMove[]): Promise<{ weekMovesJson: string | null }> {
+      return api.fetch(`/coach/programs/assigned/${encodeURIComponent(programId)}/moves`, {
+        method: "PUT",
+        body: JSON.stringify({ moves }),
       });
     },
 
