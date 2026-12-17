@@ -24,12 +24,14 @@
   import ReportDialog from "$lib/features/social/ReportDialog.svelte";
   import MentionText from "$lib/features/social/MentionText.svelte";
   import ForumPosts from "$lib/features/social/ForumPosts.svelte";
+  import FriendWorkoutEntry from "$lib/features/social/FriendWorkoutEntry.svelte";
+  import { workoutsApi, type FriendWorkout } from "@logit/core/api/workoutsApi";
 
   // Someone's profile (or yours): their cards, posts, followers and who they follow. A
   // private account you don't follow shows only the header and a lock.
   const username = $derived((page.params.username ?? "").toLowerCase());
-  type Tab = "posts" | "forum" | "followers" | "following";
-  const tab = $derived<Tab>((["forum", "followers", "following"] as const).find((t) => t === page.url.searchParams.get("tab")) ?? "posts");
+  type Tab = "posts" | "workouts" | "forum" | "followers" | "following";
+  const tab = $derived<Tab>((["workouts", "forum", "followers", "following"] as const).find((t) => t === page.url.searchParams.get("tab")) ?? "posts");
 
   let profile = $state<ApiProfile | null>(null);
   let error = $state<string | null>(null);
@@ -37,6 +39,9 @@
   let posts = $state<ApiPost[] | null>(null);
   let cursor = $state<string | null>(null);
   let people = $state<ApiProfile[] | null>(null);
+  // Round 30, call H: their finished workouts, when their "Who sees your workouts" lets you.
+  let workouts = $state<FriendWorkout[] | null>(null);
+  let workoutsBefore = $state<number | null>(null);
   let reportOpen = $state(false);
   let blockOpen = $state(false);
   let removing = $state<ApiProfile | null>(null);
@@ -53,6 +58,7 @@
     error = null;
     posts = null;
     people = null;
+    workouts = null;
     try {
       const p = await socialApi.getProfile(u);
       if (u !== username) return;
@@ -75,6 +81,17 @@
     }
   }
 
+  async function loadWorkouts(more = false) {
+    try {
+      const r = await workoutsApi.list(username, more ? workoutsBefore ?? undefined : undefined);
+      workouts = more ? [...(workouts ?? []), ...r.workouts] : r.workouts;
+      workoutsBefore = r.nextBefore;
+    } catch {
+      workouts = workouts ?? [];
+      toast.error("Couldn't load the workouts");
+    }
+  }
+
   async function loadPeople(which: "followers" | "following") {
     people = null;
     try {
@@ -87,6 +104,7 @@
   $effect(() => {
     if (!profile || locked) return;
     if (tab === "posts" && posts === null) void loadPosts();
+    if (tab === "workouts" && workouts === null && profile.canSeeWorkouts) void loadWorkouts();
     if (tab === "followers" || tab === "following") void loadPeople(tab);
   });
 
@@ -224,10 +242,23 @@
         <div class="flex min-w-0 flex-col gap-3">
           <Tabs.Root value={tab} onValueChange={(v) => setTab(v as Tab)}>
             <Tabs.List variant="line" aria-label="Profile" class="gap-1">
-              {#each tab === "followers" || tab === "following" ? [["posts", "Posts"], ["forum", "Forum"], [tab, tab === "followers" ? "Followers" : "Following"]] : [["posts", "Posts"], ["forum", "Forum"]] as [t, label] (t)}<Tabs.Trigger value={t}>{label}</Tabs.Trigger>{/each}
+              {#each [["posts", "Posts"], ...(profile.canSeeWorkouts ? [["workouts", "Workouts"]] : []), ["forum", "Forum"], ...(tab === "followers" || tab === "following" ? [[tab, tab === "followers" ? "Followers" : "Following"]] : [])] as [t, label] (t)}<Tabs.Trigger value={t}>{label}</Tabs.Trigger>{/each}
             </Tabs.List>
           </Tabs.Root>
-      {#if tab === "forum"}
+      {#if tab === "workouts"}
+        {#if !profile.canSeeWorkouts}
+          <p class="py-10 text-center text-[13px] text-muted-foreground">{profile.displayName} doesn't show workouts to you.</p>
+        {:else if workouts === null}
+          <Skeleton class="h-40" />
+        {:else if workouts.length === 0}
+          <p class="py-10 text-center text-[13px] text-muted-foreground">No workouts yet.</p>
+        {:else}
+          <div class="flex flex-col gap-3">
+            {#each workouts as w (w.id)}<FriendWorkoutEntry workout={w} />{/each}
+          </div>
+          {#if workoutsBefore}<button type="button" onclick={() => loadWorkouts(true)} class="h-8 self-center rounded-[9px] border border-border px-3 text-xs">Show older workouts</button>{/if}
+        {/if}
+      {:else if tab === "forum"}
         {#key username}<ForumPosts filter={{ user: username }} canPost={profile.isSelf} sorts={["new", "top"]} empty="No forum posts yet." />{/key}
       {:else if tab === "posts"}
         {#if posts === null}

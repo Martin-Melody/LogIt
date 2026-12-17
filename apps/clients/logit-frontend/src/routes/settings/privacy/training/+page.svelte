@@ -1,4 +1,5 @@
-<!-- Settings › Privacy › Story and training now (design canvas S4): Close friends and Hide story
+<!-- Settings › Privacy › Workouts, story and training now (design canvas S4; workouts: round 30,
+     call H, Strava's activity privacy inside the account's own): Close friends and Hide story
      from (Instagram's story controls), who can cheer and reply, and training now (Instagram's
      activity status). -->
 <script lang="ts">
@@ -48,16 +49,32 @@
     { value: "Following", label: "People you follow" },
     { value: "Off", label: "Off" },
   ];
+  const WORKOUTS: { value: NonNullable<SocialSettings["showWorkouts"]>; label: string }[] = [
+    { value: "Followers", label: "Your followers" },
+    { value: "Everyone", label: "Everyone who can see you" },
+    { value: "OnlyMe", label: "Only you" },
+  ];
   const link = `${settingRow} w-full text-left text-inherit no-underline hover:bg-muted/40`;
   const option = "flex min-h-13 cursor-pointer items-center justify-between gap-3 border-b border-border px-3 text-[15px] last:border-b-0";
 </script>
 
-<SettingsPage title="Story and training now">
+<SettingsPage title="Workouts, story and training now">
   {#if error}
     <p class="px-1 text-sm text-muted-foreground">Couldn't load your settings. <button type="button" class="font-medium text-foreground underline underline-offset-4" onclick={load}>Try again</button></p>
   {:else if !settings}
     <div class="flex justify-center py-16"><Spinner class="size-5 text-muted-foreground" /></div>
   {:else}
+    <SettingsSection id="workouts" title="Who sees your workouts" note="Finished workouts show on your profile and in your followers' feed, with the lifts and heaviest sets, never your notes. On a private account, only the followers you accepted see them.">
+      <RadioGroup.Root value={settings.showWorkouts ?? "Followers"} aria-label="Who sees your workouts" onValueChange={(v) => set({ showWorkouts: v as SocialSettings["showWorkouts"] })}>
+        {#each WORKOUTS as w (w.value)}
+          <label class={option}>
+            {w.label}
+            <RadioGroup.Item value={w.value} />
+          </label>
+        {/each}
+      </RadioGroup.Root>
+    </SettingsSection>
+
     <SettingsSection title="Story" note="Stories follow your account: your followers see them, and on a private account only the followers you accepted.">
       <a href="/settings/privacy/story/close-friends" class={link}>
         <span class="flex-1 text-[15px] font-medium">Close friends</span>
