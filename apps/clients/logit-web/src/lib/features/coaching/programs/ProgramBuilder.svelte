@@ -39,6 +39,8 @@
   import { plugins as installedPlugins, fetchSource } from "$lib/features/plugins/pluginData.svelte";
   import { cardioPlanned } from "@logit/core/domain/programDaySession";
   import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
+  import XIcon from "@lucide/svelte/icons/x";
+  import PlusIcon from "@lucide/svelte/icons/plus";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
   import { createReorder, SLIDE_MS } from "$lib/reorder.svelte";
@@ -48,7 +50,7 @@
   import * as P from "@logit/core/domain/CoachProgram";
   import WeeksDialog from "./WeeksDialog.svelte";
   import type { CoachProgram, ProgramBlock, ProgramDay, ProgramRule, ProgramSet, ProgramStrength } from "@logit/core/domain/CoachProgram";
-  import { addTwin, applyTemplate, copyOwnChanges, forBuilder, freeWeekday, libraryChanges, mergePrograms, setDayWeekday, setLength, takeTheirs, templateOf, twinsOf, type MergeConflict } from "@logit/core/domain/programBuilder";
+  import { addTwin, applyTemplate, editTemplate, copyOwnChanges, forBuilder, freeWeekday, libraryChanges, mergePrograms, setDayWeekday, setLength, takeTheirs, templateOf, twinsOf, type MergeConflict } from "@logit/core/domain/programBuilder";
   import { BUILTIN_MOBILITY_DRILLS } from "@logit/core/domain/mobilityDrill";
   import { BUILTIN_CARDIO } from "@logit/core/domain/cardioActivity";
   import { createId } from "@logit/core/domain/ids";
@@ -1001,7 +1003,7 @@
             <div {...props} class="flex items-center rounded-lg {d.id === day?.id ? 'bg-muted ring-1 ring-border' : 'hover:bg-muted/50'}">
               <button type="button" aria-current={d.id === day?.id ? "true" : undefined} onclick={() => { dayId = d.id; blockId = null; }} class="flex min-w-0 flex-1 flex-col px-3 py-2 text-left">
                 <span class="truncate text-[13px] font-semibold">{d.name ?? `Day ${i + 1}`}</span>
-                <span class="text-xs text-muted-foreground">{d.weekday != null ? `${WEEKDAYS[d.weekday]} · ` : ""}{d.blocks.length} {d.blocks.length === 1 ? "block" : "blocks"}</span>
+                <span class="text-xs text-muted-foreground">{d.weekday != null && prog.schedule !== "in-order" ? `${[d, ...twinsOf(prog, d.id)].map((x) => WEEKDAYS[x.weekday ?? 1]).join(" + ")} · ` : ""}{d.blocks.length} {d.blocks.length === 1 ? "block" : "blocks"}</span>
               </button>
               {@render more()}
             </div>
@@ -1040,6 +1042,23 @@
           <button type="button" role="radio" aria-checked={day.weekday == null} onclick={() => { const id = day.id; edit((p, w) => P.updateDay(p, w, id, { weekday: undefined })); }}
             class="h-8 rounded-full border px-3 text-xs transition-colors {day.weekday == null ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground'}">Any day</button>
         </div>
+        <!-- The day's other weekdays, as the table shows them (round 30, board J2): the same day, one progression. -->
+        {#if prog.schedule !== "in-order" && day.weekday != null}
+          {@const twins = twinsOf(prog, day.id)}
+          {@const next = freeWeekday(prog, [day, ...twins].map((x) => x.weekday).filter((x): x is number => x != null).at(-1))}
+          <div class="flex flex-wrap items-center gap-1.5 text-[13px]">
+            {#if twins.length}<span class="text-muted-foreground">Also on</span>{/if}
+            {#each twins as tw (tw.id)}
+              <Button variant="outline" size="sm" class="h-8 gap-1 rounded-full px-3 text-xs" aria-label="Not on {WEEKDAYS[tw.weekday ?? 1]}"
+                onclick={() => edit((p) => editTemplate(p, (w) => ({ ...w, days: w.days.filter((x) => x.id !== tw.id) })))}>{WEEKDAYS[tw.weekday ?? 1]}<XIcon class="size-3.5" /></Button>
+            {/each}
+            {#if next != null}
+              <button type="button" class="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-input px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+                onclick={() => { const id = day.id; edit((p) => addTwin(p, id, next)); }}><PlusIcon class="size-3" />{twins.length ? "Day" : "Also on another weekday"}</button>
+            {/if}
+            {#if twins.length}<span class="text-xs text-muted-foreground">same day, {twins.length === 1 ? "twice" : `${twins.length + 1} times`} a week</span>{/if}
+          </div>
+        {/if}
 
         {#if prog.weeks.length > 1}
           <!-- Canvas PX1: which weeks you're editing; every change below goes to them. -->
