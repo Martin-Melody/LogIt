@@ -1,6 +1,6 @@
-<!-- Your coaching › Invite links (canvas L1, V3). Each link opens your profile with Ask to be
-     coached (or, pay and start, straight to paying); make one per place so you know where people
-     came from. Trying Studio, links are real but not live yet: Copy and QR wait for Studio, and
+<!-- Your coaching › Invite links (canvas L1, V3). Each link opens its page: ask to be coached, join
+     straight away with its program (round 30, B1), or pay and start; make one per place so you know
+     where people came from. Trying Studio, links are real but not live yet: Copy and QR wait for Studio, and
      "Try it as Niamh" shows what a request through it looks like. -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -25,7 +25,6 @@
   import LinkQr from "$lib/features/coaching/links/LinkQr.svelte";
   import { coachTrial } from "$lib/workspace";
 
-  const MARKETING_URL: string = import.meta.env.VITE_MARKETING_URL || "https://getlogit.app";
   const me = apiClient.getUser();
   const coachName = me?.displayName || me?.username || "you";
 
@@ -62,8 +61,7 @@
   onMount(load);
   onMount(() => onSampleActivity(() => void load()));
 
-  const urlOf = (l: InviteLink) =>
-    linkUrl(l, me?.username ?? "", { webOrigin: location.origin, marketingUrl: MARKETING_URL, selfHosted: apiClient.isSelfHosted() });
+  const urlOf = (l: InviteLink) => linkUrl(l, location.origin);
 
   async function copy(l: InviteLink) {
     try {
@@ -111,6 +109,7 @@
     else if (l.state === "full") bits.push("Full");
     if (l.packageName && l.state !== "off") bits.push(l.payAndStart ? l.packageName : `${l.packageName} picked`);
     else if (l.state === "active") bits.push("no package picked");
+    if (l.programName) bits.push(`${l.programName}, from ${l.programStart === "date" && l.programStartsOn ? shortDate(Date.parse(l.programStartsOn)) : l.programStart === "monday" ? "the Monday after they join" : "the day they join"}`);
     if (l.maxUses && l.state === "active") bits.push(`max ${l.maxUses} ${l.maxUses === 1 ? "person" : "people"} · ${Math.max(0, l.maxUses - l.joined - l.waiting)} left`);
     if (l.expiresAt && l.state === "active") bits.push(`ends ${shortDate(Date.parse(l.expiresAt))}`);
     return bits.join(" · ");
@@ -121,6 +120,7 @@
     return [
       { id: "copy", label: "Copy link", run: () => void copy(l), disabled: notLive ?? (l.state === "off" ? "Switched off" : undefined) },
       { id: "qr", label: "QR code", run: () => (qrFor = qrFor === l.id ? null : l.id), disabled: notLive },
+      { id: "preview", label: "See it as they do", run: () => void window.open(`${urlOf(l)}?preview=1`, "_blank", "noopener") },
       { id: "edit", label: "Edit…", run: () => { editing = l; dialogOpen = true; }, separatorBefore: true },
       l.state === "off"
         ? { id: "on", label: "Switch on again", run: () => void setOn(l, true) }
@@ -133,7 +133,7 @@
   <header class="flex flex-wrap items-start justify-between gap-3">
     <div class="max-w-xl">
       <h1 class="text-[26px] font-bold tracking-tight">Invite links</h1>
-      <p class="mt-1 text-[13px] text-muted-foreground">Each link opens your profile with Ask to be coached. Make one per place so you know where people came from.</p>
+      <p class="mt-1 text-[13px] text-muted-foreground">Each link lets people ask you to coach them, or join straight away. Make one per place so you know where people came from.</p>
     </div>
     <Button data-guide="links-new" onclick={() => { editing = null; dialogOpen = true; }}>New link</Button>
   </header>
@@ -178,7 +178,8 @@
                   <h2 class="flex flex-wrap items-center gap-2 text-[15px] font-semibold">
                     {l.name}
                     {#if notLive}<Badge variant="outline">Not live yet</Badge>{/if}
-                    {#if l.payAndStart}<Badge variant="secondary">Pays and starts straight away</Badge>{/if}
+                    {#if l.payAndStart}<Badge variant="secondary">Pays and starts straight away</Badge>
+                    {:else if l.joinStraightAway}<Badge variant="secondary">Joins straight away</Badge>{/if}
                   </h2>
                   <p class="truncate font-mono text-xs text-muted-foreground">{urlOf(l).replace(/^https?:\/\//, "")}</p>
                   <p class="text-xs text-muted-foreground">{line(l)}</p>
@@ -191,6 +192,8 @@
                 {/if}
                 <Button size="sm" variant="outline" disabled={notLive || l.state === "off"} title={notLive ? "Copy switches on with Studio" : undefined} onclick={() => void copy(l)}>Copy</Button>
                 <Button size="sm" variant="outline" disabled={notLive} aria-expanded={qrFor === l.id} onclick={() => (qrFor = qrFor === l.id ? null : l.id)}>QR code</Button>
+                <!-- Round 30 (30.154): the page as someone opening the link sees it. -->
+                <Button size="sm" variant="outline" href="{urlOf(l)}?preview=1" target="_blank" rel="noopener">See it as they do</Button>
                 {#if notLive}<span class="text-xs text-muted-foreground">Copy and QR switch on with Studio.</span>{/if}
                 <span class="ml-auto">{@render more()}</span>
               </div>

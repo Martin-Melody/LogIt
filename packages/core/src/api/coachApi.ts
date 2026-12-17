@@ -173,15 +173,32 @@ export interface InviteLink {
   asked?: number;
   /** False while trying Studio: real, not live yet (canvas V3). */
   live?: boolean;
+  /** Round 30, B1: people opening it are coached at once (a paid one pays first). */
+  joinStraightAway?: boolean;
+  /** The program each person joining gets (one of your programs), and when it starts. */
+  programId?: string | null;
+  programName?: string | null;
+  programStart?: LinkProgramStart | null;
+  /** ISO date, with programStart "date". */
+  programStartsOn?: string | null;
 }
 
-/** Where a link sends people: the coach's profile with the link (canvas L1), or straight to
- * paying for a pay-and-start link. A self-hosted server has no getlogit.app: the web app's own ask page. */
-export function linkUrl(link: Pick<InviteLink, "code" | "payAndStart">, username: string, opts: { webOrigin: string; marketingUrl: string; selfHosted: boolean }): string {
-  const code = encodeURIComponent(link.code.replace("-", ""));
-  if (link.payAndStart) return `${opts.webOrigin}/c/${code}`;
-  return opts.selfHosted ? `${opts.webOrigin}/ask/${encodeURIComponent(username)}?l=${code}` : `${opts.marketingUrl}/@${encodeURIComponent(username)}?l=${code}`;
+/** When a link's program starts: the day they join, the Monday after, or a date. */
+export type LinkProgramStart = "join" | "monday" | "date";
+
+/** Where a link sends people: one form for every link (round 30, 30.154), the web app's link page,
+ * which asks, joins or takes payment as the link says, and opens the phone app when they have it. */
+export function linkUrl(link: Pick<InviteLink, "code">, webOrigin: string): string {
+  return `${webOrigin}/c/${encodeURIComponent(link.code)}`;
 }
+
+/** A link's program and Join straight away. On an edit, leaving them out keeps them; programId "" takes the program off. */
+export type LinkProgramInput = {
+  joinStraightAway?: boolean;
+  programId?: string | null;
+  programStart?: LinkProgramStart | null;
+  programStartsOn?: string | null;
+};
 
 /** What someone opening a link sees. */
 export interface InviteLinkInfo {
@@ -208,6 +225,10 @@ export interface InviteLinkInfo {
   coachedSince?: string | null;
   /** The coach I already have, if it's someone else (canvas R1). */
   otherCoach?: string | null;
+  /** Round 30, B2: opening it makes them a client at once, no asking. */
+  joinStraightAway?: boolean;
+  /** The program that comes with the link. */
+  program?: { name: string; weeks: number; start: LinkProgramStart | null; startsOn: string | null } | null;
 }
 
 /** A client asking to be coached, through a link. */
@@ -427,12 +448,12 @@ export function coachApiFor(api: ApiFetcher) {
 
     // ── Invite links ──
 
-    async createLink(input: { name: string; expiresInDays?: number | null; maxUses?: number | null; packageId?: string | null; payAndStart?: boolean }): Promise<InviteLink> {
+    async createLink(input: { name: string; expiresInDays?: number | null; maxUses?: number | null; packageId?: string | null; payAndStart?: boolean } & LinkProgramInput): Promise<InviteLink> {
       return api.fetch("/coach/links", { method: "POST", body: JSON.stringify(input) });
     },
 
     /** Change a link, or switch it off (on: false) or on again. */
-    async editLink(id: string, input: { name: string; expiresAt: string | null; maxUses: number | null; packageId: string | null; payAndStart: boolean; on: boolean }): Promise<InviteLink> {
+    async editLink(id: string, input: { name: string; expiresAt: string | null; maxUses: number | null; packageId: string | null; payAndStart: boolean; on: boolean } & LinkProgramInput): Promise<InviteLink> {
       return api.fetch(`/coach/links/${id}`, { method: "PUT", body: JSON.stringify(input) });
     },
 
@@ -455,9 +476,11 @@ export function coachApiFor(api: ApiFetcher) {
       answers?: Record<string, string>,
       interestedPackageId?: string | null,
     ): Promise<{ relationshipId: string; status: "requested" | "active"; stage?: RequestStage | null }> {
+      // The time zone puts a link's program on their own day (it starts at their midnight).
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       return api.fetch(`/coach/links/code/${encodeURIComponent(code)}/request`, {
         method: "POST",
-        body: JSON.stringify({ sharing, answers, interestedPackageId }),
+        body: JSON.stringify({ sharing, answers, interestedPackageId, timeZone }),
       });
     },
 

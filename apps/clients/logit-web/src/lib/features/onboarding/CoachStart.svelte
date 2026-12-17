@@ -7,7 +7,7 @@
   import { onMount } from "svelte";
   import QRCode from "qrcode";
   import { apiClient } from "@logit/core/api/client";
-  import { coachApi, type InviteLink } from "@logit/core/api/coachApi";
+  import { coachApi, linkUrl as linkOf, type InviteLink } from "@logit/core/api/coachApi";
   import { SAMPLE_CLIENTS } from "@logit/core/guide/sandbox";
   import CheckIcon from "@lucide/svelte/icons/check";
   import { Button } from "$lib/components/ui/button";
@@ -34,7 +34,7 @@
   let making = $state(false);
   let qr = $state<string | null>(null);
 
-  const linkUrl = $derived(link ? `${location.origin}/c/${link.code}` : "");
+  const linkUrl = $derived(link ? linkOf(link, location.origin) : "");
 
   onMount(async () => {
     try {

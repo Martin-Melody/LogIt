@@ -208,3 +208,18 @@ export function sentLine(
   const days = Math.floor((nowMs - Date.parse(r.requestedAt)) / 86_400_000);
   return `Request sent ${days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`}`;
 }
+
+/** Round 30, B1/B2: when a link's program would start for someone joining at `nowMs` (local midnight, epoch ms),
+ * as the server works it out (CoachForms.ProgramStartMs): the day they join, the Monday after (that day when it's
+ * a Monday), or the link's date once it's ahead. */
+export function linkProgramStartMs(start: "join" | "monday" | "date" | null | undefined, startsOn: string | null | undefined, nowMs: number): number {
+  const today = new Date(nowMs);
+  today.setHours(0, 0, 0, 0);
+  if (start === "monday") today.setDate(today.getDate() + ((8 - today.getDay()) % 7));
+  if (start === "date" && startsOn) {
+    const [y, m, d] = startsOn.slice(0, 10).split("-").map(Number);
+    const on = new Date(y!, m! - 1, d!).getTime();
+    if (on > today.getTime()) return on;
+  }
+  return today.getTime();
+}

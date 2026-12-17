@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientCan, coachCan, offerStateNow, requestLine, type RequestOffer } from "./coachRequest";
+import { clientCan, coachCan, linkProgramStartMs, offerStateNow, requestLine, type RequestOffer } from "./coachRequest";
 
 const now = Date.UTC(2026, 11, 1);
 const offer = (state: RequestOffer["state"], holdUntilMs = now + 86_400_000): RequestOffer => ({
@@ -57,5 +57,16 @@ describe("sentLine", () => {
       .toBe("Waiting list since 12 Nov · spots in January");
     expect(sentLine({ stage: "offered", requestedAt: "2026-11-30T10:00:00Z", offer: offer("open") }, now)).toMatch(/^Offer to look at · held until /);
     expect(sentLine({ stage: "notafit", requestedAt: "2026-11-30T10:00:00Z", closed: true }, now)).toBe("Closed");
+  });
+});
+
+describe("linkProgramStartMs", () => {
+  const thu = new Date(2026, 11, 17, 15, 30).getTime();
+  it("starts the day they join, the Monday after, or the link's date once it's ahead", () => {
+    expect(linkProgramStartMs("join", null, thu)).toBe(new Date(2026, 11, 17).getTime());
+    expect(linkProgramStartMs("monday", null, thu)).toBe(new Date(2026, 11, 21).getTime());
+    expect(linkProgramStartMs("monday", null, new Date(2026, 11, 21, 9).getTime())).toBe(new Date(2026, 11, 21).getTime());
+    expect(linkProgramStartMs("date", "2027-01-04", thu)).toBe(new Date(2027, 0, 4).getTime());
+    expect(linkProgramStartMs("date", "2026-12-01", thu)).toBe(new Date(2026, 11, 17).getTime());
   });
 });
