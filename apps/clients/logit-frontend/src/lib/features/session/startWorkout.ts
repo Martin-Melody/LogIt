@@ -6,6 +6,7 @@ import { activeSplit } from "$lib/stores/activeSplit.store";
 import { selectedDayOverride } from "$lib/stores/todaysPlan.store";
 import { getTodaySplitDay } from "$lib/domain/todaySplitDay";
 import { getScheduleMode } from "$lib/usecases/Splits/splitRotation";
+import { refreshWeekSessions } from "$lib/features/onboarding/weekSessions";
 import { splitDayTitle } from "@logit/core/domain/splitSchedule";
 
 /** "Day 2 — Legs", or "Day 2" for an unnamed day. Numbered among workout days when the
@@ -50,6 +51,8 @@ export async function startPlannedWorkout(): Promise<void> {
   // The button was drawn from the active split; if it isn't loaded now (a sync or
   // account switch reloading it), load it rather than fall back to an empty workout.
   const split = get(activeSplit) ?? (await activeSplit.load());
+  // The workouts done lately, so Start plans the week as Home's card does even when Home hasn't loaded them.
+  await refreshWeekSessions();
   const { day, scheduled } = plannedDay(split);
 
   if (split && day) {

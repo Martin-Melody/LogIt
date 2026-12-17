@@ -18,6 +18,7 @@
   import { addDays, dayOfWeek, weekStartIso } from "@logit/core/domain/dateIso";
   import { targetForWeek } from "@logit/core/domain/weeklyStreak";
   import { planWeek, weekPlanLine, type WeekPlan, weekChipLabel } from "@logit/core/domain/weekPlan";
+  import { homeWeek } from "@logit/core/domain/splitSchedule";
   import { inFirstWeek, planStartIso } from "./firstWeek";
 
   const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -37,7 +38,8 @@
     }
     void refreshWeekSessions()
       .then((sessions) => {
-        week = planWeek(split, sessions, todayIso, planStartIso());
+        // This week as Home's card and strip show it (a missed workout is asked about there, not moved onto today).
+        week = homeWeek(split, sessions, todayIso, planStartIso()).week;
         // On Monday and Tuesday, a look back (call 7: nothing said how last week went, or that a day was missed).
         const lastSunday = addDays(weekStartIso(todayIso), -1);
         const start = planStartIso();

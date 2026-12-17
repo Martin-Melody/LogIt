@@ -107,3 +107,20 @@ describe("getSplitPlan, from the workouts themselves", () => {
     expect(evening.next).toMatchObject({ dateIso: "2026-11-24", days: [{ id: "bb1" }] });
   });
 });
+
+describe("getSplitPlan on a weekday split set up by hand (round 30 call A)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 19, 18, 0) }); // Saturday 19 Dec 2026
+    draft = null;
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("Push done Monday, Pull and Legs missed: Start offers Monday's Pull, as Home's card does (the order moves on)", () => {
+    const weekdays = { ...split, schedule: "weekdays", days: split.days.map((d, i) => ({ ...d, weekday: [1, 3, 5][i] })) } as unknown as WorkoutSplit;
+    sessions = [done("push", new Date(2026, 11, 14, 18, 0))];
+    const plan = getSplitPlan(weekdays);
+    expect(plan.restToday).toBe(true);
+    expect(plan.next?.dateIso).toBe("2026-12-21");
+    expect(plan.startNext?.id).toBe("pull");
+  });
+});
