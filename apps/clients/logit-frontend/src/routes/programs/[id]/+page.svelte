@@ -7,20 +7,21 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { back } from "$lib/navigation";
-  import { Dumbbell, Activity, Info } from "lucide-svelte";
+  import { Dumbbell, Activity, Info, Check } from "lucide-svelte";
 
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { setsLine } from "$lib/features/session/planFormat";
   import { profile } from "$lib/stores/profile.store";
   import { Badge } from "$lib/components/ui/badge";
+  import { popIn } from "$lib/transitions";
 
   import type { CoachProgram, ProgramDay, ProgramStrength } from "@logit/core/domain/CoachProgram";
-  import { dayForWeek, getCurrentWeek, getProgramProgress, strengthSummary, supersetLabels } from "@logit/core/domain/CoachProgram";
+  import { dayForWeek, getCurrentWeek, getProgramProgress, programDaysDone, strengthSummary, supersetLabels } from "@logit/core/domain/CoachProgram";
   import { weekSets, weekTypeOf, type WeekType } from "@logit/core/domain/weekTypes";
   import { stretchesOf, stretchTitle, stretchWhatText } from "@logit/core/domain/stretches";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
-  import { getCoachProgramRepo } from "$lib/data/repoProvider";
+  import { getCoachProgramRepo, getWorkoutRepo } from "$lib/data/repoProvider";
   import { pullAndMergeCoachPrograms } from "$lib/sync/syncService";
   import { currentSession } from "$lib/stores/currentSession.store";
   import CoachPluginCard from "$lib/features/coaching/CoachPluginCard.svelte";
@@ -94,6 +95,13 @@
     const count = week ? weekSets(weekTypeOf(week), work.length) : work.length;
     return base.replace(/^\d+(?= ×| sets?)/, String(count)).replace(/^1 sets$/, "1 set");
   }
+
+  // Days done, ticked like the coach's web shows them (round 30, Sam's Day A never said done).
+  let daysDone = $state<Set<string>>(new Set());
+  $effect(() => {
+    const p = program;
+    if (p) void getWorkoutRepo().listAllSessions().then((all) => (daysDone = programDaysDone(p, all))).catch(() => {});
+  });
 
   async function load(quiet = false) {
     if (!quiet) ui.loading = true;
@@ -225,7 +233,7 @@
                 <li class="flex items-center gap-3 px-3 py-2.5">
                   <button type="button" class="min-w-0 flex-1 text-left" aria-label="Look at {dayLabel(day, i)}"
                     onclick={() => (preview = { day, label: dayLabel(day, i), canStart: canStart && day.blocks.length > 0 })}>
-                    <p class="text-sm font-medium">{dayLabel(day, i)}</p>
+                    <p class="flex items-center gap-1.5 text-sm font-medium">{dayLabel(day, i)}{#if daysDone.has(`${w.weekNumber}:${day.id}`)}<span class="inline-flex items-center gap-0.5 text-xs font-medium text-success" in:popIn><Check class="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />Done</span>{/if}</p>
                     <div class="mt-1 flex flex-col gap-0.5">
                       {#each sortByOrder(day.blocks) as block (block.id)}
                         <p class="flex items-center gap-1.5 text-xs text-muted-foreground">

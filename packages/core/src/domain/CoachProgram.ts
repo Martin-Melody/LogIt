@@ -4,7 +4,7 @@ import { formatWeight, type WeightUnit } from "./units";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { weekTypeOf, weekTypeLabel } from "./weekTypes";
 import { copyData } from "./copyData";
-import type { MobilityMetric, SetType } from "./workout";
+import type { MobilityMetric, SetType, WorkoutSession } from "./workout";
 import type { BlockValue } from "./blockPlugin";
 import type { SharedRecipe } from "./progressionRecipe";
 import { createId } from "./ids";
@@ -770,6 +770,24 @@ export function getCurrentWeek(
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The program's days done, as "week:dayId" keys: finished workouts started from this program, in the
+ * program week they were started in (round 30, Sam: the phone's program page never ticked a day). A
+ * program that repeats counts only the time round it's on now.
+ */
+export function programDaysDone(program: CoachProgram, sessions: readonly WorkoutSession[], atMs: number = nowMs()): Set<string> {
+  const done = new Set<string>();
+  const start = getProgramStartMs(program);
+  if (start == null) return done;
+  const roundNow = weekAt(program, Math.floor((atMs - start) / WEEK_MS) + 1)?.round;
+  for (const s of sessions) {
+    if (s.endedAtMs == null || s.source?.kind !== "program" || s.source.parentId !== program.id) continue;
+    const at = weekAt(program, Math.floor((s.startedAtMs - start) / WEEK_MS) + 1);
+    if (at && (roundNow == null || at.round === roundNow)) done.add(`${at.week}:${s.source.dayId}`);
+  }
+  return done;
+}
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 

@@ -258,7 +258,8 @@
   // B1: the block's name and week lead the week strip's line.
   const blockPrefix = $derived($blockNow && $blockNow.status === "running" && $blockNow.block.plan.kind === "split" && split && $blockNow.block.plan.splitId === split.id
     // A "when I need it" block has no planned length: "week 2", not "week 2 of 6" (round 30, Marcus and Tyler).
-    ? `${blockTitle($blockNow.block, split.name)} · week ${$blockNow.number}${$blockNow.block.planner?.prefs?.deload === "when-needed" ? "" : ` of ${$blockNow.of}`} · ` : "");
+    // Week one keeps its name under a block too: it explains why only what fits is counted (round 30, 30.18).
+    ? `${blockTitle($blockNow.block, split.name)} · ${firstWeek && $blockNow.number === 1 ? "Week one" : `week ${$blockNow.number}${$blockNow.block.planner?.prefs?.deload === "when-needed" ? "" : ` of ${$blockNow.of}`}`} · ` : "");
   const name = (day: SplitDay) => (split ? splitDayName(split, day) : day.name ?? "Workout");
   const target = $derived(targetForWeek(weekStartIso(todayIso), $goalsStore.streak.targetHistory, $goalsStore.streak.weeklyTarget));
   const todaySlot = $derived(week?.slots.find((s) => s.dateIso === todayIso) ?? null);
