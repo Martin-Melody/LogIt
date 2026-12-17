@@ -97,7 +97,9 @@ public static class CoachEndpoints
         if (relationship is { Status: CoachClientStatus.Pending, RequestedByClient: true })
         {
             relationship.Status = CoachClientStatus.Active;
+            relationship.RequestStage = null;
             relationship.UpdatedAt = DateTime.UtcNow;
+            await CoachForms.StartLinkProgramAsync(db, relationship, relationship.UpdatedAt);
             await db.SaveChangesAsync();
             return Results.Ok(new { relationshipId = relationship.Id, accepted = true });
         }

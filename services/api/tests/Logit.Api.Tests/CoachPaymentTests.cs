@@ -89,6 +89,27 @@ public class CoachPaymentTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Paying_through_a_link_with_a_program_gives_them_the_program_once()
+    {
+        // Round 30, B1: a paid link with a program; paying is what starts it (the link itself 402s).
+        _db.CoachPrograms.Add(new CoachProgram { ProgramId = "cprog_block", CoachId = _coach.Id, UpdatedAtMs = 1,
+            DataJson = """{"id":"cprog_block","name":"Block","lengthWeeks":1,"startMode":"manual","archived":false,"weeks":[],"createdAtMs":1,"updatedAtMs":1}""" });
+        var link = new CoachInviteLink { CoachId = _coach.Id, Code = "PAYPROG1", Name = "Block", PackageId = _block.Id, PayAndStart = true,
+            JoinStraightAway = true, ProgramId = "cprog_block", ProgramStart = "join" };
+        _db.CoachInviteLinks.Add(link);
+        await _db.SaveChangesAsync();
+        var info = new CheckoutInfo("cs_prog", true, null, "cus_1", _block.AmountCents, "eur",
+            new CheckoutMeta(_coach.Id, _client.Id, link.Id, _block.Id, SharingDto.All).ToMetadata());
+
+        await _svc.FulfillCheckoutAsync(Acct, info, T0, default);
+        await _svc.FulfillCheckoutAsync(Acct, info, T0, default);
+
+        var copy = await _db.CoachPrograms.AsNoTracking().SingleAsync(p => p.RecipientUserId == _client.Id);
+        Assert.Contains("\"sourceProgramId\":\"cprog_block\"", copy.DataJson);
+        Assert.Contains($"\"startDateMs\":{new DateTimeOffset(T0.Date).ToUnixTimeMilliseconds()}", copy.DataJson);
+    }
+
+    [Fact]
     public async Task Paying_starts_coaching_at_once_and_counts_once()
     {
         _stripe.PeriodEnd = T0.AddMonths(1);

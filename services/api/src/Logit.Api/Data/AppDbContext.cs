@@ -580,6 +580,8 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
             e.HasIndex(l => l.CoachId);
             e.Property(l => l.Code).HasMaxLength(16);
             e.Property(l => l.Name).HasMaxLength(CoachInviteLinkLimits.MaxNameChars);
+            e.Property(l => l.ProgramId).HasMaxLength(64);
+            e.Property(l => l.ProgramStart).HasMaxLength(8);
             e.HasOne(l => l.Coach)
              .WithMany()
              .HasForeignKey(l => l.CoachId)
