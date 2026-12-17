@@ -54,7 +54,7 @@
   import ProgramEndedCard from "$lib/features/coaching/ProgramEndedCard.svelte";
   import { getAccountItem } from "$lib/data/accountStorage";
   import { endedProgram, type ProgramEnd } from "@logit/core/domain/programEnd";
-  import { getWorkoutRepo, getCheckinRepo, getCoachProgramRepo } from "$lib/data/repoProvider";
+  import { getWorkoutRepo, getCheckinRepo, getCoachProgramRepo, getPlanRepo } from "$lib/data/repoProvider";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { cachedCoaches, cachedReviews, coachFor } from "$lib/features/coaching/coachCache.svelte";
   import { getProgramProgress, type CoachProgram, type ProgramProgress } from "@logit/core/domain/CoachProgram";
@@ -106,7 +106,7 @@
     week: WeekPlan | null; streakWeeks: number; missed?: WeekSlot | null;
     coached: import("$lib/features/coaching/coachedToday").RunningProgram | null;
     programTarget: ((b: ProgramStrength) => string | null) | null;
-    waiting: { program: CoachProgram; progress: ProgramProgress } | null;
+    waiting: { program: CoachProgram; progress: ProgramProgress; own?: boolean } | null;
     ended: ProgramEnd | null; checkin: CheckinRow | null;
   };
   const was = lastShown<Shown>("logit:shown:today");
@@ -126,7 +126,7 @@
   let coached = $state<import("$lib/features/coaching/coachedToday").RunningProgram | null>(was?.coached ?? null);
   // The numbers the workout will start with (programTargets), not the ones typed in week 1.
   let programTarget = $state<((b: ProgramStrength) => string | null) | null>(was?.programTarget ?? null);
-  let waiting = $state<{ program: CoachProgram; progress: ProgramProgress } | null>(was?.waiting ?? null);
+  let waiting = $state<{ program: CoachProgram; progress: ProgramProgress; own?: boolean } | null>(was?.waiting ?? null);
   // A coach's program that just ended (decision 8): its card leads Home until something is chosen.
   let ended = $state<ProgramEnd | null>(was?.ended ?? null);
   let startingProgram = $state(false);
@@ -207,7 +207,13 @@
       // Its last week all done: it's over, not "week 1 of 1" until Sunday.
       if (ended && coached?.program.id === ended.program.id) { coached = null; programTarget = null; }
       // A program from a coach that hasn't started: Home offers Start (or says when it starts).
-      waiting = coached ? null : (programs.map((p) => ({ program: p, progress: getProgramProgress(p, now) })).find((x) => x.progress.status === "not-started" || x.progress.status === "scheduled") ?? null);
+      const progressOf = (p: CoachProgram) => ({ program: p, progress: getProgramProgress(p, now) });
+      waiting = coached ? null : (programs.map(progressOf).find((x) => x.progress.status === "not-started" || x.progress.status === "scheduled") ?? null);
+      // Their own plan with a start date ahead is named too ("Strength base starts Mon 21 Dec"), not only on the plan's page.
+      if (!coached && !waiting) {
+        const own = (await getPlanRepo().listAll().catch(() => [])).filter((p) => !p.deletedAtMs && !p.archived).map(progressOf).find((x) => x.progress.status === "scheduled");
+        waiting = own ? { ...own, own: true } : null;
+      }
       const [schedules, submissions] = await Promise.all([
         getCheckinRepo().listAssignedSchedules(),
         getCheckinRepo().listSubmissions(),
@@ -481,8 +487,8 @@
     {/if}
     {#if waiting && waiting.progress.status === "scheduled" && split && card.kind !== "continue" && !coached}
       <div class="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-3">
-        <span class="text-[13px]">{coachFor(waiting.program.coachId)?.name ?? "Your coach"}'s {waiting.program.name} starts {new Date(waiting.progress.status === "scheduled" ? waiting.progress.startsAtMs : Date.now()).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</span>
-        <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(`/programs/${waiting!.program.id}`)}>See it</button>
+        <span class="text-[13px]">{waiting.own ? "" : `${coachFor(waiting.program.coachId)?.name ?? "Your coach"}'s `}{waiting.program.name} starts {new Date(waiting.progress.status === "scheduled" ? waiting.progress.startsAtMs : Date.now()).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</span>
+        <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(waiting!.own ? `/programs/own/${waiting!.program.id}` : `/programs/${waiting!.program.id}`)}>See it</button>
       </div>
     {/if}
     <!-- Lighter blocks on now (mock-up "How hard was that?", boards 6–7), whatever the card says. -->
@@ -556,14 +562,14 @@
       {@const wc = coachFor(waiting.program.coachId)?.name ?? "Your coach"}
       <div class="flex flex-col gap-1.5">
         <h2 class="text-2xl font-bold tracking-tight">{waiting.program.name}</h2>
-        <p class="text-[13px] text-muted-foreground">From {wc} · {waiting.program.weeks.length} {waiting.program.weeks.length === 1 ? "week" : "weeks"}{waiting.progress.status === "scheduled" ? ` · starts ${new Date(waiting.progress.startsAtMs).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}` : ""}</p>
+        <p class="text-[13px] text-muted-foreground">{waiting.own ? "Your plan" : `From ${wc}`} · {waiting.program.weeks.length} {waiting.program.weeks.length === 1 ? "week" : "weeks"}{waiting.progress.status === "scheduled" ? ` · starts ${new Date(waiting.progress.startsAtMs).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}` : ""}</p>
       </div>
       {#if waiting.progress.status === "not-started"}
         <button type="button" disabled={startingProgram} class="h-[52px] rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-60" onclick={() => (pickingStart = true)}>Start the program</button>
         <p class="text-xs text-muted-foreground">Pick its first day: today or a later date.</p>
       {/if}
       <div class="flex gap-2">
-        <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => goto(`/programs/${waiting!.program.id}`)}>See the program</button>
+        <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => goto(waiting!.own ? `/programs/own/${waiting!.program.id}` : `/programs/${waiting!.program.id}`)}>{waiting.own ? "See the plan" : "See the program"}</button>
         <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
       </div>
     {:else if card.kind === "continue"}
