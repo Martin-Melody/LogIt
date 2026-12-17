@@ -38,6 +38,7 @@
   import RequestsBoard from "$lib/features/coaching/requests/RequestsBoard.svelte";
   import IntakeDialog from "$lib/features/coaching/requests/IntakeDialog.svelte";
   import InviteDialog from "$lib/features/coaching/requests/InviteDialog.svelte";
+  import InviteLinkDialog from "$lib/features/coaching/links/InviteLinkDialog.svelte";
   import { coachTrial } from "$lib/workspace";
 
   type Tab = "clients" | "requests" | "waiting" | "invites";
@@ -71,6 +72,7 @@
   let overview = $state<CoachingOverview | null>(null);
   let error = $state<string | null>(null);
   let inviting = $state(false);
+  let invitingLink = $state(false);
   let busy = $state<string | null>(null);
 
   async function load() {
@@ -158,7 +160,7 @@
       {/if}
     </div>
     <div class="flex flex-col items-end gap-1">
-      <Button disabled={practice.on} onclick={() => (inviting = true)}>Invite someone you know</Button>
+      <Button disabled={practice.on} onclick={() => (invitingLink = true)}>Invite a client</Button>
       {#if practice.on}<span class="text-xs text-muted-foreground">Inviting reaches a real person: turn off Practice view first.</span>{/if}
     </div>
   </header>
@@ -194,7 +196,7 @@
             <Button variant="outline" size="sm" disabled={busy === s.relationshipId} onclick={() => cancelInvite(s.relationshipId)}>Cancel invite</Button>
           </div>
         {:else}
-          <p class="px-3 py-6 text-center text-[13px] text-muted-foreground">No invites waiting. Invite someone by username above.</p>
+          <p class="px-3 py-6 text-center text-[13px] text-muted-foreground">No invites waiting. Invite a client above, by link or username.</p>
         {/each}
       </section>
     {:else}
@@ -273,7 +275,7 @@
               </ActionMenu>
             {/each}
             {#if overview.clients.length === 0}
-              <Table.Row><Table.Cell colspan={7} class="px-3 py-6 text-center text-muted-foreground">No clients yet. Invite someone by username, or <a href="/coaching/links" class="text-primary hover:underline">share an invite link</a>.</Table.Cell></Table.Row>
+              <Table.Row><Table.Cell colspan={7} class="px-3 py-6 text-center text-muted-foreground">No clients yet. Invite a client above: send them a link, and they can join straight away.</Table.Cell></Table.Row>
             {/if}
           </Table.Body>
         </Table.Root>
@@ -284,6 +286,7 @@
 </div>
 
 <InviteDialog bind:open={inviting} onsent={async () => { await load(); setTab("invites"); }} />
+<InviteLinkDialog bind:open={invitingLink} onusername={() => (inviting = true)} />
 
 {#if intake}
   <IntakeDialog bind:open={editingIntake} {intake} onsaved={(i) => (intake = i)} />

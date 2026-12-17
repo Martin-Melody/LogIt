@@ -1,6 +1,6 @@
 <!-- Invite a client (canvas Hb4rzcNx34mo6QmE5WHNTu, B1 + B3): pick one of your links, show its QR (or full
      screen, to scan in person), share or copy it, change its options, or invite by username. The links are
-     the web's (Invite links): they open your profile with Ask to be coached, made with the same options. -->
+     the web's (Invite links), all of the one form …/c/CODE: ask, join straight away or pay, as the link says. -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
@@ -23,7 +23,6 @@
   const { onclose }: { onclose: () => void } = $props();
 
   const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
-  const MARKETING_URL = import.meta.env.VITE_MARKETING_URL || "https://getlogit.app";
   const me = $derived(authStore.user);
   const coachName = $derived(me?.displayName || me?.username || "");
 
@@ -45,7 +44,7 @@
   // Links people can still use; the one picked stays listed even if it filled up.
   const shown = $derived(links.filter((l) => l.state === "active" || l.id === picked));
   const link = $derived(links.find((l) => l.id === picked) ?? null);
-  const url = $derived(link ? linkUrl(link, me?.username ?? "", { webOrigin: WEB_URL, marketingUrl: MARKETING_URL, selfHosted: apiClient.isSelfHosted() }) : null);
+  const url = $derived(link ? linkUrl(link, WEB_URL) : null);
   const shortUrl = $derived(url?.replace(/^https?:\/\//, "") ?? "");
 
   onMount(async () => {

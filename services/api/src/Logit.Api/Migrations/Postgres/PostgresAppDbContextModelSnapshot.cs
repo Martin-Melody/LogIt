@@ -534,6 +534,9 @@ namespace Logit.Api.Migrations.Postgres
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("JoinStraightAway")
+                        .HasColumnType("boolean");
+
                     b.Property<int?>("MaxUses")
                         .HasColumnType("integer");
 
@@ -547,6 +550,17 @@ namespace Logit.Api.Migrations.Postgres
 
                     b.Property<bool>("PayAndStart")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("ProgramId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ProgramStart")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateTime?>("ProgramStartsOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");

@@ -29,7 +29,7 @@
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(name)}</title>
       <style>body{font-family:system-ui,sans-serif;text-align:center;padding:48px}svg{width:70vmin;height:70vmin}h1{font-size:40px;margin:0 0 8px}p{font-size:20px;color:#444}</style>
-      <h1>Coaching with ${esc(coach)}</h1><p>Scan to ask ${esc(coach)} to coach you</p>${svg}<p>${esc(url.replace(/^https?:\/\//, ""))}</p>
+      <h1>Coaching with ${esc(coach)}</h1><p>Scan to be coached by ${esc(coach)}</p>${svg}<p>${esc(url.replace(/^https?:\/\//, ""))}</p>
       <script>onload=()=>print()<\/script>`);
     w.document.close();
   }
@@ -51,7 +51,7 @@
 
 <Dialog.Root bind:open={full}>
   <Dialog.Content class="flex h-[92svh] max-w-[92vw] flex-col items-center justify-center gap-4 bg-white text-black sm:max-w-[92vw]">
-    <Dialog.Title class="text-2xl text-black">Scan to ask {coach} to coach you</Dialog.Title>
+    <Dialog.Title class="text-2xl text-black">Scan to be coached by {coach}</Dialog.Title>
     <div class="aspect-square h-[70%] [&>svg]:size-full" role="img" aria-label="QR code of the {name} link">{#if svg}{@html svg}{/if}</div>
     <p class="text-sm text-neutral-600">{url.replace(/^https?:\/\//, "")}</p>
   </Dialog.Content>

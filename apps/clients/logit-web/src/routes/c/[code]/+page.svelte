@@ -18,6 +18,7 @@
   import AskForm from "$lib/features/coaching/ask/AskForm.svelte";
   import AskSent from "$lib/features/coaching/ask/AskSent.svelte";
   import { shortDate } from "$lib/features/coaching/format";
+  import { linkProgramStartMs } from "@logit/core/domain/coachRequest";
 
   const PLAY_URL = "https://play.google.com/store/apps/details?id=ie.logit.app";
 
@@ -25,6 +26,8 @@
   // same form as asking from their profile); if the coach already invited you by username,
   // accepting is straight away. A link with a package is paid: pay on Stripe's page, come back
   // here, and coaching starts at once. Paying only ever happens on the web, never in the app.
+  // A free "join straight away" link (round 30, B1) makes them a client at once, with its program.
+  // ?preview=1 on your own link shows it as someone opening it sees it (30.154); nothing is sent.
 
   const code = $derived(page.params.code ?? "");
   let info = $state<InviteLinkInfo | null>(null);
@@ -56,7 +59,7 @@
 
   async function signUp(e: SubmitEvent) {
     e.preventDefault();
-    if (signingUp) return;
+    if (signingUp || preview) return;
     signingUp = true;
     signUpError = null;
     try {
@@ -136,6 +139,7 @@
   }
 
   async function ask(a: Record<string, string>, pkg: string | null) {
+    if (preview) throw new Error("This is a preview: nothing is sent.");
     const r = await coachApi.requestCoaching(code, SHARE_ALL, a, pkg);
     if (r.status === "active") done = "active";
     else asked = { relationshipId: r.relationshipId, waiting: r.stage === "waiting" };
@@ -149,6 +153,28 @@
   }
 
   const first = $derived(coachName.trim().split(/\s+/)[0] || coachName);
+  const preview = $derived(!!info?.isSelf && page.url.searchParams.get("preview") === "1");
+  /** "Strength base · 8 weeks. Week 1 starts Mon 21 Dec." */
+  const programLine = $derived.by(() => {
+    const p = info?.program;
+    if (!p) return "";
+    const at = linkProgramStartMs(p.start, p.startsOn, Date.now());
+    const when = new Date(at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    return `${p.name}${p.weeks ? ` · ${p.weeks} ${p.weeks === 1 ? "week" : "weeks"}` : ""}. Week 1 starts ${at <= Date.now() ? "the day you join" : when}.`;
+  });
+
+  async function join() {
+    if (!info || sending) return;
+    sending = true;
+    error = null;
+    try {
+      done = (await coachApi.requestCoaching(code, sharing)).status;
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Couldn't join. Try again.";
+    } finally {
+      sending = false;
+    }
+  }
   // Canvas A4 / R1: the coach is full and stopped taking requests.
   const stopped = $derived(!!info?.spots?.full && info.spots.whenFull === "stop");
 
@@ -229,23 +255,33 @@
       <div class="flex items-center gap-3">
         <Avatar name={coachName} url={info.coach.avatarUrl} size={44} />
         <div>
-          <h1 class="text-base font-bold">{info.isSelf ? "This is your own invite link" : pkg ? `Coaching with ${coachName}` : coachName}</h1>
+          <h1 class="text-base font-bold">{info.isSelf && !preview ? "This is your own invite link" : pkg ? `Coaching with ${coachName}` : coachName}</h1>
           <p class="text-xs text-muted-foreground">@{info.coach.username} on LogIt</p>
         </div>
       </div>
 
-      {#if info.isSelf}
-        <p class="text-[13px] text-muted-foreground">Share it with people you'd like to coach. {pkg ? "They pay on this page, then coaching starts." : "Their requests show up in"} <a href="/coaching/links" class="text-primary hover:underline">Invite links</a>.</p>
+      {#if preview}
+        <p role="status" class="rounded-lg bg-muted px-3 py-2 text-xs leading-relaxed">Preview: this is what people see when they open your link. Nothing here is sent.</p>
+      {/if}
+      {#if info.isSelf && !preview}
+        <p class="text-[13px] text-muted-foreground">Share it with people you'd like to coach. {pkg ? "They pay on this page, then coaching starts." : info.joinStraightAway ? "They join you on this page." : "Their requests show up in Invite links."}</p>
+        <div class="flex flex-wrap gap-2">
+          <Button href="/c/{code}?preview=1">See it as they do</Button>
+          <Button variant="outline" href="/coaching/links">Invite links</Button>
+        </div>
       {:else if asked}
         <AskSent coachName={coachName} relationshipId={asked.relationshipId} waiting={asked.waiting} />
-      {:else if !signedIn}
+      {:else if !signedIn || preview}
         {#if info.state !== "active"}
           {@render linkOff()}
         {:else if pkg && !info.paymentsReady}
           <p class="text-[13px] text-muted-foreground">{coachName} can't take payments right now. Let them know, or ask for another link.</p>
-        {:else if !pkg}
+        {:else if !pkg && !info.joinStraightAway}
           {@render askHere()}
         {:else}
+          {#if info.joinStraightAway}
+            <p class="text-[14px] leading-relaxed">You're {first}'s client as soon as you join: no questions, no waiting. {programLine}</p>
+          {/if}
           {#if pkg}{@render packageCard(pkg)}{/if}
           {#if pkg}{@render steps(1)}{/if}
           {#if inviteOnly}
@@ -253,13 +289,13 @@
             <a href={signInHref} class="h-11 rounded-[10px] bg-primary text-center text-sm font-bold leading-[44px] text-primary-foreground">Sign up with an invite code</a>
           {:else}
             <form onsubmit={signUp} class="flex flex-col gap-3">
-              <h2 class="text-[15px] font-semibold">{pkg ? "Make your free LogIt account" : `Make a free LogIt account to ask ${coachName} to coach you`}</h2>
+              <h2 class="text-[15px] font-semibold">{pkg ? "Make your free LogIt account" : `Make a free LogIt account to join ${coachName}`}</h2>
               <div class="flex flex-col gap-1.5"><Label for="su-name">Name</Label><Input id="su-name" bind:value={name} autocomplete="name" required /></div>
               <div class="flex flex-col gap-1.5"><Label for="su-email">Email</Label><Input id="su-email" type="email" bind:value={email} autocomplete="email" required /></div>
               <div class="flex flex-col gap-1.5"><Label for="su-password">Password</Label><Input id="su-password" type="password" bind:value={password} autocomplete="new-password" required /></div>
               <AgeTick bind:checked={ageOk} />
               {#if signUpError}<p class="text-xs text-destructive">{signUpError}</p>{/if}
-              <button type="submit" disabled={signingUp || !name.trim() || !email.trim() || !password || !ageOk}
+              <button type="submit" disabled={preview || signingUp || !name.trim() || !email.trim() || !password || !ageOk}
                 class="h-12 rounded-[10px] bg-primary text-[15px] font-bold text-primary-foreground disabled:opacity-50">
                 {signingUp ? "Creating your account…" : "Create account and continue"}
               </button>
@@ -299,6 +335,17 @@
         <p class="text-[14px]">You're coached by {first}{info.coachedSince ? ` since ${shortDate(Date.parse(info.coachedSince))}` : ""}.</p>
         <div class="flex gap-2"><Button href="/my-coach">Open My coach</Button><Button variant="outline" href="/my-coach">Message {first}</Button></div>
         <p class="text-xs text-muted-foreground">Changing package is a conversation with {first}.</p>
+      {:else if info.joinStraightAway && info.state === "active" && done !== "active" && info.relationship !== "paused"}
+        <!-- Round 30, B2: someone they already know; no ask, spot or waiting list. -->
+        <div class="flex flex-col gap-1">
+          <h2 class="text-lg font-bold tracking-tight">Join {first}</h2>
+          <p class="text-[13px] leading-relaxed text-muted-foreground">You're {first}'s client as soon as you join. {programLine}</p>
+        </div>
+        {#if info.otherCoach}<p class="text-[13px]">This ends coaching with {info.otherCoach}.</p>{/if}
+        <p class="text-[13px] font-semibold">What {first} can see <span class="font-normal text-muted-foreground">· change any time</span></p>
+        <SharingSwitches {sharing} disabled={sending} onchange={(s) => (sharing = s)} />
+        {#if error}<p class="text-xs text-destructive" role="alert">{error}</p>{/if}
+        <Button class="h-11" disabled={sending} onclick={() => void join()}>{sending ? "Joining…" : `Join ${first}`}</Button>
       {:else if info.relationship === "requested" && !pkg && info.relationshipId}
         <p class="text-[14px]">You've asked {first} already{info.stage === "waiting" ? ", and you're on the waiting list" : ""}.</p>
         <Button href="/social/messages?c={info.relationshipId}">Open the conversation</Button>
