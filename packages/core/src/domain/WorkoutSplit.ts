@@ -31,6 +31,9 @@ export type SplitDay = {
   sameDayAsPrevious?: boolean;
   /** "weekdays" schedule: 0 = Sunday … 6 = Saturday. Several days can share one. */
   weekday?: number;
+  /** "weekdays" schedule: changes for one week only (round 30 call A). `week` is that week's Monday;
+   * `to` is the weekday the day is on that week, null when it's skipped that week. */
+  weekMoves?: { week: string; to: number | null }[];
 };
 
 /**

@@ -33,9 +33,17 @@ export type WeekPlan = {
   /** Done, plus the ones laid out today or on the plan's own days: what a first week asks for
    * (a Thursday start on Mon/Wed/Fri isn't asked to train Thu, Fri and Sat). */
   onSchedule: number;
+  /** Workouts skipped this week ("Skip this day"), with the weekday they'd have been on. */
+  skipped: { dayId: string; dayName: string; weekday: number }[];
 };
 
 type DoneSession = { startedAtMs: number; source?: { dayId?: string } | null };
+
+/** A day's weekday in the week starting `mondayIso`: that week's move if it has one (null = skipped that week). */
+export function weekdayInWeek(day: Pick<SplitDay, "weekday" | "weekMoves">, mondayIso: string): number | null | undefined {
+  const m = day.weekMoves?.find((x) => x.week === mondayIso);
+  return m ? m.to : day.weekday;
+}
 
 /** Monday-first position of a weekday (Monday 0 … Sunday 6). */
 const pos = (weekday: number) => (weekday + 6) % 7;
@@ -82,9 +90,16 @@ export function planWeek(
   const monday = weekStartIso(todayIso);
   const dates = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const t = pos(dayOfWeek(todayIso));
-  const workouts = split.days
-    .filter((d) => !d.rest && d.weekday !== undefined)
-    .sort((a, b) => a.orderIndex - b.orderIndex);
+  // Each on its weekday this week (a move or skip for this week only wins), in the week's order: a split
+  // whose days aren't listed in weekday order laid Monday's workout on Saturday.
+  const ofWeek = split.days.filter((d) => !d.rest).map((d) => ({ d, wd: weekdayInWeek(d, monday) }));
+  const workouts = ofWeek
+    .filter((x) => x.wd != null)
+    .map((x) => ({ ...x.d, weekday: x.wd! }))
+    .sort((a, b) => pos(a.weekday) - pos(b.weekday) || a.orderIndex - b.orderIndex);
+  const skipped = ofWeek
+    .filter((x) => x.wd === null && x.d.weekday != null)
+    .map((x) => ({ dayId: x.d.id, dayName: dayLabel(split, x.d), weekday: x.d.weekday! }));
 
   const thisWeek = sessions.filter((s) => dates.includes(localIso(s.startedAtMs)));
   const doneIds = new Set(thisWeek.map((s) => s.source?.dayId).filter((id): id is string => !!id));
@@ -172,7 +187,20 @@ export function planWeek(
     moves,
     leftOver,
     onSchedule: doneOn.size + [...placed.keys()].filter((i) => i === t || workouts.some((d) => pos(d.weekday!) === i)).length,
+    skipped,
   };
+}
+
+/**
+ * Next week, as Home's strip and Today card show it: it carries on from this week's last workout once
+ * this week is over (decision 1); while this week still has workouts to do, each day is on its own weekday.
+ */
+export function planNextWeek(split: WorkoutSplit, sessions: DoneSession[], todayIso: string, planStartIso?: string): WeekPlan {
+  const now = planWeek(split, sessions, todayIso, planStartIso);
+  const over = !now.slots.some((x) => x.state === "today" || x.state === "planned");
+  const next = planWeek(split, over ? sessions : [], addDays(weekStartIso(todayIso), 7), planStartIso);
+  // Nothing in it is today.
+  return { ...next, slots: next.slots.map((x) => (x.state === "today" ? { ...x, state: "planned" } : x)) };
 }
 
 /**

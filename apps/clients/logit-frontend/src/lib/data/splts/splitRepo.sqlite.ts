@@ -17,17 +17,19 @@ function dayScheduleJson(day: SplitDay): string | null {
     ...(day.rest ? { rest: true } : {}),
     ...(day.sameDayAsPrevious ? { sameDayAsPrevious: true } : {}),
     ...(day.weekday != null ? { weekday: day.weekday } : {}),
+    ...(day.weekMoves?.length ? { weekMoves: day.weekMoves } : {}),
   };
   return Object.keys(v).length ? JSON.stringify(v) : null;
 }
 
-function daySchedule(raw: unknown): Pick<SplitDay, "rest" | "sameDayAsPrevious" | "weekday"> {
-  const v = parseJson<{ rest?: boolean; sameDayAsPrevious?: boolean; weekday?: number }>(raw);
+function daySchedule(raw: unknown): Pick<SplitDay, "rest" | "sameDayAsPrevious" | "weekday" | "weekMoves"> {
+  const v = parseJson<{ rest?: boolean; sameDayAsPrevious?: boolean; weekday?: number; weekMoves?: SplitDay["weekMoves"] }>(raw);
   if (!v) return {};
   return {
     ...(v.rest ? { rest: true } : {}),
     ...(v.sameDayAsPrevious ? { sameDayAsPrevious: true } : {}),
     ...(typeof v.weekday === "number" ? { weekday: v.weekday } : {}),
+    ...(Array.isArray(v.weekMoves) ? { weekMoves: v.weekMoves } : {}),
   };
 }
 
