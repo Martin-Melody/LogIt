@@ -50,7 +50,7 @@
 
 <div class="flex flex-col gap-1.5">
   <Label for="link-program">Program</Label>
-  <OptionSelect id="link-program" bind:value={program} options={[...programs, { value: "", label: "No program yet" }]} />
+  <OptionSelect id="link-program" class="w-full" bind:value={program} options={[...programs, { value: "", label: "No program yet" }]} />
   <span class="text-xs text-muted-foreground">Or "No program yet" to set one after they join.</span>
 </div>
 {#if program}

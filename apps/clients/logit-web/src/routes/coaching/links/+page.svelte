@@ -184,7 +184,7 @@
                   <p class="truncate font-mono text-xs text-muted-foreground">{urlOf(l).replace(/^https?:\/\//, "")}</p>
                   <p class="text-xs text-muted-foreground">{line(l)}</p>
                 </div>
-                <p class="text-[13px] tabular-nums">{l.payAndStart ? `${l.joined} paid` : `${l.asked ?? 0} asked · ${l.joined} ${l.joined === 1 ? "client" : "clients"}`}</p>
+                <p class="text-[13px] tabular-nums">{l.payAndStart ? `${l.joined} paid` : l.joinStraightAway ? `${l.joined} joined` : `${l.asked ?? 0} asked · ${l.joined} ${l.joined === 1 ? "client" : "clients"}`}</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 {#if notLive}
