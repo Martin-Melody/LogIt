@@ -49,6 +49,9 @@
 <Dialog.Root bind:open>
   <Dialog.Content sheet showCloseButton={false} class="max-h-[92svh] gap-3 overflow-y-auto bg-card px-4" aria-describedby={undefined}>
     <Dialog.Title class="text-lg font-semibold">Shift the season</Dialog.Title>
+    {#if v.week <= 1}
+      <p class="text-[14px]">{v.week ? "You're in the first week" : "The season hasn't started"}, so there's nothing to shift back yet. After time off, shift it here to go back to the week you're really in.</p>
+    {:else}
     <div class="flex items-center justify-between">
       <span class="text-[14px] font-medium">Later by</span>
       <div class="flex items-center gap-2">
@@ -70,5 +73,6 @@
       {@render option("move", isMeet ? "Move everything, meet too" : "Move everything", move ? `${back} Season ends ${fmt(move[move.length - 1]!.season!.dateMs)}.` : "", !!move)}
     </div>
     <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={!pick || busy} onclick={shift}>Shift by {by} {by === 1 ? "week" : "weeks"}</button>
+    {/if}
   </Dialog.Content>
 </Dialog.Root>

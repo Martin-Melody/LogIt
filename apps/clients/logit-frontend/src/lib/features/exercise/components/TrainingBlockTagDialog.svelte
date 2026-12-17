@@ -18,6 +18,9 @@
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { pushTrainingBlocks } from "$lib/sync/syncService";
   import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
+  import ShiftSeasonSheet from "$lib/features/blocks/ShiftSeasonSheet.svelte";
+  import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
+  import { seasonIds, seasonView } from "@logit/core/domain/season";
 
   const {
     exercise,
@@ -57,12 +60,16 @@
   let endIso = $state(initialEndIso ?? isoOf(Date.now() + 14 * 86_400_000));
   let note = $state("");
   let lighter = $state(false);
+  let shifting = $state(false);
+  // A meet season running: the plan keeps its dates through a break unless it's shifted (round 30, Tom).
+  const meet = $derived(seasonIds($blocks).map((id) => seasonView($blocks, id, Date.now())).find((v) => v?.aim.kind === "meet" && v.parts.some((p) => p.status !== "done")) ?? null);
 
   $effect(() => {
     if (!open) return;
     lifts = [{ id: exercise.id, name: exercise.name }];
     every = false;
     error = null;
+    void loadBlocks();
     void refresh();
   });
 
@@ -173,7 +180,14 @@
     {#if error}<p class="text-[13px] text-destructive">{error}</p>{/if}
     <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium" onclick={() => (lighter = true)}>Also plan {every || lifts.length > 1 ? "them" : "it"} lighter for a while…</button>
     <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground disabled:opacity-50" disabled={saving} onclick={save}>{saving ? "Saving…" : "Save"}</button>
+    {#if meet}
+      <div class="flex flex-col gap-2 border-t border-border pt-3" transition:slide={{ duration: 160 }}>
+        <p class="text-[13px] text-muted-foreground">Your meet plan ({meet.name}) keeps its dates unless you shift it.</p>
+        <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium" onclick={() => (shifting = true)}>Shift your meet plan too</button>
+      </div>
+    {/if}
   </Dialog.Content>
 </Dialog.Root>
 
 <LighterBlockSheet open={lighter} onOpenChange={(v) => (lighter = v)} seed={{ lifts: every ? [] : lifts, allLifts: every }} />
+{#if meet}<ShiftSeasonSheet bind:open={shifting} v={meet} />{/if}

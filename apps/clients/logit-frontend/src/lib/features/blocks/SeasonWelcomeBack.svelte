@@ -29,4 +29,4 @@
     <button type="button" class="h-11 rounded-[10px] border border-border text-sm font-medium" onclick={carry}>Carry on from week {v.week}</button>
   </section>
 {/if}
-{#if v.now && v.week > 1}<ShiftSeasonSheet bind:open={shifting} {v} weeks={Math.max(1, off)} onshifted={carry} />{/if}
+<ShiftSeasonSheet bind:open={shifting} {v} weeks={Math.max(1, off)} onshifted={carry} />
