@@ -62,6 +62,8 @@ export type HomeWeek = {
   plan: SplitPlan;
   /** The workouts after today in both weeks, in date order: the card's Next and Then rows. */
   upcoming: TimelineEntry[];
+  /** "N of this": the workouts this week holds as now planned (done, still due, missed and not answered yet). */
+  of: number;
 };
 
 export function homeWeek(
@@ -94,6 +96,7 @@ export function homeWeek(
   const next = first ? { dateIso: first.dateIso, days: upcoming.filter((e) => e.dateIso === first.dateIso).map((e) => e.day!) } : null;
   return {
     split: shown, missed, week, nextWeek, upcoming,
+    of: week.done + week.slots.filter((x) => x.state === "today" || x.state === "planned").length + missed.length,
     // Today done with something that isn't one of the split's days (an empty workout) is a rest day here.
     plan: { doneToday, laterToday, restToday: !laterToday.length && !doneToday.length, next, startNext: laterToday[0] ?? next?.days[0] ?? null },
   };
