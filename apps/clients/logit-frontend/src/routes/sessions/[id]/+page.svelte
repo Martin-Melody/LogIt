@@ -28,6 +28,12 @@
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
   import CreatePostSheet from "$lib/components/CreatePostSheet.svelte";
+  import ActionSheet, { type ActionItem } from "$lib/components/ActionSheet.svelte";
+  import SendCardSheet from "$lib/components/social/SendCardSheet.svelte";
+  import { Capacitor } from "@capacitor/core";
+  import { CirclePlus, Newspaper, Send } from "lucide-svelte";
+  import { cardTitle, readCard, recordCard, workoutCard } from "@logit/core/domain/messageCard";
+  import { stories } from "$lib/features/friends/stories.svelte";
   import { toast } from "$lib/components/ui/sonner/index";
   import { authStore } from "$lib/api/authStore.svelte";
   import { profile } from "$lib/stores/profile.store";
@@ -206,6 +212,48 @@
   let saveAsOpen = $state(false);
   let saveAsReplace = $state<string | null>(null);
   let sharing = $state(false);
+  // Board H2: Share opens one sheet: post, story, message or another app.
+  let shareMenu = $state(false);
+  let sendCard = $state<{ type: string; json: string } | null>(null);
+  const shareItems = $derived.by((): ActionItem[] => {
+    if (!session) return [];
+    const s = session;
+    const json = workoutCard(s);
+    const social: ActionItem[] = authStore.isAuthenticated ? [
+      { icon: Newspaper, label: "Post to friends", value: "your feed", onSelect: () => (sharing = true) },
+      { icon: CirclePlus, label: "Add to your story", value: "24 hours", onSelect: () => {
+        stories.adding = { fromWorkout: true, cards: [
+          ...(entry?.prs ?? []).map((pr) => ({ label: pr.exerciseName, type: "PersonalRecord", json: recordCard({ exerciseName: pr.exerciseName, weight: pr.weight, reps: pr.reps, atMs: s.endedAtMs ?? s.startedAtMs }) })),
+          { label: "Whole workout", type: "WorkoutSession", json },
+        ] };
+      } },
+      { icon: Send, label: "Send in a message", onSelect: () => (sendCard = { type: "WorkoutSession", json }) },
+    ] : [];
+    return [...social, { icon: Share2, label: "Share to other apps", onSelect: () => void shareOut(json) }];
+  });
+
+  /** The workout as text for any app: its title, then each lift and the records. */
+  async function shareOut(json: string) {
+    const card = readCard("WorkoutSession", json);
+    if (!card || card.type !== "WorkoutSession") return;
+    const text = [
+      cardTitle(card, unit),
+      ...(card.data.exercises ?? []).map((e) => `${e.name}: ${e.sets} ${e.sets === 1 ? "set" : "sets"}`),
+      ...(entry?.prs ?? []).map((pr) => `New record: ${pr.exerciseName} ${formatWeight(pr.weight, unit)} × ${pr.reps}`),
+    ].join("\n");
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const { Share } = await import("@capacitor/share");
+        await Share.share({ title: cardTitle(card, unit), text, dialogTitle: "Share this workout" });
+      } else if (typeof navigator.share === "function") await navigator.share({ title: cardTitle(card, unit), text });
+      else {
+        await navigator.clipboard.writeText(text);
+        toast("Copied. Paste it where you like.");
+      }
+    } catch {
+      // Cancelled.
+    }
+  }
   let renameOpen = $state(false);
   let renameValue = $state("");
   let confirmDelete = $state(false);
@@ -341,8 +389,8 @@
   {:else}
     <BackButton onclick={() => back("/sessions")} />
     <h1 class="page-title">Session</h1>
-    {#if authStore.isAuthenticated && session}
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-muted" aria-label="Share session" onclick={() => (sharing = true)}>
+    {#if session}
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-md hover:bg-muted" aria-label="Share this workout" onclick={() => (shareMenu = true)}>
         <Share2 class="h-[17px] w-[17px]" />
       </button>
     {/if}
@@ -357,7 +405,7 @@
           <DropdownMenu.Item onSelect={() => { renameValue = session?.name ?? ""; renameOpen = true; }}><Pencil /> Rename</DropdownMenu.Item>
           <DropdownMenu.Item onSelect={() => { saveAsReplace = null; saveAsOpen = true; }}><Copy /> Save as a split day…</DropdownMenu.Item>
           {#if authStore.isAuthenticated}
-            <DropdownMenu.Item onSelect={() => (sharing = true)}><Share2 /> Share as a post</DropdownMenu.Item>
+            <DropdownMenu.Item onSelect={() => (sharing = true)}><Newspaper /> Share as a post</DropdownMenu.Item>
           {/if}
           <Separator class="my-1" />
           <DropdownMenu.Item onSelect={() => void toggleExclude()} class="h-auto min-h-11 py-1.5">
@@ -721,4 +769,6 @@
 
 {#if session}
   <CreatePostSheet open={sharing} prefillSession={session} onclose={() => (sharing = false)} />
+  <ActionSheet open={shareMenu} onOpenChange={(v) => (shareMenu = v)} title="Share this workout" items={shareItems} />
+  {#if sendCard}<SendCardSheet card={sendCard} onclose={() => (sendCard = null)} />{/if}
 {/if}

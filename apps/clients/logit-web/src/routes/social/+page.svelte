@@ -17,6 +17,8 @@
   import { appendUnique, caughtUpIndex, withForumCards } from "@logit/core/domain/socialFeed";
   import { tagsApi, type ForumPost, type TagCount } from "@logit/core/api/forumApi";
   import ForumCard from "$lib/features/social/ForumCard.svelte";
+  import FriendWorkoutEntry from "$lib/features/social/FriendWorkoutEntry.svelte";
+  import type { FriendWorkout } from "@logit/core/api/workoutsApi";
   import ForumPosts from "$lib/features/social/ForumPosts.svelte";
   import PostCard from "$lib/features/social/PostCard.svelte";
   import Composer from "$lib/features/social/Composer.svelte";
@@ -60,6 +62,8 @@
   let feed = $state<ApiPost[]>([]);
   // Forum posts from people you follow and your groups, as title cards (canvas F1).
   let forumCards = $state<ForumPost[]>([]);
+  // Friends' finished workouts (round 30, call H), slotted in the same way.
+  let workouts = $state<FriendWorkout[]>([]);
   let feedCursor = $state<string | null>(null);
   let feedStatus = $state<"loading" | "ready" | "more" | "error">("loading");
   let feedRequest = 0;
@@ -76,6 +80,7 @@
       if (req !== feedRequest) return;
       feed = more ? appendUnique(feed, pageData.posts) : pageData.posts;
       forumCards = more ? [...forumCards, ...(pageData.forum ?? [])] : (pageData.forum ?? []);
+      workouts = more ? [...workouts, ...(pageData.workouts ?? [])] : (pageData.workouts ?? []);
       feedCursor = pageData.nextCursor;
       feedStatus = "ready";
     } catch {
@@ -87,7 +92,7 @@
   const caughtUp = $derived(feedStatus === "loading" ? null : caughtUpIndex(feed, !!feedCursor, Date.now()));
   const newPosts = $derived(caughtUp === null ? feed : feed.slice(0, caughtUp));
   const olderPosts = $derived(caughtUp === null ? [] : feed.slice(caughtUp));
-  const items = $derived(withForumCards(feed, forumCards));
+  const items = $derived(withForumCards(feed, forumCards, workouts));
   const splitMs = $derived(caughtUp !== null && caughtUp < feed.length ? Date.parse(feed[caughtUp]!.createdAt) : -Infinity);
 
   // Suggested posts once the divider is placed.
@@ -189,13 +194,14 @@
       {:else}
         {#each items.filter((i) => i.at > splitMs) as item (`${item.kind}:${item.post.id}`)}
           {#if item.kind === "forum"}<ForumCard post={item.post} />
+          {:else if item.kind === "workout"}<FriendWorkoutEntry workout={item.post} feed />
           {:else}<PostCard post={item.post} onchange={(n) => onFeedChange(item.post.id, n)} onposted={posted} />{/if}
         {/each}
 
         {#if caughtUp !== null}
           <div class="flex flex-col items-center gap-1 pt-4 pb-1.5 text-center">
             <span aria-hidden="true" class="flex size-7 items-center justify-center rounded-full border-[1.5px] border-emerald-500 text-emerald-500"><CheckIcon class="size-3.5" /></span>
-            {#if feed.length === 0}
+            {#if items.length === 0}
               <span class="text-sm font-semibold">Nothing here yet</span>
               <span class="text-xs text-muted-foreground">Follow people to see their workouts and posts. Some suggestions below.</span>
             {:else}
@@ -216,6 +222,7 @@
             <h2 class="pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Older posts</h2>
             {#each items.filter((i) => i.at <= splitMs) as item (`${item.kind}:${item.post.id}`)}
               {#if item.kind === "forum"}<ForumCard post={item.post} />
+          {:else if item.kind === "workout"}<FriendWorkoutEntry workout={item.post} feed />
               {:else}<PostCard post={item.post} onchange={(n) => onFeedChange(item.post.id, n)} onposted={posted} />{/if}
             {/each}
           {/if}

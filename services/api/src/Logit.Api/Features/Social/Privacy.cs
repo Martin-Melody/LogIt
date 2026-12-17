@@ -22,6 +22,20 @@ public static class Privacy
         return await db.Follows.AnyAsync(f => f.FollowerId == viewerId && f.FollowedId == author.Id);
     }
 
+    /// Friends' workouts (round 30, call H): the owner's "Who sees your workouts" inside the
+    /// account's privacy. Followers (the default) and any private account: accepted followers
+    /// only; Everyone on a public account: anyone signed in; Only me: nobody. Never across a block.
+    public static async Task<bool> CanSeeWorkoutsAsync(this AppDbContext db, Guid viewerId, User owner)
+    {
+        if (viewerId == owner.Id) return true;
+        if (owner.ShowWorkouts == ShowWorkouts.OnlyMe || owner.IsSample) return false;
+        if (await db.Blocks.AnyAsync(b =>
+                (b.BlockerId == viewerId && b.BlockedId == owner.Id) || (b.BlockerId == owner.Id && b.BlockedId == viewerId)))
+            return false;
+        if (owner.ShowWorkouts == ShowWorkouts.Everyone && !owner.IsPrivate) return true;
+        return await db.Follows.AnyAsync(f => f.FollowerId == viewerId && f.FollowedId == owner.Id);
+    }
+
     /// Of `authorIds`, the private accounts the viewer may not see.
     public static async Task<HashSet<Guid>> HiddenAuthorsAsync(
         this AppDbContext db, Guid? viewerId, IEnumerable<Guid> authorIds)

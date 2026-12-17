@@ -367,7 +367,7 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
 
     public static Kind Of(NotificationType type) => type switch
     {
-        NotificationType.Like or NotificationType.Repost or NotificationType.StoryCheer => Kind.Likes,
+        NotificationType.Like or NotificationType.Repost or NotificationType.StoryCheer or NotificationType.WorkoutCheer => Kind.Likes,
         NotificationType.Comment or NotificationType.Reply or NotificationType.Mention or NotificationType.Quote or NotificationType.GroupPostReply => Kind.Comments,
         NotificationType.Follow or NotificationType.FollowRequest or NotificationType.FollowAccepted => Kind.Follows,
         NotificationType.Cheer => Kind.Cheers,
@@ -433,6 +433,7 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         NotificationType.CoachClientLeft => "stopped coaching",
         NotificationType.Cheer => "is cheering you on",
         NotificationType.StoryCheer => "cheered your story",
+        NotificationType.WorkoutCheer => "cheered your workout",
         NotificationType.GroupNote => n.Group is null ? "pinned a note" : $"pinned a note in {n.Group.Name}",
         NotificationType.GroupRequest => n.Group is null ? "asked to join your group" : $"asked to join {n.Group.Name}",
         NotificationType.GroupApproved => n.Group is null ? "let you into the group" : $"let you into {n.Group.Name}",
@@ -455,7 +456,7 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         NotificationType.Follow => ("new follower", "new followers"),
         NotificationType.FollowRequest => ("follow request", "follow requests"),
         NotificationType.FollowAccepted => ("accepted request", "accepted requests"),
-        NotificationType.Cheer => ("cheer", "cheers"),
+        NotificationType.Cheer or NotificationType.StoryCheer or NotificationType.WorkoutCheer => ("cheer", "cheers"),
         NotificationType.GroupNote => ("group note", "group notes"),
         NotificationType.GroupRequest => ("request to join", "requests to join"),
         NotificationType.GroupApproved => ("group joined", "groups joined"),

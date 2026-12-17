@@ -21,6 +21,8 @@
   import ActionSheet, { type ActionItem } from "$lib/components/ActionSheet.svelte";
   import PostCard from "./PostCard.svelte";
   import ForumList from "./ForumList.svelte";
+  import FriendWorkoutItem from "./FriendWorkoutItem.svelte";
+  import { workoutsApi, type FriendWorkout } from "@logit/core/api/workoutsApi";
   import ReportSheet from "./ReportSheet.svelte";
   import MentionText from "./MentionText.svelte";
   import ProfileCards from "./ProfileCards.svelte";
@@ -63,8 +65,31 @@
   let reportOpen = $state(false);
   let confirmBlock = $state(false);
   let blocking = $state(false);
-  // Posts | Forum | Training (design canvas F5); Training only when there's something to show.
-  let view = $state<"posts" | "forum" | "training">("posts");
+  // Posts | Workouts | Forum | Training (design canvas F5, round 30 board H1); Workouts only when
+  // their "Who sees your workouts" lets you, Training only when there's something to show.
+  let view = $state<"posts" | "workouts" | "forum" | "training">("posts");
+  let workouts = $state<FriendWorkout[] | null>(null);
+  let workoutsBefore = $state<number | null>(null);
+  let workoutsError = $state(false);
+  let loadingWorkouts = $state(false);
+
+  async function loadWorkouts(more = false) {
+    if (loadingWorkouts) return;
+    loadingWorkouts = true;
+    workoutsError = false;
+    try {
+      const page = await workoutsApi.list(username, more ? workoutsBefore ?? undefined : undefined);
+      workouts = more ? [...(workouts ?? []), ...page.workouts] : page.workouts;
+      workoutsBefore = page.nextBefore;
+    } catch {
+      workoutsError = true;
+    } finally {
+      loadingWorkouts = false;
+    }
+  }
+  $effect(() => {
+    if (view === "workouts" && workouts === null && !loadingWorkouts && !workoutsError) void loadWorkouts();
+  });
   let commentPost = $state<ApiPost | null>(null);
 
   const isSelf = $derived(profile?.isSelf ?? authStore.user?.username === username);
@@ -366,11 +391,37 @@
   {:else}
   <Tabs.Root value={view} onValueChange={(v) => (view = v as typeof view)}>
     <Tabs.List variant="line" aria-label="@{username}">
-      {#each [["posts", "Posts"], ["forum", "Forum"], ...(isSelf || cards.length > 0 ? [["training", "Training"]] : [])] as [v, label] (v)}<Tabs.Trigger value={v} data-guide={v === "training" ? trainingGuideMark : undefined}>{label}</Tabs.Trigger>{/each}
+      {#each [["posts", "Posts"], ...(profile.canSeeWorkouts ? [["workouts", "Workouts"]] : []), ["forum", "Forum"], ...(isSelf || cards.length > 0 ? [["training", "Training"]] : [])] as [v, label] (v)}<Tabs.Trigger value={v} data-guide={v === "training" ? trainingGuideMark : undefined}>{label}</Tabs.Trigger>{/each}
     </Tabs.List>
   </Tabs.Root>
 
-  {#if view === "forum"}
+  {#if view === "workouts"}
+    {#if workouts === null}
+      {#if workoutsError}
+        <div class="flex flex-col items-center gap-3 px-8 py-12 text-center">
+          <p class="text-sm text-muted-foreground">Couldn't load the workouts.</p>
+          <button type="button" class="h-11 rounded-lg border border-border px-4 text-sm font-medium" onclick={() => loadWorkouts()}>Try again</button>
+        </div>
+      {:else}
+        <div class="flex justify-center py-12"><Spinner class="h-4 w-4 text-muted-foreground" /></div>
+      {/if}
+    {:else if workouts.length === 0}
+      <p class="px-8 py-12 text-center text-sm text-muted-foreground">{isSelf ? "Your finished workouts show here once they're backed up." : "No workouts yet."}</p>
+    {:else}
+      <div class="flex flex-col gap-2.5 px-3 py-4">
+        {#each workouts as w (w.id)}<FriendWorkoutItem workout={w} />{/each}
+        {#if workoutsBefore}
+          <button type="button" class="h-11 rounded-lg border border-border text-sm font-medium disabled:opacity-50" disabled={loadingWorkouts} onclick={() => loadWorkouts(true)}>{loadingWorkouts ? "Loading…" : "Show older workouts"}</button>
+        {/if}
+      </div>
+    {/if}
+    {#if isSelf}
+      <div class="flex flex-col items-start gap-2 px-4 pb-6">
+        <p class="text-[13px] leading-normal text-muted-foreground">Who sees your workouts is your choice: followers, everyone who can see you, or only you.</p>
+        <button type="button" class="h-10 rounded-lg bg-muted px-3.5 text-sm font-semibold" onclick={() => goto("/settings/privacy/training#workouts")}>Who sees your workouts</button>
+      </div>
+    {/if}
+  {:else if view === "forum"}
     <ForumList filter={{ user: username }} canPost={isSelf} sorts={["new", "top"]} empty={isSelf ? "Your forum posts show here." : "No forum posts yet."} />
   {:else if view === "training"}
     {#if publicData && cards.length}

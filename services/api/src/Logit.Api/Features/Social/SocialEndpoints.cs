@@ -301,7 +301,9 @@ public static class SocialEndpoints
         // app slots them in by time.
         var page = await PageAsync(db, query, limit, userId);
         var forum = await GroupPostEndpoints.FeedCardsAsync(db, userId, followedIds, blocked, page.NextCursor is null ? null : page.Oldest, before);
-        return Results.Ok(new { page.Posts, page.NextCursor, forum });
+        // Friends' workouts (round 30, call H) come along the same way.
+        var workouts = await WorkoutEndpoints.FeedAsync(db, userId, followedIds, blocked, page.NextCursor is null ? null : page.Oldest, before);
+        return Results.Ok(new { page.Posts, page.NextCursor, forum, workouts });
     }
 
     /// Shared: order newest-first, take limit+1 to detect a next page, project to

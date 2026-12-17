@@ -26,12 +26,26 @@ export function appendUnique<T extends { id: string }>(shown: T[], page: T[]): T
   return [...shown, ...page.filter((p) => !ids.has(p.id))];
 }
 
-export type FeedItem<P, F> = { kind: "post"; post: P; at: number } | { kind: "forum"; post: F; at: number };
+export type FeedItem<P, F, W = never> =
+  | { kind: "post"; post: P; at: number }
+  | { kind: "forum"; post: F; at: number }
+  | { kind: "workout"; post: W; at: number };
 
-/** The Following feed's posts with forum title cards (canvas F1) slotted in by time, newest
- * first; a card that came with more than one page shows once. */
-export function withForumCards<P extends { createdAt: string }, F extends { id: string; createdAtMs: number }>(posts: P[], cards: F[]): FeedItem<P, F>[] {
-  const seen = new Set<string>();
-  const forum = cards.filter((c) => !seen.has(c.id) && seen.add(c.id)).map((c) => ({ kind: "forum" as const, post: c, at: c.createdAtMs }));
-  return [...posts.map((p) => ({ kind: "post" as const, post: p, at: Date.parse(p.createdAt) })), ...forum].sort((a, b) => b.at - a.at);
+/** The Following feed's posts with forum title cards (canvas F1) and friends' finished workouts
+ * (round 30, call H) slotted in by time, newest first; one that came with more than one page
+ * shows once. */
+export function withForumCards<P extends { createdAt: string }, F extends { id: string; createdAtMs: number }, W extends { id: string; atMs: number } = never>(
+  posts: P[],
+  cards: F[],
+  workouts: W[] = [],
+): FeedItem<P, F, W>[] {
+  const once = <T extends { id: string }>(xs: T[]) => {
+    const seen = new Set<string>();
+    return xs.filter((x) => !seen.has(x.id) && seen.add(x.id));
+  };
+  return [
+    ...posts.map((p) => ({ kind: "post" as const, post: p, at: Date.parse(p.createdAt) })),
+    ...once(cards).map((c) => ({ kind: "forum" as const, post: c, at: c.createdAtMs })),
+    ...once(workouts).map((w) => ({ kind: "workout" as const, post: w, at: w.atMs })),
+  ].sort((a, b) => b.at - a.at);
 }
