@@ -13,14 +13,16 @@
   import { toast } from "$lib/components/ui/sonner";
   import { getWebDeps } from "$lib/deps";
   import { weightUnit } from "$lib/weightUnit.svelte";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatWeight, fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { Input } from "$lib/components/ui/input";
+  import { Label } from "$lib/components/ui/label";
   import { loadBlocks, saveBlock } from "$lib/features/blocks/blocks";
   import { estimatesFrom } from "@logit/core/domain/programPlan";
   import { liftGoalSeries, liftTrend } from "@logit/core/domain/goals";
   import { exerciseHistoryFrom } from "@logit/core/domain/exerciseHistory";
   import { templateLabel, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { weekTypeLabel } from "@logit/core/domain/weekTypes";
-  import { PART_LABEL, expectedOnDay, movePart, refitSeason, resizePart, seasonView, shiftSeason, totalKg, trainingWeeksLeft, type SeasonPart } from "@logit/core/domain/season";
+  import { PART_LABEL, expectedOnDay, movePart, refitSeason, resizePart, seasonView, shiftSeason, totalKg, withMeetTotal, bigThreeNames, type MeetTotal, trainingWeeksLeft, type SeasonPart } from "@logit/core/domain/season";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import type { WorkoutSession } from "@logit/core/domain/workout";
@@ -132,6 +134,29 @@
     toast.success(`Back to week ${to}`);
   }
 
+  // A meet's total, set or changed after the season exists (the phone's Set your total).
+  const LIFTS = [["squat", "Squat"], ["bench", "Bench"], ["deadlift", "Deadlift"]] as const;
+  let totalOpen = $state(false);
+  let typed = $state({ squat: "", bench: "", deadlift: "" });
+  const kgOf = (t: string) => { const n = Number(t.replace(",", ".")); return n > 0 ? fromDisplayWeight(n, unit) : 0; };
+  const typedTotal = $derived<MeetTotal | null>(kgOf(typed.squat) && kgOf(typed.bench) && kgOf(typed.deadlift) ? { squat: kgOf(typed.squat), bench: kgOf(typed.bench), deadlift: kgOf(typed.deadlift) } : null);
+  const nowTotal = $derived.by(() => {
+    const names = bigThreeNames(estimatesFrom(sessions, now).keys());
+    const kgs = LIFTS.map(([k]) => (names[k] ? liftTrend(sessions, names[k], now)?.nowKg : undefined));
+    return kgs.every(Boolean) ? Math.round(kgs.reduce((a, b) => a! + b!, 0)! * 2) / 2 : null;
+  });
+  function openTotal() {
+    const t = saved?.aim.kind === "meet" ? saved.aim.total : undefined;
+    typed = Object.fromEntries(LIFTS.map(([k]) => [k, t ? String(Math.round(toDisplayWeight(t[k], unit) * 10) / 10) : ""])) as typeof typed;
+    totalOpen = true;
+  }
+  async function saveTotal() {
+    if (!typedTotal) return;
+    await apply(withMeetTotal(saved!.parts.map((p) => p.block), id, typedTotal, now));
+    totalOpen = false;
+    toast.success("Total set");
+  }
+
   // The lift: the goal's, else the squat (or the first lift with an estimate).
   const lift = $derived.by(() => {
     if (!v) return null;
@@ -173,8 +198,11 @@
       <div class="flex gap-2">{#if undo.length}<Button variant="outline" onclick={() => void undoLast()}>Undo</Button>{/if}{#if v.now && v.week > 1}<Button variant="outline" onclick={() => { shiftBy = 1; shiftMode = "keep"; shiftOpen = true; }}>Shift the season…</Button>{/if}<Button variant="outline" onclick={() => goto("/plan")}>Plan</Button></div>
     </header>
 
-    {#if v.aim.kind === "meet" && v.aim.total}
-      <p class="text-[13px] tabular-nums"><b class="font-semibold">Total {formatWeight(totalKg(v.aim.total), unit)}</b> <span class="text-muted-foreground">· squat {formatWeight(v.aim.total.squat, unit)}, bench {formatWeight(v.aim.total.bench, unit)}, deadlift {formatWeight(v.aim.total.deadlift, unit)}</span></p>
+    {#if v.aim.kind === "meet"}
+      <p class="flex flex-wrap items-center gap-x-3 text-[13px] tabular-nums">
+        {#if v.aim.total}<b class="font-semibold">Total {formatWeight(totalKg(v.aim.total), unit)}</b> <span class="text-muted-foreground">· squat {formatWeight(v.aim.total.squat, unit)}, bench {formatWeight(v.aim.total.bench, unit)}, deadlift {formatWeight(v.aim.total.deadlift, unit)}</span>{/if}
+        <Button variant="outline" size="sm" onclick={openTotal}>{v.aim.total ? "Change the total" : "Set your total"}</Button>
+      </p>
     {/if}
     <section class="flex flex-col gap-3 rounded-[10px] border border-border bg-card px-[18px] py-4">
       <div class="flex gap-1.5 select-none" bind:this={bar}>
@@ -261,5 +289,21 @@
       </RadioGroup.Root>
       <Button disabled={!shifted?.[shiftMode]} onclick={() => void doShift()}>Shift by {shiftBy} {shiftBy === 1 ? "week" : "weeks"}</Button>
     {/if}
+  </Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root bind:open={totalOpen}>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header><Dialog.Title>Your total</Dialog.Title></Dialog.Header>
+    <div class="grid grid-cols-3 gap-2">
+      {#each LIFTS as [k, label] (k)}
+        <div class="flex flex-col gap-1">
+          <Label for="total-{k}" class="text-xs font-normal text-muted-foreground">{label}, {weightUnitLabel(unit)}</Label>
+          <Input id="total-{k}" class="text-right tabular-nums" inputmode="decimal" bind:value={typed[k]} />
+        </div>
+      {/each}
+    </div>
+    <p class="flex justify-between text-[13px]"><span class="text-muted-foreground">Total</span><span class="tabular-nums">{#if typedTotal}<b>{formatWeight(totalKg(typedTotal), unit)}</b>{/if}{#if nowTotal} <span class="text-muted-foreground">· now about {formatWeight(nowTotal, unit)}</span>{/if}</span></p>
+    <Button disabled={!typedTotal} onclick={() => void saveTotal()}>Save</Button>
   </Dialog.Content>
 </Dialog.Root>

@@ -7,13 +7,12 @@
   import { goto } from "$app/navigation";
   import { toast } from "svelte-sonner";
   import { slide } from "svelte/transition";
-  import { profile } from "$lib/stores/profile.store";
-  import { fromDisplayWeight, formatWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
-  import { PART_LABEL, fitSeason, seasonIds, seasonView, seasonWeeks, totalKg, weeksToMeet, type SeasonPart } from "@logit/core/domain/season";
+    import { PART_LABEL, fitSeason, seasonIds, seasonView, seasonWeeks, weeksToMeet, type MeetTotal, type SeasonPart } from "@logit/core/domain/season";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { blocks, loadBlocks } from "./blocksStore";
   import { createSeason, seasonName, seasonPlan, seasonStart } from "./seasons";
   import { bigThreeNow } from "./seasonPace";
+  import MeetTotalFields from "./MeetTotalFields.svelte";
 
   let { open = $bindable(false) }: { open: boolean } = $props();
 
@@ -23,7 +22,7 @@
   let start = $state<{ fromMs: number; after?: string } | null>(null);
   let on = $state<Awaited<ReturnType<typeof seasonPlan>> | null>(null);
   let estimate = $state<ReturnType<typeof bigThreeNow> | null>(null);
-  let typed = $state({ squat: "", bench: "", deadlift: "" });
+  let total = $state<MeetTotal | null>(null);
   let busy = $state(false);
 
   $effect(() => {
@@ -34,7 +33,6 @@
     void listRecentSessions(300).then((s) => (estimate = bigThreeNow(s))).catch(() => {});
   });
 
-  const unit = $derived($profile.weightUnit);
   // A season already on: open it rather than plan a second over it.
   const running = $derived(seasonIds($blocks).map((id) => seasonView($blocks, id, now)).find((v) => v && v.parts.some((p) => p.status !== "done")) ?? null);
   const dateMs = $derived(dateIso ? Date.parse(`${dateIso}T12:00:00`) : null);
@@ -42,8 +40,6 @@
   const away = $derived(dateMs ? weeksToMeet(now, dateMs) : null);
   const parts = $derived(weeks ? fitSeason(weeks) : null);
   const order: SeasonPart[] = ["build", "strength", "peak", "meet"];
-  const kg = (s: string) => { const n = Number(s.replace(",", ".")); return n > 0 ? fromDisplayWeight(n, unit) : 0; };
-  const total = $derived(kg(typed.squat) && kg(typed.bench) && kg(typed.deadlift) ? { squat: kg(typed.squat), bench: kg(typed.bench), deadlift: kg(typed.deadlift) } : null);
   const shape = $derived(parts ? order.filter((p) => p !== "meet" && parts[p]).map((p) => `${parts[p]} ${parts[p] === 1 ? "week" : "weeks"} ${PART_LABEL[p].toLowerCase()}`).join(", ") : "");
 
   async function set() {
@@ -57,7 +53,6 @@
       void goto(`/blocks/season/${id}`);
     } finally { busy = false; }
   }
-  const input = "h-11 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-right text-[15px] font-semibold tabular-nums";
 </script>
 
 <Dialog.Root bind:open>
@@ -74,23 +69,7 @@
           {#if away}<span class="shrink-0 text-[13px] text-muted-foreground tabular-nums">{away} {away === 1 ? "week" : "weeks"}</span>{/if}
         </div>
       </div>
-      <div class="flex flex-col gap-1.5">
-        <span class="text-[13px] font-medium">Total you're aiming for</span>
-        <div class="grid grid-cols-3 gap-2">
-          {#each [["squat", "Squat"], ["bench", "Bench"], ["deadlift", "Deadlift"]] as [k, label] (k)}
-            {@const est = estimate?.lifts[k as "squat"]}
-            <label class="flex flex-col gap-1">
-              <span class="text-[12px] text-muted-foreground">{label}</span>
-              <input class={input} type="text" inputmode="decimal" placeholder={est ? String(Math.round(toDisplayWeight(est, unit))) : weightUnitLabel(unit)}
-                aria-label="{label} for the meet, {weightUnitLabel(unit)}" bind:value={typed[k as "squat"]} />
-            </label>
-          {/each}
-        </div>
-        <p class="flex justify-between text-[13px]">
-          <span class="text-muted-foreground">Total</span>
-          <span class="tabular-nums">{#if total}<b>{formatWeight(totalKg(total), unit)}</b>{:else}<span class="text-muted-foreground">optional</span>{/if}{#if estimate?.total} <span class="text-muted-foreground">· now about {formatWeight(estimate.total, unit)}</span>{/if}</span>
-        </p>
-      </div>
+      <MeetTotalFields bind:total {estimate} />
       {#if parts && on}
         <div class="flex flex-col gap-1 rounded-xl bg-muted px-3.5 py-3" transition:slide={{ duration: 160 }}>
           <p class="text-[14px]">Your season follows {on.name ? (on.plan.kind === "program" ? `your program, ${on.name}` : on.name) : "whatever you log"}: {shape}, a light meet week.</p>

@@ -6,7 +6,7 @@ import { activeSplit } from "$lib/stores/activeSplit.store";
 import { blocks, currentBlockToday, loadBlocks, saveBlock, deleteBlock } from "./blocksStore";
 import { currentBlock, endBlock, mondayOf, nextMonday } from "@logit/core/domain/mesocycle";
 import { createId } from "@logit/core/domain/ids";
-import { planSeason, seasonView, seasonWeeks, fitSeason, shiftSeason, type SeasonAim, type SeasonPart } from "@logit/core/domain/season";
+import { planSeason, seasonView, seasonWeeks, fitSeason, shiftSeason, withMeetTotal, type MeetTotal, type SeasonAim, type SeasonPart } from "@logit/core/domain/season";
 import type { Mesocycle } from "@logit/core/domain/mesocycle";
 import { coachedToday } from "$lib/features/coaching/coachedToday";
 import type { WeekType } from "@logit/core/domain/weekTypes";
@@ -79,4 +79,9 @@ export async function shiftSeasonBy(id: string, by: number, mode: "keep" | "move
   if (!next) return false;
   for (const b of next) await saveBlock(b);
   return true;
+}
+
+/** Set (or clear) a meet season's total after the fact. */
+export async function setSeasonTotal(id: string, total: MeetTotal | null): Promise<void> {
+  for (const b of withMeetTotal(await loadBlocks(), id, total, Date.now())) await saveBlock(b);
 }

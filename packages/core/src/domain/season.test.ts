@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attempts, fitSeason, movePart, planSeason, resizePart, seasonFromPlugin, seasonView, weeksToMeet } from "./season";
+import { attempts, fitSeason, movePart, planSeason, resizePart, seasonFromPlugin, seasonView, weeksToMeet, withMeetTotal } from "./season";
 import { currentBlock, mondayOf } from "./mesocycle";
 
 const WEEK = 7 * 86_400_000;
@@ -163,5 +163,21 @@ describe("weeks to the meet (round 30, Tom)", () => {
     const meet = Date.parse("2027-03-13T12:00:00Z"); // Saturday
     for (const d of ["2026-12-14", "2026-12-17", "2026-12-20"]) expect(weeksToMeet(Date.parse(`${d}T12:00:00Z`), meet)).toBe(12);
     expect(weeksToMeet(meet + WEEK, meet)).toBe(0);
+  });
+});
+
+describe("meet total after the fact (round 30, Tom)", () => {
+  const aim = { kind: "meet" as const };
+  const blocks = planSeason({ dateMs: apr17, fromMs: jan4, nowMs: jan4, aim, name: "Meet", id: "m" })!;
+  it("puts the total on every block of a meet season, and clears it", () => {
+    const total = { squat: 200, bench: 130, deadlift: 240 };
+    const set = withMeetTotal(blocks, "m", total, jan4);
+    expect(set).toHaveLength(blocks.length);
+    expect(seasonView(set, "m", jan4)!.aim).toEqual({ kind: "meet", total });
+    expect(seasonView(withMeetTotal(set, "m", null, jan4), "m", jan4)!.aim).toEqual({ kind: "meet" });
+  });
+  it("leaves other kinds of season alone", () => {
+    const g = planSeason({ dateMs: apr17, fromMs: jan4, nowMs: jan4, aim: { kind: "date" }, name: "S", id: "d" })!;
+    expect(withMeetTotal(g, "d", { squat: 1, bench: 1, deadlift: 1 }, jan4)).toEqual([]);
   });
 });

@@ -231,6 +231,12 @@ export function shiftSeason(v: SeasonView, by: number, mode: "keep" | "move", at
   return out.map((b) => ({ ...b, season: { ...b.season!, dateMs: b.season!.dateMs + over * WEEK } }));
 }
 
+/** A meet season's blocks with the total set (or cleared): every block carries the season's aim. Empty if it isn't a meet. */
+export function withMeetTotal(blocks: readonly Mesocycle[], id: string, total: MeetTotal | null, atMs: number): Mesocycle[] {
+  return blocks.filter((b) => b.season?.id === id && b.season.aim.kind === "meet" && !b.deletedAtMs)
+    .map((b) => ({ ...b, updatedAtMs: atMs, season: { ...b.season!, aim: { kind: "meet" as const, ...(total ? { total } : {}) } } }));
+}
+
 /** Squat + bench + deadlift. */
 export const totalKg = (t: MeetTotal) => t.squat + t.bench + t.deadlift;
 
