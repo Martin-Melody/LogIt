@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardTitle, readCard, readGroupInvite, readStoryPhoto, readStoryQuote, recordCard } from "./messageCard";
+import { workoutPostBlocks, cardTitle, readCard, readGroupInvite, readStoryPhoto, readStoryQuote, recordCard } from "./messageCard";
 
 describe("message cards", () => {
   it("reads a record and a workout, and nothing broken", () => {
@@ -32,5 +32,19 @@ describe("message cards", () => {
   it("reads a group invite, and nothing while it's still sending", () => {
     expect(readGroupInvite(JSON.stringify({ groupId: "g1", name: "Iron Club", kind: "Gym", members: 14 }))).toEqual({ groupId: "g1", name: "Iron Club", kind: "Gym", place: null, photoUrl: null, members: 14 });
     expect(readGroupInvite(JSON.stringify({ groupId: "g1" }))).toBeNull();
+  });
+});
+
+describe("workoutPostBlocks", () => {
+  it("keeps strength top sets and weighted distance blocks", () => {
+    const set = (reps: number, weight: number) => ({ reps, weight, completed: true, setType: "normal" });
+    const s = { blocks: [
+      { id: "a", type: "strength", orderIndex: 0, data: { exerciseName: "Bench Press", sets: [set(3, 60), set(3, 60)] } },
+      { id: "b", type: "cardio", orderIndex: 1, data: { activityName: "Sled Push", intervals: [{ id: "i", orderIndex: 0, durationMs: null, distanceM: 20, note: null, weightKg: 40 }] } },
+    ] } as never;
+    expect(workoutPostBlocks(s, "kg")).toEqual([
+      { name: "Bench Press", sets: 2, top: "2 × 3 · 60 kg" },
+      { name: "Sled Push", sets: 1, top: "40 kg × 20 m" },
+    ]);
   });
 });

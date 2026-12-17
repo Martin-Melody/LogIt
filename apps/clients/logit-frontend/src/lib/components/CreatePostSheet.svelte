@@ -35,6 +35,7 @@
   import { loadBlocks } from "$lib/features/blocks/blocksStore";
   import { loadReview } from "$lib/features/blocks/review";
   import { getExercises } from "@logit/core/domain/workout";
+  import { workoutPostBlocks } from "@logit/core/domain/messageCard";
   import { formatDuration, durationMs as calcDuration } from "@logit/core/domain/time";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
   import type { ProgressionAlgorithmMeta } from "@logit/core/domain/progression";
@@ -208,7 +209,6 @@
     switch (attachmentType) {
       case "workout": {
         if (!selectedSession) return undefined;
-        const exs = getExercises(selectedSession);
         const dur = selectedSession.endedAtMs
           ? calcDuration(selectedSession.startedAtMs, selectedSession.endedAtMs)
           : 0;
@@ -218,11 +218,8 @@
         const unit = get(profile).weightUnit;
         return JSON.stringify({
           duration: dur,
-          exercises: exs.map((ex) => {
-            const done = ex.sets.filter((x) => x.completed && x.setType !== "warmup");
-            const top = done[0];
-            return { name: ex.exerciseName, sets: ex.sets.length, ...(top ? { top: `${done.length} × ${top.reps}${top.weight > 0 ? ` · ${formatWeight(top.weight, unit)}` : ""}` } : {}) };
-          }),
+          name: selectedSession.name ?? selectedSession.source?.dayName ?? undefined,
+          exercises: workoutPostBlocks(selectedSession, unit),
           ...(w && w.kind !== undefined ? { week: { number: w.number, ...(w.of ? { of: w.of } : {}), name: w.name, ...(isEasierWeek(w) ? { easy: true } : {}), ...(blk ? { block: blockTitle(blk, selectedSession.source?.parentName) } : {}) } } : {}),
         });
       }
