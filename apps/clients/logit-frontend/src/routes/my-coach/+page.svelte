@@ -13,10 +13,9 @@
   import MyCoachView from "$lib/features/coaching/MyCoachView.svelte";
 
   const joined = $derived(page.url.searchParams.get("joined") === "1");
-  const name = $derived(cachedCoaches()[0]?.name ?? "Your coach");
-  const first = $derived(name.split(" ")[0]!);
+  const first = $derived(cachedCoaches()[0]?.name.split(" ")[0] ?? "your coach");
   const theres = $derived([
-    { t: "Your program", d: `${first}'s workouts become your plan on Home` },
+    { t: "Your program", d: `${first === "your coach" ? "Your coach" : first}'s workouts become your plan on Home` },
     { t: "Check-ins and habits", d: `What's due, and ${first}'s replies` },
     { t: `Message ${first}`, d: "One tap from the top of My coach" },
     { t: `What ${first} can see`, d: "Change it any time" },

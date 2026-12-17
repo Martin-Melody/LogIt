@@ -128,7 +128,7 @@
     busyId = inv.relationshipId;
     try {
       await coachApi.acceptInvite(inv.relationshipId, acceptSharing);
-      await refreshCoaches().catch(() => false);
+      await pullAfterJoin();
       accepting = null;
       // C2: tell them about My coach.
       await goto("/my-coach?joined=1");

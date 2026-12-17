@@ -20,6 +20,7 @@
   import { codeFromInvite } from "$lib/features/onboarding/coachCode";
   import AskSheet from "$lib/components/coaching/AskSheet.svelte";
   import { linkProgramStartMs } from "@logit/core/domain/coachRequest";
+  import { pullAfterJoin } from "$lib/sync/syncService";
 
   const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
   const HERE = "/onboarding/coach";
@@ -116,6 +117,7 @@
       else if (info.relationship === "paused") await coachApi.requestCoaching(code.trim(), sharing);
       resetTours();
       onboarding.complete();
+      await pullAfterJoin();
       // Canvas C2: say where everything from the coach lives.
       await goto("/my-coach?joined=1");
     } catch (e) {
