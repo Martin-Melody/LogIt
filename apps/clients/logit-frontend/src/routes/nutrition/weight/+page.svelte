@@ -43,7 +43,7 @@
   // After Log the form gives way to "Today": it keeps the form's height so nothing moves up under the thumb, and
   // taps in the first moment are ignored, so a second tap on Log's spot can't open the new row (round 30, Tess).
   let formHeight = $state(0);
-  let loggedAt = 0;
+  let loggedAt = -Infinity;
 
   const unit = $derived(($profile.weightUnit ?? "kg") as WeightUnit);
   const today = localDateIso();
