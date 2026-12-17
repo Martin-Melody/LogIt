@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reveal } from "$lib/transitions";
   import * as Select from "$lib/components/ui/select/index.js";
   import { Checkbox } from "$lib/components/ui/checkbox/index.js";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
@@ -128,6 +129,18 @@
               Required
             </label>
           </div>
+          {#if q.type === "scale"}
+            <!-- What each end means, shown under the numbers on their form (as the web's form editor). -->
+            <div transition:reveal class="grid grid-cols-2 gap-2">
+              {#each [["scaleLowLabel", q.scaleMin ?? 1, "Low"], ["scaleHighLabel", q.scaleMax ?? 10, "High"]] as const as [key, n, hint] (key)}
+                <label class="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">{n} means
+                  <input class="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    value={q[key] ?? ""} placeholder={hint} maxlength={40} disabled={ui.saving}
+                    onblur={(e) => { const v = e.currentTarget.value.trim() || undefined; if (v !== q[key]) void run((s) => C.updateQuestion(s, q.id, { [key]: v })); }} />
+                </label>
+              {/each}
+            </div>
+          {/if}
         </div>
       {/each}
     </div>
