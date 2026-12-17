@@ -13,6 +13,8 @@ import { markDone } from "@logit/core/guide/progress";
 import { onActiveOwnerChange } from "$lib/data/activeOwner";
 import { currentSession } from "$lib/stores/currentSession.store";
 import { apiClient } from "@logit/core/api/client";
+import { overlayOpen } from "$lib/stores/overlay.store";
+import { page } from "$app/stores";
 
 type DriverInstance = ReturnType<typeof createDriver>;
 let currentDriver: DriverInstance | null = null;
@@ -20,6 +22,20 @@ let currentDriver: DriverInstance | null = null;
 export function destroyActiveTour() {
   if (currentDriver?.isActive()) currentDriver.destroy();
   currentDriver = null;
+}
+
+// A tour never sits over something the lifter opened: a sheet or dialog, or another screen, ends it
+// (the bubble swallowed the first tap on Add exercise, round 30, Ciara).
+if (browser) {
+  overlayOpen.subscribe((open) => open && destroyActiveTour());
+  new MutationObserver(() => {
+    if (currentDriver?.isActive() && document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) destroyActiveTour();
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  let path: string | null = null;
+  page.subscribe((p) => {
+    if (path !== null && p.url.pathname !== path) destroyActiveTour();
+    path = p.url.pathname;
+  });
 }
 
 const STORAGE_KEY = "logit:tours:v2";
