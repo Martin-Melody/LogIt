@@ -3,7 +3,7 @@
      start-up form said (what hurts, goal) is shown in their own words: nothing is matched. -->
 <script lang="ts">
   import { weightUnit } from "$lib/weightUnit.svelte";
-  import { formatEstimate } from "@logit/core/domain/units";
+  import { formatEstimate, formatWeight } from "@logit/core/domain/units";
   import { onMount } from "svelte";
   import type { Sharing } from "@logit/core/api/coachApi";
   import { loadWebLibrary } from "$lib/features/library/libraryData";
@@ -13,13 +13,15 @@
   import { syncApi } from "@logit/core/api/syncApi";
   import { kitText, parseKit, type BringItem } from "@logit/core/domain/kit";
 
-  let { clientId, name, sharing, sessions, programExercises = [] }: {
+  let { clientId, name, sharing, sessions, programExercises = [], plannedKg = {} }: {
     clientId: string;
     name: string;
     sharing: Sharing;
     sessions: WorkoutSession[];
     /** Their program's exercises, so ones they haven't lifted get a worked-out start. */
     programExercises?: string[];
+    /** The weight their program types for a lift's first week, by lower-case name. */
+    plannedKg?: Record<string, number>;
   } = $props();
 
   const first = $derived(name.split(" ")[0] ?? name);
@@ -48,6 +50,7 @@
     if (l.from.kind === "logged") return `Logged · ${l.from.times} ${l.from.times === 1 ? "time" : "times"}`;
     return l.from.machine ? `From ${l.from.basis} · machine, start light` : `From ${l.from.basis}`;
   }
+  const planned = (l: StartingLift) => plannedKg[l.name.trim().toLowerCase()] ?? null;
   const HOW = { high: "High", rough: "Rough", low: "Low" } as const;
 </script>
 
@@ -69,7 +72,7 @@
             <td class="py-2 font-medium">{l.name}</td>
             <td class="tabular-nums">{l.best ? `${l.e1rm == null ? "+" : ""}${l.best.weight} × ${l.best.reps}` : "–"}</td>
             <td class="tabular-nums {l.from.kind === 'related' ? 'text-info' : ''}">{l.e1rm == null ? "–" : `${l.from.kind === "related" ? (l.from.machine ? "at least " : "about ") : ""}${formatEstimate(l.e1rm, weightUnit(), { about: false })}`}</td>
-            <td class="text-xs text-muted-foreground">{fromText(l)}</td>
+            <td class="text-xs text-muted-foreground">{fromText(l)}{#if planned(l) != null}<span class="block {l.e1rm != null && planned(l)! > l.e1rm ? 'text-warning' : ''}">Your plan starts at {formatWeight(planned(l)!, weightUnit())}{l.e1rm != null && planned(l)! > l.e1rm ? (l.from.kind === "related" ? ", above this guess" : ", above their estimated max") : ""}</span>{/if}</td>
             <td class="text-xs {l.how === 'high' ? '' : 'text-warning'}">{HOW[l.how]}</td>
           </tr>
         {/each}

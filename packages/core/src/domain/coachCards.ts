@@ -167,7 +167,9 @@ function trainingCard(i: CoachCardInput): WidgetView {
   const before = done.filter((s) => s.startedAtMs < fromMs);
   const now = exerciseIndex(inPeriod).filter((h) => h.e1rm > 0);
   const prior = new Map(exerciseIndex(before).map((h) => [h.id, h]));
-  const planned = i.daysPerWeek ? Math.round((i.daysPerWeek * days) / 7) : null;
+  // This week counts against the whole week's plan, as the Clients list does: pro-rated to the days gone by, a
+  // 3-day program read "1 of 1" on a Tuesday (30.137). Longer periods stay pro-rated to the days so far.
+  const planned = !i.daysPerWeek ? null : i.period.kind === "week" ? i.daysPerWeek : Math.round((i.daysPerWeek * days) / 7);
   const stats: WidgetStat[] = [{ label: "Sessions", value: planned ? `${inPeriod.length} of ${planned}` : String(inPeriod.length) }];
   // Estimates: the two heaviest lifts done both before and in the period.
   for (const h of now.filter((h) => prior.get(h.id)?.e1rm).sort((a, b) => b.e1rm - a.e1rm).slice(0, 2)) {
