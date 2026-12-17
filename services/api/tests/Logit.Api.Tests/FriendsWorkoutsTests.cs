@@ -183,4 +183,18 @@ public class FriendsWorkoutsTests : IDisposable
         Assert.Equal(("Legs", 60_000L), (s!.Name, s.Duration));
         Assert.Equal(new WorkoutEndpoints.ExerciseDto("Plank", 1, null, null), Assert.Single(s.Exercises));
     }
+
+    [Fact]
+    public void A_weighted_push_counts_with_its_load_and_the_name_falls_back_to_the_phones_title()
+    {
+        var s = WorkoutEndpoints.Summarise("""
+            {"startedAtMs":1000,"endedAtMs":61000,"autoTitle":"Push","blocks":[
+            {"type":"strength","orderIndex":0,"data":{"exerciseName":"Bench Press","sets":[{"setType":"normal","reps":3,"weight":20,"completed":true}]}},
+            {"type":"cardio","orderIndex":1,"data":{"activityName":"Sled Push","intervals":[{"distanceM":20,"durationMs":null,"weightKg":40},{"distanceM":20,"weightKg":50}]}},
+            {"type":"cardio","orderIndex":2,"data":{"activityName":"Running","intervals":[{"distanceM":5000,"durationMs":1800000}]}}]}
+            """);
+        Assert.Equal("Push", s!.Name);
+        Assert.Equal(["Bench Press", "Sled Push"], s.Exercises.Select(e => e.Name));
+        Assert.Equal(new WorkoutEndpoints.ExerciseDto("Sled Push", 2, 50, null, 20), s.Exercises[1]);
+    }
 }

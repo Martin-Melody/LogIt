@@ -300,6 +300,10 @@
   }
   const loadText = (iv: CardioInterval | undefined) =>
     !iv || !filled(iv) ? "" : `${iv.weightKg != null ? `${formatWeight(iv.weightKg, wUnit, { withUnit: false })} × ` : ""}${iv.distanceM} m`;
+  /** The folded row of a weighted block: "40 kg × 20 m · 50 kg × 20 m", the load with the distance. */
+  const loadedSummary = $derived(
+    sortedIntervals.filter((iv) => filled(iv) && (iv.weightKg ?? 0) > 0).map((iv) => `${formatWeight(iv.weightKg!, wUnit)} × ${formatDistance(iv.distanceM, unit)}`).join(" · "),
+  );
   function weightValue(kg: number | null | undefined): string {
     return kg == null ? "" : formatWeight(kg, wUnit, { withUnit: false });
   }
@@ -374,7 +378,7 @@
       <button type="button" class="flex-1 min-w-0 h-11 pl-1 pr-2 text-left" onclick={startEdit} disabled={saving} aria-label="{data.activityName} — rename">
         <span class="block truncate font-semibold {stage === 'current' ? 'text-[17px]' : 'text-[15px]'}">{data.activityName}</span>
         {#if data.planned && !collapsed}<span class="block truncate text-xs font-normal text-info tabular-nums">Planned: {data.planned}</span>{/if}
-        {#if collapsed}<span class="block truncate text-xs font-normal text-muted-foreground tabular-nums">Cardio{totalDuration > 0 ? ` · ${formatDuration(totalDuration)}` : ""}{totalDistance > 0 ? ` · ${formatDistance(totalDistance, unit)}` : ""}</span>{/if}
+        {#if collapsed}<span class="block truncate text-xs font-normal text-muted-foreground tabular-nums">{#if loadedSummary}{loadedSummary}{:else}Cardio{totalDuration > 0 ? ` · ${formatDuration(totalDuration)}` : ""}{totalDistance > 0 ? ` · ${formatDistance(totalDistance, unit)}` : ""}{/if}</span>{/if}
       </button>
     {/if}
 

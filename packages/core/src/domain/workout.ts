@@ -229,6 +229,10 @@ export type CardioInterval = {
   weightKg?: number | null;
 };
 
+/** A weighted push or carry that was done (Sled Push 40 kg × 20 m): an interval with a load and a distance or time. */
+export const isLoadedInterval = (iv: CardioInterval): boolean =>
+  (iv.weightKg ?? 0) > 0 && ((iv.distanceM ?? 0) > 0 || (iv.durationMs ?? 0) > 0);
+
 export type CardioBlockData = {
   activityName: string;
   intervals: CardioInterval[];

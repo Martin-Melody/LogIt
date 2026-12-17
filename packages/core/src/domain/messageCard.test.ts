@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { workoutPostBlocks, cardTitle, readCard, readGroupInvite, readStoryPhoto, readStoryQuote, recordCard } from "./messageCard";
+import { workoutCard, workoutPostBlocks, cardTitle, readCard, readGroupInvite, readStoryPhoto, readStoryQuote, recordCard } from "./messageCard";
 
 describe("message cards", () => {
   it("reads a record and a workout, and nothing broken", () => {
@@ -46,5 +46,17 @@ describe("workoutPostBlocks", () => {
       { name: "Bench Press", sets: 2, top: "2 × 3 · 60 kg" },
       { name: "Sled Push", sets: 1, top: "40 kg × 20 m" },
     ]);
+  });
+});
+
+describe("workoutCard", () => {
+  it("counts a sled push as an exercise and says what it was", () => {
+    const s = { name: "Push", startedAtMs: 0, endedAtMs: 60_000, blocks: [
+      { id: "a", type: "strength", orderIndex: 0, data: { exerciseName: "Bench Press", sets: [{ reps: 3, weight: 20, completed: true, setType: "normal" }] } },
+      { id: "b", type: "cardio", orderIndex: 1, data: { activityName: "Sled Push", intervals: [{ id: "i", orderIndex: 0, durationMs: null, distanceM: 20, note: null, weightKg: 40 }] } },
+    ] } as never;
+    const card = JSON.parse(workoutCard(s));
+    expect(card.exercises).toHaveLength(2);
+    expect(card.exercises[1]).toEqual({ name: "Sled Push", sets: 1, top: "40 kg × 20 m" });
   });
 });

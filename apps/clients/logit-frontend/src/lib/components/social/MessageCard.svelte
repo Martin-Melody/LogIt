@@ -2,7 +2,7 @@
 <script lang="ts">
   import { profile } from "$lib/stores/profile.store";
   import { Dumbbell, Trophy } from "lucide-svelte";
-  import { cardTitle, type Card } from "@logit/core/domain/messageCard";
+  import { cardExerciseText, cardTitle, type Card } from "@logit/core/domain/messageCard";
   import { dayTime } from "$lib/features/friends/dmTime";
 
   const { card, mine = false }: { card: Card; mine?: boolean } = $props();
@@ -15,7 +15,7 @@
   </span>
   <span class="text-[15px] font-semibold leading-snug tabular-nums">{cardTitle(card, $profile.weightUnit ?? "kg")}</span>
   {#if card.type === "WorkoutSession" && card.data.exercises?.length}
-    <span class="text-[13px] leading-snug text-muted-foreground">{card.data.exercises.map((e) => `${e.name} (${e.sets})`).join(" · ")}</span>
+    <span class="text-[13px] leading-snug text-muted-foreground">{card.data.exercises.map(cardExerciseText).join(" · ")}</span>
   {/if}
   {#if when}<span class="text-[12px] text-muted-foreground">{when}</span>{/if}
 </div>

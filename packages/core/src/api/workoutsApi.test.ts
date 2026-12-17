@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { workoutLine } from "./workoutsApi";
+import { workoutCardJson, workoutLine } from "./workoutsApi";
 
 describe("workoutLine", () => {
   it("details the first lift in the reader's unit and names the rest", () => {
@@ -10,5 +10,12 @@ describe("workoutLine", () => {
 
   it("says sets when there are no reps (a hold)", () => {
     expect(workoutLine({ exercises: [{ name: "Plank", sets: 1, weight: null, reps: null }] }, "kg")).toBe("Plank 1 set");
+  });
+
+  it("shows a weighted push or carry with its load, whatever its place", () => {
+    const w = { exercises: [{ name: "Bench Press", sets: 2, weight: 20, reps: 3 }, { name: "Sled Push", sets: 1, weight: 40, reps: null, distanceM: 20 }] };
+    expect(workoutLine(w, "kg")).toBe("Bench Press 2 × 3 · 20 kg, Sled Push 40 kg × 20 m");
+    const card = JSON.parse(workoutCardJson({ ...w, name: "Push", atMs: 1, duration: 0 } as never));
+    expect(card.exercises[1]).toEqual({ name: "Sled Push", sets: 1, top: "40 kg × 20 m" });
   });
 });

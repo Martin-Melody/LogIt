@@ -56,7 +56,7 @@
           <p class="py-6 text-center text-sm text-muted-foreground">Finish a workout and it shows here.</p>
         {:else}
           {#each sessions as s (s.id)}
-            {@const json = workoutCard(s)}
+            {@const json = workoutCard(s, $profile.weightUnit)}
             <button type="button" class={row} onclick={() => onpick({ type: "WorkoutSession", json })}>
               <Dumbbell class="size-4 shrink-0 text-muted-foreground" />
               <span class="flex min-w-0 flex-col"><span class="truncate text-[15px] font-medium">{cardTitle(readCard("WorkoutSession", json)!, $profile.weightUnit ?? "kg")}</span><span class="text-[13px] text-muted-foreground">{dayTime(s.endedAtMs!, now)}</span></span>

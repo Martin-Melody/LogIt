@@ -18,7 +18,8 @@ public static class WorkoutEndpoints
         app.MapPost("/workouts/{id:guid}/cheer", Cheer).WithTags("Social").RequireAuthorization().RequireRateLimiting("social-write");
     }
 
-    public record ExerciseDto(string Name, int Sets, double? Weight, int? Reps);
+    /// A lift (top set: Weight × Reps) or a weighted push or carry (Weight × DistanceM, or its time).
+    public record ExerciseDto(string Name, int Sets, double? Weight, int? Reps, double? DistanceM = null);
 
     /// `Cheers` is the count, for the owner only (as with story cheers); `CanCheer` follows the
     /// owner's "Cheers and replies".
@@ -41,13 +42,24 @@ public static class WorkoutEndpoints
             if (r.ValueKind != JsonValueKind.Object || Num(r, "endedAtMs") is not > 0) return null;
             var end = (long)Num(r, "endedAtMs");
             var start = (long)Num(r, "startedAtMs");
-            var name = Str(r, "name") ?? (r.TryGetProperty("source", out var src) && src.ValueKind == JsonValueKind.Object ? Str(src, "dayName") : null);
+            var name = Str(r, "name") ?? (r.TryGetProperty("source", out var src) && src.ValueKind == JsonValueKind.Object ? Str(src, "dayName") : null) ?? Str(r, "autoTitle");
             var exercises = new List<ExerciseDto>();
             if (r.TryGetProperty("blocks", out var blocks) && blocks.ValueKind == JsonValueKind.Array)
             {
-                foreach (var b in blocks.EnumerateArray().Where(b => b.ValueKind == JsonValueKind.Object && Str(b, "type") == "strength").OrderBy(b => Num(b, "orderIndex")))
+                foreach (var b in blocks.EnumerateArray().Where(b => b.ValueKind == JsonValueKind.Object && Str(b, "type") is "strength" or "cardio").OrderBy(b => Num(b, "orderIndex")))
                 {
                     if (!b.TryGetProperty("data", out var d) || d.ValueKind != JsonValueKind.Object) continue;
+                    if (Str(b, "type") == "cardio")
+                    {
+                        // A weighted push or carry (Sled Push 40 kg × 20 m) is a set; running and rowing stay out.
+                        var loaded = d.TryGetProperty("intervals", out var ivs) && ivs.ValueKind == JsonValueKind.Array
+                            ? ivs.EnumerateArray().Where(i => i.ValueKind == JsonValueKind.Object && Num(i, "weightKg") > 0 && (Num(i, "distanceM") > 0 || Num(i, "durationMs") > 0)).ToList()
+                            : [];
+                        if (loaded.Count == 0) continue;
+                        var heaviest = loaded.MaxBy(i => Num(i, "weightKg"))!;
+                        exercises.Add(new(Str(d, "activityName") ?? "Cardio", loaded.Count, Num(heaviest, "weightKg"), null, Num(heaviest, "distanceM") > 0 ? Num(heaviest, "distanceM") : null));
+                        continue;
+                    }
                     // Working sets that were done: not warm-ups, not planned sets left at 0.
                     var sets = d.TryGetProperty("sets", out var ss) && ss.ValueKind == JsonValueKind.Array
                         ? ss.EnumerateArray().Where(s => s.ValueKind == JsonValueKind.Object && Str(s, "setType") != "warmup"
