@@ -93,4 +93,26 @@ describe("the plan onboarding builds", () => {
     expect(new Set(ranges.map((r) => r.name)).size).toBe(ranges.length);
     expect(ranges.find((r) => r.name === "Bench Press")?.repRange).toEqual([5, 8]);
   });
+
+  it("powerlifting (F1): squat, bench and deadlift each twice in 3 days, heavy whatever the goal, no curls", () => {
+    const plan = buildStarterPlan({ ...base, goal: "muscle", experience: "compete", days: 3 }, "powerlifting");
+    expect(plan.name).toBe("Powerlifting");
+    expect(plan.days.map((d) => [d.name, d.weekday])).toEqual([["Squat & bench", 1], ["Deadlift & bench", 3], ["Squat & deadlift", 5]]);
+    const all = plan.days.flatMap((d) => d.exercises);
+    for (const lift of ["Squat", "Bench Press", "Deadlift"]) expect(all.filter((e) => e.name === lift)).toHaveLength(2);
+    expect(all.find((e) => e.name === "Squat")!.repRange).toEqual([3, 6]);
+    expect(all.find((e) => e.name === "Barbell Row")!.repRange).toEqual([10, 15]);
+    expect(all.some((e) => /curl/i.test(e.name))).toBe(false);
+    expect(plan.days.every((d) => ["Squat", "Bench Press", "Deadlift"].includes(d.exercises[0]!.name))).toBe(true);
+    expect(otherPlanKinds("upperlower4").some((k) => k.kind === "powerlifting")).toBe(false);
+  });
+
+  it("puts the plan on the days picked, one plan day per day (F1)", () => {
+    const pl = buildStarterPlan({ ...base, experience: "compete", weekdays: [6, 1, 3, 5] }, "powerlifting");
+    expect(pl.daysPerWeek).toBe(4);
+    expect(pl.days.map((d) => [d.name, d.weekday])).toEqual([["Squat & bench", 1], ["Deadlift & press", 3], ["Bench & squat", 5], ["Deadlift & bench", 6]]);
+    const ul = buildStarterPlan({ ...base, weekdays: [1, 3, 5] }, "upperlower4");
+    expect(ul.days.map((d) => [d.name, d.weekday])).toEqual([["Upper A", 1], ["Lower A", 3], ["Upper B", 5]]);
+    expect(starterPlanToSplit(ul).days.map((d) => d.weekday)).toEqual([1, 3, 5]);
+  });
 });

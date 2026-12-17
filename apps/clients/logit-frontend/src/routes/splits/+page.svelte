@@ -22,12 +22,22 @@
   import { saveSplit } from "$lib/usecases/Splits/saveSplit";
   import { getCheckinRepo, getCoachProgramRepo } from "$lib/data/repoProvider";
   import { listOwnPlans, newOwnPlan } from "$lib/features/plans/ownPlans";
+  import MeetSheet from "$lib/features/blocks/MeetSheet.svelte";
+  import { getAccountItem } from "$lib/data/accountStorage";
+  import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
+  import { seasonIds, seasonView } from "@logit/core/domain/season";
+  import { ChevronRight } from "lucide-svelte";
   import type { OwnPlan } from "@logit/core/data/planRepo";
 
   let checkinCount = $state(0);
   /** Your plans with weeks or per-set cells (docs/plan-editor.md). */
   let ownPlans = $state<OwnPlan[]>([]);
-  onMount(() => { void listOwnPlans().then((p) => (ownPlans = p), () => {}); });
+  onMount(() => { void listOwnPlans().then((p) => (ownPlans = p), () => {}); void loadBlocks(); });
+  // F2: the meet (a season to its date) from the plan, not only Progress › Blocks (round 30, Ciara).
+  let meet = $state(false);
+  // Offered here to someone who said they compete; everyone has it under Goals and Progress › Blocks.
+  const competes = (() => { try { return JSON.parse(getAccountItem("logit:onboarding:answers") ?? "{}").experience === "compete"; } catch { return false; } })();
+  const season = $derived(seasonIds($blocks).map((id) => seasonView($blocks, id, Date.now())).find((v) => v && v.parts.some((p) => p.status !== "done")) ?? null);
   async function newPlan() { const p = await newOwnPlan(); await goto(`/programs/own/${p.id}`); }
   // A solo-started built-in program (§6) — separate from $assignedPrograms
   // (coach-assigned), since it's tracked via the generic "active program id"
@@ -138,6 +148,18 @@
 
   {#if ui.error}
     <p class="px-3 py-2 text-sm text-destructive">{ui.error}</p>
+  {/if}
+
+  {#if season}
+    <button type="button" class="mx-3 mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-border px-3.5 py-2.5 text-left" onclick={() => goto(`/blocks/season/${season.id}`)} data-testid="plan-season-link">
+      <span class="flex min-w-0 flex-1 flex-col"><b class="truncate text-[15px] font-semibold">{season.name}</b><span class="text-[13px] text-muted-foreground">{season.week ? `Week ${season.week} of ${season.of}` : "Not started"} · {season.weeksToGo} {season.weeksToGo === 1 ? "week" : "weeks"} to go</span></span>
+      <ChevronRight class="size-4 text-muted-foreground" />
+    </button>
+  {:else if competes}
+    <button type="button" class="mx-3 mt-3 flex min-h-14 items-center gap-3 rounded-xl border border-dashed border-input px-3.5 py-2.5 text-left" onclick={() => (meet = true)} data-testid="plan-meet">
+      <span class="flex flex-1 flex-col"><b class="text-[15px] font-semibold">Training for a meet</b><span class="text-[13px] text-muted-foreground">The meet day and your total</span></span>
+      <ChevronRight class="size-4 text-muted-foreground" />
+    </button>
   {/if}
 
   {#if !ui.loading && activeBuiltinProgram}
@@ -281,3 +303,5 @@
     </ul>
   {/if}
 </div>
+
+{#if meet}<MeetSheet bind:open={meet} />{/if}

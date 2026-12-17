@@ -15,6 +15,7 @@
   import { loadBodyweightLookup } from "$lib/features/bodyweight/bodyweight";
   import BlockSetupSheet from "$lib/features/blocks/BlockSetupSheet.svelte";
   import SeasonSetupSheet from "$lib/features/blocks/SeasonSetupSheet.svelte";
+  import MeetSheet from "$lib/features/blocks/MeetSheet.svelte";
   import { seasonIds, seasonView } from "@logit/core/domain/season";
   import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
@@ -65,6 +66,7 @@
   const name = (r: { b: Mesocycle }) => blockTitle(r.b, splitName(r.b));
   const pairs = $derived(past.flatMap((a, i) => past.slice(i + 1).map((b) => [a, b] as const)).slice(0, 8));
   let planningSeason = $state(false);
+  let meet = $state(false);
   // B15: bodyweight from a block's start to its end (only with weigh-ins near both).
   let bw = $state<((at: number) => number | null) | null>(null);
   void loadBodyweightLookup().then((f) => (bw = f)).catch(() => {});
@@ -104,9 +106,13 @@
         </button>
       {/if}
     {/each}
-    {#if $activeSplit && !seasonIds($blocks).some((id) => seasonView($blocks, id, Date.now())?.parts.some((p) => p.status !== "done"))}
+    {#if !seasonIds($blocks).some((id) => seasonView($blocks, id, Date.now())?.parts.some((p) => p.status !== "done"))}
+      <button type="button" class="flex items-center gap-3 rounded-xl border border-dashed border-input p-3 text-left" onclick={() => (meet = true)} data-testid="plan-meet">
+        <span class="flex flex-1 flex-col"><b class="text-[15px] font-semibold">Training for a meet</b><span class="text-[13px] text-muted-foreground">The meet day and your total</span></span>
+        <ChevronRight class="size-4 text-muted-foreground" />
+      </button>
       <button type="button" class="flex items-center gap-3 rounded-xl border border-dashed border-input p-3 text-left" onclick={() => (planningSeason = true)} data-testid="plan-season">
-        <span class="flex flex-1 flex-col"><b class="text-[15px] font-semibold">Plan a season</b><span class="text-[13px] text-muted-foreground">Blocks in a row to a meet, a goal or a date</span></span>
+        <span class="flex flex-1 flex-col"><b class="text-[15px] font-semibold">Plan a season</b><span class="text-[13px] text-muted-foreground">Blocks in a row to an event, a goal or a date</span></span>
         <ChevronRight class="size-4 text-muted-foreground" />
       </button>
     {/if}
@@ -160,4 +166,5 @@
 </div>
 
 {#if planningSeason}<SeasonSetupSheet bind:open={planningSeason} />{/if}
+{#if meet}<MeetSheet bind:open={meet} />{/if}
 <BlockSetupSheet open={starting} onOpenChange={(v) => (starting = v)} plan={$activeSplit ? { kind: "split", splitId: $activeSplit.id } : { kind: "none" }} planName={$activeSplit?.name} />

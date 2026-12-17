@@ -13,7 +13,10 @@ const step = (kg: number) => Math.round(kg / 2.5) * 2.5;
 export type SeasonAim =
   | { kind: "event"; eventId: string; title: string; group?: string }
   | { kind: "goal"; text: string; exercise?: string; kg?: number }
-  | { kind: "date" };
+  | { kind: "date" }
+  /** Training for a meet (F2): the total aimed for, squat + bench + deadlift in kg. */
+  | { kind: "meet"; total?: MeetTotal };
+export type MeetTotal = { squat: number; bench: number; deadlift: number };
 export type SeasonPart = "build" | "strength" | "peak" | "meet";
 export type SeasonTag = { id: string; name: string; dateMs: number; aim: SeasonAim; part: SeasonPart; /** A season planner plugin's name, when one planned it. */ plannedBy?: string };
 
@@ -54,16 +57,17 @@ export function seasonWeeks(fromMs: number, dateMs: number): number {
 }
 
 /** A season's blocks (not saved), back to back from `fromMs`'s Monday. */
-export function planSeason(input: { splitId: string; dateMs: number; fromMs: number; nowMs: number; aim: SeasonAim; name: string; id: string; parts?: Record<SeasonPart, number>; weeksFor?: Partial<Record<SeasonPart, (WeekType | null)[]>>; plannedBy?: string }): Mesocycle[] | null {
+export function planSeason(input: { splitId?: string; /** What the blocks follow (F2: a program); else the split, else whatever's logged. */ plan?: Mesocycle["plan"]; dateMs: number; fromMs: number; nowMs: number; aim: SeasonAim; name: string; id: string; parts?: Record<SeasonPart, number>; weeksFor?: Partial<Record<SeasonPart, (WeekType | null)[]>>; plannedBy?: string }): Mesocycle[] | null {
   const parts = input.parts ?? fitSeason(seasonWeeks(input.fromMs, input.dateMs));
   if (!parts) return null;
   let at = mondayOf(input.fromMs);
   const out: Mesocycle[] = [];
+  const plan: Mesocycle["plan"] = input.plan ?? (input.splitId ? { kind: "split", splitId: input.splitId } : { kind: "none" });
   for (const part of ["build", "strength", "peak", "meet"] as SeasonPart[]) {
     const n = parts[part];
     if (!n) continue;
     const template = part === "build" ? "build-deload" : part === "strength" ? "strength" : "own";
-    const base = newMesocycle({ plan: { kind: "split", splitId: input.splitId }, template, length: n, endsWith: "ask", startAtMs: at, nowMs: input.nowMs });
+    const base = newMesocycle({ plan, template, length: n, endsWith: "ask", startAtMs: at, nowMs: input.nowMs });
     const weeks = input.weeksFor?.[part] ?? (part === "peak" ? peakWeeks(n) : part === "meet" ? [MEET_WEEK] : templateWeeks(template, n));
     out.push({ ...base, name: `${PART_LABEL[part]} block`.replace("Meet week block", "Meet week"), weeks, season: { id: input.id, name: input.name, dateMs: input.dateMs, aim: input.aim, part, ...(input.plannedBy ? { plannedBy: input.plannedBy } : {}) } });
     at = mondayOf(at + n * WEEK + WEEK / 14); // half a day on: a clock change can't land it on the Sunday
@@ -87,8 +91,12 @@ export function seasonView(blocks: readonly Mesocycle[], id: string, atMs: numbe
     return { part: b.season!.part, block: b, from, weeks: b.weeks.length, status: (atMs >= end || b.endedAtMs != null ? "done" : atMs >= from ? "now" : "next") as "done" | "now" | "next" };
   });
   const of = parts.reduce((n, p) => n + p.weeks, 0);
-  // 0 before the season starts.
-  const week = Math.min(of, Math.max(0, Math.round((mondayOf(atMs) - mondayOf(first.startedAtMs!)) / WEEK) + 1));
+  // The weeks before the part on now, then its own week: after a shift (F3) the weeks off aren't counted.
+  const at = parts.findIndex((p) => p.status === "now");
+  const week = at >= 0
+    ? Math.min(of, parts.slice(0, at).reduce((n, p) => n + p.weeks, 0) + Math.round((mondayOf(atMs) - mondayOf(parts[at]!.from)) / WEEK) + 1)
+    // 0 before the season starts.
+    : Math.min(of, Math.max(0, Math.round((mondayOf(atMs) - mondayOf(first.startedAtMs!)) / WEEK) + 1));
   const s = first.season;
   return { id, name: s.name, dateMs: s.dateMs, aim: s.aim, parts, week, of, weeksToGo: Math.max(0, Math.round((mondayOf(s.dateMs) - mondayOf(atMs)) / WEEK)), now: parts.find((p) => p.status === "now")?.part ?? null };
 }
@@ -159,17 +167,85 @@ export function refitSeason(v: SeasonView, next: Record<SeasonPart, number>, atM
     const n = next[p.part];
     if (n < 1 || (p.status === "done" && n !== p.weeks)) return null;
     if (p.status === "now" && n < Math.round((mondayOf(atMs) - mondayOf(p.from)) / WEEK) + 1) return null;
-    const weeks = n === p.weeks || p.part === "meet" ? p.block.weeks
-      : p.part === "peak" ? peakWeeks(n) : templateWeeks(p.part === "build" ? "build-deload" : "strength", n);
-    out.push({ ...p.block, weeks, startedAtMs: mondayOf(at) });
-    at = mondayOf(at + n * WEEK + WEEK / 14); // half a day on: a clock change can't land it on the Sunday
+    // Done and running parts stay where they are (a shifted season has its weeks off before the running one).
+    if (p.status !== "next") at = p.from;
+    out.push({ ...p.block, weeks: partWeeks(p, n), startedAtMs: mondayOf(at) });
+    at = plusWeeks(at, n);
   }
+  return out;
+}
+
+/** A part's weeks at a new length: as they were when it's the same, else planned again. */
+function partWeeks(p: SeasonView["parts"][number], n: number): (WeekType | null)[] {
+  return n === p.weeks || p.part === "meet" ? p.block.weeks
+    : p.part === "peak" ? peakWeeks(n) : templateWeeks(p.part === "build" ? "build-deload" : "strength", n);
+}
+
+// Half a day on: a clock change can't land it on the Sunday.
+const plusWeeks = (ms: number, n: number) => mondayOf(ms + n * WEEK + WEEK / 14);
+
+/** "Shift the season" after weeks off (F3): back `by` weeks, so the week you'd missed starts this Monday.
+ * "move": everything after moves later, the meet too. "keep": the meet stays, and the weeks come off the part
+ * you're back in, then the ones after it (Build first, then Strength, Peak never under 2; meet week stays).
+ * The parts before stay as they were. Null when it doesn't fit (back past the start, or too close to keep). */
+export function shiftSeason(v: SeasonView, by: number, mode: "keep" | "move", atMs: number): Mesocycle[] | null {
+  if (by < 1 || !v.week) return null;
+  const pos = v.week - by;
+  if (pos < 1) return null;
+  // The part the new week falls in, and the week in it.
+  let i = 0, cum = 0;
+  while (i < v.parts.length - 1 && cum + v.parts[i]!.weeks < pos) cum += v.parts[i++]!.weeks;
+  const into = pos - cum;
+  const lengths = v.parts.map((p) => p.weeks);
+  const from = mondayOf(atMs) - (into - 1) * WEEK;
+  const endOf = () => lengths.slice(i).reduce((at, n) => plusWeeks(at, n), from);
+  const last = v.parts.at(-1)!;
+  // Weeks past the old end: `by`, plus any weeks off left from an earlier shift.
+  const over = Math.round((endOf() - plusWeeks(last.from, last.weeks)) / WEEK);
+  if (mode === "keep") {
+    let cut = over;
+    // The part you're back in keeps the weeks up to now, the ones after a week each (Peak two); Peak gives last.
+    const later = v.parts.map((_, j) => j).filter((j) => j > i && v.parts[j]!.part !== "meet");
+    for (const j of [i, ...later.filter((j) => v.parts[j]!.part !== "peak"), ...later.filter((j) => v.parts[j]!.part === "peak")]) {
+      const p = v.parts[j]!;
+      if (p.part === "meet") continue;
+      const d = Math.min(cut, Math.max(0, lengths[j]! - Math.max(j === i ? into : 1, p.part === "peak" ? 2 : 1)));
+      lengths[j] = lengths[j]! - d; cut -= d;
+    }
+    if (cut > 0) return null;
+  }
+  let at = from;
+  const out: Mesocycle[] = [];
+  for (let j = i; j < v.parts.length; j++) {
+    const p = v.parts[j]!, n = lengths[j]!;
+    const { endedAtMs: _e, ...b } = p.block;
+    out.push({ ...b, weeks: partWeeks(p, n), startedAtMs: at, updatedAtMs: atMs });
+    at = plusWeeks(at, n);
+  }
+  if (mode === "keep") return out;
+  return out.map((b) => ({ ...b, season: { ...b.season!, dateMs: b.season!.dateMs + over * WEEK } }));
+}
+
+/** Squat + bench + deadlift. */
+export const totalKg = (t: MeetTotal) => t.squat + t.bench + t.deadlift;
+
+/** The big three's names among the lifts with an estimate (F2, B37): the competition lifts, not a front squat
+ * or a Romanian deadlift. */
+export function bigThreeNames(names: Iterable<string>): Partial<Record<keyof MeetTotal, string>> {
+  const out: Partial<Record<keyof MeetTotal, string>> = {};
+  // Shortest first: plain "Squat" before "Pause Squat".
+  const list = [...names].filter((n) => !/split|goblet|romanian|front|stiff|dumbbell|incline|decline|close/i.test(n)).sort((a, b) => a.length - b.length);
+  const find = (re: RegExp) => list.find((n) => re.test(n));
+  const sq = find(/\bsquat\b/i), be = find(/bench press/i), dl = find(/^deadlift|conventional deadlift|sumo deadlift/i);
+  if (sq) out.squat = sq;
+  if (be) out.bench = be;
+  if (dl) out.deadlift = dl;
   return out;
 }
 
 /** What a season planner plugin is given. */
 export function seasonPlannerInput(weeks: number, aim: SeasonAim, fromMs: number, dateMs: number) {
-  return { weeks, aim: aim.kind === "event" ? { kind: aim.kind, title: aim.title } : aim.kind === "goal" ? { kind: aim.kind, text: aim.text, exercise: aim.exercise, kg: aim.kg } : { kind: aim.kind }, fromMs, dateMs, logit: fitSeason(weeks) };
+  return { weeks, aim: aim.kind === "event" ? { kind: aim.kind, title: aim.title } : aim.kind === "goal" ? { kind: aim.kind, text: aim.text, exercise: aim.exercise, kg: aim.kg } : aim.kind === "meet" ? { kind: aim.kind, ...(aim.total ? { totalKg: totalKg(aim.total) } : {}) } : { kind: aim.kind }, fromMs, dateMs, logit: fitSeason(weeks) };
 }
 
 const weekTypeOrNull = (w: unknown): WeekType | null => (w && typeof w === "object" && typeof (w as WeekType).kind === "string" ? (w as WeekType) : null);

@@ -30,7 +30,8 @@
   const KINDS: { id: Kind; label: string }[] = [
     { id: "lift", label: "Lift" },
     { id: "reps", label: "Reps" },
-    { id: "count", label: "Total" },
+    // "Total" read as squat + bench + deadlift to a powerlifter (30.16): that's the meet's total now.
+    { id: "count", label: "Count" },
     { id: "bodyweight", label: "Bodyweight" },
   ];
 

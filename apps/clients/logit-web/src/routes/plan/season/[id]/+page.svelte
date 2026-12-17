@@ -1,7 +1,8 @@
 <!-- A season on the web (B41): its blocks on a timeline to the date; drag a block's edge (or − and +, or the
      arrow keys on the edge) to change its length, the others re-fit and Peak never goes under 2 weeks. Drag a
      middle block's body (or its grip and the arrow keys) to move it whole. The
-     expected max moves as you drag. Undo, and a table of the blocks. -->
+     expected max moves as you drag. Undo, and a table of the blocks. A meet's total (F2); Shift the season after
+     weeks off (F3): back N weeks, keeping the meet or moving it. -->
 <script lang="ts">
   import { onMount } from "svelte";
   import GripHorizontal from "@lucide/svelte/icons/grip-horizontal";
@@ -19,7 +20,9 @@
   import { exerciseHistoryFrom } from "@logit/core/domain/exerciseHistory";
   import { templateLabel, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { weekTypeLabel } from "@logit/core/domain/weekTypes";
-  import { PART_LABEL, expectedOnDay, movePart, refitSeason, resizePart, seasonView, trainingWeeksLeft, type SeasonPart } from "@logit/core/domain/season";
+  import { PART_LABEL, expectedOnDay, movePart, refitSeason, resizePart, seasonView, shiftSeason, totalKg, trainingWeeksLeft, type SeasonPart } from "@logit/core/domain/season";
+  import * as Dialog from "$lib/components/ui/dialog";
+  import * as RadioGroup from "$lib/components/ui/radio-group";
   import type { WorkoutSession } from "@logit/core/domain/workout";
 
   const WEEK = 7 * 86_400_000;
@@ -113,6 +116,22 @@
     undo = undo.slice(0, -1); note = null;
   }
 
+  // F3: back N weeks after time off, keeping the meet or moving it (the phone's Shift the season).
+  let shiftOpen = $state(false);
+  let shiftBy = $state(1);
+  let shiftMode = $state<"keep" | "move">("keep");
+  const shifted = $derived(saved && shiftOpen ? { keep: shiftSeason(saved, shiftBy, "keep", now), move: shiftSeason(saved, shiftBy, "move", now) } : null);
+  const isMeet = $derived(saved?.aim.kind === "meet" || saved?.aim.kind === "event");
+  async function doShift() {
+    const next = shifted?.[shiftMode];
+    if (!next) return;
+    note = null;
+    const to = saved!.week - shiftBy;
+    await apply(next);
+    shiftOpen = false;
+    toast.success(`Back to week ${to}`);
+  }
+
   // The lift: the goal's, else the squat (or the first lift with an estimate).
   const lift = $derived.by(() => {
     if (!v) return null;
@@ -151,9 +170,12 @@
   <div class="flex flex-col gap-4 pb-20">
     <header class="flex flex-wrap items-start justify-between gap-3">
       <div class="flex flex-col"><h1 class="text-[26px] font-bold tracking-tight">{v.name}</h1><span class="text-[13px] text-muted-foreground">{short(v.dateMs)}{v.aim.kind === "event" && v.aim.group ? ` · ${v.aim.group}` : ""} · {v.weeksToGo} weeks to go · {v.parts[0]?.block.season?.plannedBy ? `planned by ${v.parts[0].block.season.plannedBy}` : "planned back from the date"}</span></div>
-      <div class="flex gap-2">{#if undo.length}<Button variant="outline" onclick={() => void undoLast()}>Undo</Button>{/if}<Button variant="outline" onclick={() => goto("/plan")}>Plan</Button></div>
+      <div class="flex gap-2">{#if undo.length}<Button variant="outline" onclick={() => void undoLast()}>Undo</Button>{/if}{#if v.now && v.week > 1}<Button variant="outline" onclick={() => { shiftBy = 1; shiftMode = "keep"; shiftOpen = true; }}>Shift the season…</Button>{/if}<Button variant="outline" onclick={() => goto("/plan")}>Plan</Button></div>
     </header>
 
+    {#if v.aim.kind === "meet" && v.aim.total}
+      <p class="text-[13px] tabular-nums"><b class="font-semibold">Total {formatWeight(totalKg(v.aim.total), unit)}</b> <span class="text-muted-foreground">· squat {formatWeight(v.aim.total.squat, unit)}, bench {formatWeight(v.aim.total.bench, unit)}, deadlift {formatWeight(v.aim.total.deadlift, unit)}</span></p>
+    {/if}
     <section class="flex flex-col gap-3 rounded-[10px] border border-border bg-card px-[18px] py-4">
       <div class="flex gap-1.5 select-none" bind:this={bar}>
         {#each v.parts as p (p.block.id)}
@@ -214,3 +236,30 @@
     <p class="text-xs text-muted-foreground">The expected max is today's estimate plus your recent weekly gain for each training week left; deloads and the taper don't count. Drag a block's edge (or use − and +) to change its length, or drag a middle block to move it; the others re-fit to the date. On the phone the season is there to follow.</p>
   </div>
 {/if}
+
+<Dialog.Root bind:open={shiftOpen}>
+  <Dialog.Content class="sm:max-w-md">
+    <Dialog.Header><Dialog.Title>Shift the season</Dialog.Title></Dialog.Header>
+    {#if saved}
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-medium">Later by</span>
+        <div class="flex items-center gap-2">
+          <Button variant="outline" size="icon" aria-label="Fewer weeks" disabled={shiftBy <= 1} onclick={() => shiftBy--}>−</Button>
+          <span class="w-20 text-center text-sm font-semibold tabular-nums" aria-live="polite">{shiftBy} {shiftBy === 1 ? "week" : "weeks"}</span>
+          <Button variant="outline" size="icon" aria-label="More weeks" disabled={shiftBy >= saved.week - 1} onclick={() => shiftBy++}>+</Button>
+        </div>
+      </div>
+      <span class="text-sm">{isMeet ? "Your meet is" : "Your season ends"} on {short(saved.dateMs)}. You're in week {saved.week} of {saved.of}.</span>
+      <RadioGroup.Root value={shiftMode} onValueChange={(m) => (shiftMode = m as "keep" | "move")} class="flex flex-col gap-2" aria-label={isMeet ? "Meet" : "Season end"}>
+        {#each [["keep", isMeet ? "Keep the meet date" : "Keep the end date"], ["move", isMeet ? "Move everything, meet too" : "Move everything"]] as [mode, title] (mode)}
+          {@const r = shifted?.[mode as "keep" | "move"]}
+          <label class="flex cursor-pointer items-start gap-3 rounded-xl border px-3.5 py-3 transition-colors {shiftMode === mode ? 'border-primary/60 bg-muted' : 'border-border hover:bg-muted/50'} {r ? '' : 'opacity-50'}">
+            <RadioGroup.Item value={mode} class="mt-0.5" disabled={!r} />
+            <span><span class="block text-sm font-medium">{title}</span><span class="block text-[13px] text-muted-foreground">{#if !r}No room: Peak keeps at least 2 weeks and the weeks you've done stay.{:else if mode === "keep"}Back to week {saved.week - shiftBy}. {r.flatMap((b) => { const was = saved.parts.find((p) => p.block.id === b.id)?.weeks ?? b.weeks.length; return was > b.weeks.length ? [`${PART_LABEL[b.season!.part]} is ${was - b.weeks.length} ${was - b.weeks.length === 1 ? "week" : "weeks"} shorter`] : []; }).join(", ")}; the date stays.{:else}Back to week {saved.week - shiftBy}. Season ends {short(r[r.length - 1]!.season!.dateMs)}.{/if}</span></span>
+          </label>
+        {/each}
+      </RadioGroup.Root>
+      <Button disabled={!shifted?.[shiftMode]} onclick={() => void doShift()}>Shift by {shiftBy} {shiftBy === 1 ? "week" : "weeks"}</Button>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>

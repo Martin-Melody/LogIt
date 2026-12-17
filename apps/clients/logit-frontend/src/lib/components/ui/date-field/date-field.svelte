@@ -40,7 +40,8 @@
 	// The phone's own date order (15/04/1996 in Ireland): bits-ui's own default is en-US, which turned a
 	// typed 15 April into 5 April.
 	const locale = typeof navigator !== "undefined" ? (navigator.languages?.[0] ?? navigator.language ?? "en-IE") : "en-IE";
-	const placeholder = $derived<DateValue>(dv ?? maxDv ?? new CalendarDate(1995, 1, 1));
+	// A future date (a meet, a season) starts from its earliest day, not 1995.
+	const placeholder = $derived<DateValue>(dv ?? maxDv ?? minDv ?? new CalendarDate(1995, 1, 1));
 </script>
 
 <DateFieldPrimitive.Root
