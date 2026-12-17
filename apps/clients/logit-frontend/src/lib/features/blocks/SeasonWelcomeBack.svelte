@@ -4,18 +4,17 @@
   import { slide } from "svelte/transition";
   import ShiftSeasonSheet from "./ShiftSeasonSheet.svelte";
   import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
-  import { BREAK_DAYS } from "@logit/core/domain/mesocycle";
+  import { BREAK_DAYS, weeksAway } from "@logit/core/domain/mesocycle";
   import type { SeasonView } from "@logit/core/domain/season";
   import type { WorkoutSession } from "@logit/core/domain/workout";
 
   let { v, sessions, shifting = $bindable(false) }: { v: SeasonView; sessions: WorkoutSession[]; shifting?: boolean } = $props();
 
   const now = Date.now();
-  const WEEK = 7 * 86_400_000;
   let carryOn = $state(0);
   const last = $derived(sessions.filter((s) => s.endedAtMs).map((s) => s.startedAtMs).sort((a, b) => b - a)[0] ?? 0);
   const since = $derived(Math.max(last, v.parts[0]!.from));
-  const off = $derived(v.now && v.week > 1 ? Math.floor((now - since) / WEEK) : 0);
+  const off = $derived(v.now && v.week > 1 ? weeksAway(Math.floor((now - since) / 86_400_000)) : 0);
   const CARRY = $derived(`logit:season:carry-on:${v.id}`);
   const gap = $derived(off >= 1 && now - since > BREAK_DAYS * 86_400_000 && Number(getAccountItem(CARRY) ?? 0) < last + 1 && carryOn < last + 1 ? off : 0);
   function carry() { setAccountItem(CARRY, String(last + 1)); carryOn = last + 1; }

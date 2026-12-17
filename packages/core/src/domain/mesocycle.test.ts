@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deloadNextWeek, deloadProposal, cellKey, copyWeek, fillCellToEnd, insertWeek, setBlockCell, startDraft, easierWeekDue, repeatIfDue, blockToday, easierSpans, easierSpansText, blockWeekNumber, currentBlock, easierWeek, everyNthWeek, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, resumeBlock, runAgain, setBlockWeek, shouldPauseForBreak, templateWeeks } from "./mesocycle";
+import { deloadNextWeek, deloadProposal, cellKey, copyWeek, fillCellToEnd, insertWeek, setBlockCell, startDraft, easierWeekDue, repeatIfDue, blockToday, easierSpans, easierSpansText, blockWeekNumber, currentBlock, easierWeek, everyNthWeek, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, resumeBlock, runAgain, setBlockWeek, shouldPauseForBreak, weeksAway, templateWeeks } from "./mesocycle";
 import type { WorkoutSplit } from "./WorkoutSplit";
 
 const DAY = 86_400_000;
@@ -137,5 +137,15 @@ describe("easier weeks as bands (B21)", () => {
     expect(easierSpansText(spans, start + 20 * 7 * 86_400_000)).toBe("2 deloads and the taper");
     expect(easierSpansText(spans, start + 5 * 7 * 86_400_000)).toBe("1 deload");
     expect(easierSpansText(spans, start)).toBeNull();
+  });
+});
+
+describe("weeksAway", () => {
+  it("is one count, to the nearest week and never under one", () => {
+    expect(weeksAway(10)).toBe(1);
+    expect(weeksAway(25)).toBe(4);
+    expect(weeksAway(28)).toBe(4);
+    expect(weeksAway(31)).toBe(4);
+    expect(weeksAway(0)).toBe(1);
   });
 });
