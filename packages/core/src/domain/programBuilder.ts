@@ -242,7 +242,9 @@ export function repeatWeek(program: CoachProgram, n: number): CoachProgram {
   const src = weeks.find((w) => w.weekNumber === n);
   if (!src) return program;
   const shiftDay = (d: ProgramDay): ProgramDay => ({ ...d, blocks: d.blocks.map((b) => shiftBlock(b, n)) });
-  const copy: ProgramWeek = { ...src, id: createId("pweek"), weekNumber: n + 1 };
+  // The copy plans what week n did: the progression holds for it (a Linear row would otherwise add its step, and
+  // "week 1 again" would come out heavier). It still counts as training, unlike a deload.
+  const copy: ProgramWeek = { ...src, id: createId("pweek"), weekNumber: n + 1, again: true };
   const next = [...weeks.filter((w) => w.weekNumber <= n), copy, ...weeks.filter((w) => w.weekNumber > n).map((w) => ({ ...w, weekNumber: w.weekNumber + 1 }))]
     .map((w) => ({ ...w, days: w.days.map(shiftDay) }));
   return touchCoachProgram({

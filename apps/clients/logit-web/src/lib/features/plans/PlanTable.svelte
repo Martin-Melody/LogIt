@@ -523,7 +523,8 @@
             <th class="min-w-[116px] border-b border-border px-3 py-1.5 text-left text-xs font-medium whitespace-nowrap {w.weekNumber === nowWeek ? 'text-foreground' : 'text-muted-foreground'}">
               {#snippet weekHead()}
                 Week {w.weekNumber}{#if nowWeek != null && w.weekNumber < nowWeek} · done{:else if w.weekNumber === nowWeek} · now{/if}
-                {#if wt}<span class="ml-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {wt.progression === 'pauses' ? 'bg-highlight-fill/25 text-highlight' : 'bg-muted text-foreground'}">{weekTypeLabel(wt)}</span>{/if}
+                {#if wt}<span class="ml-1.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {wt.progression === 'pauses' ? 'bg-highlight-fill/25 text-highlight' : 'bg-muted text-foreground'}">{weekTypeLabel(wt)}</span>
+                {:else if w.again}<span class="ml-1.5 rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold text-foreground" title="Plans what week {w.weekNumber - 1} did">Repeat</span>{/if}
               {/snippet}
               {#if weekMenus}
                 <!-- Round 30 (board J2): the week's own ⋯, right-click or "." on it. -->
@@ -700,7 +701,7 @@
 <WritingPanel bind:open={writingOpen} />
 
 <Popover.Root bind:open={popOpen}>
-  <Popover.Content customAnchor={popAnchor} side="bottom" align="start" class="w-[300px] gap-3 p-3.5" aria-label={pop ? `${pop.name}, week ${pop.at.week}` : undefined}>
+  <Popover.Content customAnchor={popAnchor} side="bottom" align="start" class="w-[300px] gap-3 p-3.5" role="dialog" aria-label={pop ? `${pop.name}, week ${pop.at.week}` : undefined}>
     {#if pop}
       {@const p = pop}
       {@const wt = weekTypeOf(weeks.find((w) => w.weekNumber === p.at.week) ?? {})}

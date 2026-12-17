@@ -94,6 +94,9 @@ export type ProgramWeek = {
   lighter?: boolean;
   /** Its type (Phase 6.4): Deload, Test, the coach's own… Absent = normal. */
   type?: import("./weekTypes").WeekType;
+  /** A repeat of the week before it ("Repeat this week", round 30): the progression holds, so it plans what that
+   * week did, and the weeks after carry on from there. */
+  again?: boolean;
   days: ProgramDay[];
 };
 

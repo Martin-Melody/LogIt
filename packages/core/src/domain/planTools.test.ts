@@ -66,6 +66,12 @@ describe("week tools", () => {
     expect(r.weeks.every((w) => w.days.map((d) => d.id).join() === "d1,d2")).toBe(true);
   });
 
+  it("Linear: the repeated week plans the same weight, then the steps carry on", () => {
+    const r = repeatWeek(plan({ kind: "linear", stepKg: 2.5 }), 2);
+    expect(kg(r, "sq").slice(0, 5)).toEqual([100, 102.5, 102.5, 105, 107.5]);
+    expect(r.weeks.find((w) => w.weekNumber === 3)).toMatchObject({ again: true });
+  });
+
   it("repeating a typed week takes the typed numbers into its copy", () => {
     const p = repeatWeek(ok(typeCell(plan({ kind: "fixed" }), "sq", 3, "5x5 @100")), 3);
     expect(tableCell(p, "sq", 3)?.sets).toHaveLength(5);

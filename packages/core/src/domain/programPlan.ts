@@ -84,7 +84,7 @@ export function planExercise(program: CoachProgram, blockId: string, ctx: PlanCo
     if (!block || !inWeek(block, w.weekNumber)) { out.push(null); continue; }
     // A week whose type pauses the progression (a deload) plans from where it was; the next carries on.
     const wt = weekTypeOf(w);
-    if (wt?.progression !== "pauses") ++k;
+    if (wt?.progression !== "pauses" && !w.again) ++k;
     // Weeks with their own numbers (typed into the plan table, "Weeks 3–8") start from them: a Linear step counts
     // from the first of those weeks, so the 105 typed into week 3 is 105 there and 107.5 in week 4 (round 30, Pat).
     const own = ownWeeksOf(w, blockId);

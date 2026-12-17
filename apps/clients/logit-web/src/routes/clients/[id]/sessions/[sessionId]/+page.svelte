@@ -15,7 +15,7 @@
   import { formatWeight } from "@logit/core/domain/units";
   import { comparePlan, planRowWords, sessionTitle, type PlanRow } from "@logit/core/domain/sessionHistory";
   import { blockDisplayName, isContinuationSet, type SessionBlock, type StrengthBlockData, type WorkoutSession } from "@logit/core/domain/workout";
-  import type { CoachProgram } from "@logit/core/domain/CoachProgram";
+  import { getProgramProgress, type CoachProgram } from "@logit/core/domain/CoachProgram";
 
   const clientId = $derived(page.params.id!);
   const sessionId = $derived(page.params.sessionId!);
@@ -40,8 +40,15 @@
   const first = $derived((client?.name ?? clientName(clientId)).split(" ")[0]);
   const cmp = $derived(session ? comparePlan(session) : null);
   const minutes = $derived(session?.endedAtMs && session.endedAtMs > session.startedAtMs ? Math.round((session.endedAtMs - session.startedAtMs) / 60_000) : null);
+  // The program week it was in: as the workout kept it, else from when the program started.
+  const weekNo = $derived.by(() => {
+    if (!session || !program) return null;
+    if (session.source?.week) return session.source.week.number;
+    const p = getProgramProgress(program, session.startedAtMs);
+    return p.status === "running" ? p.weekNumber : null;
+  });
   const line = $derived([
-    session?.source?.week && program ? `Week ${session.source.week.number} of ${program.name}` : session?.source?.parentName,
+    weekNo != null && program ? `Week ${weekNo} of ${program.name}` : session?.source?.parentName,
     minutes != null ? `${minutes} min` : null,
   ].filter(Boolean).join(" · "));
 
