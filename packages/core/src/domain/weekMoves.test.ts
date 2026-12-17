@@ -92,6 +92,35 @@ describe("a week that carries on (A done last Sunday: B Mon, C Wed, A Fri)", () 
   });
 });
 
+describe("a workout a day early (journey J3: Push Mon / Legs Wed / Pull Fri, Push done Sunday 29 Nov)", () => {
+  const push = did("2026-11-29", a!.id);
+
+  it("Wednesday is Legs on its own day: nothing was missed", () => {
+    const p = planWeek(mwf, [push], "2026-12-02");
+    expect(p.slots[2]).toMatchObject({ dayId: b!.id, state: "today" });
+    expect(p.slots[2]!.movedFromWeekday).toBeUndefined();
+    expect(p.moves).toEqual([]);
+    // Pull stays on its Friday; Push comes round again after it.
+    expect(p.slots[4]).toMatchObject({ dayId: c!.id, state: "planned" });
+    expect(p.slots.findIndex((x) => x.dayId === a!.id)).toBe(5);
+  });
+
+  it("Friday is Pull, after Legs on Wednesday", () => {
+    const p = planWeek(mwf, [push, did("2026-12-02", b!.id)], "2026-12-04");
+    expect(p.slots[4]).toMatchObject({ dayId: c!.id, state: "today" });
+    expect(p.slots[4]!.movedFromWeekday).toBeUndefined();
+    expect(p.moves).toEqual([]);
+  });
+
+  it("Monday still carries on (Legs, not Push again), and a day really gone by is missed", () => {
+    expect(planWeek(mwf, [push], "2026-11-30").slots[0]).toMatchObject({ dayId: b!.id, state: "today" });
+    // Thursday: Legs's own Wednesday went by without it.
+    const p = planWeek(mwf, [push], "2026-12-03");
+    expect(p.slots[3]).toMatchObject({ dayId: b!.id, state: "today" });
+    expect(p.slots[3]!.movedFromWeekday).toBe(3);
+  });
+});
+
 describe("changing a day's weekday", () => {
   it("from next week: this week stays as it was", () => {
     const changed = setDayWeekday(mwf, c!.id, 6, "2026-12-17");

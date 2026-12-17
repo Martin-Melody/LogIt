@@ -99,7 +99,11 @@ export function planWeek(
   // The split carries on from the last workout done before this week (decision 1, Martin 2026-11-30: a
   // workout before the first week counts): weekdays say when, the split's order says what, so Push on
   // Sunday makes Monday the day after Push, not Push again.
-  const carried = carryOn(shape.filter((x) => x.wd != null).map((x) => ({ ...x.d, weekday: x.wd! })).sort(inOrder), sessions, monday);
+  const shaped = shape.filter((x) => x.wd != null).map((x) => ({ ...x.d, weekday: x.wd! })).sort(inOrder);
+  const carried = carryOn(shaped, sessions, monday);
+  // Each day's own weekday this week (where the lifter put it, if they moved it): a day dealt an earlier one
+  // by carry-on isn't missed until its own has gone by.
+  const ownOf = new Map(shaped.map((d) => [d.id, d.weekday]));
   // Then the lifter's move or skip for this week, on the week as it's shown: moving a day after carry-on
   // re-dealt the weekdays used to re-deal them again, so the moved day stayed put and another one moved.
   const ofWeek = [...carried, ...shape.filter((x) => x.wd == null).map((x) => x.d)].map((d) => {
@@ -107,6 +111,10 @@ export function planWeek(
     return { d, wd: m && !m.own ? m.to : carried.includes(d) ? d.weekday : m?.to };
   });
   const workouts = ofWeek.filter((x) => x.wd != null).map((x) => ({ ...x.d, weekday: x.wd! })).sort(inOrder);
+  for (const x of ofWeek) if (moveOf(x.d) && !moveOf(x.d)!.own && x.wd != null) ownOf.set(x.d.id, x.wd);
+  /** Where a day not done yet is due: its dealt day, or once that's gone by, its own weekday if that's still
+   * to come (Push done Sunday deals Legs to Monday; on Wednesday, Legs's own day, nothing was missed). */
+  const due = (d: SplitDay) => { const dealt = pos(d.weekday!), own = pos(ownOf.get(d.id) ?? d.weekday!); return dealt >= t ? dealt : own >= t ? own : Math.max(dealt, own); };
   const skipped = ofWeek
     .filter((x) => x.wd === null && x.d.weekday != null)
     .map((x) => ({ dayId: x.d.id, dayName: dayLabel(split, x.d), weekday: x.d.weekday! }));
@@ -138,8 +146,11 @@ export function planWeek(
       else placed.set(at, { day }), (pointer = at + 1);
       continue;
     }
-    const original = pos(day.weekday!);
+    const original = due(day);
     let at = Math.max(pointer, original);
+    // Pushed off its dealt day by the one before it: its own weekday, when that's still ahead.
+    const own = pos(ownOf.get(day.id) ?? day.weekday!);
+    if (at !== original && own > at) at = own;
     while (doneOn.has(at) && at < 7) at++;
     if (at > 6) {
       // Its day came before the plan started, so it was never due: not "won't fit this week".
@@ -152,15 +163,16 @@ export function planWeek(
     }
     // A workout whose day came before the plan started wasn't missed: never "Wednesday's
     // workout moved" to someone who joined on Thursday.
-    const moved = at !== original && (!start || dates[original]! >= start);
-    placed.set(at, { day, fromWeekday: moved ? day.weekday : undefined });
-    if (moved) moves.push({ dayId: day.id, dayName: dayLabel(split, day), fromWeekday: day.weekday!, toWeekday: (at + 1) % 7 });
+    const moved = at !== original && at !== own && (!start || dates[original]! >= start);
+    const from = (original + 1) % 7;
+    placed.set(at, { day, fromWeekday: moved ? from : undefined });
+    if (moved) moves.push({ dayId: day.id, dayName: dayLabel(split, day), fromWeekday: from, toWeekday: (at + 1) % 7 });
     pointer = at + 1;
   }
 
   // Only a workout missed after the plan started moves things: one laid out late because the
   // plan began mid-week (and whatever it pushes along) isn't "moved".
-  const missed = remaining.some((d) => pos(d.weekday!) < t && (!start || dates[pos(d.weekday!)]! >= start));
+  const missed = remaining.some((d) => due(d) < t && (!start || dates[due(d)]! >= start));
   if (!missed) {
     moves.length = 0;
     for (const p of placed.values()) delete p.fromWeekday;
