@@ -345,6 +345,7 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
              .OnDelete(DeleteBehavior.Cascade);
             e.HasOne(n => n.Group).WithMany().HasForeignKey(n => n.GroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(n => n.Event).WithMany().HasForeignKey(n => n.EventId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(n => n.Session).WithMany().HasForeignKey(n => n.SessionId).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<DmThread>(e =>

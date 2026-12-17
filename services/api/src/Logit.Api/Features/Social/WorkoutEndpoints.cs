@@ -149,7 +149,7 @@ public static class WorkoutEndpoints
 
         var now = clock.GetUtcNow().UtcDateTime;
         db.WorkoutCheers.Add(new WorkoutCheer { SessionId = id, UserId = me, CreatedAt = now });
-        db.Notifications.Add(new Notification { UserId = session.UserId, ActorId = me, Type = NotificationType.WorkoutCheer, CreatedAt = now });
+        db.Notifications.Add(new Notification { UserId = session.UserId, ActorId = me, Type = NotificationType.WorkoutCheer, SessionId = id, CreatedAt = now });
         await db.SaveChangesAsync();
         return Results.NoContent();
     }

@@ -167,6 +167,15 @@ public class FriendsWorkoutsTests : IDisposable
         Assert.Equal(1, (await Workouts(ciara, "ciara"))[0].GetProperty("cheers").GetInt32());
         Assert.Equal(HttpStatusCode.NotFound, (await ciara.PostAsync($"/workouts/{id}/cheer", null)).StatusCode); // not your own
         await _api.WithDbAsync(async db => Assert.Equal(1, await db.Notifications.CountAsync(n => n.ActorId == liamId && n.Type == NotificationType.WorkoutCheer)));
+        // The notification names the workout (its day from the plan), and the push line says so too.
+        var note = (await ciara.GetFromJsonAsync<JsonElement>("/notifications", ApiFactory.Json)).GetProperty("notifications").EnumerateArray().Single(n => n.GetProperty("type").GetString() == "WorkoutCheer");
+        Assert.Equal("Pull", note.GetProperty("workout").GetProperty("name").GetString());
+        await _api.WithDbAsync(async db =>
+        {
+            var n = await db.Notifications.Include(x => x.Session).SingleAsync(x => x.ActorId == liamId && x.Type == NotificationType.WorkoutCheer);
+            n.CreatedAt = DateTimeOffset.FromUnixTimeMilliseconds(1765002880000).UtcDateTime.AddDays(1);
+            Assert.Equal("cheered your Pull workout from Saturday", Logit.Api.Features.Push.PushDispatcher.CheeredWorkout(n));
+        });
 
         await Set(ciara, new { cheersFrom = "Off" });
         Assert.False((await Workouts(ava, "ciara"))[0].GetProperty("canCheer").GetBoolean());

@@ -303,6 +303,8 @@ export interface ApiNotification {
   groupPostId?: string | null;
   /** The GroupEvent… kinds: which event. */
   event?: { id: string; title: string; startsAt: string } | null;
+  /** WorkoutCheer: which workout, so the line can name it. */
+  workout?: { name: string | null; atMs: number } | null;
 }
 
 export interface NotificationPage {

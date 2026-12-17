@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { cheeredText } from "@logit/core/api/workoutsApi";
   import { toast } from "$lib/components/ui/sonner";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import {
@@ -98,7 +99,7 @@
       case "CoachPaymentFailed": return "couldn't take your coaching payment. Check your card in My coach";
       case "Cheer": return "cheered you on";
       case "StoryCheer": return "cheered your story";
-      case "WorkoutCheer": return "cheered your workout";
+      case "WorkoutCheer": return cheeredText(n.workout, Date.now());
       case "GroupNote": return n.group ? `pinned a note in ${n.group.name}` : "pinned a note in a group";
       case "GroupRequest": return n.group ? `asked to join ${n.group.name}` : "asked to join your group";
       case "GroupApproved": return n.group ? `let you into ${n.group.name}` : "let you into the group";

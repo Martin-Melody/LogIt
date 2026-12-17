@@ -38,6 +38,10 @@ public class Notification
     public Guid? EventId { get; set; }
     public GroupEvent? Event { get; set; }
 
+    /// Set for WorkoutCheer: which workout was cheered, so the line can name it.
+    public Guid? SessionId { get; set; }
+    public SyncedWorkoutSession? Session { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? ReadAt { get; set; }
 

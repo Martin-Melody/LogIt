@@ -59,6 +59,14 @@ export const workoutCardJson = (w: FriendWorkout, unit: WeightUnit = "kg"): stri
     exercises: w.exercises.map((e) => ({ name: e.name, sets: e.sets, ...(e.distanceM ? { top: loadOf(e, unit) } : {}) })),
   });
 
+/** "cheered your Push workout from Thursday"; plain "cheered your workout" when it can't be named any more. */
+export function cheeredText(w: { name: string | null; atMs: number } | null | undefined, nowMs: number): string {
+  if (!w) return "cheered your workout";
+  const d = new Date(w.atMs);
+  const when = nowMs - w.atMs < 6 * 86_400_000 ? d.toLocaleDateString("en-GB", { weekday: "long" }) : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return `cheered your ${w.name ? `${w.name} ` : ""}workout from ${when}`;
+}
+
 /** "Today", "Mon", "12 Dec": when a friend's workout ended, as the board lists them. */
 export function whenLabel(atMs: number, nowMs: number): string {
   const d = new Date(atMs);

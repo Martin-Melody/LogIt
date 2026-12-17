@@ -1,3 +1,4 @@
+using Logit.Api.Features.Social;
 using Logit.Api.Data;
 using Logit.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +53,7 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
             .Where(n => n.PushedAt == null && (n.CreatedAt < tooOld || !db.PushDevices.Any(d => d.UserId == n.UserId)))
             .ExecuteUpdateAsync(s => s.SetProperty(n => n.PushedAt, now), ct);
 
-        var pending = await db.Notifications.Include(n => n.Actor).Include(n => n.Group).Include(n => n.Event)
+        var pending = await db.Notifications.Include(n => n.Actor).Include(n => n.Group).Include(n => n.Event).Include(n => n.Session)
             .Where(n => n.PushedAt == null)
             .OrderBy(n => n.CreatedAt)
             .Take(2000)
@@ -408,6 +409,15 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
             : (minute >= s.QuietFromMinute && On(local)) || (minute < s.QuietToMinute && On(local.AddDays(-1)));
     }
 
+    /// "cheered your Push workout from Thursday": the name and the day when the workout can still be read.
+    public static string CheeredWorkout(Notification n)
+    {
+        if (n.Session is null || WorkoutEndpoints.Summarise(n.Session.DataJson) is not { } w) return "cheered your workout";
+        var day = DateTimeOffset.FromUnixTimeMilliseconds(w.AtMs).UtcDateTime;
+        var when = n.CreatedAt - day < TimeSpan.FromDays(6) ? day.DayOfWeek.ToString() : day.ToString("d MMM", System.Globalization.CultureInfo.InvariantCulture);
+        return $"cheered your {(w.Name is { } name ? name + " " : "")}workout from {when}";
+    }
+
     /// Same wording as the app's Inbox.
     private static string What(Notification n) => n.Type switch
     {
@@ -433,7 +443,7 @@ public class PushDispatcher(IServiceScopeFactory scopes, ILogger<PushDispatcher>
         NotificationType.CoachClientLeft => "stopped coaching",
         NotificationType.Cheer => "is cheering you on",
         NotificationType.StoryCheer => "cheered your story",
-        NotificationType.WorkoutCheer => "cheered your workout",
+        NotificationType.WorkoutCheer => CheeredWorkout(n),
         NotificationType.GroupNote => n.Group is null ? "pinned a note" : $"pinned a note in {n.Group.Name}",
         NotificationType.GroupRequest => n.Group is null ? "asked to join your group" : $"asked to join {n.Group.Name}",
         NotificationType.GroupApproved => n.Group is null ? "let you into the group" : $"let you into {n.Group.Name}",
