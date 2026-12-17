@@ -10,7 +10,7 @@
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { liftGoalSeries, recentPoints, repsGoalSeries, robustTrend, type Goal, type GoalTarget } from "@logit/core/domain/goals";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
-  import { getExerciseRepo, getWorkoutRepo } from "$lib/data/repoProvider";
+  import { getExerciseRepo, getProgressionRepo, getWorkoutRepo } from "$lib/data/repoProvider";
 
   /**
    * Set or change a goal. Bodyweight isn't stored here: it's the nutrition goal's target
@@ -85,8 +85,8 @@
     const goalReps = k === "lift" && r >= 1 ? Math.round(r) : 1;
     void getExerciseHistory(
       { id: ex.exerciseId, name: ex.name },
-      { workoutRepo: getWorkoutRepo(), exerciseRepo: getExerciseRepo() },
-      { includeExcluded: true },
+      { workoutRepo: getWorkoutRepo(), exerciseRepo: getExerciseRepo(), progressionRepo: getProgressionRepo() },
+      { includeExcluded: true, beforeLogIt: true },
     ).then(({ history }) => {
       if (history.length === 0) {
         hint = "No sessions with this exercise yet.";

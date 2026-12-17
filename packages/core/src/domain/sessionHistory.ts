@@ -9,6 +9,7 @@ import { CORE_EXERCISES, coreExerciseById, findExerciseByName } from "./coreExer
 import type { MuscleGroup } from "./exercise";
 import type { ProgramDay, ProgramStrength } from "./CoachProgram";
 import type { SessionWeek } from "./weekTypes";
+import type { StartingLift } from "./startingLift";
 import type { PlannedBlock, PlannedGroup, SplitDay, WorkoutSplit } from "./WorkoutSplit";
 import { plannedBlockName } from "./WorkoutSplit";
 import { dayNumber as splitDayNumber, splitDayName } from "./splitSchedule";
@@ -409,11 +410,15 @@ export type HistoryPR = {
 
 /**
  * The PRs each session set, by the same rule as the workout recap (getSessionPRs): an
- * exercise's best working set beat every earlier one. A first time isn't a PR here.
+ * exercise's best working set beat every earlier one. A first time isn't a PR here. `before`: the best lifts
+ * typed in at setup, the ones to beat from the start (round 30, call C; startingLiftsFrom).
  */
-export function historyPRs(sessions: readonly WorkoutSession[]): Map<string, HistoryPR[]> {
+export function historyPRs(sessions: readonly WorkoutSession[], before: readonly StartingLift[] = []): Map<string, HistoryPR[]> {
   const out = new Map<string, HistoryPR[]>();
   const bestByKey = new Map<string, BestSet>();
+  for (const l of before) {
+    for (const k of [...(l.exerciseId ? [`s:id:${l.exerciseId}`] : []), `s:name:${norm(l.exerciseName)}`]) bestByKey.set(k, { weight: l.weightKg, reps: l.reps });
+  }
   const sorted = sessions.filter((s) => s.endedAtMs != null).sort((a, b) => a.startedAtMs - b.startedAtMs);
   for (const s of sorted) {
     const prs: HistoryPR[] = [];

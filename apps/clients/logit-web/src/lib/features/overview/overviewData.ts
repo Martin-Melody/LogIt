@@ -22,7 +22,7 @@ import { smoothWeightSeries, type WeightTrend } from "@logit/core/nutrition/tren
 import { weekProgress, isSatisfied, dueOn, type Habit, type HabitEntry } from "@logit/core/domain/habit";
 import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
 import { syncApi, type RemoteProfile } from "@logit/core/api/syncApi";
-import { getOwnNutritionDeps, getWebDeps, getWebNutritionDeps, getWebSplitRepo } from "$lib/deps";
+import { getOwnNutritionDeps, getWebDeps, getWebNutritionDeps, getWebSplitRepo, loadStartingLifts } from "$lib/deps";
 import { sessionVolumeKg } from "$lib/features/sessionVolume";
 import { goalSeries } from "$lib/features/habitsGoals/goalsData";
 import { goalViewFromSeries } from "@logit/core/domain/goalView";
@@ -234,11 +234,12 @@ async function habitsWeek(clientId: string | undefined, todayIso: string): Promi
 export async function loadOverview(clientId?: string): Promise<OverviewData> {
   const todayIso = localDateIso(new Date());
   const deps = getWebDeps(clientId);
-  const [allSessions, profile, splits, myBlocks] = await Promise.all([
+  const [allSessions, profile, splits, myBlocks, before] = await Promise.all([
     deps.workoutRepo.listAllSessions(),
     syncApi.pullProfile(clientId).then((r) => r.profile).catch(() => null),
     getWebSplitRepo(clientId).getListSplits().catch(() => [] as WorkoutSplit[]),
     loadBlocks(clientId).catch(() => [] as Mesocycle[]),
+    loadStartingLifts(clientId),
   ]);
   const sessions = finished(allSessions);
   const { goals, streak: streakSettings } = parseGoals(profile);
@@ -255,7 +256,7 @@ export async function loadOverview(clientId?: string): Promise<OverviewData> {
   const split = splits.find((s) => s.id === profile?.activeSplitId) ?? null;
   const { week, nextUp } = buildWeek(sessions, split, profile, todayIso);
 
-  const prs = historyPRs(sessions);
+  const prs = historyPRs(sessions, before);
   const records: RecordView[] = [];
   for (const s of sessions) {
     for (const pr of prs.get(s.id) ?? []) records.push({ exerciseName: pr.exerciseName, weight: pr.weight, reps: pr.reps, atMs: s.startedAtMs });

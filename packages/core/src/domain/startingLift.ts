@@ -1,5 +1,5 @@
 import { formatWeight, type WeightUnit } from "./units";
-import type { ExerciseHistoryEntry } from "./progression";
+import type { ExerciseHistoryEntry, ExerciseProgressionSettings } from "./progression";
 import { estimated1RM } from "./oneRepMax";
 
 /**
@@ -10,6 +10,17 @@ import { estimated1RM } from "./oneRepMax";
 export type StartingLift = { exerciseId?: string; exerciseName: string; weightKg: number; reps: number; enteredAtMs: number };
 
 export const STARTING_LIFT_SESSION_ID = "starting-lift";
+
+/** A typed best shown or counted as history is marked by its session id: "Before LogIt" wherever it shows. */
+export const isBeforeLogIt = (e: { sessionId: string }): boolean => e.sessionId === STARTING_LIFT_SESSION_ID;
+
+/** Every typed best on the settings rows. Records start from these (round 30, call C): 250 × 6 isn't a record
+ * for someone who told us 315 × 5. */
+export function startingLiftsFrom(rows: readonly ExerciseProgressionSettings[]): StartingLift[] {
+  return rows
+    .filter((r) => !r.deletedAtMs && r.startingLift && r.startingLift.weightKg > 0 && r.startingLift.reps > 0)
+    .map((r) => ({ ...r.startingLift!, exerciseId: r.exerciseId, exerciseName: r.exerciseName }));
+}
 
 /** Reps the converted set leaves in the tank, for algorithms that repeat last session's sets. */
 const WORKING_SET_RIR = 3;

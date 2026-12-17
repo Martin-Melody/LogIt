@@ -170,6 +170,14 @@ describe("historyPRs", () => {
     expect(prs.get(c.id)!.map((p) => p.kind)).toEqual(["reps"]);
     expect(prs.get(d.id)).toEqual([]);
   });
+
+  it("starts from the best lifts typed in at setup (round 30, call C)", () => {
+    const a = session(2, [strength("Squat", [set(112.5, 6)])]);
+    const b = session(6, [strength("Squat", [set(145, 3)], { exerciseId: "sq" })]);
+    const prs = historyPRs([a, b], [{ exerciseId: "sq", exerciseName: "squat", weightKg: 142.5, reps: 5, enteredAtMs: 0 }]);
+    expect(prs.get(a.id)).toEqual([]);
+    expect(prs.get(b.id)!.map((p) => p.kind)).toEqual(["weight"]);
+  });
 });
 
 describe("previousSameWorkout", () => {

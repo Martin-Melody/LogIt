@@ -3,6 +3,8 @@ import { weekBucket } from "./time";
 import type { ExerciseHistoryEntry } from "./progression";
 import type { SetEntry, WorkoutSession } from "./workout";
 import { exerciseHistoryFrom } from "./exerciseHistory";
+import { isBeforeLogIt } from "./startingLift";
+import { ESTIMATE_SESSIONS, ESTIMATE_WINDOW_MS } from "./strengthEstimate";
 
 /**
  * Goals the lifter sets for themself, and how far along they are. A goal stores only what
@@ -74,13 +76,16 @@ function entryTime(e: ExerciseHistoryEntry): number {
   return e.performedAtMs;
 }
 
-/** Per session: the best estimated weight for the goal's rep count. */
+/** Per session: the best estimated weight for the goal's rep count. A best lift typed in at setup (isBeforeLogIt)
+ * is a point too, and holds like it does in the strength estimate: the next sessions (three, within six weeks)
+ * count as at least it, so a first session planned lighter doesn't read as a drop (round 30, call C). */
 export function liftGoalSeries(
   history: ExerciseHistoryEntry[],
   goal: { weightKg: number; reps: number },
 ): GoalSeries {
   const points: GoalPoint[] = [], easy: GoalPoint[] = [];
   let achievedAtMs: number | null = null;
+  let typed: { at: number; tMs: number; value: number } | null = null;
   for (const e of [...history].sort((a, b) => entryTime(a) - entryTime(b))) {
     let best: number | null = null;
     for (const s of e.sets) {
@@ -90,7 +95,10 @@ export function liftGoalSeries(
       const est = estimateWeightForReps(s.weight, s.reps, goal.reps);
       if (best == null || est > best) best = est;
     }
-    if (best != null) (e.easierWeek ? easy : points).push({ tMs: entryTime(e), value: Math.round(best * 10) / 10 });
+    if (best == null) continue;
+    if (isBeforeLogIt(e)) typed = { at: points.length, tMs: entryTime(e), value: best };
+    else if (typed && !e.easierWeek && points.length - typed.at < ESTIMATE_SESSIONS && entryTime(e) - typed.tMs <= ESTIMATE_WINDOW_MS) best = Math.max(best, typed.value);
+    (e.easierWeek ? easy : points).push({ tMs: entryTime(e), value: Math.round(best * 10) / 10 });
   }
   return { points, achievedAtMs, unit: "kg", ...easierWeeks(history), ...(easy.length ? { easierPoints: easy } : {}) };
 }

@@ -33,7 +33,10 @@
   import { EQUIPMENT, usesBodyweightLoad, type Equipment, type Exercise, type ExercisePatch, type ExerciseType, type MuscleGroup } from "@logit/core/domain/exercise";
   import { EQUIPMENT_LABEL, cleanCues, copyLibraryItem, type CoachRef } from "@logit/core/domain/library";
   import { barbellFor, chosenMachine, dumbbellWeightsKg, machinesFor, usesMachine, type Place, type PlaceMachine } from "@logit/core/domain/place";
-  import { formatLoad, formatWeight, formatEstimate } from "@logit/core/domain/units";
+  import { formatLoad, formatWeight, formatEstimate, fromDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { Badge } from "$lib/components/ui/badge";
+  import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
+  import { saveStartingLift } from "$lib/features/onboarding/startingLifts";
   import type { ExerciseHistoryEntry } from "@logit/core/domain/progression";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
   import { getExerciseStats, type ExerciseStats } from "@logit/core/usecases/progression/getExerciseStats";
@@ -232,6 +235,20 @@
       return { id: h.sessionId, when: h.performedAtMs, text, where: at ? `${at.place.name} · ${at.machine.name}` : h.from ?? "" };
     }),
   );
+  // "Change" on a best lift typed in at setup: the same row onboarding saved, so the planner reads it too.
+  let typedEdit = $state<{ weight: string; reps: string } | null>(null);
+  const typedValid = $derived(!!typedEdit && Number(typedEdit.weight) > 0 && Number.isInteger(Number(typedEdit.reps)) && Number(typedEdit.reps) >= 1);
+  function openTyped(b: { weight: number; reps: number }) {
+    typedEdit = { weight: formatWeight(b.weight, unit, { withUnit: false }), reps: String(b.reps) };
+  }
+  async function saveTyped(remove = false) {
+    if (!exercise || !typedEdit || (!remove && !typedValid)) return;
+    const lift = remove ? null : { weightKg: fromDisplayWeight(Number(typedEdit.weight), unit), reps: Number(typedEdit.reps) };
+    typedEdit = null;
+    await saveStartingLift({ id: exercise.id, name: exercise.name }, lift);
+    stats = await getExerciseStats({ id: exercise.id, name: exercise.name }, getProgressionDeps()).catch(() => stats);
+  }
+
   const date = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
   // ── How to ────────────────────────────────────────────────────────────────
@@ -277,6 +294,8 @@
   ];
 </script>
 
+{#snippet beforeTag()}<Badge variant="outline" class="font-medium">Before LogIt</Badge>{/snippet}
+
 {#snippet equipmentField(ex: Exercise)}
   <div class="flex flex-col gap-1 text-sm font-medium">
     <label for="ex-equipment">Equipment</label>
@@ -314,14 +333,25 @@
     {#if shown === "progress"}
       {@render today?.()}
       <ExerciseProgressionPanel exercise={{ id: ex.id, name: ex.name }} showMetrics={false} />
-      {#if stats && stats.totalSessions > 0}
-        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          {#if stats.strongestSet}<dt class="text-muted-foreground">Best set</dt><dd class="font-semibold tabular-nums">{formatLoad(stats.strongestSet.weight, unit, bodyweight)} × {stats.strongestSet.reps}{#if !bodyweight}<span class="ml-1 text-xs font-normal text-muted-foreground">· your strongest</span>{/if}</dd>{/if}
-          {#if stats.bestSet && !bodyweight && (stats.bestSet.weight !== stats.strongestSet?.weight || stats.bestSet.reps !== stats.strongestSet?.reps)}<dt class="text-muted-foreground">Heaviest</dt><dd class="font-semibold tabular-nums">{formatLoad(stats.bestSet.weight, unit, bodyweight)} × {stats.bestSet.reps}</dd>{/if}
+      {#if stats && (stats.totalSessions > 0 || stats.beforeLogIt)}
+        <dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
+          {#if stats.strongestSet}<dt class="text-muted-foreground">Best set</dt><dd class="flex flex-wrap items-center gap-x-1.5 font-semibold tabular-nums">{formatLoad(stats.strongestSet.weight, unit, bodyweight)} × {stats.strongestSet.reps}{#if stats.strongestSetBeforeLogIt}{@render beforeTag()}{:else if !bodyweight}<span class="text-xs font-normal text-muted-foreground">· your strongest</span>{/if}</dd>{/if}
+          {#if stats.bestSet && !bodyweight && (stats.bestSet.weight !== stats.strongestSet?.weight || stats.bestSet.reps !== stats.strongestSet?.reps)}<dt class="text-muted-foreground">Heaviest</dt><dd class="flex flex-wrap items-center gap-x-1.5 font-semibold tabular-nums">{formatLoad(stats.bestSet.weight, unit, bodyweight)} × {stats.bestSet.reps}{#if stats.bestSetBeforeLogIt}{@render beforeTag()}{/if}</dd>{/if}
+          {#if stats.strongestSetBeforeLogIt && stats.strongestInLogIt}<dt class="text-muted-foreground">Best set in LogIt</dt><dd class="tabular-nums">{formatLoad(stats.strongestInLogIt.weight, unit, bodyweight)} × {stats.strongestInLogIt.reps} <span class="text-muted-foreground">· {date(stats.strongestInLogIt.performedAtMs)}</span></dd>{/if}
           <!-- One estimate, the one every plan comes from (concept audit #2). -->
           {#if stats.currentEstimateKg && !bodyweight}<dt class="text-muted-foreground">Strength estimate</dt><dd class="font-semibold tabular-nums">{formatEstimate(stats.currentEstimateKg, unit)} for one rep</dd>{/if}
-          <dt class="text-muted-foreground">Done</dt><dd class="font-semibold">{stats.totalSessions} {stats.totalSessions === 1 ? "workout" : "workouts"}</dd>
+          {#if stats.totalSessions > 0}<dt class="text-muted-foreground">Done</dt><dd class="font-semibold">{stats.totalSessions} {stats.totalSessions === 1 ? "workout" : "workouts"}</dd>{/if}
         </dl>
+        {#if stats.beforeLogIt}
+          {@const b = stats.beforeLogIt}
+          <!-- Call C (round 30): a best lift typed in at setup counts for records, the estimate and goals. -->
+          <div class="-mt-2 flex items-start justify-between gap-3">
+            <p class="text-xs text-muted-foreground">
+              You told us {formatLoad(b.weight, unit, bodyweight)} × {b.reps} when you joined.{#if stats.estimateBeforeLogIt && !bodyweight}{" "}The estimate is from it until your sets here take over.{/if}
+            </p>
+            <Button variant="outline" size="sm" class="shrink-0" onclick={() => openTyped(b)}>Change</Button>
+          </div>
+        {/if}
       {/if}
       {#if recent.length}
         <section class="flex flex-col" aria-label="History">
@@ -516,4 +546,30 @@
     {/if}
   </div>
   {/key}
+{/if}
+
+{#if typedEdit && exercise}
+  <BottomSheet label="Your best before LogIt" onclose={() => (typedEdit = null)}>
+    <div class="flex flex-col gap-3.5 px-4 pb-3">
+      <div class="flex flex-col gap-0.5">
+        <h2 class="text-[15px] font-semibold">Your best before LogIt</h2>
+        <span class="text-xs text-muted-foreground">{exercise.name}. A recent heavy set is enough. Records and your estimate count it.</span>
+      </div>
+      <div class="grid grid-cols-[minmax(0,1fr)_12px_minmax(0,1fr)] items-end gap-1.5">
+        <label class="flex flex-col gap-1 text-[13px] text-muted-foreground">
+          Weight ({weightUnitLabel(unit)})
+          <input type="text" inputmode="decimal" bind:value={typedEdit.weight}
+            class="h-11 min-w-0 rounded-lg border border-input bg-background px-2 text-right text-[15px] font-semibold tabular-nums text-foreground" />
+        </label>
+        <span class="pb-3 text-center text-sm text-muted-foreground" aria-hidden="true">×</span>
+        <label class="flex flex-col gap-1 text-[13px] text-muted-foreground">
+          Reps
+          <input type="text" inputmode="numeric" bind:value={typedEdit.reps}
+            class="h-11 min-w-0 rounded-lg border border-input bg-background px-2 text-right text-[15px] font-semibold tabular-nums text-foreground" />
+        </label>
+      </div>
+      <Button class="h-11" disabled={!typedValid} onclick={() => void saveTyped()}>Save</Button>
+      <Button variant="outline" class="h-11 text-destructive" onclick={() => void saveTyped(true)}>Remove it</Button>
+    </div>
+  </BottomSheet>
 {/if}

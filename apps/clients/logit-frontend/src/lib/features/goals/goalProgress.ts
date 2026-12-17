@@ -14,7 +14,7 @@ import {
 import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
 import { isoToUtcMs } from "@logit/core/domain/dateIso";
 import type { WeightUnit } from "@logit/core/domain/units";
-import { getExerciseRepo, getNutritionRepo, getWorkoutRepo } from "$lib/data/repoProvider";
+import { getExerciseRepo, getNutritionRepo, getProgressionRepo, getWorkoutRepo } from "$lib/data/repoProvider";
 import { loadVolumeContext, sessionVolumeKg } from "$lib/features/bodyweight/bodyweight";
 
 /**
@@ -40,8 +40,8 @@ async function seriesFor(
   }
   const { history } = await getExerciseHistory(
     { id: t.exerciseId, name: t.exerciseName },
-    { workoutRepo: getWorkoutRepo(), exerciseRepo: getExerciseRepo() },
-    { includeExcluded: true },
+    { workoutRepo: getWorkoutRepo(), exerciseRepo: getExerciseRepo(), progressionRepo: getProgressionRepo() },
+    { includeExcluded: true, beforeLogIt: true },
   );
   return t.type === "lift" ? liftGoalSeries(history, t) : repsGoalSeries(history, t);
 }
