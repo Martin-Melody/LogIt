@@ -12,7 +12,9 @@
   const picked = $derived(effortFor(value)?.rpe ?? null);
 </script>
 
-<div class="flex items-center gap-2 bg-muted/40 pb-2 pl-3 pr-3" data-testid="effort-prompt" data-no-tab-swipe>
+<!-- The answers stop short of the tick column: where the page can't scroll to hold the next set still, a tap
+     aimed at a tick must not land on "0". -->
+<div class="flex items-center gap-2 bg-muted/40 pb-2 pl-3 pr-[4.25rem]" data-testid="effort-prompt" data-no-tab-swipe>
   <span class="w-[4.5rem] shrink-0 text-xs text-muted-foreground" aria-hidden="true">Reps left?</span>
   <div role="group" aria-label="{setNumber ? `Set ${setNumber}, reps` : 'Reps'} left: how many more could you have done?" class="{segmentTrack} flex-1">
     {#each EFFORT as e (e.rpe)}

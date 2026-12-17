@@ -1940,7 +1940,8 @@ export function adjustRest(
       const set = data.sets.find((s) => s.id === setId && typeof s.restStartedAtMs === "number");
       if (!set) return block;
       changed = true;
-      const restDurationMs = Math.max(0, mobilityRestMs(set, data) + deltaMs);
+      // 1 ms, not 0: a mobility rest of 0 means "use the block's rest" (mobilityRestMs), which would restart it.
+      const restDurationMs = Math.max(1, mobilityRestMs(set, data) + deltaMs);
       return { ...block, data: { ...data, sets: data.sets.map((s) => (s.id === setId ? { ...s, restDurationMs } : s)) } };
     }
     return block;

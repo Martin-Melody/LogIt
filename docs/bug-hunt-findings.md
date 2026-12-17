@@ -1259,3 +1259,535 @@ with a drop set, a superset, a timed finisher and bike cardio) and his client Sa
 | 30.157 | Tyler | "Save and share" → the post sheet → its privacy "Change": the workout was left unsaved and running ("Push · 3:52 Resume") | "Save and share" saves when the sheet closes too, not only when a post goes up | fixed |
 | 30.158 | Tyler | Incline dumbbells 35 lb from a 275 × 3 bench (20 lb before 30.4) | Near movements use the same caution as the same movement (0.85): about 42 lb, the first set checks it | fixed |
 | 30.159 | Tyler | Body weight goal still needs sex, birth date and height first, target under Advanced; "Save goal" then shows a reset "New goal" screen; Pull/Legs days differ between Home and the split; "Deload when I need it" shows "block · week 1 of 6" | Calls D, A and 30.18 | for Martin |
+
+### Round 30 — calls A–L built (2026-12-17, test/round-30)
+
+Martin approved every call and the mock-ups (16 Dec), keeping the effort question as reps left (3+ / 2 / 1 / 0). Eight builders worked in parallel on branches r30/a, b, cd, eg, f, h, j, kl, merged into test/round-30. After the merge: core and phone unit tests, both type checks and the full API suite (465) pass; both DbContexts have no pending model changes. Builders' notes follow.
+
+#### Call A — What's today and what's next (branch r30/a)
+
+##### Core (packages/core)
+- `SplitDay.weekMoves?: { week: <Monday iso>; to: weekday | null }[]` — one week's move (`to` a weekday) or skip
+  (`to` null). Rides on the split, so it syncs like the rest of the split (split dataJson blob; sqlite keeps it in
+  the day's schedule_json). No new store, no API change.
+- `weekPlan.ts`: `weekdayInWeek(day, monday)`; `planWeek` applies that week's moves/skips, lists `skipped`, and lays
+  the week out in weekday order (fixes a split whose days aren't listed in weekday order: Monday's workout was laid
+  on Saturday — likely 30.159 "Pull/Legs differ between Home and the split"); `planNextWeek` (next week carries on
+  from this week's last workout only once this week is over, decision 1; nothing in it is "today").
+- `splitSchedule.ts`: `moveDayInWeek(split, dayId, monday, to)`; `setDayWeekday(..., fromNextWeekOf)` (A3: this
+  week keeps the old weekday via a move; a day new to the week is skipped this week); `daysOnDate` uses
+  `planNextWeek` and that week's moves, so Home's card, strip and the split agree; `duplicateDay` gives the copy the
+  next free weekday (30.154).
+- `programToday.ts`: `weekStartMs` on ProgramToday; `programDayDate(fromMs, day, now)` → its date on its weekday and
+  whether that's gone by (program "Missed · was Wed", and "Next · <date>" always).
+- Tests: `weekMoves.test.ts` (missed day, skip, skip is one week only, move within the week + card follows, moved day
+  not "missed", move dropped when back on its weekday / old weeks pruned, out-of-order days, change from next week,
+  day new to the week from next week, change this week, next week both ways, a move next week on the card's next
+  date, duplicate takes a free weekday); `programToday.test.ts` (missed program day, day ahead, start date in the
+  future → nothing on Home until then, week 1 day 1 on the day). Core suite green.
+
+##### Phone
+- A1 Home (`TodayWidget.svelte`): week strip shows day letters; "Next week" button + sideways swipe
+  (`data-no-tab-swipe`) to next week, "This week" back with the date range; a missed workout the plan moved to
+  today gets the "Missed · Day C was Friday" box with Do it today / Skip it (Skip = skip this week, Undo toast); the
+  strip marks the missed day amber on its own date and today's card shows the day as if skipped until they choose
+  (board: Rest day + Next/Then). "Next"/"Then" rows with dates; "Usually Monday. The days keep their order." when a
+  workout isn't on its own weekday (carry-on, first week) — 30.13/30.44/30.159 "say it".
+  Program card: "Missed · Day B was Wednesday. It's still next" and "Next · <date>" always (30.140, 30.116).
+- A2 (`WeekDaySheet.svelte`): "Move to another day" (free days still ahead that week) and "Skip this day" (the week
+  keeps its shape), this week or next only; a skipped day's sheet says so with "Put it back"; next week's sheet says
+  "next week" and "Weights are a guess until the workouts before it are done". "Start it now instead" = the
+  existing "Do it today instead".
+- A3 (`routes/splits/[id]`): picking a new weekday for a day of the active split asks "When should Day C on Saturday
+  start?" This week / Next week with a preview of the coming days ("New" tag), only when the two differ. The weekday
+  overview shows this week as Home has it, with a line naming days not on their own weekday (30.159).
+- A4 (`lib/features/plans/StartPlanSheet.svelte`): First day Today / next Monday / Pick a date (DateField), "Your
+  days", "Week 1 runs …", "Until then Home keeps your current split"; used by own plans (programs/own/[id]), a
+  coach's program on Home and programs/[id]. `startAssignedProgram(id, startMs)`.
+- Onboarding (30.13): "Usually Monday. Your first workout is the first day, whenever you start…" under First up.
+
+##### Web
+- `StartPlanDialog.svelte` on plan/plans (own plans: was "Start today") and plan/programs (a coach's program).
+
+##### Changed from the boards / not built
+- A1's missed box sits inside the Today card (between strip and today), not a third card: the app's Today is one card.
+- A3 board draws a "Training days" chip row that adds a new Day D; the split screen has a weekday picker per day, so
+  the This week / Next week sheet opens from that picker instead.
+- A4 "Your days" is shown as text (Mon, Wed, Fri), not toggle chips: a coach's program's days are the coach's, and
+  own plans set weekdays per day in the plan.
+- Program days get "Missed · was Wed" and dates, but no Skip/Move (a program's state is the coach's copy; no
+  per-week override store there yet).
+- Not built: making onboarding's day row editable (30.13 first half); an own plan with a future start isn't named
+  on Home until it starts (the plan page says "Starts Mon 21 Dec").
+- Known limit: moving a day in a week that "carries on" (a workout last Sunday rotated the week) can land oddly,
+  because carry-on re-deals the weekdays by position.
+- Two workouts on one weekday still show as one per day in the strip (planWeek has one slot per date; pre-existing).
+
+##### Bug found on the way
+- `WeekDaySheet`: `changes` was a `$derived` that called `changesFor`, which writes the dayChanges store
+  (Svelte state_unsafe_mutation): tapping a strip day whose changes weren't loaded yet (next week's, and any day the
+  card hadn't shown) threw and the sheet never opened. Now loaded in an `$effect`.
+
+#### Round 30 call B (branch r30/b): notes for docs/bug-hunt-findings.md
+
+Commits: 2a1a2519 feat(api) (API + migrations + tests), 8202a25d feat(coaching) (web, phone, core). See later commits for fixes.
+
+##### API (services/api)
+- CoachInviteLink: JoinStraightAway, ProgramId (a coach template ProgramId), ProgramStart ("join"|"monday"|"date"), ProgramStartsOn. Migration InviteLinkProgram (SQLite + Postgres).
+- POST/PUT /coach/links take joinStraightAway, programId, programStart, programStartsOn. On PUT, null = unchanged (older apps), programId "" = take it off. Program must be the coach's own library template; "date" needs a date not in the past.
+- GET /coach/links/code/{code}: joinStraightAway (only for a free link) + program {name, weeks, start, startsOn}.
+- POST /coach/links/code/{code}/request on a join-straight-away free active link (relationship none/requested/invited, coach not full): Active at once (JoinAsync): no request/offer left, "joined" message to the coach + CoachJoined notification, the coach's Start auto message, other coaches end (SwitchCoachesAsync), forms start (CoachForms.StartAsync), program copy (CoachForms.StartLinkProgramAsync). Body takes timeZone (IANA) so week 1 is local midnight; fallback = push settings zone, else UTC.
+- Payment stays first: paid link still 402; a client with an open paid offer gets 402 instead of joining free. Full coach: falls back to the normal request/waiting list.
+- The link's program is also assigned when coaching starts any other way through the link: coach accepts the request, an offer is taken, a paid checkout is fulfilled (not again on re-paying after a pause), coach invites someone who asked.
+- Bug fixed on the way: inviting someone who'd asked left RequestStage "asked" on an active relationship; now cleared.
+- Tests: InviteLinkJoinTests (8: join + program + date in Dublin time + no request left; approve-later path assigns on accept; paid link 402; open paid offer 402; edit keeps/clears; start-day theory incl. Auckland/Monday), CoachPaymentTests.Paying_through_a_link_with_a_program_gives_them_the_program_once.
+
+##### Web (B1, 30.33, 30.154)
+- Clients: "Invite someone you know" -> "Invite a client" opening InviteLinkDialog (Program / They start / Join straight away / link + Copy link + QR, "See it as they do", "Invite by username instead" -> the old dialog). The link is created on first Copy/QR/preview; the same choices reuse the same link (no package, no limit, no end).
+- LinkProgramFields.svelte shared with New link / Edit link. "Pay and start straight away" switch merged into "Join straight away": with a package it pays first.
+- One link form everywhere: core linkUrl() = `${webOrigin}/c/CODE` (used by Invite links, checklist, phone InviteSheet). Old @name?l=CODE links still work on the website.
+- /c/[code]: join panel "Join Pat" with program line + sharing + "This ends coaching with X"; signed-out join links get the sign-up form ("Make a free LogIt account to join Pat"); ?preview=1 on your own link renders the visitor view with a banner and sends nothing; own-link view has "See it as they do". Invite links rows: "See it as they do", "Joins straight away" badge, program in the line. QR text "Scan to be coached by Pat".
+
+##### Phone (B2, B3, 30.41, 30.42, 30.94)
+- onboarding/coach (deep links /c/CODE land here): join links say "You're Pat's client as soon as you join: no questions, no waiting. Strength base · 8 weeks, week 1 starts Mon 21 Dec." button "Join Pat" -> /my-coach?joined=1.
+- Home CoachStatusCard: B2 "You're coached by Pat" while the coach's program hasn't started (or no program yet, first 14 days); B3 "Waiting for Pat" while a request is out (asked or waiting list; open offers keep OfferCard), Message + Cancel request (confirm).
+- My coach: "Your program" row shows the program waiting to start (Week 1 starts …) or "Waiting for Pat to send your program".
+- core: linkProgramStartMs() (+ test), mirrors the server's rule for display.
+
+##### Changed from the board / not built
+- B1 URL shows getlogit.app/c/pat/strength-base; links are codes (app.getlogit.app/c/K7M2-Q9XH). No slugs.
+- B2 second card (Today "Free day … First workout Day 1 Mon 21 Dec") not touched: TodayWidget already says when a coach's program starts, and call A owns Today.
+- "The Monday after" on a Monday = that day.
+- Phone coach LinkSheet (coach side on the phone) still has the old Pay and start switch; editing from it leaves program/join as they are.
+- Preview of an ask link shows the questions as a signed-in visitor (no account fields), so nothing can be created by accident.
+- Server-made program copies don't get the coach's how-tos until the coach next changes a how-to (shortcut comment in CoachForms).
+- "since 16 Dec (server time)" part of 30.94 not looked at.
+
+##### Later fix (47d0085e)
+- Program picker full width; a Join straight away link counts "N joined" on Invite links, not "asked".
+
+##### Tests run
+- API full suite: 458 tests. The first run under heavy load (load average ~160-240) had 61 failures, all HttpClient timeouts or inotify limits; those 61 then passed on a rerun (61/61). New tests: InviteLinkJoinTests 8/8, plus the CoachPaymentTests link-program test.
+- core vitest: coachRequest.test.ts 7/7.
+- svelte-check: logit-web 0 errors, 0 warnings; logit-frontend 0 errors (19 warnings, none from these changes).
+- impeccable detect: only 13px font-size advisories, the size the codebase uses everywhere.
+- Screenshots in this folder: B1-web-invite-dialog(.png, -phone-width, -qr), B1-web-links, B154-web-link-preview, B154-web-own-link, B2-home-sam, B2-mycoach-sam, B2-phone-join-screen, B2-web-join-page, B3-home-aoife, B3-cancel-confirm. Taken on vite dev servers; production builds timed out under the load.
+
+#### Round 30, calls C and D (branch r30/cd)
+
+##### C: best lifts from onboarding count (30.15, 30.52; boards C-now, C1-records)
+
+Built. One source of truth in core: the typed best (ExerciseProgressionSettings.startingLift, saved by
+onboarding) becomes a "Before LogIt" history entry (sessionId STARTING_LIFT_SESSION_ID, `isBeforeLogIt`).
+
+- `getExerciseHistory(…, { beforeLogIt: true })` adds it at the time it was typed (needs deps.progressionRepo).
+- `getExerciseStats`: best set / heaviest / estimate count it; new fields `beforeLogIt`, `bestSetBeforeLogIt`,
+  `strongestSetBeforeLogIt`, `estimateBeforeLogIt`, `strongestInLogIt`. totalSessions/lastPerformed = logged only.
+- Records: `getSessionPRs` (finish screen "New record") compares against it via stats; `historyPRs(sessions, before)`,
+  `blockRecords(…, before)`, `recordDates(history, before)` take the typed bests as the ones to beat. Wired into:
+  phone session history + block review; web Sessions, Overview records, social share picks, block review;
+  Progress story's record line ("Heaviest 142.5 kg · before LogIt") phone + web; muscle-group insights.
+- Estimate: counts it like a session, so it holds until 4 logged sessions / 6 weeks pass (the existing estimate
+  window), then logged sets take over. Matches the board's "Your sets here will take over as you log them".
+- Goals: `liftGoalSeries` takes it as a point and holds it for the next three sessions within six weeks (same
+  window), so "Now" is ~365 after a lighter first session (board). A typed best that already meets the goal
+  marks it reached. Phone goalProgress + GoalEditor's "You're at…" hint, web goalsData.
+- Web: `createRemoteProgressionRepo(clientId)` now reads your own exercise settings (sync pull); a coach viewing a
+  client gets none (not shared). `loadStartingLifts()` in web deps.
+- Exercise page (phone ExerciseView, web exercises/[id]): Best set / Heaviest with a "Before LogIt" badge, "Best
+  set in LogIt 250 × 6 · Tue", strength estimate, and the footnote "You told us 315 × 5 when you joined."
+
+Changed from the board:
+- Footnote said "Change it in Profile, Best lifts" — no such screen exists. Instead a "Change" button opens a sheet
+  in place (weight × reps, Save, Remove it) writing the same settings row onboarding writes (so the planner
+  follows). Web shows the footnote without a button ("change it in the app, on this exercise").
+- Kept the exercise page's existing dl layout (Best set / Heaviest / Best set in LogIt / Strength estimate / Done)
+  rather than the board's separate cards; the board's Goal card isn't on the exercise page today (left out).
+- The planner itself is unchanged: after the first logged session it still plans from logged sets only (the typed
+  lift stands in only until then). The shown estimate now holds the typed best for the window; the Adaptive plan
+  doesn't. Worth a follow-up call if Martin wants the plan to hold it too.
+- Not touched: the public profile "Personal records" widget (getPersonalRecords, heaviest logged set) — typed bests
+  are self-reported, so not shown publicly.
+
+Tests: getExerciseStats.test (4 new), getSessionPRs.test (1), sessionHistory.test historyPRs (1),
+goals.test liftGoalSeries (1), getExerciseProgressStory.test recordDates (1). Core suite green.
+
+##### D: body weight's home (30.19, 30.51, 30.159; boards D-now, D1-summary, D2-weight)
+
+Built.
+- Core `nutrition/goalWeight.ts`: `withGoalWeight(goal, targetKg, { currentKg, byIso, todayIso })` (direction from
+  today's weight, pace from the date clamped 0.1–1 kg/wk losing, 0.5 gaining, else the pace already set, else
+  0.5/0.25), `goalWeightByIso`. Making a goal needs no sex/birth/height. New `NutritionGoal.sexUnset` flag on a goal
+  made this way, so the nutrition goal page shows sex unpicked (phone keeps Save disabled until picked, as for a new
+  goal; web shows none picked). Tests: goalWeight.test (5).
+- Phone `GoalWeightSheet` (goal weight + optional "By" date, pace line, Save / Remove) used by: weight page (D2
+  "Goal weight" section with Change, "85 kg by 1 Mar · 3.4 kg to go", progress bar, "About 0.3 kg a week to get
+  there; you're losing 0.15. Nutrition targets follow this goal."), New goal › Bodyweight (sheet in place, then
+  `/progress/goals/bodyweight` with replaceState — fixes 30.159's reset "New goal" screen), and the bodyweight
+  goal page ("Change goal" opens the sheet; it used to go to the nutrition goal form).
+- Phone `WeightTile` (Body weight, trend, sparkline, "−1.2 lb this month · goal 187 lb"; "Add your weight" when
+  empty) at the top of Progress › Summary and on Profile (own profile only, signed in or not; never public).
+- Web weight page: Goal weight card (goal, By date, Save/Remove, pace line), goal line on the chart.
+
+Changed from the board:
+- D1 shows the tile full width above the Week/Month/Block switch (the app's Summary has no "Workouts" tile next to
+  it, and the existing Body card stays for measurements/photos). "this month" = calendar month.
+- D2: the page keeps its Dec layout (weigh-in at the top, "Trend" rather than "This week's average"); the goal card
+  sits under the trend. The nutrition goal page still has Target weight under Advanced (same field).
+- Web Progress has no Summary tab, so no web tile.
+
+##### Commits (r30/cd)
+- b51f91b4 feat(records): best lifts typed at setup count as "Before LogIt" (call C)
+- 1fee50a4 feat(weight): body weight on Progress and Profile, goal weight on the weight page (call D)
+
+##### Checks
+- core vitest: full suite green except units.guard, which timed out once under load and passes alone.
+- svelte-check: phone 0 errors, web 0 errors.
+- Phone e2e weight.spec + nutrition-smoke.spec against my build on :4303: 21 passed (nutrition-smoke's
+  `heading "Weight"` made exact: "Goal weight" is a heading now).
+- Screenshots (412×915, lb, no account): shots/ in this folder — c-finish (no record for the lighter bench),
+  c1-bench, c1-squat-untouched, c1-change-sheet, d1-summary-empty, d1-summary, d1-profile, d2-weight-no-goal,
+  d2-goal-sheet, d2-weight-goal, d-newgoal-sheet, d-goal-page (New goal > Bodyweight lands here), d-nutrition-goal
+  (sex unpicked after a goal weight made the goal). Web pages type-checked only, not screenshotted.
+
+#### Round 30 build: calls E and G + extras (branch r30/eg)
+
+##### E — effort question inside the ticked set (30.92, 30.115; board E1) — commit 392834fc
+- `EffortPrompt.svelte`: "Reps left?" + the house segmented control (3+ 2 1 0, answers unchanged), picked answer
+  shown (aria-pressed). Group's accessible name still contains "how many more could you have done" (journeys use it).
+  The 400 ms mis-tap guard is kept.
+- Opens under the ticked set's row (`setExtras`, now wrapped in `[data-set-extras]`). New `holdInPlace.ts`: on
+  every tick the page scrolls by however much that set's question opens (and the previous one folds), so the
+  NEXT set's tick stays exactly where it was (measured: 175 px before / during / after). Limit: at the very top
+  of the page with something above folding (the first-time card) there's nothing to scroll, rows can still move.
+- Stays (answered or not) until the next tick anywhere in the workout (new `lastTick` store in `stage.ts`;
+  superset/circuit rows tick through the same StrengthBlock path, so they share it). The old "goes when the
+  rest ends" timer is gone.
+- Folds into a "2 left" tag (tagClass neutral = board's tag-plain) in the tick column, as the board draws it.
+  Tapping the tag, or the set number, reopens it with the answer picked; the tick shows again there (un-tick
+  is tag → tick). Unanswered sets keep their tick; the old 9 px "2 left" under the set number stays for sets
+  that can't be rated here (warm-ups, drops, lighter sets, the session editor).
+- Changed from the board: an exercise that folds when done ("Fold exercises you're not on", default on) still
+  closes the question when its last set is answered (it was waiting for it; nothing below in it to tap).
+- Re-answering doesn't step the first-time plan up twice (steps only when the answer newly says 3+).
+  Going from 3+ back to 2 doesn't undo the step: "Keep the plan" on the re-plan line does that.
+- Tests: new e2e in `tests/effort-question-setting.spec.ts` (next tick doesn't move, answer shown, tag,
+  reopen + change); updated `tests/progression.spec.ts` (question stays when exercises don't fold).
+  Ran: effort-question-setting, live-replan, progression "bodyweight loads" against a local build: pass.
+
+##### G — Add stays beside the rest (30.55, 30.66; board G1) — commit 7e50cfcb
+- `WorkoutDock.svelte`: once a rest runs, the rest panel (Next: <exercise>, set N / clock / −15 +15) sits
+  beside a small Add (same button, same test id, aria-label "Add to workout"); no rest → the full-width Add.
+  At 0:00 it reads "Rest done" (−15/+15 disabled, bar full) and stays until the next tick (`lastTick`).
+  A rest that was cleared before its end (by a tick) just goes.
+- Changed from the board: the exercise isn't shortened ("Incline") — no short-name helper exists, so the full
+  name truncates and ", set N" never does. Music button kept at the end of the row when music is available.
+- Skip is gone (the board has no Skip; ticking the next set ends a rest, −15 to zero does too).
+  `tests/session-flow.spec.ts` now uses the timer role and an `endRest` helper (−15 until "Rest done").
+- New e2e: Add doesn't move when the rest hits zero; Rest done until the next tick.
+
+##### Extras (30.148 in 7e50cfcb; 30.149 = e84231ef; 30.152 = e4487d76)
+- 30.148 (superset "Rest, then Bench Press" with Row next): reproduced by reading the code. With a 0 rest
+  between members, ticking Bench during Row's round rest left Row's rest running, and its next-set line
+  (computed from Row's set) said Bench. Fix: any tick ends other running rests (StrengthBlock). New e2e.
+- 30.149: (a) the 5 kg → 2.5 halving was ALSO in the live re-plan (`replanAfterSet` in core workout.ts: a set
+  more than 2 reps short with weight that rounds back stepped down one load step = half a small dumbbell).
+  Same rule as 298339ac's planner fix: a step down that's more than a fifth lighter keeps the weight with
+  fewer reps. Unit test added; one old test (10 → 7.5 after a second short set) now expects 10 kg, fewer reps.
+  298339ac covered only the next-time planner. (b) Next time "same weight" beside "25, 25, 22.5": the recap now
+  compares the plan's heaviest set and says "same weight" only when every planned set is at it.
+- 30.152 (keypad covered the set row → "4010"): Android uses adjustNothing, so the webview never shrinks for the
+  keypad. The workout now pads its bottom by the keypad height while it's up and scrolls the focused box above
+  it. The typo toast is top-center, so not hidden under the keypad; it shows on change (blur). Not testable on
+  desktop Chromium (no keypad); needs a phone check.
+
+##### Tests run
+- packages/core `npx vitest run src/domain/`: 964 passed.
+- logit-frontend `npx vitest run`: 265 passed. `npx svelte-check`: 0 errors.
+- Playwright against a local build (VITE_API_URL=127.0.0.1:5304, preview :4304, scratch config pw.config.ts):
+  effort-question-setting (all), live-replan (all), progression "bodyweight loads", session-flow rest/superset/
+  circuit/round/Add tests: all pass. "circuit countdown" timed out at 30 s under load ~260 and passed alone
+  with a 120 s timeout (42 s); it doesn't touch the changed code.
+- Screenshots (412×915, light + dark): effort-*.png, rest-*.png, hold-1.png in this folder.
+
+#### Call F: powerlifters and meets (branch r30/f)
+
+##### F1 onboarding (30.12)
+- "I compete": the days step becomes "How do you want to train?": Powerlifting (Suggested) / Upper / Lower / My own
+  program, weekday chips (Mon..Sun, default Mon Wed Fri), "Got a meet coming up? Add the date" (DateField, min 3 weeks).
+- Powerlifting = new core starter `powerlifting` (packages/core/src/domain/starterPlan.ts, next to the other starters):
+  3 days Squat & bench / Deadlift & bench / Squat & deadlift (each lift 2x); 4 days SB / Deadlift & press / Bench & squat
+  / Deadlift & bench; 5+ add Upper days; 2 = first two. Accessories: row, face pull, pulldown, triceps, OHP, leg press,
+  plank. No curls anywhere. Competition lifts always 3-6 reps whatever the goal.
+- Plans (any kind) now land on the picked weekdays, one plan day per day (3 days of Upper / Lower = Upper A, Lower A, Upper B).
+- My own program: an empty own plan ("My program", a day per picked weekday, weekday schedule, 4 weeks) and onboarding
+  ends on its editor (/programs/own/[id]) to type in or import. Never the empty split (old "Build my own" stays for non-competitors).
+- A meet date makes a season to it (on the new split, or the new program) and skips "Train in blocks?".
+- Files: routes/onboarding/+page.svelte, lib/features/plans/ownPlans.ts (newOwnPlan takes weekdays).
+
+##### F2 training for a meet (30.14, 30.16, 30.87, 30.124)
+- MeetSheet (lib/features/blocks/MeetSheet.svelte): meet day + weeks away, Total (squat/bench/deadlift, optional) with
+  "now about X" from the estimates, "Your season follows ...: N weeks build, ..., a light meet week", Set the meet ->
+  season page. If a season is already on, it offers to open it instead.
+- Reached from: Goals › New goal (row above the editor), the Splits page (shown to people who said "I compete", or the
+  running season's link for anyone with one), Progress › Blocks (next to Plan a season, which no longer needs a split).
+- A season now follows the program running (own or coach's, via coachedToday), else the active split, else nothing
+  (whatever's logged). Program seasons: the program's weeks run as written; the season sets the dates (said in the sheet
+  and on the season page). Block pages count that program's workouts (blockReview, was 0: 30.102).
+- Season page says what it follows (30.124) and shows the Total goal.
+- Goal editor "Total" chip renamed "Count" (it's a running count of workouts/kg; Total now means S+B+D on the meet).
+- Season aim `{ kind: "meet", total? }` (JSON blob in the synced block; no API change). Season name "Meet on 14 Mar".
+
+##### F3 shift the season (30.102, 30.145 shift part)
+- core shiftSeason(v, by, "keep" | "move"): back N weeks so the missed week starts this Monday. Keep: weeks come off
+  the part you're back in, then later Build/Strength, Peak last (never under 2), meet week stays. Move: everything from
+  there on moves later, the meet date too. Parts before stay; the weeks off sit as a gap, and seasonView counts weeks
+  from the parts so they don't count. refitSeason leaves done/running parts in place (so web drag after a shift doesn't
+  collapse the gap).
+- Phone: Welcome back card on the season page (weeks off tag, "carried on without you: week 7 of 12", Shift my season /
+  Carry on from week 7) after 10+ days without a workout; ShiftSeasonSheet (stepper, Keep / Move cards with what each
+  does, Shift by N weeks); also in the season page's menu.
+- Web season page: "Shift the season…" dialog with the same two choices (undo works), and the meet's total.
+
+##### Changed from the board
+- F3's card is on the season page, not Home: the brief says not to touch the Home today card (call A owns it). Home's
+  season line already links to the season page. Once A lands, the card can move to Home (BlockHome) as drawn.
+- F2 on Goals is a row above the goal editor rather than a list of goal kinds (the editor uses kind chips).
+- BlockHome's season line for a meet reads the date ("Sat 13 Mar in 12 weeks"), not "Meet in…" (BlockHome is in the today card).
+
+##### Also fixed
+- DateField with no value anchored to 1995 even with a min date in the future: now starts from the min date.
+- Season error copy no longer says a split is needed.
+
+##### Commits (r30/f)
+- 4f601587 feat(core): powerlifting starter, meet seasons on a program, shift a season after weeks off
+- ac34bf80 fix(core): powerlifting starter keeps rows and presses as accessories
+- 332ecab2 feat(phone): powerlifting onboarding, training for a meet, shift the season
+- 882e709a feat(web): shift a season and show the meet total on the season page
+
+##### Tests
+- packages/core: season.test.ts (+7: season on a program / none, total + big-three names + planner input, shift keep
+  (board case: week 7 of 12 -> week 5, Build 8 -> 6, meet date kept), shift move, back into a done part, no room /
+  past the start, refit after a shift keeps the gap; passes in Europe/Dublin, UTC, New York), starterPlan.test.ts (+2),
+  blockReview.test.ts (+1 program workouts). Full core suite: 1555 pass; 2 unrelated tests flaked under load
+  (savedReplies, sameEveryTime) and pass on their own.
+- svelte-check: phone 0 errors, web 0 errors. impeccable detect: only 13px font-size advisories (the app's usual size).
+- Not run: tests/onboarding.spec.ts (its webServer rebuilds build/ against production; my change only branches for
+  "I compete", which no spec seeds).
+
+##### Screenshots (shots/)
+f1-how-to-train, f1-days-and-meet, f1-plan, f1-train-your-way (step 10 skipped with a meet), f1-own-program(-after),
+f2-splits-season-link, f2-new-goal, f2-meet-sheet, f2-season-page-onboarding, f2-season-page-total, f3-welcome-back,
+f3-shift-keep, f3-shift-move, f3-after-shift, web-season, web-shift, web-after-shift.
+
+##### Left / for later
+- Web has no "Training for a meet" create flow (it had no season creation before either); web season page gains Shift + total.
+- Web /plan page only links seasons on the open split; a program season is reached from its URL / the phone.
+- My own program: lands on the editor (type it in); import isn't wired from there.
+- BlockHome (Home today card) duplicates the big-three name matching for openers; could use core bigThreeNames once A lands.
+
+#### Call H — friends' workouts and sharing a workout (30.89, 30.125)
+
+##### H1 (30.125): a friend's workouts
+Built:
+- API: `User.ShowWorkouts` (Followers = default, Everyone, OnlyMe; Strava's activity privacy) always inside the
+  account's privacy (`Privacy.CanSeeWorkoutsAsync`): Followers / any private account → accepted followers only;
+  Everyone on a public account → anyone signed in; Only me → nobody; never across a block; sample clients never.
+- `GET /users/{username}/workouts?before=` (summary only: name or plan day, end time, duration, per lift working
+  sets + heaviest set; never notes/effort/places; unfinished sessions left out), `POST /workouts/{id}/cheer`
+  (one per person per workout, respects "Cheers and replies", new `WorkoutCheers` table, new
+  `NotificationType.WorkoutCheer` "cheered your workout", bundled with likes in push). Cheer count only to the owner.
+- `ProfileDto.CanSeeWorkouts`; feed `GET /posts/feed` returns `workouts` from the same stretch of time (people you
+  follow who haven't chosen Only me), slotted in by time like forum cards.
+- Settings: `showWorkouts` in social settings. Migration `FriendsWorkouts` (SQLite + Postgres).
+- Phone: profile gets a **Workouts** tab (Posts | Workouts | Forum | Training) when allowed; cards with Cheer /
+  Comment (board H1); your own shows cheer counts and a "Who sees your workouts" button. Feed shows
+  "Workout · Ciara finished a workout · 2h" items. Settings › Privacy › "Workouts, story and training now" gets
+  "Who sees your workouts" (RadioGroup). Inbox: "cheered your workout".
+- Web: same Workouts tab on /social/[username], same feed items, "Who sees your workouts" in the Privacy card,
+  notification text. Shared card `packages/ui/src/FriendWorkout.svelte` used by both.
+
+Changed from the board:
+- Board tabs "Workouts | Records": kept the existing tabs and added Workouts beside them (Records stay in Training).
+- "New record" tag on a workout card not built: the server doesn't know records (they're worked out on the phone).
+- Comment = a message to the owner with the workout card above it (Instagram's reply to a story), not public
+  comments under the workout: comments only exist on posts, and this reuses messages (requests, blocks, DM controls).
+- Default "Followers": existing accounts' workouts now show to their (accepted, if private) followers. Martin can flip
+  the default to Only me by changing the enum's 0 value if he wants opt-in.
+- Workouts come from the server backup, so they show only for accounts whose phone backs up (Pro, or Free's one phone).
+
+##### H2 (30.89): Share on the session page
+- The header Share button (now shown signed out too) opens one sheet "Share this workout": Post to friends (your
+  feed) → the existing post sheet; Add to your story (24 hours) → the existing story sheet with this workout's
+  records and the whole workout; Send in a message → new `SendCardSheet` (people you chat with or follow, Send →
+  the workout card); Share to other apps → native share / navigator.share / copy.
+- Group invite's people list extracted into `PeoplePicker.svelte`, used by both.
+- Changed: "Share card to other apps · image" shares text (title, lifts, records): the app has no image renderer
+  for cards; adding one is a separate job. The Finish screen's own flow was left as it is.
+
+##### Tests
+- API: FriendsWorkoutsTests (7): follower summary + no note + feed, default followers-only/unfollowed/signed out,
+  Everyone on public vs private (request, then accepted), Only me, unfollow + block, cheer once/notification/setting,
+  summary edge cases.
+- core: socialFeed (workouts slotted in), workoutsApi (workoutLine).
+- svelte-check phone + web: 0 errors.
+- Fixed on the way: push summaries counted story cheers as "coaching updates" (now cheers); the feed's empty
+  state counted posts only (now counts workouts too).
+- Full API suite on this overloaded machine (load 80–170, 8 cores, other builders): 411/456 then 426/456 pass;
+  every failure is an HttpClient 100 s timeout (TaskCanceledException), none an assertion. Those classes re-run
+  serially (every class that ever timed out, 232 tests in two batches, MaxParallelThreads=1): all pass.
+- Screenshots (412×915, local API 5306, phone preview 4306): h1-profile-workouts.png, h1-comment-sheet.png,
+  h1-after-cheer.png, h1-feed.png, h1-own-workouts.png, h-settings.png, h2-share-sheet.png, h2-send-message.png.
+
+##### Commits (branch r30/h)
+- feat(social): friends' workouts on the API, with a cheer
+- feat(social): friends' workouts on profiles and in the feed; Share on a finished workout
+- fix(social): the feed isn't "empty" when it only has friends' workouts
+
+#### Call J — Coach web power tools (branch r30/j)
+
+##### J2 plan table (30.138, 30.31, 30.34, 30.35, 30.30, 30.145)
+- **Cell popover** (PlanTable.svelte, shadcn-svelte Popover added at `apps/clients/logit-web/src/lib/components/ui/popover`):
+  click a lift's cell → "Squat · week 3": Sets / Reps / kg (a cell with %, RPE, drops or sets that differ gets its
+  text instead, with "Reads as …"), "Just week 3 | Weeks 3–8", a line saying what "Weeks 3–8" does on this row
+  (Linear: "keeps the +2.5 kg a week from here on"; Fixed: "uses these numbers every week from here on"; and
+  "It replaces what's typed in the weeks after" when it will), Save and Per set…. Enter on a focused cell still
+  types inline (Tab to the next week) for keyboard use; right-click menu unchanged.
+  - Changed from the board: default is **Just week N** (the board showed Weeks 3–8 on). Defaulting to "from here
+    on" would silently overwrite later typed weeks; one tap switches.
+  - Core: `typeCell(…, unit, to)` / `setCellSets(…, to)` keep numbers for weeks N..to. Linear's step now counts from
+    the first week of its own numbers (`programPlan.planExercise`), so 110 typed in week 3 plans 110, 112.5, … —
+    before, typed later-week weights got k steps added on top (week 3 typed 110 planned 115). This also changes the
+    phone (same core), which is the point: what the coach sees is what the client gets.
+- **Typed view shows what runs** (`planTable.runSets`): deload/other week types show their set count ("2 × 5", not
+  "3 × 5") and a Linear row shows its stepped weight each week (100, 102.5, 105 …) like the board.
+- **Week header ⋯** (right-click / ⋯ / "." and ⌘K "Week 3: …"): Repeat this week (`programBuilder.repeatWeek`:
+  copy becomes week N+1, later weeks, typed weeks, exercise week ranges, cardio/drill weekly cells, phases and week
+  types move back one; the copy is marked `ProgramWeek.again` so the progression holds for it: Linear plans the same
+  weight again, then carries on. Not a week type on purpose: a pausing type reads as a deload and its workouts would
+  drop out of progression history. Header shows a "Repeat" tag. Old phone builds ignore `again` and would plan one
+  step heavier for that week), Copy to week… (`copyWeekTo`, small dialog with the house Select; numbers only, week type
+  stays), Make it a light week / Make it a normal week (existing `setWeekType` with WEEK_TYPES.deload).
+  Shown only where the table can add weeks (not a block on a split) and not read-only.
+  - ⌘K: new `commands.page` list in commands.svelte.ts, rendered by CommandLayer as "On this page"; PlanTable fills it.
+- **One day on several weekdays** (30.31): `ProgramDay.sameAs`. The builder mirrors the day into it (blocks under
+  their own ids `<id>_<twin-suffix>`, name, groups) on every change (`mirrorTwins` at the end of `applyTemplate`), a
+  twin whose day is removed goes with it. In the table: the day's weekday select, then a select + × per extra
+  weekday, a dashed "+ Day" button, and "same day, twice a week". Day ⋯ also has "Also on another weekday".
+  Weekday changes re-place the day in week order (`setDayWeekday`) so the phone's "first not done" stays in order.
+  - **Phone**: no phone code changed. A twin is a plain day with its own weekday and id to any app (old builds
+    too): own done mark (Mon done doesn't tick Thu — tested via programToday), same numbers (one progression:
+    linear is per week, adaptive per exercise name, byWeeks mirrored). Repeat week is plain weeks too.
+  - PlanTable's "done" (client copy) counts workouts from the day's other weekdays.
+- **Duplicated day weekday** (30.154): duplicate now takes the next free weekday (or none).
+- **Superset weights** (30.34): group dialog has a kg column per exercise (`GroupDraft.members[].weight`); empty
+  leaves what's there. Table rows already show weights once set. "20 min easy" on the bike not addressed.
+- **Deload cells** (30.35): see runSets above.
+- **Drop sets** (30.30): footer hint now reads "Type like 3x8-12, 3x5+ @75%, 5@65%, 3x10 +1 drop" (smallest change).
+- **Linear tag clickable** (30.138): the progression tag under a lift's name is a button opening its progression.
+
+##### J1 planned vs done (30.137)
+- New page `routes/clients/[id]/sessions/[sessionId]`: title + date, Comment (opens Messages with a draft naming the
+  workout), Edit next week (their program copy), "Week N of <program> · 52 min", table Exercise / Planned / Done /
+  How it went (core `comparePlan` + new `planRowWords`: As planned, Set 4 short, 1 set not done, 5 kg lighter, Beat
+  the plan, Swapped, Skipped, Added), reps left on the last set ("Last set: 1 rep left"), their note.
+  - Changed from the board: the board's header said `effort "Hard"`; effort stays reps left (standing rule).
+  - Workouts without a plan show what was done with "No plan".
+- Training tab: a session row (and its name) opens it; the old fold-open is gone. "This week" Done rows on the
+  program card open it too.
+- "Back to mine" (30.137) now says "Back to Sam's page" and returns to their Training tab.
+
+##### Small ones
+- 30.146: check-in side panel dates are the 7 days ("21 Dec – 27 Dec"); Overview "Check-ins 0 · last one Sun 27 Dec"
+  when none this week; Assign dialog "is in week 2 of …" (was "2 weeks into").
+- 30.154: sidebar Guide badge hidden until a chapter is done (no "0 of 22" beside Get set up's "2 of 4").
+
+##### Not done
+- 30.137 rest: Starting point "about 20 kg" vs plan, Today badge after reply, Overview "1 of 1 sessions" — not looked at.
+- 30.34 "20 min easy" for cardio.
+- Card (days) view of the builder doesn't show the extra weekdays (table does).
+
+##### Tests
+- core: planTools.test.ts (new: from-here-on Linear/Fixed, runSets, repeat week, copy week, twins, programToday with a
+  twin, free weekday), groupDraft.test.ts (weights), sessionHistory.test.ts (planRowWords), coachCards.test.ts.
+- e2e specs touched: tests/cuj/j8-coach.spec.ts (Enter to type inline), tests/cuj/j11-program-builder.spec.ts (popover).
+
+##### Checked in the browser (API :5307, web preview :4407, sample client Conor)
+- Screens: j1-session.png, j1-session-phone.png, j2-twin.png (Mon + Tue tags, Linear steps in typed view, deload
+  "2 × 8"), j2-popover.png, j2-week-menu.png, j2-cmdk.png, j2-after-repeat.png, training.png (in this folder).
+- verify.mjs: popover is role=dialog named "Bench Press, week 3"; kg 90 + "Weeks 3–6" → 90, 92.5, 95, deload 2 × 95;
+  Repeat week 2 → 7 weeks, week 3 = 75 like week 2 (tag "Repeat"), week 4 = the typed 90.
+- Session row and the program card's "Done · 12 of 12 sets" both open the planned-vs-done page.
+- Not run: e2e cuj specs j8/j11 (edited; need the CI-mode build and self-hosted API, ~15 min builds under the load
+  today). j11 now uses the popover (dialog "Squat, week 1", Reps, Save); j8 presses Enter on the cell to type inline.
+
+#### Round 30, calls K and L (rest of them): builder notes (branch r30/kl)
+
+Already built before this branch (commit 298339ac): backup card, "strength estimate about", wrapping names,
+volume without warm-ups, rest notification names the next set, "Finish setting it up" after the sets,
+no "of 6" on a when-needed block, "left this week", small dumbbells, empty workouts close after 12 h,
+and the free-account prompt without "lose" ("Keep today's progress on any phone"; nothing else says "lose").
+
+##### X1 · check-in scales get end labels (30.142)
+- core `CheckinQuestion.scaleLowLabel/scaleHighLabel` + `scaleEnds()` (default "Low"/"High"); question packs
+  read them (`questionPack.ts`); ready-made "Energy (1–10)" = Very low / Very high; climbing template's Finger pain
+  = None / Stop climbing (was in help text). Website docs (coaching packs) mention the two fields.
+- Phone form (`routes/checkins/[scheduleId]`): "1 · Very badly … 10 · Really well" under the numbers.
+- Web: `QuestionField.svelte` (client form + coach preview) shows the same line; `FormEditor.svelte` has
+  "1 means" / "10 means" fields for a scale question (kept when changing the answer type to scale).
+- Not done: the phone's small coach form editor (clients/[id]/checkins) doesn't edit the labels (it doesn't edit
+  help text either); its scales show Low/High.
+- Tests: Checkin.test.ts (scaleEnds). Screenshot checkin-0-form.png.
+
+##### X2 · What Pro adds (30.17)
+- `PlanCard.svelte` (Settings › Account): "WHAT PRO ADDS" list in the upgrade page's words (phone, tablet and
+  computer in sync; the web dashboard at app.getlogit.app; every lift's trend; plan your week on a big screen),
+  then "Free includes Social, getting coached, and backup of one phone." (Free) or "If Pro ends, you keep
+  everything you logged…" (Pro). Hidden for Studio and self-hosted.
+- The free card's own text drops its "Pro adds sync…" sentence on the phone (the list says it); web unchanged.
+- Changed from the board: no "Given to you by Pat while Pat coaches you": coaches can't give Pro (no such
+  entitlement on the server); an admin grant still says "This plan was given to you".
+
+##### X3 · Sled Push as weight + distance (30.54)
+- Cardio activities get a third measure "weight-distance" (`CardioMeasure`, `cardioMeasureOf()` reads stored
+  values safely); `CardioInterval.weightKg?` (optional, so every logged interval stays as it was; the server
+  stores block data as JSON, no API change).
+- Sled Push is weight-distance; added Yoke Carry (weight-distance). Farmer's Carry stays a strength lift
+  (weight × reps): moving it would split its history.
+- `CardioBlock.svelte`: a weighted activity (library says so, or an interval already has a weight) shows the
+  lift grammar: # (drag) | Last ("80 × 20 m", last finished workout's same set) | kg | m | tick | ⋯.
+  Planned numbers in blue = last done set above, else last time's same set; the tick copies them in. Time is
+  optional under the set's ⋯ (Time / Remove this set).
+- Own activities: "Measured by" gets "Weight, distance" (phone add dialog, new item sheet, item page, web
+  library panel). Labels shortened to "Time, distance" / "Time" / "Weight, distance" to fit three segments.
+- Session detail shows "90 kg × 20 m · …" for a weighted block.
+- Tests: core cardioWeighted.test.ts (measure, last intervals). Screenshots sled-*.png.
+
+##### X4 · Nutrition as an optional bar tab (30.133)
+- `NavOfferCard.svelte` on Nutrition: after food logged 5 days running (today or up to yesterday), asked once:
+  "You've logged food N days running", pick the tab it replaces (every bar tab but Home), Add to the bar /
+  Not now. `navConfig.placeInBar()` puts Nutrition in that slot and the old tab at the top of More. Start stays
+  in the middle; swipe order follows the bar (tabSwipe reads the bar).
+- Settings › Appearance › "Customise navigation" renamed "Bottom bar" (page title too; its first card is now
+  "On the bar"); settings search + tab-nav.spec + website docs updated.
+- Changed from the board: the replaced tab goes to More, not Profile (the real bar has More; Profile doesn't
+  list tabs). The board's bar (Home, Progress, Start, Social, Profile) isn't the app's (Home, Social, Start,
+  Profile, More), so the choice is "every bar tab but Home" (default Social | Profile).
+- Tests: navOffer.test.ts (days running). Screenshots nutrition-*.png.
+
+##### 30.18 · block prefix keeps "Week one"
+- `TodayWidget.svelte` one line: in the plan's first week and the block's week 1, the prefix says
+  "<block> · Week one · …" instead of "week 1 of 6", so Week one's "only what fits" count is explained.
+
+##### 30.65 · offline dot in the workout
+- `CurrentSessionHeader.svelte`: signed in and the server unreachable → "· ● Offline" (amber dot) on the
+  header's time line, title "Saved on this phone. It syncs when you're back online." The header checks the
+  connection itself every 30 s (Home's polling stops when Home closes). Kept apart from the effort row/rest panel.
+
+##### 30.141 · done ticks on the phone's program page
+- core `programDaysDone(program, sessions)`: finished workouts from the program, keyed "week:dayId" by the
+  program week they were started in (current time round only for repeating programs).
+- `routes/programs/[id]`: "✓ Done" (green) beside a done day. Tests: CoachProgram.test.ts. Screenshot program-0-ticks.png.
+
+##### Not built
+- 30.16 ("Total" goal) is in call F (powerlifters) too; left to that builder.

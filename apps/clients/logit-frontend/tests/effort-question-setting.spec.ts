@@ -54,17 +54,26 @@ test("the question opens inside the ticked set, the next set stays put, and it f
   // Round 30 board E1: it slid in where the next tick was and three testers answered "0" by mistake.
   await seed(page);
   await page.addInitScript(() => localStorage.setItem("logit:profile:v1", JSON.stringify({ askEffort: "every" })));
-  await firstSet(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start Back" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await expect(page).toHaveURL(/\/session\/current/);
+  const ticks = page.getByRole("button", { name: "Mark complete" });
+  await ticks.first().click();
   const ask = page.getByTestId("effort-prompt");
   await expect(ask).toBeVisible();
-  const next = page.getByRole("button", { name: "Mark complete" }).first();
+  const next = ticks.first();
   const y = async () => (await next.boundingBox())!.y;
-  const before = await y();
-  await page.waitForTimeout(450); // the question ignores taps in its first 400 ms
+  await page.waitForTimeout(700); // the opening has settled (and the question ignores taps in its first 400 ms)
+  // This short workout can't scroll, so the tick may move down; no answer may sit in the tick's column either way.
+  const tick = (await next.boundingBox())!;
+  const zero = (await ask.getByRole("button", { name: "Nothing left" }).boundingBox())!;
+  expect(zero.x + zero.width).toBeLessThanOrEqual(tick.x);
+  const settled = await y();
   await ask.getByRole("button", { name: "2 left" }).click();
   // Answered, it stays with the answer shown until the next tick: nothing moves under the thumb.
   await expect(ask.getByRole("button", { name: "2 left" })).toHaveAttribute("aria-pressed", "true");
-  expect(await y()).toBe(before);
+  expect(Math.abs((await y()) - settled)).toBeLessThan(1);
 
   await next.click();
   await expect(page.getByRole("button", { name: "Set 1: 2 left. Change" })).toBeVisible();

@@ -23,4 +23,14 @@ describe("adjustRest", () => {
     expect(getRunningRests(shorter, {})[0]!.endsAtMs).toBe(1000);
     expect(adjustRest(session, "y", 15_000, {})).toBe(session);
   });
+
+  it("a stretch's rest taken to nothing ends, it doesn't restart at the block's rest", () => {
+    const stretch: WorkoutSession = { id: "s", startedAtMs: 0, blocks: [
+      { id: "m", type: "mobility", orderIndex: 0, data: { drillName: "Pigeon", metric: "hold", restBetweenSetsMs: 30_000, sets: [
+        { id: "h", orderIndex: 0, targetSec: 30, durationSec: 30, restStartedAtMs: 1000 },
+      ] } },
+    ] };
+    const done = adjustRest(adjustRest(stretch, "h", -15_000, {}), "h", -15_000, {});
+    expect(getRunningRests(done, {})[0]!.endsAtMs).toBeLessThan(1002);
+  });
 });
