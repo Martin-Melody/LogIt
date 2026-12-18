@@ -2390,7 +2390,7 @@ To run it again: `AXE_JS=<path to axe.min.js> AXE_OUT=<file> npx playwright test
 | S.2 | high | The coach-payments webhook trusted client and sharing ids in checkout metadata: a coach with a Stripe account could make anyone their client with full sharing | fixed (b8aa46b7): signed metadata. Coach payments aren't on in production |
 | S.3 | medium | Followers, following, posts and comments readable with no sign-in, ignoring "on the web" | fixed (d51b8aad) |
 | S.4 | medium | A blocked person could still repost, re-invite as a coach, or rejoin by link | fixed (2b21255f) |
-| S.5 | medium | A client could accept an invite past an open paid offer; a back-dated message could trigger a "coach is quiet" refund | fixed (ff20be2b): message times are the server's |
+| S.5 | medium | A client could accept an invite past an open paid offer; a back-dated message could trigger a "coach is quiet" refund | fixed (ff20be2b, then reworked): messages keep the date they were written; the quiet clock starts no earlier than when the server got the message |
 | S.6 | medium | No request size limits, no length caps, images decoded before their size was checked | fixed (13a7fe8d) |
 | S.7 | medium | Crash-report limit keyed on a header the sender chooses | fixed (45493868) |
 | S.8 | low | No password minimum on the server; no limit on forgot/reset password | fixed (8788e9ea): 8 characters, 5 resets per 10 minutes |
