@@ -8,6 +8,7 @@
   import { effortLabel } from "@logit/core/domain/effort";
   import { popIn } from "$lib/transitions";
   import { tagClass } from "$lib/components/ui/choice";
+  import { planning } from "$lib/stores/planning.store";
 
   // One set: "# | Last | weight | reps | tick". The plan sits in the boxes as blue
   // placeholder text until the set is done or something else is typed; ticking an
@@ -124,7 +125,7 @@
   const weightPlaceholder = $derived(
     weightIsPlan
       ? displayWeight === 0 ? "" : trimWeight(displayWeight)
-      : bodyweight ? "" : prev && prev.weight !== 0 ? trimWeight(shown(prev.weight)) : "",
+      : bodyweight || !$planning ? "" : prev && prev.weight !== 0 ? trimWeight(shown(prev.weight)) : "",
   );
 
   const bwPrefix = $derived(
@@ -134,7 +135,7 @@
   const repsValue = $derived(reps > 0 || completed ? String(reps) : "");
   const repsPlaceholder = $derived(
     // The plan's reps whatever the weight: a changed weight's reps were logged unasked (Martin, 2026-12-01, call 1).
-    planned && target ? String(target.reps) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 ? String(prev.reps) : "")),
+    planned && target ? String(target.reps) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 && $planning ? String(prev.reps) : "")),
   );
 
   let repsEl = $state<HTMLInputElement | null>(null);

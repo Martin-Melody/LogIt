@@ -33,6 +33,7 @@
   import type { WorkoutRepo } from "@logit/core/data/workoutRepo";
   import CountUp from "./CountUp.svelte";
   import { tagClass } from "$lib/components/ui/choice";
+  import { planningOn } from "$lib/stores/planning.store";
 
   const weightUnit = get(profile).weightUnit;
 
@@ -52,6 +53,8 @@
   } = $props();
 
   const durationMs = Math.max(0, Date.now() - session.startedAtMs);
+  // Planning off ("Just log", canvas JL4): what you did, one plain record line, nothing about next time.
+  const plain = !planningOn();
 
   // A first workout says so, and leaves out volume: "1,640 kg" means nothing on day one (bug hunt 3.13).
   let firstWorkout = $state(false);
@@ -59,10 +62,10 @@
   let nextTime = $state<{ name: string; text: string; change: string | null; up: boolean }[]>([]);
   onMount(() => {
     const repo = getWorkoutRepo();
-    void repo.listRecentSessions({ limit: 1 }).then((r) => (firstWorkout = !r.some((x) => x.endedAtMs && x.id !== session.id))).catch(() => {});
+    if (!plain) void repo.listRecentSessions({ limit: 1 }).then((r) => (firstWorkout = !r.some((x) => x.endedAtMs && x.id !== session.id))).catch(() => {});
     // A coach's program says what's next (on Home); the app's own plan here disagreed with it (agent round 23, T1/T4).
     // Any program, own ones too: the app's 100 × 6/6/6 contradicted week 2's typed 3 × 3 @ 105 (round 30, Ciara).
-    if (session.source?.kind !== "program" && !session.source?.coachId) void loadNextTime(repo);
+    if (!plain && session.source?.kind !== "program" && !session.source?.coachId) void loadNextTime(repo);
     void loadEstimates(repo);
   });
 
@@ -194,11 +197,13 @@
       ...(showDuration ? [{ label: "Time", value: durationMs, fmt: () => formatDuration(durationMs), noCount: true }] : []),
       ...(totalSets > 0 ? [{ label: "Sets", value: totalSets, fmt: (n: number) => String(Math.round(n)) }] : []),
       ...(totalVolume > 0 && !firstWorkout
-        ? [{ label: `Volume (${weightUnitLabel(weightUnit)})`, value: totalVolume, fmt: (n: number) => Math.round(n).toLocaleString() }]
+        ? [plain
+          ? { label: "Lifted", value: totalVolume, fmt: (n: number) => `${Math.round(n).toLocaleString()} ${weightUnitLabel(weightUnit)}` }
+          : { label: `Volume (${weightUnitLabel(weightUnit)})`, value: totalVolume, fmt: (n: number) => Math.round(n).toLocaleString() }]
         : []),
     ];
     // Three tiles at most (design canvas S-finish): best lifts when there's room.
-    if (best > 0 && out.length < 3) out.push({ label: best === 1 ? "Best lift" : "Best lifts", value: best, fmt: (n: number) => String(Math.round(n)) });
+    if (best > 0 && out.length < 3 && !plain) out.push({ label: best === 1 ? "Best lift" : "Best lifts", value: best, fmt: (n: number) => String(Math.round(n)) });
     return out;
   });
   let note = $state(session.note ?? "");
@@ -303,10 +308,10 @@
         <ArrowLeft class="h-5 w-5" />
       </button>
     {/if}
-    <h1 class="page-title">{firstWorkout ? "First workout done" : `Finish ${title}`}</h1>
+    <h1 class="page-title">{plain ? "Workout done" : firstWorkout ? "First workout done" : `Finish ${title}`}</h1>
   </header>
   <div class="flex-1 min-h-0 overflow-y-auto pb-4 pt-3.5">
-    {#if prsLoaded && prs.some((p) => p.kind !== "first")}<div class="relative"><Confetti /></div>{/if}
+    {#if !plain && prsLoaded && prs.some((p) => p.kind !== "first")}<div class="relative"><Confetti /></div>{/if}
     <!-- Beat 2 — hero stats -->
     <div class="mx-4 grid gap-2" style="grid-template-columns: repeat({heroStats.length}, 1fr)">
       {#each heroStats as stat, i (stat.label)}
@@ -329,7 +334,7 @@
       {/each}
     </div>
 
-    {#if nextTime.length}
+    {#if !plain && nextTime.length}
       <div class="mx-4 mt-4" in:fade={{ duration: 300 }}>
         <h2 class="mb-1.5 text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Next time</h2>
         <ul class="overflow-hidden rounded-xl border border-border bg-card">
@@ -354,7 +359,12 @@
     {/if}
 
     <!-- Beat 3 — PRs -->
-    {#if prsLoaded && prs.length > 0}
+    {#if plain}
+      {@const record = prs.find((p) => p.kind !== "first")}
+      {#if prsLoaded && record}
+        <p class="mx-4 mt-3 text-sm" in:fade={{ duration: 300 }}>{record.kind === "reps" ? `Most ${record.exerciseName} reps at ${formatLoad(record.weight, weightUnit, isBodyweightName(record.exerciseName))} yet: ${record.reps}` : `Heaviest ${record.exerciseName} yet: ${formatLoad(record.weight, weightUnit, isBodyweightName(record.exerciseName))}`}</p>
+      {/if}
+    {:else if prsLoaded && prs.length > 0}
       <div class="mx-4 mt-3 flex flex-col gap-2" in:fly={{ y: 16, duration: 400, delay: 120 }}>
         {#each prCards as pr, i (pr.exerciseName + pr.kind)}
           {@const line = liftLine(pr.exerciseName, pr.weight, pr.reps)}
