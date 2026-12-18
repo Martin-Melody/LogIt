@@ -2394,11 +2394,11 @@ To run it again: `AXE_JS=<path to axe.min.js> AXE_OUT=<file> npx playwright test
 | S.6 | medium | No request size limits, no length caps, images decoded before their size was checked | fixed (13a7fe8d) |
 | S.7 | medium | Crash-report limit keyed on a header the sender chooses | fixed (45493868) |
 | S.8 | low | No password minimum on the server; no limit on forgot/reset password | fixed (8788e9ea): 8 characters, 5 resets per 10 minutes |
-| S.9 | medium | A muted or removed group member can leave and rejoin; every member sees the invite code | open: needs a ban row that survives leaving |
-| S.10 | medium | A Free account gets every Pro sync route by sending any `X-Logit-Device` header | open: the free backup needs a server-issued device id |
-| S.11 | medium | Deleting an account doesn't cancel its own Play or Stripe subscription; `PlanSuggestion` rows stay | open |
-| S.12 | low | A deleted plugin's id and version can be published again with other code | open |
-| S.13 | low | The admin key path still exists in code. Production has no `ADMIN_KEY` set (checked 18 Dec) | open: remove the path |
+| S.9 | medium | A muted or removed group member can leave and rejoin; every member sees the invite code | fixed (9d2bcf2f): removal and mute write a GroupBan row that Leave keeps, checked by join, ask and forum posts; the invite code goes to organisers, moderators and Open groups only |
+| S.10 | medium | A Free account gets every Pro sync route by sending any `X-Logit-Device` header | fixed (8638507d): the backup is held by a signed-in session (sid claim), the header is only a phone marker; a downgraded coach reads nothing via ?clientId= |
+| S.11 | medium | Deleting an account doesn't cancel its own Play or Stripe subscription; `PlanSuggestion` rows stay | fixed (658aad51): Stripe plan cancelled on delete (failure logged), plan suggestions and stale ids removed in one transaction; Play shown in the dialogs |
+| S.12 | low | A deleted plugin's id and version can be published again with other code | fixed (d7190b5f): RetiredPlugin keeps the id with its owner and highest version; bundles send nosniff |
+| S.13 | low | The admin key path still exists in code. Production has no `ADMIN_KEY` set (checked 18 Dec) | fixed (0c191449): the key is off unless Deployment:SelfHosted, or Development/the test host |
 | S.14 | kept | Reusing a rotated refresh token is refused but doesn't sign the session out: on gym Wi-Fi that's a lost reply far more often than a stolen token (and Martin's rule: sessions end only on a password reset) | kept |
 
 ### Sinead: Android emulator, text size 1.3, airplane mode mid-workout (round 25's hard conditions, on the fixed build)
