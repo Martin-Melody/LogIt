@@ -28,6 +28,7 @@ public static class Registration
     /// Sign-up attempts per address: plenty for a family, too few to guess invite codes.
     public const string RateLimitPolicy = "auth-register";
     public const string LoginRateLimitPolicy = "auth-login";
+    public const string ResetRateLimitPolicy = "auth-reset";
 
     /// The mode from .env (REGISTRATION_MODE). The admin console can override it: use GetModeAsync.
     public static RegistrationMode GetMode(IConfiguration config) => Parse(config["Registration:Mode"]);

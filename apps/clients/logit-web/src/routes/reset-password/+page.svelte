@@ -23,6 +23,10 @@
       error = "Passwords don't match.";
       return;
     }
+    if (newPassword.length < 8) {
+      error = "Passwords need at least 8 characters.";
+      return;
+    }
     if (!token) {
       error = "This reset link is missing its token.";
       return;

@@ -47,6 +47,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Registration:Mode", "Open");
         builder.UseSetting("Registration:SignupsPer10Minutes", "10000");
         builder.UseSetting("Auth:LoginsPer10Minutes", "10000");
+        builder.UseSetting("Auth:ResetsPer10Minutes", "10000");
         // Tests written before accounts started private (2026-12-01) expect public ones; PrivateByDefaultTests turns it back on.
         builder.UseSetting("Social:NewAccountsPrivate", "false");
         if (AdminKey is not null) builder.UseSetting("Admin:Key", AdminKey);

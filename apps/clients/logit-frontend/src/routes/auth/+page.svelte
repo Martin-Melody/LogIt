@@ -126,7 +126,7 @@
     (mode === "register" && !ageOk) ||
     !form.username.trim() ||
     !form.password ||
-    (mode === "register" && (!form.email.trim() || passwordMismatch || !form.confirmPassword)) ||
+    (mode === "register" && (!form.email.trim() || passwordMismatch || !form.confirmPassword || form.password.length < 8)) ||
     (inviteRequired && !inviteCode.trim())
   );
 

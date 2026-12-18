@@ -23,11 +23,17 @@ public static class AuthEndpoints
         group.MapDelete("/account", DeleteAccount).RequireAuthorization();
         group.MapGet("/account/coaching", ClosingPreview).RequireAuthorization();
         group.MapPost("/change-password", ChangePassword).RequireAuthorization();
-        group.MapPost("/forgot-password", ForgotPassword);
-        group.MapPost("/reset-password", ResetPassword);
+        group.MapPost("/forgot-password", ForgotPassword).RequireRateLimiting(Registration.ResetRateLimitPolicy);
+        group.MapPost("/reset-password", ResetPassword).RequireRateLimiting(Registration.ResetRateLimitPolicy);
         PairingEndpoints.Map(group);
         SessionEndpoints.Map(group);
     }
+
+    public const int MinPasswordLength = 8;
+
+    private static IResult? WeakPassword(string? password) => (password?.Length ?? 0) < MinPasswordLength
+        ? Results.BadRequest(new { error = $"Passwords need at least {MinPasswordLength} characters.", code = "weak_password", field = "password" })
+        : null;
 
     private static async Task<IResult> Register(
         [FromBody] RegisterRequest req,
@@ -49,6 +55,8 @@ public static class AuthEndpoints
                     loggers.CreateLogger("Logit.Admin"), StatusCodes.Status403Forbidden) is { } refused)
                 return refused;
         }
+
+        if (WeakPassword(req.Password) is { } weak) return weak;
 
         var normalizedUsername = string.IsNullOrWhiteSpace(req.Username)
             ? await Usernames.PickFreeAsync(db, req.DisplayName, req.Email)
@@ -208,10 +216,16 @@ public static class AuthEndpoints
             if (stored is null)
                 log.LogInformation("Refresh rejected: unknown token");
             else if (stored.RevokedAt is not null)
+            {
                 // Tokens rotate on every refresh, so reuse of a revoked one means two refreshes
-                // raced on one device, or the token was copied. Either way the user is signed out.
-                log.LogWarning("Refresh rejected: token for user {UserId} was already used or revoked at {RevokedAt:o}",
+                // raced on one device, or the token was copied. Either way the whole session is signed out.
+                var now = DateTime.UtcNow;
+                var chain = await db.RefreshTokens.Where(t => t.UserId == stored.UserId && t.RevokedAt == null).ToListAsync();
+                foreach (var t in chain.Where(t => t.SessionKey == stored.SessionKey)) t.RevokedAt = now;
+                await db.SaveChangesAsync();
+                log.LogWarning("Refresh rejected: token for user {UserId} was already used or revoked at {RevokedAt:o}; its session is signed out",
                     stored.UserId, stored.RevokedAt);
+            }
             else
                 log.LogInformation("Refresh rejected: token for user {UserId} expired", stored.UserId);
             return Results.Unauthorized();
@@ -321,6 +335,7 @@ public static class AuthEndpoints
 
         if (!BCrypt.Net.BCrypt.Verify(req.CurrentPassword, user.PasswordHash))
             return Results.BadRequest(new { error = "Current password is incorrect." });
+        if (WeakPassword(req.NewPassword) is { } weak) return weak;
 
         user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
@@ -376,6 +391,7 @@ public static class AuthEndpoints
 
         if (stored is null || !stored.IsValid)
             return Results.BadRequest(new { error = "This reset link is invalid or has expired." });
+        if (WeakPassword(req.NewPassword) is { } weak) return weak;
 
         stored.User.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
         stored.User.UpdatedAt = DateTime.UtcNow;

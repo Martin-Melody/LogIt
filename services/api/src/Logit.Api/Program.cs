@@ -214,6 +214,18 @@ builder.Services.AddRateLimiter(o =>
                 Window = TimeSpan.FromMinutes(10),
                 QueueLimit = 0,
             }));
+    // Password reset emails and reset attempts: 5 per address per 10 minutes, so nobody can use the
+    // forgot form to flood an inbox. Auth:ResetsPer10Minutes overrides it (tests raise it).
+    var resetLimit = Math.Max(1, builder.Configuration.GetValue("Auth:ResetsPer10Minutes", 5));
+    o.AddPolicy(Registration.ResetRateLimitPolicy, ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = resetLimit,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+            }));
     // Scan-to-sign-in: starting a request, and the phone looking one up or answering it.
     // 20 per address per 10 minutes. Polling (every 2 s for up to 2 min) has its own, looser
     // limit. Pairing:StartsPer10Minutes / Pairing:PollsPerMinute override them.

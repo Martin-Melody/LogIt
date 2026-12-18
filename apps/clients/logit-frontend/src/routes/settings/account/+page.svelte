@@ -130,6 +130,10 @@
       passwordError = "Passwords don't match.";
       return;
     }
+    if (passwordForm.next.length < 8) {
+      passwordError = "Passwords need at least 8 characters.";
+      return;
+    }
     if (!passwordForm.current.trim()) {
       passwordError = "Enter your current password to continue.";
       return;
