@@ -915,12 +915,13 @@ export function applySetPlan(
 }
 
 /** Planned sets left untouched at the end of a workout weren't done — drop them. */
-export function dropUnloggedPlannedSets(session: WorkoutSession): WorkoutSession {
+export function dropUnloggedPlannedSets(session: WorkoutSession, dropBlank = false): WorkoutSession {
   // A coach's program day fills each set with the plan's numbers (no target, reps already in), so an
   // unticked one looked logged: finishing early saved them as done, with a PR (round 29). There, a working
   // set nobody ticked wasn't done.
   const fromProgram = session.source?.kind === "program";
-  const unlogged = (s: SetEntry) => isUnloggedPlannedSet(s) || (fromProgram && !s.completed && s.setType !== "warmup");
+  // `dropBlank` (planning off): an "Add a set" row nobody typed in or ticked has no plan to explain it.
+  const unlogged = (s: SetEntry) => isUnloggedPlannedSet(s) || (fromProgram && !s.completed && s.setType !== "warmup") || (dropBlank && !s.completed && s.reps === 0 && s.weight === 0);
   return {
     ...session,
     blocks: session.blocks.map((b) => {

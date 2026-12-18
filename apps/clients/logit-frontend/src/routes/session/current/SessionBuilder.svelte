@@ -461,7 +461,7 @@
       const left = p.total - p.done;
       return [`${left} set${left === 1 ? "" : "s"} of ${name}`];
     });
-    recapSession = dropUnloggedPlannedSets(s);
+    recapSession = dropUnloggedPlannedSets(s, !planningOn());
   }
 
   async function confirmFinish() {
