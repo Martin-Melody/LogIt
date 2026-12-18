@@ -25,6 +25,7 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<GroupJoinRequest> GroupJoinRequests => Set<GroupJoinRequest>();
     public DbSet<GroupBan> GroupBans => Set<GroupBan>();
+    public DbSet<RetiredPlugin> RetiredPlugins => Set<RetiredPlugin>();
     public DbSet<GroupInvite> GroupInvites => Set<GroupInvite>();
     public DbSet<GroupEvent> GroupEvents => Set<GroupEvent>();
     public DbSet<EventRsvp> EventRsvps => Set<EventRsvp>();
@@ -927,6 +928,13 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
             e.HasIndex(p => p.OwnerId);
             e.HasOne(p => p.Owner).WithMany().HasForeignKey(p => p.OwnerId)
              .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<RetiredPlugin>(e =>
+        {
+            e.HasKey(r => r.PluginId);
+            e.Property(r => r.PluginId).HasMaxLength(100);
+            e.Property(r => r.Version).HasMaxLength(32);
         });
 
         model.Entity<PluginRelease>(e =>

@@ -130,8 +130,9 @@ public static class PluginEndpoints
             : Results.Ok(ServedRelease(req, pluginId, r));
     }
 
-    private static async Task<IResult> GetReleaseBundle(string pluginId, string version, AppDbContext db)
+    private static async Task<IResult> GetReleaseBundle(string pluginId, string version, AppDbContext db, HttpResponse res)
     {
+        res.Headers.XContentTypeOptions = "nosniff";
         var r = await FindServable(db, pluginId, version);
         return r is null
             ? Results.NotFound(new { error = "No such version." })
@@ -189,8 +190,9 @@ public static class PluginEndpoints
         return "0.1.0";
     }
 
-    private static async Task<IResult> GetDraftBundle(string token, AppDbContext db)
+    private static async Task<IResult> GetDraftBundle(string token, AppDbContext db, HttpResponse res)
     {
+        res.Headers.XContentTypeOptions = "nosniff";
         var p = await db.HostedPlugins.AsNoTracking().FirstOrDefaultAsync(x => x.DraftToken == token);
         return p is null ? Results.NotFound(new { error = "No such draft." }) : Results.Text(p.DraftSource, PluginRules.ContentType(p.Family));
     }
@@ -255,7 +257,9 @@ public static class PluginEndpoints
         var (fields, error) = PluginRules.ReadDraft(body.Family, body.ManifestJson, body.Source);
         if (error is not null) return Results.BadRequest(new { error });
 
-        if (await db.HostedPlugins.AnyAsync(p => p.PluginId == body.PluginId))
+        // An id that was deleted after publishing stays with its owner (RetiredPlugin).
+        if (await db.HostedPlugins.AnyAsync(p => p.PluginId == body.PluginId)
+            || await db.RetiredPlugins.AnyAsync(r => r.PluginId == body.PluginId && r.OwnerId != userId))
             return Results.Conflict(new { error = "Someone already has a plugin with that id. Try another." });
 
         var plugin = new HostedPlugin
@@ -305,6 +309,7 @@ public static class PluginEndpoints
     {
         var p = await FindMine(db, caller.GetUserId(), pluginId);
         if (p is null) return Results.NotFound(new { error = "No such plugin." });
+        await PluginPublishing.RetireAsync(db, p);
         db.HostedPlugins.Remove(p);
         await db.SaveChangesAsync();
         return Results.NoContent();
@@ -316,7 +321,8 @@ public static class PluginEndpoints
         var p = await FindMine(db, caller.GetUserId(), pluginId);
         if (p is null) return Results.NotFound(new { error = "No such plugin." });
 
-        var result = PluginPublishing.CreateRelease(p, body.Version, body.ChangeNote, body.Listed, DateTime.UtcNow);
+        var retired = await db.RetiredPlugins.Where(r => r.PluginId == pluginId).Select(r => r.Version).FirstOrDefaultAsync();
+        var result = PluginPublishing.CreateRelease(p, body.Version, body.ChangeNote, body.Listed, DateTime.UtcNow, retired);
         if (result.Error is not null) return Results.BadRequest(new { error = result.Error });
 
         // Added to its table explicitly: found only through the tracked plugin's list, EF takes

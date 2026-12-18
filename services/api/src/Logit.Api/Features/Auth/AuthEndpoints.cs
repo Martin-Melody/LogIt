@@ -323,6 +323,8 @@ public static class AuthEndpoints
         await db.Reports.Where(r => r.ReviewerId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.ReviewerId, (Guid?)null), ct);
         await db.SyncedInsightCharts.Where(c => c.SentByUserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.SentByUserId, (Guid?)null), ct);
         await db.PairingRequests.Where(p => p.ApprovedUserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ApprovedUserId, (Guid?)null), ct);
+        foreach (var plugin in await db.HostedPlugins.Include(p => p.Releases).Where(p => p.OwnerId == user.Id).ToListAsync(ct))
+            await Plugins.PluginPublishing.RetireAsync(db, plugin); // the id stays taken
         db.Users.Remove(user);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

@@ -2408,6 +2408,25 @@ namespace Logit.Api.Migrations.Postgres
                     b.ToTable("Reports");
                 });
 
+            modelBuilder.Entity("Logit.Api.Data.Entities.RetiredPlugin", b =>
+                {
+                    b.Property<string>("PluginId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("PluginId");
+
+                    b.ToTable("RetiredPlugins");
+                });
+
             modelBuilder.Entity("Logit.Api.Data.Entities.ServerErrorCount", b =>
                 {
                     b.Property<DateOnly>("Date")

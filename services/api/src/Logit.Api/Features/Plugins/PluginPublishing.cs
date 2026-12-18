@@ -13,11 +13,12 @@ public static class PluginPublishing
     /// spot in Browse (waits for review); otherwise it's shared by link straight away. Needs
     /// <c>p.Releases</c> and <c>p.Owner</c> loaded.
     /// </summary>
-    public static Outcome CreateRelease(HostedPlugin p, string? version, string? changeNote, bool listed, DateTime now)
+    public static Outcome CreateRelease(HostedPlugin p, string? version, string? changeNote, bool listed, DateTime now, string? retiredVersion = null)
     {
         var parsed = PluginRules.ParseVersion(version);
         if (parsed is null) return new(null, "Use a version like 1.0.0.");
-        var newest = p.Releases.Select(r => PluginRules.ParseVersion(r.Version)).Where(v => v is not null).Max();
+        // A deleted-then-recreated plugin keeps counting from the versions it had before (RetiredPlugin).
+        var newest = p.Releases.Select(r => r.Version).Append(retiredVersion).Select(PluginRules.ParseVersion).Where(v => v is not null).Max();
         if (newest is { } n && parsed.Value.CompareTo(n) <= 0)
             return new(null, $"Use a version after {n.Item1}.{n.Item2}.{n.Item3}.");
 
@@ -59,6 +60,16 @@ public static class PluginPublishing
         };
         p.Releases.Add(release);
         return new(release, null);
+    }
+
+    /// Remembers the id of a plugin that is going away, if it ever had a version (see RetiredPlugin).
+    public static async Task RetireAsync(Data.AppDbContext db, HostedPlugin p)
+    {
+        var newest = p.Releases.Select(r => (r.Version, Parsed: PluginRules.ParseVersion(r.Version))).Where(r => r.Parsed is not null).OrderByDescending(r => r.Parsed).FirstOrDefault();
+        if (newest.Version is null) return;
+        var kept = await db.RetiredPlugins.FindAsync(p.PluginId);
+        if (kept is null) db.RetiredPlugins.Add(new RetiredPlugin { PluginId = p.PluginId, OwnerId = p.OwnerId, Version = newest.Version });
+        else if (PluginRules.ParseVersion(newest.Version)!.Value.CompareTo(PluginRules.ParseVersion(kept.Version) ?? (0, 0, 0)) > 0) kept.Version = newest.Version;
     }
 
     /// Approve or turn down a pending version. Turning one down needs a note saying what to change.
