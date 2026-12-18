@@ -180,6 +180,8 @@
     await log([{ meal: r.meal, name: r.name, grams: 0, computed: r.computed, loggedAtMs: r.loggedAtMs }], [], r.meal);
   }
 
+  let barHeight = $state(0);
+
   function done() {
     back("/nutrition");
   }
@@ -205,7 +207,8 @@
   <span class="ml-auto mr-2 text-[13px] text-muted-foreground">{isToday ? "Today" : dateIso}</span>
 </PageHeader>
 
-<div class="flex flex-col pb-24">
+<!-- Room for the bar below once it shows, so the last results scroll clear of it. -->
+<div class="flex flex-col pb-24 transition-[padding] motion-reduce:transition-none" style:padding-bottom={addedCount > 0 ? `${barHeight + 24}px` : undefined}>
   <FoodSearchPanel
     mode="log"
     {meal}
@@ -222,6 +225,7 @@
   <div
     class="fixed inset-x-3 z-30 mx-auto flex max-w-lg items-center gap-1.5 rounded-2xl bg-muted py-1.5 pl-4 pr-1.5 shadow-xl"
     style="bottom: {$bottomNavHeight + 12}px"
+    bind:offsetHeight={barHeight}
     role="status"
   >
     <div class="min-w-0 flex-1">

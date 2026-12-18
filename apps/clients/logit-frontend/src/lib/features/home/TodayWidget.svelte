@@ -520,8 +520,8 @@
         {/if}
         <p class="text-[13px] text-muted-foreground">Do it today as an extra, or skip it. Your other days stay where they are.</p>
         <div class="grid grid-cols-2 gap-2">
-          <button type="button" class="h-11 rounded-[10px] bg-primary text-sm font-semibold text-primary-foreground" onclick={() => missedDay && void start(missedDay)}>Do it today</button>
-          <button type="button" class="h-11 rounded-[10px] border border-border bg-background text-sm font-medium" onclick={() => void changeWeek(missed!.dayId!, todayIso, null, `${missed!.dayName} skipped this week`)}>Skip it</button>
+          <button type="button" class="min-h-11 py-2 rounded-[10px] bg-primary text-sm font-semibold text-primary-foreground" onclick={() => missedDay && void start(missedDay)}>Do it today</button>
+          <button type="button" class="min-h-11 py-2 rounded-[10px] border border-border bg-background text-sm font-medium" onclick={() => void changeWeek(missed!.dayId!, todayIso, null, `${missed!.dayName} skipped this week`)}>Skip it</button>
         </div>
       </div>
       {/key}
@@ -533,7 +533,7 @@
           <span class="text-[15px] font-semibold">{checkin.schedule.name}</span>
           <span class="text-[13px] text-muted-foreground">{checkin.state === "late" ? "Late" : checkin.state === "draft" ? "Draft saved" : "Due"}{checkin.dueMs ? ` · ${new Date(checkin.dueMs).toLocaleDateString(undefined, { weekday: "long" })}` : ""}</span>
         </div>
-        <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(`/checkins/${checkin!.schedule.id}`)}>Fill in</button>
+        <button type="button" class="min-h-11 py-2 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(`/checkins/${checkin!.schedule.id}`)}>Fill in</button>
       </div>
     {/if}
 
@@ -543,7 +543,7 @@
     {#if waiting && waiting.progress.status === "scheduled" && split && card.kind !== "continue" && !coached}
       <div class="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3.5 py-3">
         <span class="text-[13px]">{waiting.own ? "" : `${coachFor(waiting.program.coachId)?.name ?? "Your coach"}'s `}{waiting.program.name} starts {new Date(waiting.progress.status === "scheduled" ? waiting.progress.startsAtMs : Date.now()).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</span>
-        <button type="button" class="h-11 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(waiting!.own ? `/programs/own/${waiting!.program.id}` : `/programs/${waiting!.program.id}`)}>See it</button>
+        <button type="button" class="min-h-11 py-2 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => goto(waiting!.own ? `/programs/own/${waiting!.program.id}` : `/programs/${waiting!.program.id}`)}>See it</button>
       </div>
     {/if}
     <!-- Lighter blocks on now (mock-up "How hard was that?", boards 6–7), whatever the card says. -->
@@ -599,10 +599,10 @@
         {@render exerciseList(programLines(day), Math.max(0, day.blocks.length - SHOWN))}
         <button type="button" class="h-[52px] rounded-xl bg-primary text-base font-semibold text-primary-foreground" onclick={() => void startProgramDay(day)}>Start {programDayName(day)}</button>
         {#if canChangeProgramDay && !due?.missed}{@render dayChange(day, "Skip this day")}{/if}
-        <div class="flex gap-2">
-          <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => { choice = split ? "plan" : "empty"; choosing = true; }}>{split && !coached.own ? "My own plan today" : "Something else"}</button>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => { choice = split ? "plan" : "empty"; choosing = true; }}>{split && !coached.own ? "My own plan today" : "Something else"}</button>
           {#if coach}
-            <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => goto(`/messages/${coach.relationshipId}`)}>Message {coach.name.split(" ")[0]}</button>
+            <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => goto(`/messages/${coach.relationshipId}`)}>Message {coach.name.split(" ")[0]}</button>
           {/if}
         </div>
       {:else}
@@ -635,14 +635,14 @@
           {#if cantMakeNext}
             {@render dayChange(coached.next.day, "Skip this day")}
           {:else}
-            <Button variant="outline" class="h-11 min-h-11 w-full rounded-[10px] text-sm font-medium" onclick={() => (cantMakeNext = true)}>Can't make it?</Button>
+            <Button variant="outline" class="h-auto min-h-11 py-2 w-full rounded-[10px] text-sm font-medium" onclick={() => (cantMakeNext = true)}>Can't make it?</Button>
           {/if}
         {/if}
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           {#if coached.next}
-            <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startProgramDay(coached!.next!.day)}>Train anyway</button>
+            <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => void startProgramDay(coached!.next!.day)}>Train anyway</button>
           {/if}
-          <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
+          <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
         </div>
       {/if}
     {:else if waiting && card.kind !== "continue" && !(waiting.progress.status === "scheduled" && split)}
@@ -657,9 +657,9 @@
         <button type="button" disabled={startingProgram} class="h-[52px] rounded-xl bg-primary text-base font-semibold text-primary-foreground disabled:opacity-60" onclick={() => (pickingStart = true)}>Start the program</button>
         <p class="text-xs text-muted-foreground">Pick its first day: today or a later date.</p>
       {/if}
-      <div class="flex gap-2">
-        <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => goto(waiting!.own ? `/programs/own/${waiting!.program.id}` : `/programs/${waiting!.program.id}`)}>{waiting.own ? "See the plan" : "See the program"}</button>
-        <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => goto(waiting!.own ? `/programs/own/${waiting!.program.id}` : `/programs/${waiting!.program.id}`)}>{waiting.own ? "See the plan" : "See the program"}</button>
+        <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
       </div>
     {:else if card.kind === "continue"}
       <div class="flex flex-col gap-3">
@@ -683,13 +683,13 @@
       <button type="button" class="h-[52px] rounded-xl bg-primary text-base font-semibold text-primary-foreground" onclick={() => startDay && void start(startDay)}>
         Start {name(card.day)}
       </button>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         {#if workoutDays.length > 1}
-          <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => (picking = true)}>Another day</button>
+          <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => (picking = true)}>Another day</button>
         {/if}
-        <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
+        <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
         {#if changeSlot}
-          <Button variant="outline" class="h-11 min-h-11 flex-1 rounded-[10px] text-sm font-medium" onclick={() => (openSlot = changeSlot)}>Can't make it?</Button>
+          <Button variant="outline" class="h-auto min-h-11 py-2 flex-1 min-w-[7rem] min-w-[7rem] rounded-[10px] text-sm font-medium" onclick={() => (openSlot = changeSlot)}>Can't make it?</Button>
         {/if}
       </div>
       {@render comingUp(upcoming.slice(0, 2), "Next")}
@@ -716,13 +716,13 @@
           {@render comingUp(thenRows, "Then")}
         </div>
       {/if}
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
         {#if card.next}
-          <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => nextDay && void start(nextDay)}>Train anyway</button>
+          <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => nextDay && void start(nextDay)}>Train anyway</button>
         {/if}
-        <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
+        <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
         {#if changeSlot}
-          <Button variant="outline" class="h-11 min-h-11 flex-1 rounded-[10px] text-sm font-medium" onclick={() => (openSlot = changeSlot)}>Can't make it?</Button>
+          <Button variant="outline" class="h-auto min-h-11 py-2 flex-1 min-w-[7rem] min-w-[7rem] rounded-[10px] text-sm font-medium" onclick={() => (openSlot = changeSlot)}>Can't make it?</Button>
         {/if}
       </div>
     {:else}
@@ -733,7 +733,7 @@
         <p class="text-sm text-muted-foreground">{split ? "Nothing planned in your split yet." : myCoach ? `${myCoach.name} is putting your program together. It shows here when it's sent; log a workout as you go until then.` : "No plan yet. Log a workout as you go, or pick a plan."}</p>
         <button type="button" class="h-[52px] rounded-xl bg-primary text-base font-semibold text-primary-foreground" onclick={() => void startEmptyWorkout()}>Empty workout</button>
         {#if !myCoach}
-          <button type="button" class="h-11 rounded-[10px] border border-border text-sm font-medium" onclick={() => goto(split ? `/splits/${split.id}` : "/splits")}>{split ? "Edit your split" : "Pick a plan"}</button>
+          <button type="button" class="min-h-11 py-2 rounded-[10px] border border-border text-sm font-medium" onclick={() => goto(split ? `/splits/${split.id}` : "/splits")}>{split ? "Edit your split" : "Pick a plan"}</button>
         {/if}
       </div>
     {/if}
@@ -761,13 +761,13 @@
   {@const name = programDayName(day)}
   <div class="flex flex-col gap-2">
     <div class="grid grid-cols-2 gap-2">
-      <button type="button" class="h-11 rounded-[10px] border border-border bg-background text-sm font-medium disabled:opacity-50" aria-expanded={movingProgramDay} disabled={!free.length} onclick={() => (movingProgramDay = !movingProgramDay)}>{free.length ? "Move to another day" : "No free day left"}</button>
-      <button type="button" class="h-11 rounded-[10px] border border-border bg-background text-sm font-medium" onclick={() => void changeProgramDay(day, null, `${name} skipped this week`)}>{skipLabel}</button>
+      <button type="button" class="min-h-11 py-2 rounded-[10px] border border-border bg-background text-sm font-medium disabled:opacity-50" aria-expanded={movingProgramDay} disabled={!free.length} onclick={() => (movingProgramDay = !movingProgramDay)}>{free.length ? "Move to another day" : "No free day left"}</button>
+      <button type="button" class="min-h-11 py-2 rounded-[10px] border border-border bg-background text-sm font-medium" onclick={() => void changeProgramDay(day, null, `${name} skipped this week`)}>{skipLabel}</button>
     </div>
     {#if movingProgramDay && free.length}
       <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="Move {name} to" transition:slide={{ duration: 160 }}>
         {#each free as f (f.ms)}
-          <button type="button" class="h-11 rounded-[10px] border border-border bg-background text-[13px] font-medium" onclick={() => void changeProgramDay(day, f.weekday, `${name} moved to ${WEEKDAYS[f.weekday]}`)}>{WEEKDAYS[f.weekday]!.slice(0, 3)} {new Date(f.ms).getDate()}</button>
+          <button type="button" class="min-h-11 py-2 rounded-[10px] border border-border bg-background text-[13px] font-medium" onclick={() => void changeProgramDay(day, f.weekday, `${name} moved to ${WEEKDAYS[f.weekday]}`)}>{WEEKDAYS[f.weekday]!.slice(0, 3)} {new Date(f.ms).getDate()}</button>
         {/each}
       </div>
     {/if}

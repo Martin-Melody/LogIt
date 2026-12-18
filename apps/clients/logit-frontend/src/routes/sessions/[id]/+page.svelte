@@ -453,7 +453,7 @@
         <div class="min-w-0 flex-1">
           <h2 class="text-[22px] font-bold leading-tight tracking-tight">{entry.title}</h2>
           <p class="mt-0.5 text-[13px] text-muted-foreground">
-            {`${longDayLabel(session.startedAtMs)} · ${timeLabel(session.startedAtMs)}${session.endedAtMs ? ` – ${timeLabel(session.endedAtMs)}` : ""}`}
+            {longDayLabel(session.startedAtMs)} · <span class="whitespace-nowrap">{timeLabel(session.startedAtMs)}</span>{#if session.endedAtMs}{" – "}<span class="whitespace-nowrap">{timeLabel(session.endedAtMs)}</span>{/if}
           </p>
         </div>
         <button
