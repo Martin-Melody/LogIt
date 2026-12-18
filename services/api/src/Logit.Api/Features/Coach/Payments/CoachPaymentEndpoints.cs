@@ -25,6 +25,7 @@ public static class CoachPaymentEndpoints
         group.MapPut("/links/{linkId:guid}/package", SetLinkPackage).RequireTier(UserTier.Studio);
         group.MapPut("/payments/clients/{relationshipId:guid}/rule", PutClientRule).RequireTier(UserTier.Studio);
         group.MapPost("/payments/clients/{relationshipId:guid}/paid-elsewhere", PaidElsewhere).RequireTier(UserTier.Studio);
+        group.MapPost("/payments/clients/{relationshipId:guid}/mark-paid", MarkPaid).RequireTier(UserTier.Studio);
         group.MapPost("/payments/clients/{relationshipId:guid}/stop", CoachStop).RequireTier(UserTier.Studio);
 
         // Anyone signed in (a Free account can be coached).
@@ -82,6 +83,8 @@ public static class CoachPaymentEndpoints
         weeks = p.Weeks,
         hidden = p.Hidden,
         showOnProfile = p.ShowOnProfile,
+        billing = p.Billing,
+        payNote = p.PayNote,
         links,
         clients,
     };
@@ -94,6 +97,8 @@ public static class CoachPaymentEndpoints
         return new
         {
             mode = p.Mode,
+            billing = p.Billing,
+            payNote = p.PayNote,
             packageName = p.PackageName,
             interval = p.Interval,
             state = p.State,
@@ -153,6 +158,9 @@ public static class CoachPaymentEndpoints
                 since = r.UpdatedAt,
                 mode = p?.Mode ?? "none",
                 packageId = p?.PackageId,
+                billing = p?.Billing,
+                payNote = p?.PayNote,
+                weeks = p?.Weeks,
                 packageName = p?.PackageName,
                 amountCents = p?.AmountCents,
                 currency = p?.Currency,
@@ -180,7 +188,7 @@ public static class CoachPaymentEndpoints
             settings = SettingsDto(account),
             packages = packages.Select(p => PackageDto(p,
                 links.Where(l => l.PackageId == p.Id).Select(l => l.Name),
-                rels.Count(r => r.Payment?.PackageId == p.Id && r.Payment.Mode == PaymentModes.Stripe && r.Payment.State != PaymentStates.Ended))),
+                rels.Count(r => r.Payment?.PackageId == p.Id && r.Payment.State != PaymentStates.Ended))),
             clients,
             summary = new
             {
@@ -207,7 +215,7 @@ public static class CoachPaymentEndpoints
             // Canvas Z4: fixed again, so offers held while it was restricted get their days back.
             if (!wasReady && s.CardPaymentsActive)
             {
-                var held = await db.CoachOffers.Where(o => o.Relationship.CoachId == a.CoachId && o.PackageId != null && o.State == OfferStates.Open).ToListAsync(ct);
+                var held = await db.CoachOffers.Where(o => o.Relationship.CoachId == a.CoachId && o.PackageId != null && o.Billing == PackageBillings.Card && o.State == OfferStates.Open).ToListAsync(ct);
                 foreach (var o in held)
                 {
                     var days = Math.Max(1, (o.HoldUntil - o.CreatedAt).TotalDays);
@@ -322,13 +330,29 @@ public static class CoachPaymentEndpoints
 
     // ── Coach: packages ──────────────────────────────────────────────────────
 
-    private static string? ValidatePackage(PackageRequest req)
+    private static string? ValidatePackage(PackageRequest req, ICoachStripe stripe)
+    {
+        if (req.Billing is not null && !PackageBillings.IsValid(req.Billing)) return "billing must be card, direct or free.";
+        if (req.Billing is null or PackageBillings.Card && !stripe.Configured)
+            return "Card payments aren't switched on for this server yet.";
+        if (req.Billing == PackageBillings.Free) return ValidateText(req);
+        if ((req.PayNote ?? "").Length > PaymentLimits.MaxPayNoteChars)
+            return $"Keep how to pay you under {PaymentLimits.MaxPayNoteChars} characters.";
+        return ValidateText(req) ?? ValidatePrice(req);
+    }
+
+    private static string? ValidateText(PackageRequest req)
     {
         var name = (req.Name ?? "").Trim();
         if (name.Length == 0) return "Give the package a name.";
         if (name.Length > PaymentLimits.MaxNameChars) return $"Keep the name under {PaymentLimits.MaxNameChars} characters.";
         if ((req.Description ?? "").Length > PaymentLimits.MaxDescriptionChars)
             return $"Keep the description under {PaymentLimits.MaxDescriptionChars} characters.";
+        return null;
+    }
+
+    private static string? ValidatePrice(PackageRequest req)
+    {
         if (req.AmountCents is < PaymentLimits.MinAmountCents or > PaymentLimits.MaxAmountCents)
             return "The price must be between 1 and 10,000.";
         if (req.Interval is not (PaymentIntervals.Month or PaymentIntervals.Once)) return "interval must be month or once.";
@@ -338,9 +362,9 @@ public static class CoachPaymentEndpoints
     }
 
     private static async Task<IResult> CreatePackage(
-        [FromBody] PackageRequest req, ClaimsPrincipal caller, AppDbContext db, TimeProvider clock, CancellationToken ct)
+        [FromBody] PackageRequest req, ClaimsPrincipal caller, AppDbContext db, ICoachStripe stripe, TimeProvider clock, CancellationToken ct)
     {
-        if (ValidatePackage(req) is { } err) return Results.BadRequest(new { error = err });
+        if (ValidatePackage(req, stripe) is { } err) return Results.BadRequest(new { error = err });
         var coachId = caller.GetUserId();
         if (await db.CoachPackages.CountAsync(p => p.CoachId == coachId, ct) >= PaymentLimits.MaxPackages)
             return Results.BadRequest(new { error = $"You can have up to {PaymentLimits.MaxPackages} packages." });
@@ -355,9 +379,9 @@ public static class CoachPaymentEndpoints
     }
 
     private static async Task<IResult> UpdatePackage(
-        Guid packageId, [FromBody] PackageRequest req, ClaimsPrincipal caller, AppDbContext db, TimeProvider clock, CancellationToken ct)
+        Guid packageId, [FromBody] PackageRequest req, ClaimsPrincipal caller, AppDbContext db, ICoachStripe stripe, TimeProvider clock, CancellationToken ct)
     {
-        if (ValidatePackage(req) is { } err) return Results.BadRequest(new { error = err });
+        if (ValidatePackage(req, stripe) is { } err) return Results.BadRequest(new { error = err });
         var coachId = caller.GetUserId();
         var p = await db.CoachPackages.FirstOrDefaultAsync(x => x.Id == packageId && x.CoachId == coachId, ct);
         if (p is null) return Results.NotFound();
@@ -376,9 +400,12 @@ public static class CoachPaymentEndpoints
     {
         p.Name = req.Name!.Trim();
         p.Description = (req.Description ?? "").Trim();
-        p.AmountCents = req.AmountCents;
-        p.Interval = req.Interval!;
-        p.Weeks = req.Interval == PaymentIntervals.Once ? req.Weeks : null;
+        p.Billing = req.Billing ?? PackageBillings.Card;
+        p.PayNote = p.Billing == PackageBillings.Direct ? (req.PayNote ?? "").Trim() : "";
+        var free = p.Billing == PackageBillings.Free;
+        p.AmountCents = free ? 0 : req.AmountCents;
+        p.Interval = free ? PaymentIntervals.Month : req.Interval!;
+        p.Weeks = !free && req.Interval == PaymentIntervals.Once ? req.Weeks : null;
         p.Hidden = req.Hidden;
         if (req.ShowOnProfile is { } shown) p.ShowOnProfile = shown;
         p.UpdatedAt = now;
@@ -406,6 +433,8 @@ public static class CoachPaymentEndpoints
         if (package is null || package.Hidden) return Results.BadRequest(new { error = "That package doesn't exist or is hidden." });
         // A package only picked for them needs no payments; paying through the link does.
         if (!payAndStart) return null;
+        if (package.Billing != PackageBillings.Card)
+            return Results.BadRequest(new { error = "Only a card package can be paid through a link. Clients agree to this one in the app." });
         var account = await db.CoachPaymentAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.CoachId == coachId, ct);
         if (account is not { CardPaymentsActive: true, PaymentsStopped: false })
             return Error(409, "payments_not_ready", "Finish connecting Stripe before putting a package on a link.");
@@ -450,6 +479,17 @@ public static class CoachPaymentEndpoints
         var until = req.Until is { } d ? DateTime.SpecifyKind(d.ToDateTime(new TimeOnly(23, 59)), DateTimeKind.Utc) : (DateTime?)null;
         await payments.MarkPaidElsewhereAsync(rel, until, clock.GetUtcNow().UtcDateTime, ct);
         return Results.NoContent();
+    }
+
+    /// One tap: a direct-pay client is paid up for one more period of their package.
+    private static async Task<IResult> MarkPaid(
+        Guid relationshipId, ClaimsPrincipal caller, AppDbContext db, CoachPaymentService payments, TimeProvider clock, CancellationToken ct)
+    {
+        var rel = await CoachRel(db, relationshipId, caller.GetUserId(), ct);
+        if (rel is null) return Results.NotFound();
+        return await payments.MarkPeriodPaidAsync(rel, clock.GetUtcNow().UtcDateTime, ct) is { } until
+            ? Results.Ok(new { paidUntil = until })
+            : Error(409, "not_direct", "This client isn't on a package they pay you for directly.");
     }
 
     private static async Task<IResult> CoachStop(
@@ -700,7 +740,8 @@ public static class CoachPaymentEndpoints
 public record FixLinkRequest(string? Token);
 public record ConnectRequest(string? Country, string ReturnUrl, string RefreshUrl);
 public record PaymentSettingsRequest(string? FailRule, int FailDays, bool EmailOnFail, bool ShowClientNote);
-public record PackageRequest(string? Name, string? Description, long AmountCents, string? Interval, int? Weeks, bool Hidden, bool? ShowOnProfile = null);
+public record PackageRequest(string? Name, string? Description, long AmountCents, string? Interval, int? Weeks, bool Hidden, bool? ShowOnProfile = null,
+    string? Billing = null, string? PayNote = null);
 public record LinkPackageRequest(Guid? PackageId);
 public record ClientRuleRequest(string? Rule, int? Days);
 public record PaidElsewhereRequest(DateOnly? Until);

@@ -117,7 +117,7 @@ public class CoachProfileTests : IClassFixture<ApiFactory>
             db.CoachPaymentAccounts.Add(new CoachPaymentAccount { CoachId = coachId, StripeAccountId = "acct_x", CardPaymentsActive = true, Country = "ie" });
             await db.SaveChangesAsync();
         });
-        var res = await coach.PostAsJsonAsync("/coach/payments/packages", new { name = "Monthly", description = "", amountCents = 8000, interval = "month" });
+        var res = await coach.PostAsJsonAsync("/coach/payments/packages", new { name = "Monthly", description = "", amountCents = 8000, interval = "month", billing = "direct" });
         if (res.IsSuccessStatusCode)
             Assert.True(await _api.WithDbAsync(db => db.CoachPackages.AnyAsync(k => k.CoachId == coachId && k.ShowOnProfile)));
         else

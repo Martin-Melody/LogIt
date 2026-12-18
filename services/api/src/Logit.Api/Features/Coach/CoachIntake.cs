@@ -145,14 +145,16 @@ public static class CoachIntake
         public const string PackageChangeDeclined = "package-change-declined";
         public const string PayForChange = "pay-for-change";
         public const string PlanChanged = "plan-changed";
+        public const string MarkedPaid = "marked-paid";
         public const string Refunded = "refunded";
     }
 
     public record OfferCard(Guid OfferId, string PackageName, string PackageDescription, long AmountCents, string Currency,
-        string Interval, int? Weeks, bool Pays, long HoldUntilMs, long? StartsOnMs, long? FirstChargeOnMs);
+        string Interval, int? Weeks, bool Pays, long HoldUntilMs, long? StartsOnMs, long? FirstChargeOnMs,
+        string Billing = PackageBillings.Card, string PayNote = "");
 
     public static OfferCard CardOf(CoachOffer o) => new(o.Id, o.PackageName, o.PackageDescription, o.AmountCents, o.Currency,
-        o.Interval, o.Weeks, o.PackageId is not null, Ms(o.HoldUntil)!.Value, Ms(o.StartsOn), Ms(o.FirstChargeOn));
+        o.Interval, o.Weeks, o.Pays, Ms(o.HoldUntil)!.Value, Ms(o.StartsOn), Ms(o.FirstChargeOn), o.Billing, o.PayNote);
 
     /// Records a step as a message from `senderId`. `body` says it in words for apps that don't
     /// draw the card; the coach's own words, if any, go first as an ordinary message.
@@ -179,6 +181,8 @@ public static class CoachIntake
 
     public static string PriceText(CoachOffer o) => o.PackageId is null
         ? "no payment through LogIt"
+        : o.Billing == PackageBillings.Free ? "free"
+        : o.Billing == PackageBillings.Direct ? $"{Money(o.AmountCents, o.Currency)} {(o.Interval == PaymentIntervals.Month ? "a month" : "once")}, paid to the coach directly"
         : o.Interval == PaymentIntervals.Month ? $"{Money(o.AmountCents, o.Currency)} a month" : $"{Money(o.AmountCents, o.Currency)} once";
 
     public static long? Ms(DateTime? d) =>

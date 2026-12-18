@@ -272,6 +272,7 @@ public static class CoachLinkEndpoints
                 currency = package.Currency,
                 interval = package.Interval,
                 weeks = package.Weeks,
+                billing = package.Billing,
             },
             paymentsReady = account is { CardPaymentsActive: true, PaymentsStopped: false },
             // Already paying this coach through LogIt (paying again would charge twice).

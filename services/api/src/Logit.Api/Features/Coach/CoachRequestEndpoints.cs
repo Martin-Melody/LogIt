@@ -119,7 +119,7 @@ public static class CoachRequestEndpoints
             package = await db.CoachPackages.FirstOrDefaultAsync(k => k.Id == pid && k.CoachId == coachId && !k.Hidden);
             if (package is null) return Results.BadRequest(new { error = "That package isn't available." });
             // She'd be sent to a checkout that can't take her money (canvas Z4).
-            if (!await db.CoachPaymentAccounts.AnyAsync(a => a.CoachId == coachId && a.CardPaymentsActive && !a.PaymentsStopped))
+            if (package.Billing == PackageBillings.Card && !await db.CoachPaymentAccounts.AnyAsync(a => a.CoachId == coachId && a.CardPaymentsActive && !a.PaymentsStopped))
                 return Results.BadRequest(new { error = "Paid packages need payments set up first. Offer it with no payment through LogIt, or set up payments.", code = "payments_not_ready" });
         }
 
@@ -128,6 +128,8 @@ public static class CoachRequestEndpoints
         {
             RelationshipId = rel.Id,
             PackageId = package?.Id,
+            Billing = package?.Billing ?? PackageBillings.Card,
+            PayNote = package?.PayNote ?? "",
             PackageName = package?.Name ?? "Coaching",
             PackageDescription = package?.Description ?? "",
             AmountCents = package?.AmountCents ?? 0,
@@ -268,7 +270,7 @@ public static class CoachRequestEndpoints
         var existing = me is null ? null : await db.CoachClientRelationships.AsNoTracking()
             .FirstOrDefaultAsync(r => r.CoachId == coach.Id && r.ClientId == me && r.Status != CoachClientStatus.Revoked);
         var packages = await db.CoachPackages.AsNoTracking().Where(k => k.CoachId == coach.Id && !k.Hidden && k.ShowOnProfile)
-            .OrderBy(k => k.AmountCents).Select(k => new { k.Id, k.Name, k.AmountCents, k.Currency, k.Interval, k.Weeks }).ToListAsync();
+            .OrderBy(k => k.AmountCents).Select(k => new { k.Id, k.Name, k.AmountCents, k.Currency, k.Interval, k.Weeks, k.Billing }).ToListAsync();
         return Results.Ok(new
         {
             coach = coach.ToProfileDto(false),
@@ -291,7 +293,7 @@ public static class CoachRequestEndpoints
     }
 
     internal static Task<bool> HasOpenPaidOfferAsync(AppDbContext db, Guid relationshipId, CancellationToken ct) =>
-        db.CoachOffers.AnyAsync(o => o.RelationshipId == relationshipId && o.State == OfferStates.Open && o.PackageId != null && o.HoldUntil > DateTime.UtcNow, ct);
+        db.CoachOffers.AnyAsync(o => o.RelationshipId == relationshipId && o.State == OfferStates.Open && o.PackageId != null && o.Billing == PackageBillings.Card && o.HoldUntil > DateTime.UtcNow, ct);
 
     internal static IResult PaymentRequired(User coach) =>
         Results.Json(new { error = $"{CoachIntake.NameOf(coach)} sent you an offer to pay for. Take it in your messages.", code = "payment_required" },
@@ -425,6 +427,7 @@ public static class CoachRequestEndpoints
     private static Task<CoachOffer?> MyOffer(AppDbContext db, Guid offerId, Guid me) =>
         db.CoachOffers.Include(o => o.Relationship).ThenInclude(r => r.Client)
             .Include(o => o.Relationship).ThenInclude(r => r.Coach)
+            .Include(o => o.Relationship).ThenInclude(r => r.Payment)
             .FirstOrDefaultAsync(o => o.Id == offerId && o.Relationship.ClientId == me);
 
     /// What the take page shows: the offer, the coach's agreement, and the coaching it ends.
@@ -439,7 +442,7 @@ public static class CoachRequestEndpoints
             .Where(r => r.ClientId == me && r.CoachId != rel.CoachId && !r.Coach.IsSample
                 && (r.Status == CoachClientStatus.Active || r.Status == CoachClientStatus.Paused))
             .FirstOrDefaultAsync();
-        var account = offer.PackageId is null ? null
+        var account = !offer.Pays ? null
             : await db.CoachPaymentAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.CoachId == rel.CoachId);
         return Results.Ok(new
         {
@@ -499,7 +502,7 @@ public static class CoachRequestEndpoints
         // A sandbox sample client never pays (as on a paid link), and agrees to anything.
         var sample = rel.Client.IsSample;
         if (CannotTake(offer, body.Agreed || sample, now) is { } problem) return problem;
-        if (offer.PackageId is not null && !sample)
+        if (offer.Pays && !sample)
             return Results.Json(new { error = "This offer is paid: pay to start coaching.", code = "payment_required" }, statusCode: StatusCodes.Status402PaymentRequired);
 
         offer.State = OfferStates.Taken;
@@ -511,6 +514,7 @@ public static class CoachRequestEndpoints
         rel.UpdatedAt = now; // "client since"
         Post(db, rel, me, Events.Joined, $"{NameOf(rel.Client)} took the spot. Coaching has started.", new { offerId = offer.Id }, null, now);
         await payments.SwitchCoachesAsync(me, rel.CoachId, now, ct);
+        if (offer.PackageId is not null && !offer.Pays) payments.StartManualPackage(rel, Payments.CoachPaymentService.ManualTerms.From(offer), now);
         await CoachForms.StartAsync(db, rel, now, ct);
         await CoachForms.StartLinkProgramAsync(db, rel, now, null, ct);
         await db.SaveChangesAsync(ct);
@@ -530,7 +534,7 @@ public static class CoachRequestEndpoints
         var offer = await MyOffer(db, offerId, me);
         if (offer is null) return Results.NotFound();
         if (CannotTake(offer, body.Agreed, now) is { } problem) return problem;
-        if (offer.PackageId is null) return Results.BadRequest(new { error = "This offer has no payment: take it instead.", code = "no_payment" });
+        if (!offer.Pays) return Results.BadRequest(new { error = "This offer has no payment: take it instead.", code = "no_payment" });
         if (!body.Adult)
             return Results.BadRequest(new { error = $"Paying needs you to be 18 or over. Under 18? Ask {NameOf(offer.Relationship.Coach)} to sort payment outside LogIt.", code = "adult" });
         var rel = offer.Relationship;

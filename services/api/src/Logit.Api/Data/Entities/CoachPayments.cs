@@ -52,6 +52,10 @@ public class CoachPackage
     public string Interval { get; set; } = PaymentIntervals.Month;
     /// How long a one-off package lasts. Null for monthly.
     public int? Weeks { get; set; }
+    /// PackageBillings.*: how clients pay for it. Card goes through the coach's Stripe account.
+    public string Billing { get; set; } = PackageBillings.Card;
+    /// "How to pay you", shown to the client for a direct-pay package.
+    public string PayNote { get; set; } = string.Empty;
     /// Hidden packages can't be put on links; clients already on them stay.
     public bool Hidden { get; set; }
     /// Listed in the Coaching section of the coach's profile, with its price.
@@ -69,6 +73,11 @@ public class CoachClientPayment
     /// PaymentModes.Stripe (pays through LogIt) or PaymentModes.Elsewhere (coach marks it).
     public string Mode { get; set; } = PaymentModes.Stripe;
     public Guid? PackageId { get; set; }
+    /// PackageBillings.Free or Direct for a package the coach marks paid by hand (Mode Elsewhere); null otherwise.
+    public string? Billing { get; set; }
+    public string PayNote { get; set; } = string.Empty;
+    /// How long a one-off package lasts (copied from the package); null for monthly.
+    public int? Weeks { get; set; }
     // A copy of the package as it was bought, so editing the package changes nothing here.
     public string PackageName { get; set; } = string.Empty;
     public long AmountCents { get; set; }
@@ -130,6 +139,16 @@ public static class PaymentModes
     public const string Elsewhere = "elsewhere";
 }
 
+public static class PackageBillings
+{
+    /// Paid by card through LogIt (Stripe Connect).
+    public const string Card = "card";
+    /// Paid to the coach another way; the coach marks each period as paid. LogIt takes no payment.
+    public const string Direct = "direct";
+    public const string Free = "free";
+    public static bool IsValid(string? b) => b is Card or Direct or Free;
+}
+
 public static class PaymentIntervals
 {
     public const string Month = "month";
@@ -151,6 +170,7 @@ public static class PaymentLimits
 {
     public const int MaxNameChars = 80;
     public const int MaxDescriptionChars = 600;
+    public const int MaxPayNoteChars = 200;
     public const long MinAmountCents = 100;          // €1
     public const long MaxAmountCents = 1_000_000;    // €10,000
     public const int MaxWeeks = 104;

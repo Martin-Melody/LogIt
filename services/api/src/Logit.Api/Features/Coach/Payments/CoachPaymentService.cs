@@ -143,6 +143,8 @@ public class CoachPaymentService(
         }
 
         payment.Mode = PaymentModes.Stripe;
+        payment.Billing = null; // card from now on
+        payment.PayNote = "";
         payment.PendingPayPackageId = null;
         payment.PendingPackageId = null;
         payment.PendingNoPayment = false;
@@ -390,6 +392,7 @@ public class CoachPaymentService(
             {
                 // Paid another way from now on: coaching carries on unless the coach ends it.
                 p.Mode = PaymentModes.Elsewhere;
+                p.Billing = null;
                 p.State = PaymentStates.Paid;
                 p.UnpaidSince = null;
                 p.PaidUntil = null;
@@ -403,6 +406,13 @@ public class CoachPaymentService(
             {
                 var package = await db.CoachPackages.AsNoTracking().FirstOrDefaultAsync(k => k.Id == next, ct);
                 if (package is null) { p.PendingPackageId = null; continue; }
+                if (package.Billing != PackageBillings.Card)
+                {
+                    StartManualPackage(p.Relationship, ManualTerms.From(package), now);
+                    CoachIntake.Post(db, p.Relationship, p.Relationship.CoachId, CoachIntake.Events.PlanChanged,
+                        $"Your plan with {coach} has stopped. You're now on {package.Name}.", null, null, now);
+                    continue;
+                }
                 CoachIntake.Post(db, p.Relationship, p.Relationship.CoachId, CoachIntake.Events.PayForChange,
                     $"Time to pay for {package.Name}: {CoachIntake.Money(package.AmountCents, package.Currency)}. Coaching carries on once it's paid.",
                     new { packageId = package.Id, packageName = package.Name, amountCents = package.AmountCents, currency = package.Currency, interval = package.Interval }, null, now);
@@ -490,6 +500,13 @@ public class CoachPaymentService(
     {
         var account = await db.CoachPaymentAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.CoachId == rel.CoachId, ct);
         var p = rel.Payment;
+        // On a direct-pay package this only moves the date: they keep the package.
+        if (p is { Mode: PaymentModes.Elsewhere, Billing: PackageBillings.Direct })
+        {
+            p.PaidUntil = until;
+            await PaidUpToAsync(rel, p, now, ct);
+            return;
+        }
         if (p is null)
         {
             p = new CoachClientPayment { Relationship = rel, CreatedAt = now };
@@ -498,6 +515,9 @@ public class CoachPaymentService(
         else await StopStripePlanNow(account, p, now, ct);
 
         p.Mode = PaymentModes.Elsewhere;
+        p.Billing = null;
+        p.PayNote = "";
+        p.Weeks = null;
         p.PackageId = null;
         p.PackageName = "";
         p.AmountCents = 0;
@@ -510,6 +530,69 @@ public class CoachPaymentService(
         p.CoachEmailedAt = null;
         p.UpdatedAt = now;
         Resume(p, now);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// What a free or direct-pay package says, copied from an offer or a package.
+    public record ManualTerms(Guid? PackageId, string Name, string Billing, string PayNote, long AmountCents, string Currency, string Interval, int? Weeks)
+    {
+        public static ManualTerms From(CoachOffer o) => new(o.PackageId, o.PackageName, o.Billing, o.PayNote, o.AmountCents, o.Currency, o.Interval, o.Weeks);
+        public static ManualTerms From(CoachPackage k) => new(k.Id, k.Name, k.Billing, k.PayNote, k.AmountCents, k.Currency, k.Interval, k.Weeks);
+    }
+
+    /// The client starts on a free or direct-pay package: nothing goes through Stripe, and the
+    /// coach marks each period paid by hand. A direct-pay package is due from the day it starts.
+    public void StartManualPackage(CoachClientRelationship rel, ManualTerms t, DateTime now)
+    {
+        var p = rel.Payment;
+        if (p is null)
+        {
+            p = new CoachClientPayment { Relationship = rel, CreatedAt = now };
+            db.CoachClientPayments.Add(p);
+        }
+        p.Mode = PaymentModes.Elsewhere;
+        p.PackageId = t.PackageId;
+        p.Billing = t.Billing;
+        p.PayNote = t.PayNote;
+        p.PackageName = t.Name;
+        p.AmountCents = t.AmountCents;
+        p.Currency = t.Currency;
+        p.Interval = t.Interval;
+        p.Weeks = t.Weeks;
+        p.StripeSubscriptionId = null;
+        p.State = PaymentStates.Paid;
+        p.PaidUntil = t.Billing == PackageBillings.Direct ? now : null;
+        p.UnpaidSince = null;
+        p.StopsAtPeriodEnd = false;
+        p.CoachEmailedAt = null;
+        p.PendingPackageId = null;
+        p.PendingNoPayment = false;
+        p.PendingPayPackageId = null;
+        p.UpdatedAt = now;
+    }
+
+    /// "Mark as paid": a direct-pay client's paid-up-to date moves on by one period of the package.
+    /// Returns the new date, or null when this client isn't on a direct-pay package.
+    public async Task<DateTime?> MarkPeriodPaidAsync(CoachClientRelationship rel, DateTime now, CancellationToken ct)
+    {
+        if (rel.Payment is not { Mode: PaymentModes.Elsewhere, Billing: PackageBillings.Direct } p) return null;
+        var from = p.PaidUntil ?? now;
+        p.PaidUntil = p.Interval == PaymentIntervals.Month ? from.AddMonths(1) : from.AddDays(7 * (p.Weeks ?? 4));
+        await PaidUpToAsync(rel, p, now, ct);
+        return p.PaidUntil;
+    }
+
+    /// Paid up: clears the reminder, brings paused coaching back, and tells the client.
+    private async Task PaidUpToAsync(CoachClientRelationship rel, CoachClientPayment p, DateTime now, CancellationToken ct)
+    {
+        p.UnpaidSince = null;
+        p.CoachEmailedAt = null;
+        p.UpdatedAt = now;
+        Resume(p, now);
+        var coach = await db.Users.AsNoTracking().FirstAsync(u => u.Id == rel.CoachId, ct);
+        CoachIntake.Post(db, rel, rel.CoachId, CoachIntake.Events.MarkedPaid,
+            p.PaidUntil is { } u ? $"{CoachIntake.NameOf(coach)} marked you as paid to {u:d MMM}." : $"{CoachIntake.NameOf(coach)} marked you as paid.",
+            null, null, now);
         await db.SaveChangesAsync(ct);
     }
 
@@ -837,6 +920,10 @@ public static class PaymentEmails
             ? $"Your rule: coaching {(rule == PaymentRules.End ? "ends" : "pauses")} on {t:d MMM} if it's still unpaid."
             : "Your rule for this client is to keep coaching, so nothing changes for them.";
 
+        if (p is { Mode: PaymentModes.Elsewhere, Billing: PackageBillings.Direct })
+            return ($"{client}'s payment is due",
+                $"{client}'s {p.PackageName} was paid up to {p.PaidUntil:d MMM}. That date has passed.\n\n" +
+                "Press Mark as paid in Coaching › Payments when they pay you.");
         if (p.Mode == PaymentModes.Elsewhere)
             return ($"{client}'s payment is due",
                 $"You marked {client} as paid outside LogIt up to {p.PaidUntil:d MMM}. That date has passed.\n\n" +

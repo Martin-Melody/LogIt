@@ -276,6 +276,9 @@ namespace Logit.Api.Migrations
                     b.Property<long>("AmountCents")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Billing")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("CoachEmailedAt")
                         .HasColumnType("TEXT");
 
@@ -321,6 +324,10 @@ namespace Logit.Api.Migrations
                     b.Property<bool>("PausedForPayment")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("PayNote")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("PendingNoPayment")
                         .HasColumnType("INTEGER");
 
@@ -358,6 +365,9 @@ namespace Logit.Api.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<int?>("Weeks")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
@@ -704,6 +714,10 @@ namespace Logit.Api.Migrations
                     b.Property<long>("AmountCents")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Billing")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("TEXT");
 
@@ -739,6 +753,10 @@ namespace Logit.Api.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PayNote")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("RelationshipId")
                         .HasColumnType("TEXT");
 
@@ -769,6 +787,10 @@ namespace Logit.Api.Migrations
                     b.Property<long>("AmountCents")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Billing")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("CoachId")
                         .HasColumnType("TEXT");
 
@@ -796,6 +818,10 @@ namespace Logit.Api.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PayNote")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("ShowOnProfile")
