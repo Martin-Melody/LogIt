@@ -25,7 +25,8 @@ export function destroyActiveTour() {
 
 // A tour never sits over something the lifter opened: a sheet or dialog, or another screen, ends it
 // (the bubble swallowed the first tap on Add exercise, round 30, Ciara).
-if (browser) {
+// The account journeys run as the phone app without a DOM observer, so it's checked for.
+if (browser && typeof MutationObserver !== "undefined") {
   overlayOpen.subscribe((open) => open && destroyActiveTour());
   // A screen change or a dialog appearing changes the DOM, so one observer covers both.
   new MutationObserver(() => {
