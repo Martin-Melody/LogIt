@@ -135,7 +135,8 @@ public class PhotoTests : IDisposable
         (await ava.SendAsync(del)).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NotFound, (await _api.CreateClient().GetAsync(second)).StatusCode); // gone at once
         using (var scope = _api.Services.CreateScope())
-            Assert.Equal(1, await PhotoSweeper.SweepAsync(scope.ServiceProvider, default));
+            // 0 when the server's own sweeper got there first (seen on a loaded machine); what matters is below.
+            Assert.InRange(await PhotoSweeper.SweepAsync(scope.ServiceProvider, default), 0, 1);
         Assert.Empty(Directory.EnumerateFiles(_folder, "*", SearchOption.AllDirectories));
         Assert.Equal(0, await _api.WithDbAsync(db => db.Photos.CountAsync()));
     }
