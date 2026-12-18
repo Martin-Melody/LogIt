@@ -37,7 +37,7 @@
     type FollowRequestItem,
   } from "@logit/core/api/socialApi";
   import { toast } from "svelte-sonner";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatSetLoad } from "@logit/core/domain/bodyweight";
   import { unreadNotifications } from "$lib/stores/notifications.store";
   import { authStore } from "$lib/api/authStore.svelte";
   import { profile } from "$lib/stores/profile.store";
@@ -284,7 +284,7 @@
   }
 
   function prText(n: Extract<LocalNotification, { kind: "pr" }>) {
-    const set = `${formatWeight(n.weightKg, $profile.weightUnit)} × ${n.reps}`;
+    const set = formatSetLoad({ weight: n.weightKg, reps: n.reps }, $profile.weightUnit, undefined, n.exerciseName);
     return n.prKind === "weight" ? `${set}, your heaviest yet` : `${set}, most reps at that weight`;
   }
 

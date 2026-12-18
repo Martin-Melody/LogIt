@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatSetLoad } from "@logit/core/domain/bodyweight";
   import { onMount } from "svelte";
   import { Trophy } from "lucide-svelte";
   import * as Card from "$lib/components/ui/card";
@@ -14,8 +14,7 @@
     loading = false;
   });
 
-  const fmtWeight = (kg: number) => formatWeight(kg, $profile.weightUnit);
-</script>
+  </script>
 
 <Card.Root>
   <Card.Header>
@@ -35,7 +34,7 @@
         {#each records as pr (pr.exerciseName)}
           <li class="flex items-center justify-between py-1.5 text-sm">
             <span class="truncate text-foreground/90 max-w-[55%]">{pr.exerciseName}</span>
-            <span class="font-medium tabular-nums shrink-0">{fmtWeight(pr.weight)} × {pr.reps}</span>
+            <span class="font-medium tabular-nums shrink-0">{formatSetLoad(pr, $profile.weightUnit, undefined, pr.exerciseName)}</span>
           </li>
         {/each}
       </ul>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { formatWeight, formatWeightChange, formatEstimate } from "@logit/core/domain/units";
+  import { formatSetLoad } from "@logit/core/domain/bodyweight";
   import * as Table from "$lib/components/ui/table/index.js";
   import * as ContextMenu from "$lib/components/ui/context-menu";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
@@ -180,7 +181,8 @@
   }
   function setsText(b: SessionBlock): string {
     if (b.type !== "strength") return "";
-    return workingSets(b).map((s) => (s.weight > 0 ? `${kg(s.weight)} × ${s.reps}` : `${s.reps} reps`)).join(" · ");
+    const name = (b.data as StrengthBlockData).exerciseName;
+    return workingSets(b).map((s) => formatSetLoad(s, weightUnit(), undefined, name)).join(" · ");
   }
   function changeText(sessionId: string, blockId: string): { text: string; tone: string } | null {
     const c = comparisons.get(sessionId)?.byBlockId[blockId];
@@ -301,7 +303,7 @@
                       {#if lighterLine(b)}<div class="mt-0.5 text-xs font-normal text-sky-700 dark:text-sky-300">{lighterLine(b)}</div>{/if}
                     </Table.Cell>
                     <Table.Cell class="px-2.5 py-2.5 text-muted-foreground">{b.type === "strength" ? setsText(b) : b.type === "cardio" ? "Cardio" : b.type === "mobility" ? "Mobility" : ((b.data as { summary?: string }).summary ?? "")}</Table.Cell>
-                    <Table.Cell class="px-2.5 py-2.5">{best ? (best.weight > 0 ? `${formatWeight(best.weight, weightUnit())} × ${best.reps}` : `${best.reps} reps`) : "—"}</Table.Cell>
+                    <Table.Cell class="px-2.5 py-2.5">{best ? formatSetLoad(best, weightUnit(), undefined, blockDisplayName(b)) : "—"}</Table.Cell>
                     <Table.Cell class="px-2.5 py-2.5">{best && best.weight > 0 ? formatEstimate(estimated1RM(best.weight, best.reps), weightUnit(), { about: false }) : "—"}</Table.Cell>
                     <Table.Cell class="px-2.5 py-2.5 {change?.tone ?? ''}">{change?.text ?? ""}</Table.Cell>
                   </Table.Row>
