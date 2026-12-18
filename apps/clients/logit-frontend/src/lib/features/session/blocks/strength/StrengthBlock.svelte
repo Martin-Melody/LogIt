@@ -340,11 +340,11 @@
   }
 
   /** A set 2+ reps short of its aim re-plans the untouched sets after it lighter, 2+ over
-   * heavier. Weights on top of bodyweight aren't a load the 1RM maths can scale, so those are left. */
+   * heavier. Weights on top of bodyweight count the bodyweight their plan did; without one they're left. */
   function withSetReplan(s: WorkoutSession, setId: string): WorkoutSession {
     // A set planned lighter on purpose (Today's effort) isn't a sign the plan was off.
-    if (bodyweight || data.sets.find((x) => x.id === setId)?.lighter) return s;
-    return replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit));
+    if ((bodyweight && !suggestion?.bodyKg) || data.sets.find((x) => x.id === setId)?.lighter) return s;
+    return replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit), suggestion?.bodyKg);
   }
 
   // The exercises before this one: when they change (dragged, one removed), an exercise not
@@ -369,7 +369,7 @@
     // A coach's numbers aren't the app's to re-plan: Goblet Squat 3 × 10 became 22.5 × 5 when the exercise
     // before it was removed (agent round 23, T5).
     if (fromCoach) return;
-    if (bodyweight || working.length === 0 || !working.every(isUntouchedPlannedSet) || working.some((x) => x.lighter)) return;
+    if ((bodyweight && !suggestion?.bodyKg) || working.length === 0 || !working.every(isUntouchedPlannedSet) || working.some((x) => x.lighter)) return;
     await loadSuggestion(data.exerciseName, data.exerciseId);
     if (!suggestion || suggestion.sets.length === 0) return;
     const plan = suggestionToPlan(suggestion, exerciseData?.defaultMachineId);
@@ -398,8 +398,8 @@
       text = `Kept your plan for ${sets}.`;
     } else if (why === "short") {
       const first = working.indexOf(affected[0]!);
-      const shortIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x) ?? 0) >= 1.99);
-      const by = shortIdx >= 0 ? Math.round(shortBy(working[shortIdx]!)!) : null;
+      const shortIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x, suggestion?.bodyKg) ?? 0) >= 1.99);
+      const by = shortIdx >= 0 ? Math.round(shortBy(working[shortIdx]!, suggestion?.bodyKg)!) : null;
       // A short re-plan only ever comes down; "lighter/heavier" compared with the first plan could say "heavier" (A3).
       // Lighter when a weight comes down; when only the reps do, say that ("same weight, fewer reps" read as
       // "lighter" to Ciara).
@@ -415,8 +415,8 @@
     } else if (why === "over") {
       // Up from the plan it had just before, which may still be under the first plan.
       const first = working.indexOf(affected[0]!);
-      const overIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x) ?? 0) <= -1.99);
-      const by = overIdx >= 0 ? Math.round(-shortBy(working[overIdx]!)!) : null;
+      const overIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x, suggestion?.bodyKg) ?? 0) <= -1.99);
+      const by = overIdx >= 0 ? Math.round(-shortBy(working[overIdx]!, suggestion?.bodyKg)!) : null;
       const verb = nums.length === 1 ? "goes up" : "go up";
       // Done heavier than planned for the same reps: say that, not "beat its aim by 4 reps" (agent round 23, Ciara).
       const overSet = overIdx >= 0 ? working[overIdx]! : null;
@@ -787,7 +787,7 @@
       const set = (next.blocks.find((b) => b.id === blockId)?.data as StrengthBlockData | undefined)?.sets.find((x) => x.id === setId);
       // A ticked set fixed back to near its aim puts the sets it made lighter back (round 27, J2). Still short:
       // left as it is, since re-planning again would make them lighter twice.
-      return set?.completed && Math.abs(shortBy(set) ?? 0) < 1.99 ? withSetReplan(next, setId) : next;
+      return set?.completed && Math.abs(shortBy(set, suggestion?.bodyKg) ?? 0) < 1.99 ? withSetReplan(next, setId) : next;
     });
   }
 

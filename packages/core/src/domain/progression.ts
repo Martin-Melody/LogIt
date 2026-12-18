@@ -189,6 +189,8 @@ export type ProgressionOutput = {
   // True when weights are relative to bodyweight: 0 = bodyweight, −25 = 25 kg of
   // assistance, +10 = 10 kg added. Shown as BW, BW−25, BW+10.
   bodyweightLoad?: boolean;
+  /** The bodyweight (kg) a plan on top of bodyweight counted in, so the workout can re-plan its sets from the whole load. */
+  bodyKg?: number;
   // Optional: how today's prescription differs from last time, in one short tag
   // (`text`, e.g. "+1 rep") plus a sentence on why (`detail`).
   change?: ProgressionChange;

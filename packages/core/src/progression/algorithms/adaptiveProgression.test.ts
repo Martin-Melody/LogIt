@@ -365,6 +365,45 @@ describe("LogIt Adaptive", () => {
   });
 });
 
+describe("LogIt Adaptive — weight on top of bodyweight is planned from the whole load", () => {
+  const DIPS = { name: "Dips", primaryMuscles: ["chest", "triceps"], secondaryMuscles: ["shoulders"], exerciseType: "bodyweight" } as ProgressionInput["exercise"];
+  // Martin's dips, 4–14 Dec 2026, newest first. The simple way planned BW+25 × 5, BW+10 × 5, BW+5 × 6, 7, 7; he did 9.
+  const history = (bodyweightKg?: number) => [
+    entry(4, [[22.5, 8], [7.5, 8], [5, 5], [5, 6], [5, 6]], { bodyweightKg }),
+    entry(7, [[22.5, 7], [7.5, 7], [5, 6], [0, 5]], { bodyweightKg }),
+    entry(11, [[20, 8], [5, 9], [5, 5], [-5, 7]], { bodyweightKg }),
+    entry(14, [[17.5, 8], [5, 7], [5, 4], [-10, 8]], { bodyweightKg }),
+  ];
+
+  it("aims the first set at what the estimate carries, and no later set asks more reps than the first", async () => {
+    const out = await adaptiveProgression.suggest(input({ exercise: DIPS, history: history(89.4) }));
+    expect(out.bodyweightLoad).toBe(true);
+    expect(out.bodyKg).toBe(90);
+    expect(out.sets[0]).toMatchObject({ weight: 22.5, reps: 8 });
+    const reps = out.sets.map((s) => s.reps as number), weights = out.sets.map((s) => s.weight);
+    for (let i = 1; i < reps.length; i++) {
+      expect(reps[i]).toBeLessThanOrEqual(reps[0]!);
+      expect(weights[i]).toBeLessThanOrEqual(weights[i - 1]!);
+    }
+    // Said as the lifter reads it, never "112.5 kg".
+    expect(out.reasoning?.summary?.join(" ")).toContain("from BW+22.5 × 8");
+    expect(out.reasoning?.summary?.join(" ")).not.toContain("112.5");
+  });
+
+  it("a set far past its aim moves the next plan up", async () => {
+    const after = [entry(0, [[25, 9], [10, 5], [5, 5], [5, 5], [0, 6]], { bodyweightKg: 90 }), ...history(89.4)];
+    const out = await adaptiveProgression.suggest(input({ exercise: DIPS, history: after }));
+    expect(out.sets[0]!.weight).toBeGreaterThan(25);
+  });
+
+  it("stays the simple way without a bodyweight, or with nothing ever added", async () => {
+    const unknown = await adaptiveProgression.suggest(input({ exercise: DIPS, history: history() }));
+    expect(unknown.reasoning?.summary?.[0]).toMatch(/simple way/);
+    const pullUps = await adaptiveProgression.suggest(input({ exercise: DIPS, history: [entry(3, [[0, 8], [0, 7]], { bodyweightKg: 90 })] }));
+    expect(pullUps.reasoning?.summary?.[0]).toMatch(/simple way/);
+  });
+});
+
 describe("LogIt Adaptive — the lifter's own settings", () => {
   it("uses the exercise's own rep range, but a split day's reps still win", async () => {
     const history = [entry(3, [[100, 5], [100, 4], [100, 3]])];

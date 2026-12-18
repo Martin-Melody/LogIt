@@ -98,3 +98,36 @@ test("the last set's effort question keeps the exercise open until it's answered
   await ask.getByRole("button", { name: "1 left" }).click();
   await expect(curlSets).toHaveCount(0);
 });
+
+test("dips well past their aim move the next sets up, counted with bodyweight (Martin, 18 Dec)", async ({ page }) => {
+  // BW+25 × 5 was planned and he did 9. On top of a 90 kg lifter that's 115 kg × 9: the sets after it go up.
+  const DAY = 86_400_000;
+  const past = (daysAgo: number, pairs: [number, number][]) => ({
+    id: `past-${daysAgo}`, startedAtMs: Date.now() - daysAgo * DAY, endedAtMs: Date.now() - daysAgo * DAY + 3_600_000,
+    blocks: [{ id: `pb-${daysAgo}`, type: "strength", orderIndex: 0, data: { exerciseName: "Dips", exerciseId: "core_dips",
+      sets: pairs.map(([weight, reps], j) => ({ id: `p${daysAgo}-${j}`, setType: "normal", orderIndex: j, weight, reps, completed: true })) } }],
+  });
+  await page.addInitScript((history) => {
+    localStorage.setItem("logit:onboarding:v1", JSON.stringify({ completed: true }));
+    localStorage.setItem("logit:tours:v1", JSON.stringify({ home: true, session: true, splits: true }));
+    localStorage.setItem("logit:profile:v1", JSON.stringify({ weight: 90, weightUnit: "kg" }));
+    localStorage.setItem("logit:sessions:v1", JSON.stringify(history));
+    localStorage.setItem("logit:draft:v1", JSON.stringify({
+      id: "current-sess", startedAtMs: Date.now() - 600_000,
+      blocks: [{ id: "b-dips", type: "strength", orderIndex: 0, data: { exerciseName: "Dips", exerciseId: "core_dips", sets: [
+        { id: "s1", setType: "normal", orderIndex: 0, reps: 9, weight: 25, target: { reps: 5, weight: 25 } },
+        { id: "s2", setType: "normal", orderIndex: 1, reps: 0, weight: 10, target: { reps: 5, weight: 10 } },
+        { id: "s3", setType: "normal", orderIndex: 2, reps: 0, weight: 5, target: { reps: 6, weight: 5 } },
+      ] } }],
+    }));
+  }, [past(4, [[22.5, 8], [7.5, 8], [5, 5]]), past(7, [[22.5, 7], [7.5, 7], [5, 6]]), past(11, [[20, 8], [5, 9], [5, 5]])]);
+  await page.goto("/session/current");
+  await page.waitForLoadState("networkidle");
+  const weights = () => page.getByTestId("set-weight").evaluateAll((els) => els.slice(1).map((e) => (e as HTMLInputElement).placeholder));
+  await expect.poll(weights).toEqual(["10", "5"]);
+
+  await page.getByRole("button", { name: "Mark complete" }).first().click();
+  await expect(page.getByTestId("replan-line")).toContainText("Set 1 beat its aim by 4 reps, so sets 2 and 3 go up.");
+  await expect.poll(weights).toEqual(["22.5", "15"]);
+  await page.screenshot({ path: "test-results/live-replan-dips.png" });
+});

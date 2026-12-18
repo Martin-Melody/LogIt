@@ -1,4 +1,4 @@
-import { formatWeight, formatEstimate } from "../../domain/units";
+import { formatWeight, formatEstimate, formatLoad } from "../../domain/units";
 import type {
   AlgorithmPreferencesField,
   ExerciseHistoryEntry,
@@ -250,9 +250,29 @@ export function sessionsShortOfPlan(history: ExerciseHistoryEntry[]): number {
   return n;
 }
 
-function suggest(input: ProgressionInput): ProgressionOutput | Promise<ProgressionOutput> {
+/**
+ * A lift with weight added to (or taken off) bodyweight, planned like any other from the whole load: dips at
+ * BW+25 are 115 kg for someone who weighs 90. The sets come back as weight on top of bodyweight. Planned the
+ * simple way before, set by set from last time: BW+22.5 × 8 planned BW+25 × 5 for someone who then did 9, and
+ * 5, 6, 7, 7 down the sets (Martin, 2026-12-18).
+ * shortcut: all of bodyweight counts and one bodyweight for every session, so it's wrong for push-ups (about
+ * two thirds) and across a big cut or bulk; upgrade with a share per exercise and each session's own weight.
+ */
+function suggestOnBody(input: ProgressionInput, bodyKg: number): ProgressionOutput | null {
+  const up = <T extends { weight: number }>(x: T): T => ({ ...x, weight: x.weight + bodyKg });
+  const entry = (h: ExerciseHistoryEntry): ExerciseHistoryEntry => ({ ...h, sets: h.sets.map((s) => ({ ...up(s), ...(s.target ? { target: up(s.target) } : {}) })) });
+  const whole = { ...input, history: input.history.map(entry), ...(input.beforeLogIt ? { beforeLogIt: entry(input.beforeLogIt) } : {}) };
+  if (!strengthEstimate(withBeforeLogIt(whole.history, whole.beforeLogIt), nowMs())) return null;
+  const out = suggest(whole, bodyKg) as ProgressionOutput;
+  return { ...out, sets: out.sets.map((s) => ({ ...s, weight: Math.round((s.weight - bodyKg) * 1000) / 1000 })), bodyweightLoad: true, bodyKg };
+}
+
+function suggest(input: ProgressionInput, bodyKg = 0): ProgressionOutput | Promise<ProgressionOutput> {
   const unit = input.weightUnit ?? "kg";
   const fmtKg = (kg: number) => formatWeight(kg, unit);
+  // A weight as the lifter reads it: on top of bodyweight ("BW+25") when the plan counts the whole load.
+  const fmtLoad = (kg: number, opts?: { withUnit?: boolean }) => formatLoad(kg - bodyKg, unit, bodyKg > 0, opts);
+  const fmtEstimate = (kg: number) => `${formatEstimate(kg, unit, { about: false })}${bodyKg > 0 ? " with your bodyweight" : ""}`;
   const prefs = readPreferences(input.userPreferences);
   const state = (input.state ?? {}) as AdaptiveState;
   const now = nowMs();
@@ -273,7 +293,11 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
 
   // Weights relative to bodyweight, and assistance: Linear Progression plans those.
   const bwLoad = usesBodyweightLoad(input.exercise.exerciseType, input.history.flatMap((h) => h.sets.map((s) => s.weight)));
-  if (input.exercise.exerciseType === "assisted" || bwLoad) {
+  if (!bodyKg && (input.exercise.exerciseType === "assisted" || bwLoad)) {
+    // With weight added or taken off and a bodyweight known, it's planned from the whole load like any lift.
+    const weighs = bwLoad && input.history.some((h) => h.sets.some((s) => s.weight !== 0)) ? input.history.find((h) => h.bodyweightKg)?.bodyweightKg : undefined;
+    const onBody = weighs ? suggestOnBody(input, roundTo(weighs, step)) : null;
+    if (onBody) return onBody;
     // Bodyweight with nothing added yet: more reps first, weight only past 20 (push-ups after
     // 10/8/8 got "5 × +2.5 kg", bug hunt 4.17). A set range, or added weight already, is kept.
     const addsLoad = input.history.some((h) => h.sets.some((s) => s.weight > 0));
@@ -503,15 +527,15 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const early = input.history.length < 3;
   const change: ProgressionChange =
     lastTop === null || Math.abs(diff) < 0.01
-      ? { kind: "reps", text: "Same weight", detail: early ? "Planned from your last workout." : `From your strength estimate of ${formatEstimate(estimate.kg, unit, { about: false })}.` }
+      ? { kind: "reps", text: "Same weight", detail: early ? "Planned from your last workout." : `From your strength estimate of ${fmtEstimate(estimate.kg)}.` }
       : diff > 0
-        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: early ? "Your last workout went well, so it goes up." : `Your strength estimate is up to ${formatEstimate(estimate.kg, unit, { about: false })}.` }
+        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: early ? "Your last workout went well, so it goes up." : `Your strength estimate is up to ${fmtEstimate(estimate.kg)}.` }
         : {
             kind: "deload",
             text: `−${fmtKg(-diff)}`,
             detail: discount > 0
               ? "Lighter because the same muscles are already worked today."
-              : `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}; recent sessions were lighter.`,
+              : `Your strength estimate is ${fmtEstimate(estimate.kg)}; recent sessions were lighter.`,
           };
 
   const rangeText = lo === hi ? `${lo} reps` : `${lo}–${hi} reps`;
@@ -519,13 +543,13 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const shortSet = (s: (typeof lastWorking)[number]) => !!s.target && s.reps < s.target.reps;
   const lightSets = lastWorking.filter((s) => s.weight < topWeight * 0.9 && !shortSet(s) && !sets.some((x) => Math.abs(x.weight - s.weight) < 0.01));
   const summary = [
-    `Your strength estimate is ${formatEstimate(estimate.kg, unit, { about: false })}, from ${formatWeight(estimate.from.weight, unit, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${estimate.from.performedAtMs === input.beforeLogIt?.performedAtMs ? "(the best lift you entered; your own sets take over as you log them)" : whenLabel(estimate.from.performedAtMs, now)}.`,
+    `Your strength estimate is ${fmtEstimate(estimate.kg)}, from ${fmtLoad(estimate.from.weight, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${estimate.from.performedAtMs === input.beforeLogIt?.performedAtMs ? "(the best lift you entered; your own sets take over as you log them)" : whenLabel(estimate.from.performedAtMs, now)}.`,
     ...(estimate.layoff ? ["It's been over three weeks since you trained this, so the estimate is taken 5% lower."] : []),
     ...(onTyped ? ["Your estimate still rests on the best lift you entered, so it's planned about 10% lighter, and up at most 10% on last time. It goes up as your own sets reach it."] : []),
     ...(fromStartingLift ? ["It's your first session from the best lift you entered, so it's planned about 10% lighter. From the next one, your own sets plan it."] : []),
-    `For ${rangeText} ${effortText}, that's about ${fmtKg(topWeight)}.`,
+    `For ${rangeText} ${effortText}, that's about ${fmtLoad(topWeight)}.`,
     sharesUsed
-      ? `Your later sets usually keep about ${listText(sets.slice(1).filter((s) => s.share != null).map((s) => `${Math.round(s.share! * 100)}%`))} of your first set's strength, so the sets aim for ${sets.map((s) => `${formatWeight(s.weight, unit, { withUnit: false })} × ${s.reps}`).join(", ")}.`
+      ? `Your later sets usually keep about ${listText(sets.slice(1).filter((s) => s.share != null).map((s) => `${Math.round(s.share! * 100)}%`))} of your first set's strength, so the sets aim for ${sets.map((s) => `${fmtLoad(s.weight, { withUnit: false })} × ${s.reps}`).join(", ")}.`
       : drop.learned
       ? `Your reps usually drop by about ${drop.drop} a set, so the sets aim for ${sets.map((s) => s.reps).join(", ")}.`
       : `Every set aims for ${sets.map((s) => s.reps).join(", ")} until LogIt has seen how much your reps drop from set to set; beat it and the next set goes up.`,
@@ -537,7 +561,7 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
       ? [`${Math.round(discount * 100)}% lighter today because earlier exercises already worked the same muscles, going by how your reps drop when you do this later in a workout.`]
       : []),
     ...(lightSets.length > 0
-      ? [`Last time's ${[...new Set(lightSets.map((s) => fmtKg(s.weight)))].join(" and ")} ${lightSets.length === 1 ? "set was" : "sets were"} well under what you can do for ${rangeText}, so ${lightSets.length === 1 ? "it doesn't" : "they don't"} set today's weights.`]
+      ? [`Last time's ${[...new Set(lightSets.map((s) => fmtLoad(s.weight)))].join(" and ")} ${lightSets.length === 1 ? "set was" : "sets were"} well under what you can do for ${rangeText}, so ${lightSets.length === 1 ? "it doesn't" : "they don't"} set today's weights.`]
       : []),
     ...(pushGoal ? [`You're behind on your goal and asked to push, so the first set is ${fmtKg(step)} heavier.`] : []),
     `Beat these reps and the estimate goes up; the weight follows next time.`,
@@ -549,7 +573,7 @@ function suggest(input: ProgressionInput): ProgressionOutput | Promise<Progressi
   const reasoning: Reasoning = {
     inputs: {
       historySessions: input.history.length,
-      estimateFrom: `${estimate.from.weight} × ${estimate.from.reps}`,
+      estimateFrom: `${fmtLoad(estimate.from.weight, { withUnit: false })} × ${estimate.from.reps}`,
       sessionsInEstimate: estimate.sessionsConsidered,
       repRange: `${lo}-${hi}`,
       bigLift: compound,

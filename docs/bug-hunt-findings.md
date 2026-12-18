@@ -2185,3 +2185,13 @@ Screenshots: this folder (A*, B*, C*, D*, W*, R1, M2).
 - Tests: 23 core tests that held the old rule rewritten (`homeWeek.test.ts`, `weekMoves.test.ts`, `weekPlan.test.ts`), new cases from his data in `twoOnOneDay.test.ts`, e2e "a missed workout leaves every other workout on its own weekday".
 - Known wart, left for Martin: a new lifter who trains on sign-up day (A on Sunday) gets B, C, A in week one, then A again on the next Monday. Cleaner would be counting Sunday's A as Monday's done early (week one = B, C on their own days). Journey J1 now expects A on the second Monday.
 - Run for this change (suites it can reach): core 1671, phone unit 273, phone type check, phone e2e 283, phone journeys 10. API and coach web not run (untouched).
+
+## Martin's gym notes, 18 Dec (1.0.20): dips and JM Press
+
+| # | What he saw | Cause | Fix |
+|---|---|---|---|
+| G18.1 | Dips planned BW+25 × 5, BW+10 × 5, BW+5 × 6, 7, 7: fewer reps first, and nothing like his strength (he did BW+25 × 9). | Weights on top of bodyweight were handed to Linear Progression ("the simple way"), which moves each set on its own from last time. | LogIt Adaptive now plans them from the whole load (bodyweight + added) when a bodyweight is known and weight has been added or taken off. His real history plans BW+22.5 × 8, then 15 × 5, 7.5 × 5, 5 × 5, 5 × 5; after today, BW+27.5 × 8. |
+| G18.2 | BW+25 × 9 where × 5 was planned changed nothing for the sets after it. | The live re-plan skipped every bodyweight lift. | `replanAfterSet` and `shortBy` take the bodyweight the plan counted (`ProgressionOutput.bodyKg`). |
+| G18.3 | JM Press done second instead of third: "Set 1 was 2 reps short". | Not a bug in the message. The order re-plan only changes a plan once the lift has been done first three times and later three times; JM Press has never been first, so its plan is the same anywhere. Next plan is 50 × 8, no penalty. | None. Left as is: one workout isn't enough to learn from. |
+
+Known limits (marked `shortcut:` in the code): all of bodyweight counts, so push-ups with a plate are overestimated; one bodyweight for every session in the history. Push-ups and pull-ups with nothing ever added still add reps first.

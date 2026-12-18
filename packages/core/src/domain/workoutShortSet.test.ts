@@ -244,3 +244,27 @@ describe("sets planned with a share of the first set's strength re-plan from the
     expect(sets(replanAfterSet(near, "b", "s2", stack))[2]!.target).toEqual({ reps: 11, weight: 61.23, share: 0.794 });
   });
 });
+
+describe("weight on top of bodyweight re-plans from the whole load (Martin's dips, 2026-12-18)", () => {
+  // BW+25 × 9 where × 5 was planned, at 90 kg: 115 kg × 9.
+  const s = session([{ reps: 9, weight: 25, completed: true, target: { reps: 5, weight: 25 } }, plan(5, 10), plan(6, 0)]);
+
+  it("moves the sets after it up, as weight on top of bodyweight", () => {
+    const out = sets(replanAfterSet(s, "b", "s1", loads, 90));
+    expect(out[1]).toMatchObject({ weight: 22.5, target: { reps: 5, weight: 22.5, planned: { reps: 5, weight: 10 }, replanned: { reps: 5, weight: 22.5, why: "over" } } });
+    // A set at bodyweight alone is a load too.
+    expect(out[2]!.weight).toBeGreaterThan(0);
+    expect(out[0]).toEqual(sets(s)[0]);
+  });
+
+  it("a set on its aim changes nothing", () => {
+    const onAim = session([{ reps: 5, weight: 25, completed: true, target: { reps: 5, weight: 25 } }, plan(5, 10)]);
+    expect(replanAfterSet(onAim, "b", "s1", loads, 90)).toEqual(onAim);
+  });
+
+  it("short of its aim at a lighter weight is counted on the whole load", () => {
+    // BW+5 × 5 where BW+10 × 5 was planned: 95 kg for 100, under a rep short. On the added weight alone it read as far short.
+    const lighter = session([{ reps: 5, weight: 5, completed: true, target: { reps: 5, weight: 10 } }, plan(5, 5)]);
+    expect(sets(replanAfterSet(lighter, "b", "s1", loads, 90))[1]!.target).toEqual({ reps: 5, weight: 5 });
+  });
+});

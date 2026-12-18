@@ -687,6 +687,8 @@ function replanSet(set: SetEntry, reps: number, weight: number, why: ReplanReaso
  * where 42.5 × 8 was planned turns the next 42.5 × 6 into 45 × 6); when the heavier weight rounds
  * back to the same one, the reps go up instead, by up to 2. The first re-plan keeps the
  * original in `target.planned`.
+ * `bodyKg`: for weights on top of bodyweight, the bodyweight the plan counted in, so the maths runs on the
+ * whole load (BW+25 × 9 where × 5 was planned moves BW+10 × 5 up; Martin, 2026-12-18).
  */
 export function replanAfterSet(
   session: WorkoutSession,
@@ -694,8 +696,26 @@ export function replanAfterSet(
   setId: string,
   /** The nearest loadable weight, and the next loadable one below a weight. */
   loads: { round: (kg: number) => number; down: (kg: number) => number },
+  bodyKg = 0,
 ): WorkoutSession {
+  if (!bodyKg) return updateStrengthBlock(session, exerciseEntryId, (data) => replanSets(data, setId, loads));
+  const by = (kg: number) => <T extends { weight: number }>(x: T): T => ({ ...x, weight: Math.round((x.weight + kg) * 1000) / 1000 });
+  const shift = (data: StrengthBlockData, kg: number): StrengthBlockData => ({
+    ...data,
+    sets: data.sets.map((x) => {
+      const t = x.target;
+      return { ...by(kg)(x), ...(t ? { target: { ...by(kg)(t), ...(t.planned ? { planned: by(kg)(t.planned) } : {}), ...(t.replanned ? { replanned: by(kg)(t.replanned) } : {}) } } : {}) };
+    }),
+  });
   return updateStrengthBlock(session, exerciseEntryId, (data) => {
+    const whole = shift(data, bodyKg);
+    const out = replanSets(whole, setId, { round: (kg) => loads.round(kg - bodyKg) + bodyKg, down: (kg) => loads.down(kg - bodyKg) + bodyKg });
+    return out === whole ? data : shift(out, -bodyKg);
+  });
+}
+
+function replanSets(data: StrengthBlockData, setId: string, loads: { round: (kg: number) => number; down: (kg: number) => number }): StrengthBlockData {
+  {
     const sorted = [...data.sets].sort((a, b) => a.orderIndex - b.orderIndex);
     const done = sorted.find((x) => x.id === setId);
     const t = done?.target;
@@ -743,7 +763,7 @@ export function replanAfterSet(
     }
     if (next.size === 0) return base;
     return { ...base, sets: base.sets.map((x) => next.get(x.id) ?? x) };
-  });
+  }
 }
 
 /**
@@ -768,11 +788,12 @@ export function stepUpAfterEasySet(session: WorkoutSession, exerciseEntryId: str
 }
 
 /** How many reps under its aim a logged set fell, counted at the planned weight so a set
- * done heavier or lighter is judged fairly; null without a loaded plan. Negative = over. */
-export function shortBy(set: SetEntry): number | null {
+ * done heavier or lighter is judged fairly; null without a loaded plan. Negative = over.
+ * `bodyKg`: the bodyweight under a weight that's on top of bodyweight. */
+export function shortBy(set: SetEntry, bodyKg = 0): number | null {
   const t = set.target;
-  if (!t || !(t.weight > 0) || !(set.reps > 0)) return null;
-  const atPlan = repsAtLoad(set.reps, set.weight, t.weight);
+  if (!t || !(t.weight + bodyKg > 0) || !(set.reps > 0)) return null;
+  const atPlan = repsAtLoad(set.reps, set.weight + bodyKg, t.weight + bodyKg);
   return atPlan === null ? null : t.reps - atPlan;
 }
 
