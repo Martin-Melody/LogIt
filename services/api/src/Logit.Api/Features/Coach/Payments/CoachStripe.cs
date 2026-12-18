@@ -20,7 +20,8 @@ public interface ICoachStripe
     /// overdue), see receipts, stop the plan. Returns its short-lived URL.
     Task<string> CreateBillingPortalAsync(string accountId, string customerId, string returnUrl, CancellationToken ct);
     Task SetCancelAtPeriodEndAsync(string accountId, string subscriptionId, bool cancel, CancellationToken ct);
-    Task CancelNowAsync(string accountId, string subscriptionId, CancellationToken ct);
+    /// `accountId` null: LogIt's own account (a person's own Pro or Studio subscription).
+    Task CancelNowAsync(string? accountId, string subscriptionId, CancellationToken ct);
     /// The coach paused coaching (canvas E1): no charges until `resumesAt`; null resumes now.
     Task PauseCollectionAsync(string accountId, string subscriptionId, DateTime? resumesAt, CancellationToken ct);
     /// After a new card (canvas Z3): try the unpaid payment now rather than at Stripe's next
@@ -82,7 +83,7 @@ public class CoachStripe(IConfiguration config) : ICoachStripe
         ? new StripeClient(_key)
         : throw new InvalidOperationException("Stripe:SecretKey isn't set.");
 
-    private static RequestOptions On(string accountId) => new() { StripeAccount = accountId };
+    private static RequestOptions On(string? accountId) => new() { StripeAccount = accountId };
 
     public async Task<string> CreateAccountAsync(string email, string displayName, string country, CancellationToken ct)
     {
@@ -235,7 +236,7 @@ public class CoachStripe(IConfiguration config) : ICoachStripe
         Client.V1.Subscriptions.UpdateAsync(subscriptionId,
             new SubscriptionUpdateOptions { CancelAtPeriodEnd = cancel }, On(accountId), ct);
 
-    public Task CancelNowAsync(string accountId, string subscriptionId, CancellationToken ct) =>
+    public Task CancelNowAsync(string? accountId, string subscriptionId, CancellationToken ct) =>
         Client.V1.Subscriptions.CancelAsync(subscriptionId, null, On(accountId), ct);
 
     public Task PauseCollectionAsync(string accountId, string subscriptionId, DateTime? resumesAt, CancellationToken ct)

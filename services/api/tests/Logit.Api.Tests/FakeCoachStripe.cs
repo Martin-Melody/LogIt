@@ -71,7 +71,7 @@ public sealed class FakeCoachStripe : ICoachStripe
         return Task.FromResult(RetryPays);
     }
 
-    public Task CancelNowAsync(string accountId, string subscriptionId, CancellationToken ct)
+    public Task CancelNowAsync(string? accountId, string subscriptionId, CancellationToken ct)
     {
         if (CancelFails) throw new InvalidOperationException("Stripe is down");
         Cancelled.Add(subscriptionId);

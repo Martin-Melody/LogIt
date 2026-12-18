@@ -259,6 +259,8 @@ public static class AuthEndpoints
         ClaimsPrincipal caller,
         Photos.IPhotoStore store,
         Coach.CoachingEnd coaching,
+        Coach.Payments.ICoachStripe stripe,
+        ILoggerFactory loggerFactory,
         CancellationToken ct)
     {
         var userId = caller.GetUserId();
@@ -299,11 +301,31 @@ public static class AuthEndpoints
                 people = stuck,
             });
 
+        // Their own LogIt plan: cancel the Stripe one now, or it keeps charging a card nobody can reach.
+        // Google Play and Apple can't be cancelled from here (the dialogs tell the person). Stripe being
+        // down must not keep someone from deleting their account.
+        var stripePlans = await db.BillingSubscriptions.Where(s => s.UserId == user.Id && s.Source == SubscriptionSource.Stripe
+            && (s.State == SubscriptionState.Active || s.State == SubscriptionState.GracePeriod || s.State == SubscriptionState.OnHold || s.State == SubscriptionState.Paused))
+            .Select(s => s.ExternalId).ToListAsync(ct);
+        foreach (var plan in stripePlans)
+        {
+            try { await stripe.CancelNowAsync(null, plan, ct); }
+            catch (Exception ex) { loggerFactory.CreateLogger("Logit.Auth").LogWarning(ex, "Account deletion: couldn't cancel Stripe subscription {SubscriptionId}", plan); }
+        }
+
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         await Admin.AdminLog.ForgetAsync(db, user.Id);
         await Sandbox.SandboxEndpoints.RemoveAllAsync(db, user.Id);
         await Social.GroupEndpoints.ForgetAsync(db, store, user.Id);
+        // Rows that name the person without a foreign key, so they'd keep a stale id (or a coach's notes about a client).
+        await db.PlanSuggestions.Where(s => s.ClientId == user.Id || s.CoachId == user.Id).ExecuteDeleteAsync(ct);
+        await db.Reports.Where(r => r.TargetType == ReportTargetType.User && r.TargetId == user.Id).ExecuteDeleteAsync(ct);
+        await db.Reports.Where(r => r.ReviewerId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(r => r.ReviewerId, (Guid?)null), ct);
+        await db.SyncedInsightCharts.Where(c => c.SentByUserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.SentByUserId, (Guid?)null), ct);
+        await db.PairingRequests.Where(p => p.ApprovedUserId == user.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ApprovedUserId, (Guid?)null), ct);
         db.Users.Remove(user);
-        await db.SaveChangesAsync();
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
 
         return Results.NoContent();
     }

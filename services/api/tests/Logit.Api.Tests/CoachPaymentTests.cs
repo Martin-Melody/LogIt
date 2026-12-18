@@ -367,7 +367,7 @@ public class CoachPaymentTests : IAsyncLifetime
         }
         public Task<string> CreateBillingPortalAsync(string accountId, string customerId, string returnUrl, CancellationToken ct) =>
             Task.FromResult("https://billing.stripe.test/" + customerId);
-        public Task CancelNowAsync(string accountId, string subscriptionId, CancellationToken ct)
+        public Task CancelNowAsync(string? accountId, string subscriptionId, CancellationToken ct)
         {
             Cancelled.Add(subscriptionId);
             return Task.CompletedTask;
