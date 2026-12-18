@@ -87,6 +87,8 @@
     effortOpen?: boolean;
   }>();
 
+  // A planned or last-time number sits in the box as a placeholder, which a screen reader doesn't read as a value.
+  const uid = $props.id();
   const meta = $derived(setTypeMeta(setType));
   // Answered and folded: "2 left" stands where the tick was, and a tap on it changes the answer (board E1).
   const effortTag = $derived(!!onEffort && completed && rpe != null && !effortOpen);
@@ -265,6 +267,7 @@
       step={weightUnit === "lbs" ? "1" : "0.5"}
       aria-label="{setName} weight ({bodyweight ? `${weightUnitLabel(weightUnit)} on top of bodyweight` : assisted ? `${weightUnitLabel(weightUnit)} assistance` : weightUnitLabel(weightUnit)})"
       placeholder={weightPlaceholder}
+      aria-describedby={weightPlaceholder && !weightValue ? `${uid}-w` : undefined}
       value={weightValue}
       {disabled}
       onfocus={selectAll}
@@ -280,6 +283,7 @@
       data-testid="set-weight"
       bind:this={weightEl}
     />
+    {#if weightPlaceholder && !weightValue}<span id="{uid}-w" class="sr-only">{weightIsPlan ? "planned" : "last time"} {weightPlaceholder}</span>{/if}
     {#if was?.weight}
       <span class="pointer-events-none absolute inset-x-0 bottom-0.5 text-center text-[9px] leading-none text-muted-foreground line-through tabular-nums" transition:popIn aria-hidden="true">{was.weight}</span>
     {/if}
@@ -296,6 +300,7 @@
     inputmode="numeric"
     aria-label="{setName} reps"
     placeholder={repsPlaceholder}
+    aria-describedby={repsPlaceholder && !repsValue ? `${uid}-r` : undefined}
     value={repsValue}
     {disabled}
     onfocus={selectAll}
@@ -303,6 +308,7 @@
     onchange={(e) => void onRepsChange(Math.max(0, num((e.currentTarget as HTMLInputElement).value)))}
     data-testid="set-reps"
   />
+  {#if repsPlaceholder && !repsValue}<span id="{uid}-r" class="sr-only">{planned ? "planned" : "suggested"} {repsPlaceholder}</span>{/if}
   {#if was?.reps}
     <span class="pointer-events-none absolute inset-x-0 bottom-0.5 text-center text-[9px] leading-none text-muted-foreground line-through tabular-nums" transition:popIn aria-hidden="true">{was.reps}</span>
   {/if}

@@ -1277,10 +1277,38 @@ test.describe("finish session", () => {
     // "Sets" stat label in recap (exact match avoids "2 sets" exercise count chip)
     await expect(page.getByText("Sets", { exact: true })).toBeVisible();
     await expect(page.getByText("2", { exact: true }).first()).toBeVisible();
+    // Read as one unit with its final number at once, not part-way through the count-up ("2 Sets" for 3).
+    await expect(page.getByRole("group", { name: "Sets: 2" })).toBeVisible();
 
     // Per-exercise breakdown lists what was done.
     await expect(page.getByText("What you did")).toBeVisible();
     await expect(page.getByText("100×5").first()).toBeVisible();
+  });
+
+  test("ticking a set says so to a screen reader", async ({ page }) => {
+    await seedSession(page, {
+      session: makeSession([makeStrengthBlock("b1", 0, "Bench Press", [makeSet("s1", 0, 5, 100), makeSet("s2", 1, 5, 100)])]),
+    });
+    await goToSession(page);
+
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    await expect(page.locator("[aria-live=polite]").getByText(/^Set 1 done, 100 kg × 5\./)).toBeAttached();
+  });
+
+  test("an open menu is a modal: the page behind is inert and focus comes back", async ({ page }) => {
+    await seedSession(page, {
+      session: makeSession([makeStrengthBlock("b1", 0, "Bench Press", [makeSet("s1", 0, 5, 100)])]),
+    });
+    await goToSession(page);
+
+    const trigger = page.getByRole("button", { name: "More actions for Bench Press" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Close" })).toBeAttached();
+    expect(await page.getByRole("button", { name: "Finish workout" }).evaluate((el) => !!el.closest("[inert]"))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
   });
 
   test("recap keeps the buttons on screen with a long summary", async ({ page }) => {
