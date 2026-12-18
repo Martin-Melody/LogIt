@@ -88,6 +88,8 @@ public static class CoachEndpoints
         var client = await db.Users.FirstOrDefaultAsync(u => u.Username == username.ToLowerInvariant() && !u.IsSample);
         if (client is null) return Results.NotFound();
         if (client.Id == coachId) return Results.BadRequest(new { error = "Cannot invite yourself." });
+        if (await db.Blocks.AnyAsync(b => (b.BlockerId == coachId && b.BlockedId == client.Id) || (b.BlockerId == client.Id && b.BlockedId == coachId)))
+            return Results.NotFound();
 
         // (CoachId, ClientId) is unique, so there is at most one row per pair whatever its
         // status. A Revoked row is reopened rather than duplicated: inserting a second row

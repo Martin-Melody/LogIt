@@ -230,6 +230,7 @@ public static class SocialEndpoints
             if (target is null || target.DeletedAt is not null) return Results.NotFound();
         }
 
+        if (!await db.CanSeeAsync(userId, target.Author)) return Results.NotFound(); // blocked either way
         // A private account's posts stay with the followers it accepted, so they can't be
         // passed on (not even by the author: the repost would be public).
         if (target.Author.IsPrivate)

@@ -349,7 +349,7 @@ public static partial class GroupPostEndpoints
         post.CommentCount++;
         post.LastActivityAt = now;
         var answered = parent?.AuthorId ?? post.AuthorId;
-        if (answered is { } to && to != me && parent?.DeletedAt is null)
+        if (answered is { } to && to != me && parent?.DeletedAt is null && !await BlockedAsync(db, me, to))
             db.Notifications.Add(new Notification { UserId = to, ActorId = me, Type = NotificationType.GroupPostReply, GroupId = post.GroupId, GroupPostId = id, GroupCommentId = comment.Id, CreatedAt = now });
         await db.SaveChangesAsync();
         return Results.Ok((await CommentsAsync(db, post, me)).First(c => c.Id == comment.Id));

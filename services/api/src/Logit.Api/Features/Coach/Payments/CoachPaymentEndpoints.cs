@@ -545,6 +545,8 @@ public static class CoachPaymentEndpoints
 
         var me = caller.GetUserId();
         if (link.CoachId == me) return Results.BadRequest(new { error = "This is your own link." });
+        if (await db.Blocks.AnyAsync(b => (b.BlockerId == link.CoachId && b.BlockedId == me) || (b.BlockerId == me && b.BlockedId == link.CoachId), ct))
+            return Error(404, "not_found", "That link doesn't exist.");
         if (link.PaidPackage is not { } package)
             return Results.BadRequest(new { error = "This link is free: send a request instead.", code = "no_package" });
 

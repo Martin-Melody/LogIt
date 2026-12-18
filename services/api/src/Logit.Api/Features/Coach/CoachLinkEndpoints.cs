@@ -314,6 +314,8 @@ public static class CoachLinkEndpoints
 
         var me = caller.GetUserId();
         if (link.CoachId == me) return Results.BadRequest(new { error = "This is your own link." });
+        if (await db.Blocks.AnyAsync(b => (b.BlockerId == link.CoachId && b.BlockedId == me) || (b.BlockerId == me && b.BlockedId == link.CoachId)))
+            return Results.NotFound(new { error = "That link doesn't exist." });
 
         // A sandbox sample client only ever asks its own coach, and doesn't pay: the walkthrough
         // has it use whatever link the coach made, paid or not.
