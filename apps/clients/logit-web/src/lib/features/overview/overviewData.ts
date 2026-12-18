@@ -250,11 +250,12 @@ export async function loadOverview(clientId?: string): Promise<OverviewData> {
     todayIso,
   });
 
-  const vol = weeklyVolume(sessions, todayIso, await loadSessionVolume(clientId));
+  const volumeOf = await loadSessionVolume(clientId);
+  const vol = weeklyVolume(sessions, todayIso, volumeOf);
   const split = splits.find((s) => s.id === profile?.activeSplitId) ?? null;
   const { week, nextUp } = buildWeek(sessions, split, profile, todayIso);
 
-  const prs = historyPRs(sessions, before);
+  const prs = historyPRs(sessions, before, volumeOf.assistedOf);
   const records: RecordView[] = [];
   for (const s of sessions) {
     for (const pr of prs.get(s.id) ?? []) records.push({ exerciseName: pr.exerciseName, weight: pr.weight, reps: pr.reps, atMs: s.startedAtMs });

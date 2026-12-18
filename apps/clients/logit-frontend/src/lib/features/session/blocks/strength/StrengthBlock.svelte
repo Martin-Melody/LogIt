@@ -35,7 +35,7 @@
     isContinuationSet,
     setTypeMeta,
     applySetPlan,
-    strengthRestMs,
+    restForSet,
     clearOtherRests,
     planRestFromFirstSet,
     replanAfterSet,
@@ -857,8 +857,8 @@
   }
 
   /** The rest that runs after this set: the group's, else its own, else its kind's default. */
-  function restFor(set: SetEntry): number | undefined {
-    return groupRest() ?? set.restDurationMs ?? get(profile).restDefaults[set.setType];
+  function restFor(set: SetEntry): number | null {
+    return restForSet(set, groupRest(), get(profile).restDefaults);
   }
 
   async function patchSet(
@@ -983,11 +983,11 @@
     }
     // In a superset / circuit the group's rest wins; else the set's own override,
     // else the per-type default. A group rest of 0 goes straight on.
-    const effectiveRest = groupRest() ?? set.restDurationMs ?? get(profile).restDefaults[set.setType];
+    const effectiveRest = restFor(set);
     // Nothing left in the whole workout: no rest to run into (agent round 23: a 1:30 rest after the last set).
     const lastOfAll = !wasCompleted && ($currentSession?.blocks ?? []).every((b) =>
       b.type === "strength" ? (b.data as StrengthBlockData).sets.every((x) => x.completed || x.id === setId) : b.type === "note");
-    const startsRest = groupRestMs !== 0 && effectiveRest !== undefined && !lastOfAll;
+    const startsRest = groupRestMs !== 0 && effectiveRest !== null && !lastOfAll;
     // Before the save: ticking the last set makes the exercise "done", and it stays open for this.
     if (!wasCompleted) {
       // The question opening under this set (and the last one folding) moves what's above, not the next set.
@@ -1320,9 +1320,10 @@
   let menuOpen = $state(false);
   let confirmRemove = $state(false);
   let restPickOpen = $state(false);
-  const restNowMs = $derived(
-    groupRest() ?? workingSets.find((x) => !x.completed)?.restDurationMs ?? $profile.restDefaults.normal ?? 120_000,
-  );
+  const restNowMs = $derived.by(() => {
+    const next = workingSets.find((x) => !x.completed) ?? workingSets[0];
+    return next ? restForSet(next, groupRest(), $profile.restDefaults) : null;
+  });
   function restLabel(ms: number): string {
     return `${Math.floor(ms / 60_000)}:${String(Math.round((ms % 60_000) / 1000)).padStart(2, "0")}`;
   }
@@ -1358,7 +1359,7 @@
     ...(canWarmup && round === undefined
       ? [{ icon: Flame, label: "Add warm-up sets", value: warmupWorkingKg > 0 ? `up to ${formatLoad(warmupWorkingKg, $profile.weightUnit, false)}` : null, disabled: warmupWorkingKg <= 0, onSelect: () => void handleAddWarmup() }]
       : []),
-    { icon: Timer, label: "Rest between sets", value: restLabel(restNowMs), onSelect: () => (restPickOpen = true) },
+    { icon: Timer, label: "Rest between sets", value: restNowMs ? restLabel(restNowMs) : "Off", onSelect: () => (restPickOpen = true) },
     { icon: MachineIcon, label: onMachine ? "Machine" : "Machine or bar", value: machineValue, onSelect: openMachine },
     ...(onReorder ? [{ icon: ArrowDownUp, label: "Change the order", onSelect: onReorder }] : []),
     { icon: Trash2, label: "Remove from this workout", destructive: true, onSelect: () => (confirmRemove = true) },
@@ -1762,7 +1763,7 @@
     setType={optionsSet.setType}
     rpe={optionsSet.rpe}
     note={optionsSet.note}
-    restMs={restFor(optionsSet)}
+    restMs={restFor(optionsSet) ?? undefined}
     disabled={saving}
     canMoveUp={optionsIndex > 0}
     canMoveDown={optionsIndex !== -1 && optionsIndex < data.sets.length - 1}
@@ -1796,7 +1797,7 @@
   onOpenChange={(v) => (restPickOpen = v)}
   title="Rest between sets"
   subtitle="{data.exerciseName} · the sets still to do"
-  valueMs={restNowMs}
+  valueMs={restNowMs ?? 0}
   onSave={(ms) => void setRestForRemaining(ms)}
 />
 

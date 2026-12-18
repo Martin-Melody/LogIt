@@ -49,9 +49,9 @@ describe("rest timers", () => {
     ]);
   });
 
-  it("falls back to 90 s for strength with no default for the set type", () => {
+  it("a strength rest with no default for the set type has no length", () => {
     const [first] = getRunningRests(sessionWithRests(), {});
-    expect(first!.endsAtMs).toBe(91_000);
+    expect(first!.endsAtMs).toBe(1_000);
   });
 
   it("clearRest ends one set's rest, in either block type", () => {

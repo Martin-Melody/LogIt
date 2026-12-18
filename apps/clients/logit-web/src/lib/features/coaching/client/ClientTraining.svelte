@@ -48,7 +48,7 @@
 
   const DAY = 86_400_000;
   let sessions = $state<WorkoutSession[]>([]);
-  let volumeOf = $state<(s: WorkoutSession) => number>(() => 0);
+  let volumeOf = $state<((s: WorkoutSession) => number) & { assistedOf?: (id: string | undefined) => boolean }>(() => 0);
   let loading = $state(true);
   let error = $state<string | null>(null);
 
@@ -67,7 +67,7 @@
   });
 
   const recent = $derived(sessions.filter((s) => s.startedAtMs >= Date.now() - 28 * DAY));
-  const prs = $derived<Map<string, HistoryPR[]>>(historyPRs(sessions));
+  const prs = $derived<Map<string, HistoryPR[]>>(historyPRs(sessions, [], volumeOf.assistedOf));
 
   // Main lifts: the three exercises trained most in the last 12 weeks, best estimated 1RM per
   // session, oldest to newest.

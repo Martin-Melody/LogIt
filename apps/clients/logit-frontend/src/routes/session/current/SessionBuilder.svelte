@@ -14,7 +14,7 @@
   import { refreshProgressionState } from "@logit/core/usecases/progression/getSuggestion";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import type { WorkoutSession, SessionBlock, MobilityBlockData, MobilityMetric } from "@logit/core/domain/workout";
-  import { blockDisplayName, addExercise, addCardioBlock, addMobilityBlock, removeExercise, getExercises, setSessionNote, dropUnloggedPlannedSets, groupIntoSuperset, minGroupSize, type GroupKind } from "@logit/core/domain/workout";
+  import { blockDisplayName, addExercise, addCardioBlock, addMobilityBlock, removeExercise, restForSet, type SetEntry, getExercises, setSessionNote, dropUnloggedPlannedSets, groupIntoSuperset, minGroupSize, type GroupKind } from "@logit/core/domain/workout";
   import { refreshMobilityProgressionState } from "@logit/core/usecases/progression/getMobilitySuggestion";
   import { mobilityDrillKey, getMobilityDrillLeadSide } from "$lib/data/mobilityDrillPrefs";
 
@@ -743,7 +743,7 @@
   });
   const placeName = $derived($currentSession?.placeId ? placesStore.byId($currentSession.placeId)?.name ?? null : null);
   const restLabel = $derived.by(() => {
-    const ms = $profile.restDefaults.normal;
+    const ms = restForSet({ setType: "normal" } as SetEntry, undefined, $profile.restDefaults);
     return ms ? `${Math.floor(ms / 60000)}:${String(Math.round((ms % 60000) / 1000)).padStart(2, "0")}` : null;
   });
 

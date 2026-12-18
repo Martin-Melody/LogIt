@@ -49,6 +49,7 @@
 
   let sessions = $state<WorkoutSession[]>([]);
   let sessionVolumeKg = $state<(s: WorkoutSession) => number>(() => 0);
+  let assistedOf = $state<(id: string | undefined) => boolean>(() => false);
   let before = $state<StartingLift[]>([]);
   let blockTags = $state<Map<string, TrainingBlockTag>>(new Map());
   /** "90% today · planned 70 kg", or "70% · Left shoulder · planned 85 kg", for a done exercise planned lighter. */
@@ -76,6 +77,7 @@
       const [all, typed, volume] = await Promise.all([getWebDeps(clientId ?? undefined).workoutRepo.listAllSessions(), loadStartingLifts(clientId ?? undefined), loadSessionVolume(clientId ?? undefined)]);
       before = typed;
       sessionVolumeKg = volume;
+      assistedOf = volume.assistedOf;
       sessions = all.filter((s) => s.endedAtMs != null).sort((a, b) => b.startedAtMs - a.startedAtMs);
       // Your blocks (B50): sessions grouped by block and week, each with its week.
       void loadBlocks(clientId ?? undefined).then((b) => (myBlocks = b), () => {});
@@ -95,8 +97,8 @@
     void load(viewingClient.id);
   });
 
-  const comparisons = $derived<Map<string, SessionComparison>>(compareSessions(sessions));
-  const prs = $derived<Map<string, HistoryPR[]>>(historyPRs(sessions, before));
+  const comparisons = $derived<Map<string, SessionComparison>>(compareSessions(sessions, assistedOf));
+  const prs = $derived<Map<string, HistoryPR[]>>(historyPRs(sessions, before, assistedOf));
   const filtered = $derived(query.trim() ? sessions.filter((s) => sessionMatches(s, query).length > 0 || sessionTitle(s).toLowerCase().includes(query.trim().toLowerCase())) : sessions);
 
   const todayIso = localDateIso(new Date());
