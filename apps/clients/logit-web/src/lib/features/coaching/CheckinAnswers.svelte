@@ -1,6 +1,6 @@
 <script lang="ts">
   import { weightUnit } from "$lib/weightUnit.svelte";
-  import { formatBodyweight, formatRate } from "@logit/core/domain/units";
+  import { formatWeighIn, formatRate } from "@logit/core/domain/units";
   import { questionsFor, type AskedQuestion, type CheckinAnswer, type CheckinSchedule, type CheckinSubmission } from "@logit/core/domain/Checkin";
 
   // A submitted check-in's answers in the order of its form. Short answers (numbers, scales,
@@ -30,7 +30,7 @@
     if (!a) return "–";
     switch (r.q.type) {
       case "boolean": return a.bool === undefined ? "–" : a.bool ? "Yes" : "No";
-      case "weight": return a.number === undefined ? "–" : formatBodyweight(a.number, weightUnit());
+      case "weight": return a.number === undefined ? "–" : formatWeighIn(a.number, weightUnit());
       case "measurement": return a.number === undefined ? "–" : `${a.number} cm`;
       case "scale": return a.number === undefined ? "–" : `${a.number} / ${r.q.scaleMax ?? 10}`;
       default: return a.number === undefined ? (a.text ?? "–") : String(a.number);

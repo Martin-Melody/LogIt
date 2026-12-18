@@ -1,5 +1,7 @@
 import { usesBodyweightLoad, type ExerciseType } from "./exercise";
-import { localDateIso } from "./nutrition";
+import { localDateIso, type WeightEntry } from "./nutrition";
+import { smoothWeightSeries } from "../nutrition/trend";
+import { fromDisplayWeight, type WeightUnit } from "./units";
 
 /**
  * What a logged set weight means for the load actually moved:
@@ -83,4 +85,17 @@ export function makeBodyweightLookup(
     }
     return found.weightKg;
   };
+}
+
+/** Today's bodyweight in kg: the weigh-in trend, else the last weigh-in, else the profile weight (stored in its own unit). */
+export function bodyweightKgNow(
+  entries: WeightEntry[],
+  profile: { weight?: number | null; weightUnit?: string | null } | null | undefined,
+): number | null {
+  const live = entries.filter((e) => !e.deletedAtMs);
+  const latest = live.length ? live.reduce((a, b) => (a.dateIso >= b.dateIso ? a : b)) : null;
+  const logged = smoothWeightSeries(entries).currentKg ?? latest?.weightKg ?? null;
+  if (logged != null) return logged;
+  const w = profile?.weight;
+  return w != null && w > 0 ? fromDisplayWeight(w, (profile?.weightUnit ?? "kg") as WeightUnit) : null;
 }

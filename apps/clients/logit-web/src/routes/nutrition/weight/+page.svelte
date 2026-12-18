@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { weightUnitLabel, formatRate, formatBodyweight } from "@logit/core/domain/units";
+  import { weightUnitLabel, formatRate, formatBodyweight, formatWeighIn } from "@logit/core/domain/units";
   import { DateField } from "$lib/components/ui/date-field/index.js";
   import { onMount } from "svelte";
   import * as Card from "$lib/components/ui/card";
@@ -175,7 +175,7 @@
             {#each [...live].reverse() as e (e.id)}
               <li class="flex items-center gap-2 py-1.5">
                 <span class="text-muted-foreground text-xs w-24 tabular-nums">{e.dateIso}</span>
-                <span class="flex-1 tabular-nums">{formatBodyweight(e.weightKg, unit)}</span>
+                <span class="flex-1 tabular-nums">{formatWeighIn(e.weightKg, unit)}</span>
                 <button type="button" class="text-xs text-destructive" onclick={() => remove(e.id)}>Delete</button>
               </li>
             {/each}

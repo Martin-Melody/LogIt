@@ -2,7 +2,6 @@ import { formatLoad, formatWeight } from "../../domain/units";
 import type { ProgressionAlgorithm, ProgressionInput, ProgressionOutput, SuggestedSet, ExerciseHistoryEntry, AlgorithmPreferencesField, ProgressionChange } from "../../domain/progression";
 import { classifyTrend } from "../../domain/progression";
 import type { MuscleGroup } from "../../domain/exercise";
-import { usesBodyweightLoad } from "../../domain/exercise";
 import type { Reasoning, ReasoningConfidence } from "../../domain/reasoning";
 import { estimated1RM, repsAtLoad } from "../../domain/oneRepMax";
 import { effectiveLoadKg, getLoadMode } from "../../domain/bodyweight";
@@ -368,10 +367,7 @@ function suggest(input: ProgressionInput): ProgressionOutput {
   // Weights relative to bodyweight (0 = BW, −25 = assisted, +10 = added) progress
   // like any other load — up from −25 through BW and on to BW+2.5 — so negatives
   // are kept rather than clamped to 0.
-  const bwLoad = usesBodyweightLoad(
-    input.exercise.exerciseType,
-    input.history.flatMap((h) => h.sets.map((s) => s.weight)),
-  );
+  const bwLoad = getLoadMode(input.exercise.exerciseType, input.history.flatMap((h) => h.sets.map((s) => s.weight)), input.exercise.name) === "bodyweight";
   const newest = input.history[0];
   // A split day's planned set count wins over the general preference; otherwise
   // at least as many sets as last time (raised once last session is read).
@@ -462,7 +458,7 @@ function suggest(input: ProgressionInput): ProgressionOutput {
   const leadIns = leadInIdx.length;
   const topWeight = Math.max(...workingSets.map((s) => s.weight));
   // By name too (the bundled Dips has no type), so 12 × BW then 6 × BW+5 converts.
-  const bwLeadIn = bwLoad || getLoadMode(input.exercise.exerciseType, workingSets.map((s) => s.weight), input.exercise.name) === "bodyweight";
+  const bwLeadIn = bwLoad;
   const loadKg = (w: number) => effectiveLoadKg(w, bwLeadIn ? "bodyweight" : "external", lastSession.bodyweightKg);
   const leadInDesc: string[] = [];
   const counted = workingSets.flatMap((s, i) => {

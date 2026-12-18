@@ -17,7 +17,7 @@
   import { getExerciseRepo } from "$lib/data/repoProvider";
   import type { WeightUnit } from "@logit/core/domain/units";
   import { trimWeight, weightUnitLabel } from "@logit/core/domain/units";
-  import { usesBodyweightLoad } from "@logit/core/domain/exercise";
+  import { getLoadMode } from "@logit/core/domain/bodyweight";
   import {
     addCardioBlock,
     addExercise,
@@ -161,7 +161,7 @@
   }
 
   function bodyweightOf(d: StrengthBlockData): boolean {
-    return usesBodyweightLoad(d.exerciseId ? volumeCtx?.typeById.get(d.exerciseId) : undefined, d.sets.map((s) => s.weight));
+    return getLoadMode(d.exerciseId ? volumeCtx?.typeById.get(d.exerciseId) : undefined, d.sets.map((s) => s.weight), d.exerciseName) === "bodyweight";
   }
 
   function prevFor(blockId: string, index: number): { reps: number; weight: number } | null {

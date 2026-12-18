@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bodyweightKgNow } from "@logit/core/domain/bodyweight";
   import { formatRate } from "@logit/core/domain/units";
   import { DateField } from "$lib/components/ui/date-field/index.js";
   import { onMount } from "svelte";
@@ -72,7 +73,7 @@
   async function loadTargets() {
     const profile = await getOwnProfile();
     unit = (profile?.weightUnit ?? "kg") as WeightUnit;
-    const fallbackKg = profile?.weight != null && profile.weightUnit === "kg" ? profile.weight : null;
+    const fallbackKg = bodyweightKgNow([], profile);
     nut = await getNutritionTargets(deps, { fallbackWeightKg: fallbackKg });
   }
 

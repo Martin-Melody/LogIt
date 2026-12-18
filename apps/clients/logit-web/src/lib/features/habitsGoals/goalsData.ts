@@ -24,7 +24,7 @@ import {
 } from "@logit/core/domain/weeklyStreak";
 import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
 import { getOwnNutritionDeps, getWebDeps } from "$lib/deps";
-import { sessionVolumeKg } from "$lib/features/sessionVolume";
+import { loadSessionVolume } from "$lib/features/sessionVolume";
 import { updateOwnProfile } from "$lib/features/ownProfile";
 
 /**
@@ -85,10 +85,11 @@ export function streakFor(sessions: WorkoutSession[], streak: StreakSettings): W
   });
 }
 
-/** One goal's series from the synced workouts (same as the phone's, minus bodyweight load). */
+/** One goal's series from the synced workouts (same as the phone's). */
 export async function goalSeries(goal: Pick<Goal, "target">, sessions: WorkoutSession[], clientId?: string): Promise<GoalSeries> {
   const t = goal.target;
   if (t.type === "count") {
+    const sessionVolumeKg = await loadSessionVolume(clientId);
     return countGoalSeries(
       sessions.filter((s) => s.endedAtMs != null).map((s) => ({ tMs: s.endedAtMs ?? s.startedAtMs, volumeKg: sessionVolumeKg(s) })),
       { metric: t.metric, target: t.target, startMs: isoToUtcMs(t.startIso) },

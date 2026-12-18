@@ -84,7 +84,7 @@
   import { getBlockDeclaration } from "$lib/plugins/blockPluginStore";
   import PluginBlockView from "$lib/features/session/blocks/plugin/PluginBlockView.svelte";
   import { Puzzle } from "lucide-svelte";
-  import { usesBodyweightLoad } from "@logit/core/domain/exercise";
+  import { getLoadMode } from "@logit/core/domain/bodyweight";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
 
   const props = $props<{ params: { id: string } }>();
@@ -161,7 +161,7 @@
   });
 
   function bodyweightOf(d: StrengthBlockData): boolean {
-    return usesBodyweightLoad(d.exerciseId ? history?.volumeCtx?.typeById.get(d.exerciseId) : undefined, d.sets.map((s) => s.weight));
+    return getLoadMode(d.exerciseId ? history?.volumeCtx?.typeById.get(d.exerciseId) : undefined, d.sets.map((s) => s.weight), d.exerciseName) === "bodyweight";
   }
 
   function logged(d: StrengthBlockData) {

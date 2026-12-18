@@ -82,7 +82,6 @@
   import WeightPickerSheet from "$lib/features/places/WeightPickerSheet.svelte";
   import AtTheTopCard from "$lib/features/places/AtTheTopCard.svelte";
   import { loadsFor, type WeightSource } from "$lib/features/places/weightSource";
-  import { usesBodyweightLoad } from "@logit/core/domain/exercise";
   import { getLoadMode, effectiveLoadKg } from "@logit/core/domain/bodyweight";
   import { repsAtLoad } from "@logit/core/domain/oneRepMax";
   import { profileBodyweightKg } from "$lib/features/bodyweight/bodyweight";
@@ -463,10 +462,10 @@
   // Weights relative to bodyweight (0 = BW, −25 = assisted): shown as BW / BW−25.
   const bodyweight = $derived(
     !!suggestion?.bodyweightLoad ||
-      usesBodyweightLoad(exerciseData?.exerciseType, [
+      getLoadMode(exerciseData?.exerciseType, [
         ...data.sets.map((s) => s.weight),
         ...(prevSets ?? []).map((s) => s.weight),
-      ]),
+      ], data.exerciseName) === "bodyweight",
   );
 
   let swapOpen = $state(false);

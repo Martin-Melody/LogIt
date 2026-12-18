@@ -1,3 +1,4 @@
+import { bodyweightKgNow } from "@logit/core/domain/bodyweight";
 import { get } from "svelte/store";
 import { dayTotals, localDateIso } from "@logit/core/domain/nutrition";
 import { getNutritionTargets } from "@logit/core/usecases/nutrition/getNutritionTargets";
@@ -20,7 +21,7 @@ export async function loadRecentEating(): Promise<ProgressionInput["food"] | nul
   const iso = (d: Date) => localDateIso(d);
 
   const p = get(profile);
-  const fallbackKg = p.weight != null && p.weightUnit === "kg" ? p.weight : null;
+  const fallbackKg = bodyweightKgNow([], p);
   const [days, nut] = await Promise.all([
     getNutritionRepo().listDaysInRange(iso(from), iso(to)),
     getNutritionTargets(getNutritionDeps(), { fallbackWeightKg: fallbackKg }).catch(() => null),

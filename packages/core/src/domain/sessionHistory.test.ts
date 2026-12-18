@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   autoSessionName,
   compareBest,
+  isBetterSet,
   comparePlan,
   planRowWords,
   compareSessions,
@@ -334,5 +335,27 @@ describe("finishing a coach's program day early", () => {
     // Not from a program: a set with reps typed in still counts, ticked or not (as before).
     const own = dropUnloggedPlannedSets({ ...program, source: undefined });
     expect(own.blocks.map((b) => (b.data as { sets: SetEntry[] }).sets.length)).toEqual([2, 2]);
+  });
+});
+
+describe("assisted lifts: more help is worse", () => {
+  const assisted = (id?: string) => id === "pu";
+  const pull = (day: number, w: number, reps: number) => session(day, [strength("Assisted Pull-Up", [set(w, reps)], { exerciseId: "pu" })]);
+
+  it("isBetterSet", () => {
+    expect(isBetterSet({ weight: 30, reps: 8 }, { weight: 20, reps: 8 }, true)).toBe(false);
+    expect(isBetterSet({ weight: 15, reps: 8 }, { weight: 20, reps: 8 }, true)).toBe(true);
+    expect(isBetterSet({ weight: 20, reps: 9 }, { weight: 20, reps: 8 }, true)).toBe(true);
+    expect(isBetterSet({ weight: 30, reps: 8 }, { weight: 20, reps: 8 })).toBe(true);
+  });
+
+  it("no PR and a 'down' for more assistance, a PR for less", () => {
+    const a = pull(2, 20, 8), b = pull(6, 30, 8), c = pull(9, 15, 8);
+    const prs = historyPRs([a, b, c], [], assisted);
+    expect(prs.get(b.id)).toEqual([]);
+    expect(prs.get(c.id)!.map((p) => p.kind)).toEqual(["weight"]);
+    const cmp = compareSessions([a, b, c], assisted);
+    expect(cmp.get(b.id)!.byBlockId[b.blocks[0]!.id]!.kind).toBe("down");
+    expect(cmp.get(c.id)!.byBlockId[c.blocks[0]!.id]!.kind).toBe("up");
   });
 });
