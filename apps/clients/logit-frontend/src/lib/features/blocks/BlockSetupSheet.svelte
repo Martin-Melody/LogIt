@@ -13,6 +13,7 @@
     BLOCK_TEMPLATES, blockTitle, currentBlock, endBlock, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, setBlockWeek, templateLabel,
     type BlockDeload, type Mesocycle,
   } from "@logit/core/domain/mesocycle";
+  import { addWeeks, weekIndex } from "@logit/core/domain/time";
   import type { WeekType } from "@logit/core/domain/weekTypes";
 
   const { open, onOpenChange, plan, planName, block = null, title, intro, onsaved }: {
@@ -28,7 +29,6 @@
     onsaved?: (b: Mesocycle) => void;
   } = $props();
 
-  const WEEK = 7 * 86_400_000;
   let draft = $state<Mesocycle | null>(null);
   let startsNext = $state(true);
   let other = $state<"end" | "pause">("end");
@@ -48,9 +48,9 @@
   const clash = $derived(!block && running && running.id !== draft?.id ? running : null);
   const startMs = $derived(block?.startedAtMs && block.startedAtMs <= now ? block.startedAtMs : startsNext ? nextMonday(now) : mondayOf(now));
   const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  const endsMs = $derived(draft ? startMs + draft.weeks.length * WEEK - 86_400_000 : 0);
+  const endsMs = $derived(draft ? addWeeks(startMs, draft.weeks.length) - 1 : 0);
   const deload = $derived<BlockDeload>(draft?.planner.prefs?.deload ?? "planned");
-  const doneWeeks = $derived(block?.startedAtMs && block.startedAtMs <= now ? Math.max(0, Math.floor((mondayOf(now) - block.startedAtMs) / WEEK)) : 0);
+  const doneWeeks = $derived(block?.startedAtMs && block.startedAtMs <= now ? Math.max(0, weekIndex(block.startedAtMs, mondayOf(now))) : 0);
 
   let planners = $state(false);
   // B28: any planner, LogIt's or a plugin's; a plugin plans the weeks now.
@@ -172,7 +172,7 @@
 
 {#if draft && picking}
   <WeekTypeSheet open={picking !== null} onOpenChange={(v) => { if (!v) picking = null; }} week={picking} value={draft.weeks[picking - 1] ?? null}
-    subtitle="{templateLabel(draft.planner.id)} · {fmt(startMs + (picking - 1) * WEEK)} to {fmt(startMs + picking * WEEK - 86_400_000)}" onpick={(t) => setWeek(picking!, t)} />
+    subtitle="{templateLabel(draft.planner.id)} · {fmt(addWeeks(startMs, picking - 1))} to {fmt(addWeeks(startMs, picking) - 1)}" onpick={(t) => setWeek(picking!, t)} />
 {/if}
 
 {#if draft}

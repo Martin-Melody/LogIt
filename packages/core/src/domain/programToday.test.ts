@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { CoachProgram, ProgramDay } from "./CoachProgram";
 import { programDayDate, programToday } from "./programToday";
 import { getProgramProgress } from "./CoachProgram";
@@ -70,5 +70,19 @@ describe("what's today and what's next on a plan by weekday (round 30 call A)", 
     const t = programToday(future, [], START + 7 * DAY + 3_600_000)!;
     expect(t).toMatchObject({ weekNumber: 1, doneThisWeek: 0 });
     expect(t.next?.day.id).toBe("Push");
+  });
+});
+
+describe("program weeks over a clock change (Europe/Dublin)", () => {
+  const prev = process.env.TZ;
+  beforeAll(() => { process.env.TZ = "Europe/Dublin"; });
+  afterAll(() => { process.env.TZ = prev; });
+  const mar = new Date(2027, 2, 22).getTime(); // Mon; clocks go forward Sun 28 Mar
+  const four: CoachProgram = { ...program, clientStartedAtMs: mar, weeks: [1, 2, 3, 4].map((n) => ({ id: `w${n}`, weekNumber: n, days: [day("Push", 0)] })) };
+
+  it("Monday 5 April just after midnight is week 3, and the week starts at midnight", () => {
+    const at = new Date(2027, 3, 5, 0, 30).getTime();
+    expect(getProgramProgress(four, at)).toMatchObject({ status: "running", weekNumber: 3 });
+    expect(programToday(four, [], at)!.weekStartMs).toBe(new Date(2027, 3, 5).getTime());
   });
 });

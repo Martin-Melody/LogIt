@@ -33,3 +33,16 @@ export function weekBucket(ms: number): number {
 export function weekBucketStartMs(bucket: number): number {
   return bucket * MS_PER_WEEK + MONDAY_EPOCH_ANCHOR_MS;
 }
+
+/** `ms` plus `n` calendar weeks, same local time of day (a clock change doesn't move it an hour). */
+export function addWeeks(ms: number, n: number): number {
+  const d = new Date(ms);
+  d.setDate(d.getDate() + 7 * n);
+  return d.getTime();
+}
+
+/** Whole calendar weeks from `startMs` to `atMs` (0 = the first week; negative before the start). */
+export function weekIndex(startMs: number, atMs: number): number {
+  const midnight = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
+  return Math.floor(Math.round((midnight(atMs) - midnight(startMs)) / MS_PER_DAY) / 7);
+}

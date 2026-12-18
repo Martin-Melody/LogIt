@@ -12,9 +12,9 @@ import { getProgressionDeps } from "$lib/usecases/progressionDeps";
 import { getAllExerciseProgressStories } from "@logit/core/usecases/progression/getAllExerciseProgressStories";
 import { planWeek, setsInWeek, stalledLift, weekLifts, weekPlanFromPlugin, weekPlannerInput } from "@logit/core/domain/weekPlanner";
 import { findPlanner, runPlanner } from "./planners";
+import { addWeeks } from "@logit/core/domain/time";
 import type { BlockToday, Mesocycle } from "@logit/core/domain/mesocycle";
 
-const WEEK = 7 * 86_400_000;
 
 export async function ensureWeekPlan(t: BlockToday): Promise<NonNullable<Mesocycle["weekPlans"]>[number] | null> {
   const b = t.block;
@@ -26,7 +26,7 @@ export async function ensureWeekPlan(t: BlockToday): Promise<NonNullable<Mesocyc
   const split = await getSplit(b.plan.splitId).catch(() => null);
   if (!split || !b.startedAtMs) return null;
   const [sessions, musclesOf] = await Promise.all([listRecentSessions(60).catch(() => []), loadMusclesOf()]);
-  const lastWeekFrom = (t.weekStartMs ?? b.startedAtMs + (t.number - 1) * WEEK) - WEEK;
+  const lastWeekFrom = addWeeks(t.weekStartMs ?? addWeeks(b.startedAtMs, t.number - 1), -1);
   const last = setsInWeek(sessions, lastWeekFrom, musclesOf);
   if (!last.size) return null;
   // The lifter's own aims (yours, learned or the default), the same ones Sets this week shows.
