@@ -53,8 +53,9 @@ public static class CoachAccess
     public static async Task<long?> WorkoutsSince(AppDbContext db, Guid coachId, Guid clientId) =>
         (await ActiveRelationship(db, coachId, clientId))?.WorkoutsSinceMs;
 
-    /// Only while the coach can still coach (Studio, or any account on a self-hosted server): a coach who
-    /// dropped to a lower plan keeps the relationship but reads nothing, as on the /coach routes.
+    /// Only while the coach can still coach, exactly where RequireCoaching() lets them in (Studio, any account on a
+    /// self-hosted server, or a Free coach with nobody but their own sample clients): a coach who dropped to a lower
+    /// plan keeps the relationship but reads nothing, as on the /coach routes.
     public static async Task<CoachClientRelationship?> ActiveRelationship(
         AppDbContext db, Guid coachId, Guid clientId)
     {
@@ -63,7 +64,9 @@ public static class CoachAccess
         if (rel is null) return null;
         // Settings come from the app's services; a bare context (some tests) has none and counts as hosted.
         var config = db.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()?.ApplicationServiceProvider?.GetService<IConfiguration>();
-        return rel.Coach.Tier == UserTier.Studio || config?.GetValue<bool>("Deployment:SelfHosted") == true ? rel : null;
+        var canCoach = rel.Coach.Tier == UserTier.Studio || config?.GetValue<bool>("Deployment:SelfHosted") == true
+            || await EndpointTierExtensions.CoachesOnlySamples(db, coachId);
+        return canCoach ? rel : null;
     }
 
     /// 403 body for data the client keeps private, so the UI can tell it from other errors.

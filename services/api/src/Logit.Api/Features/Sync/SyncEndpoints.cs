@@ -168,9 +168,9 @@ public static class SyncEndpoints
         if (user is null) return Results.NotFound();
         if (FreeBackup.Normalize(request.Headers[FreeBackup.DeviceHeader]) is null)
             return Results.BadRequest(new { error = "Only a phone can hold the free backup." });
-        FreeBackup.MoveTo(user, request.Headers[FreeBackup.DeviceHeader], caller.CurrentSession());
+        var key = FreeBackup.MoveTo(user, request.Headers[FreeBackup.DeviceHeader], request.Headers[FreeBackup.KeyHeader]);
         await db.SaveChangesAsync();
-        return Results.NoContent();
+        return key is null ? Results.NoContent() : Results.Ok(new { backupKey = key });
     }
 
     private static async Task<IResult> PullSessions(

@@ -11,8 +11,8 @@ namespace Logit.Api.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<Guid>(
-                name: "BackupSessionId",
+            migrationBuilder.AddColumn<string>(
+                name: "BackupKeyHash",
                 table: "Users",
                 type: "TEXT",
                 nullable: true);
@@ -22,7 +22,7 @@ namespace Logit.Api.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropColumn(
-                name: "BackupSessionId",
+                name: "BackupKeyHash",
                 table: "Users");
         }
     }

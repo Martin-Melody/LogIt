@@ -3351,7 +3351,7 @@ namespace Logit.Api.Migrations
                     b.Property<string>("BackupDeviceId")
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid?>("BackupSessionId")
+                    b.Property<string>("BackupKeyHash")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Bio")

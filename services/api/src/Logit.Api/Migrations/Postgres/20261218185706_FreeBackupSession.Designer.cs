@@ -3337,8 +3337,8 @@ namespace Logit.Api.Migrations.Postgres
                     b.Property<string>("BackupDeviceId")
                         .HasColumnType("text");
 
-                    b.Property<Guid?>("BackupSessionId")
-                        .HasColumnType("uuid");
+                    b.Property<string>("BackupKeyHash")
+                        .HasColumnType("text");
 
                     b.Property<string>("Bio")
                         .HasColumnType("text");

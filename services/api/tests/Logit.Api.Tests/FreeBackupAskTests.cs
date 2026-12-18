@@ -40,7 +40,7 @@ public class FreeBackupAskTests
         var http = api.CreateClient();
         http.DefaultRequestHeaders.Add("X-Logit-Device", "phone-b");
         http.DefaultRequestHeaders.Authorization = new("Bearer", b.GetProperty("accessToken").GetString());
-        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync("/sync/backup/here", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsync("/sync/backup/here", null)).StatusCode); // an older app: no key
         Assert.Equal("phone-b", await Holder(api));
     }
 

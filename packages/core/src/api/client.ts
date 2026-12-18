@@ -27,6 +27,27 @@ function deviceId(): string | null {
   }
 }
 
+const BACKUP_KEYS_KEY = "logit:backup-keys";
+
+/** The key the server gave this phone when a Free account's backup moved here, per account (kept across sign-outs). */
+function backupKey(userId: string | undefined): string | null {
+  try {
+    return (userId && JSON.parse(localStorage.getItem(BACKUP_KEYS_KEY) ?? "{}")[userId]) || null;
+  } catch {
+    return null;
+  }
+}
+
+function keepBackupKey(userId: string | undefined, key: string | null | undefined): void {
+  if (!userId || !key) return;
+  try {
+    const keys = JSON.parse(localStorage.getItem(BACKUP_KEYS_KEY) ?? "{}");
+    localStorage.setItem(BACKUP_KEYS_KEY, JSON.stringify({ ...keys, [userId]: key }));
+  } catch {
+    // Storage blocked: the phone is asked again next time.
+  }
+}
+
 const USER_KEY = "logit:auth:user";
 const SELF_HOSTED_KEY = "logit:auth:selfHosted";
 const REFUSED_SYNC_KEY = "logit:sync:refused";
@@ -50,6 +71,8 @@ export interface AuthResponse {
   isSelfHosted: boolean;
   /** A Free account's backup is held by another phone and was left there (decision D5). */
   backupElsewhere?: boolean;
+  /** The key for this phone's Free backup, when the sign-in just gave this phone the backup. */
+  backupKey?: string | null;
 }
 
 export interface PairingStart {
@@ -264,7 +287,8 @@ class ApiClient {
 
   /** "Back up this phone instead": a Free account's backup moves to this phone (decision D5). */
   async moveBackupHere(): Promise<void> {
-    await this.fetch("/sync/backup/here", { method: "POST" });
+    const moved = await this.fetch<{ backupKey?: string } | undefined>("/sync/backup/here", { method: "POST" });
+    keepBackupKey(this.cachedUser?.id, moved?.backupKey);
     this.backupElsewhere = false;
     this.setRefusedSync(null);
   }
@@ -361,7 +385,8 @@ class ApiClient {
         // A form (a photo upload) sets its own multipart type and boundary.
         ...(typeof FormData !== "undefined" && init.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         "X-Request-Id": requestId,
-        ...(deviceId() ? { "X-Logit-Device": deviceId()! } : {}),
+        // The key is what holds a Free backup; "none" tells the server this app knows keys and has none yet.
+        ...(deviceId() ? { "X-Logit-Device": deviceId()!, "X-Logit-Backup-Key": backupKey(this.cachedUser?.id) ?? "none" } : {}),
         ...(init.headers as Record<string, string>),
       };
       if (token && !ownToken) headers["Authorization"] = `Bearer ${token}`;
@@ -415,6 +440,8 @@ class ApiClient {
     if (ms >= SLOW_REQUEST_MS) log.info("api", `${method} ${route} slow`, { requestId, ms, status: res.status });
     else log.debug("api", `${method} ${route} ${res.status}`, { requestId, ms });
 
+    // A claim made on a sync request (no sign-in involved) hands the phone its key in a header.
+    keepBackupKey(this.cachedUser?.id, res.headers.get("X-Logit-Backup-Key"));
     if (res.status === 204) return undefined as T;
     // A file (e.g. the admin's database backup) comes back as a Blob; everything else is JSON.
     if (!(res.headers.get("Content-Type") ?? "application/json").includes("json")) return (await res.blob()) as T;
@@ -438,6 +465,7 @@ class ApiClient {
     this.tokens = { accessToken: data.accessToken, refreshToken: data.refreshToken };
     await tokenStorage.set(this.tokens);
     this.saveUser(data.user, data.isSelfHosted);
+    keepBackupKey(data.user.id, data.backupKey);
     this.backupElsewhere = false; // signing in on this phone moves a Free backup here
     this.setRefusedSync(null);
     return data.user;
@@ -477,6 +505,7 @@ class ApiClient {
     await tokenStorage.set(this.tokens);
     this.saveUser(data.user, data.isSelfHosted);
     // Signing in moves a Free backup here, unless another phone holds it (then the app asks).
+    keepBackupKey(data.user.id, data.backupKey);
     this.backupElsewhere = !!data.backupElsewhere;
     this.setRefusedSync(null);
     return data.user;

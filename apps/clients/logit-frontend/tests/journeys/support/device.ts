@@ -430,6 +430,12 @@ export class Device {
     return this.storage.getItem("logit:device-id");
   }
 
+  /** The key the server gave this phone for the account's Free backup (X-Logit-Backup-Key), if it holds it. */
+  get backupKey(): string | null {
+    const keys = JSON.parse(this.storage.getItem("logit:backup-keys") ?? "{}") as Record<string, string>;
+    return (this.user?.id && keys[this.user.id]) || null;
+  }
+
   get signedIn(): boolean {
     return this.app.auth.authStore.isAuthenticated;
   }

@@ -7,32 +7,44 @@ namespace Logit.Api.Tests;
 /// Free accounts back up one phone (Features/Sync/FreeBackup.cs).
 public class FreeBackupTests
 {
-    private static readonly Guid Sid = Guid.NewGuid();
-    private static User Free(string? device = null, Guid? session = null) => new() { Tier = UserTier.Free, BackupDeviceId = device, BackupSessionId = session };
+    private static User Free(string? device = null, string? keyHash = null) => new() { Tier = UserTier.Free, BackupDeviceId = device, BackupKeyHash = keyHash };
+
+    /// A Free account whose backup was moved to "phone-a" by an updated app; returns the key it was given.
+    private static (User user, string key) Keyed()
+    {
+        var user = Free();
+        return (user, FreeBackup.MoveTo(user, "phone-a", FreeBackup.NoKey)!);
+    }
 
     [Fact]
     public void The_first_phone_to_back_up_claims_the_backup()
     {
-        Assert.Equal(FreeBackup.Decision.Claim, FreeBackup.Check(Free(), UserTier.Pro, "/sync/splits", "phone-a", Sid));
+        Assert.Equal(FreeBackup.Decision.Claim, FreeBackup.Check(Free(), UserTier.Pro, "/sync/splits", "phone-a", null));
     }
 
     [Fact]
-    public void The_phone_holding_the_backup_is_let_through()
+    public void The_phone_holding_the_key_is_let_through_whatever_session_it_signs_in_with()
     {
-        Assert.Equal(FreeBackup.Decision.Allowed, FreeBackup.Check(Free("phone-a", Sid), UserTier.Pro, "/sync/sessions", "phone-a", Sid));
+        var (user, key) = Keyed();
+        Assert.Equal(FreeBackup.Decision.Allowed, FreeBackup.Check(user, UserTier.Pro, "/sync/sessions", "phone-a", key));
     }
 
     [Fact]
     public void Another_phone_is_refused_whatever_id_it_sends()
     {
-        Assert.Equal(FreeBackup.Decision.OtherDevice, FreeBackup.Check(Free("phone-a"), UserTier.Pro, "/sync/sessions", "phone-b", Sid));
-        Assert.Equal(FreeBackup.Decision.OtherDevice, FreeBackup.Check(Free("phone-a", Guid.NewGuid()), UserTier.Pro, "/sync/sessions", "phone-a", Sid));
+        var (user, key) = Keyed();
+        Assert.Equal(FreeBackup.Decision.OtherDevice, FreeBackup.Check(user, UserTier.Pro, "/sync/sessions", "phone-b", FreeBackup.NoKey));
+        Assert.Equal(FreeBackup.Decision.OtherDevice, FreeBackup.Check(user, UserTier.Pro, "/sync/sessions", "phone-a", FreeBackup.NoKey)); // the id alone is not enough
+        Assert.Equal(FreeBackup.Decision.OtherDevice, FreeBackup.Check(user, UserTier.Pro, "/sync/sessions", "phone-a", null));
+        Assert.Equal(FreeBackup.Decision.OtherDevice, FreeBackup.Check(user, UserTier.Pro, "/sync/sessions", "phone-b", "wrong" + key));
+        Assert.Equal(FreeBackup.Decision.OtherDevice, FreeBackup.Check(Free("phone-a"), UserTier.Pro, "/sync/sessions", "phone-b", null));
     }
 
     [Fact]
-    public void A_stored_device_id_with_no_session_goes_to_the_session_that_sends_it()
+    public void An_older_app_with_a_claim_made_by_its_id_keeps_it_until_an_updated_app_adopts_a_key()
     {
-        Assert.Equal(FreeBackup.Decision.Claim, FreeBackup.Check(Free("phone-a"), UserTier.Pro, "/sync/sessions", "phone-a", Sid));
+        Assert.Equal(FreeBackup.Decision.Allowed, FreeBackup.Check(Free("phone-a"), UserTier.Pro, "/sync/sessions", "phone-a", null));
+        Assert.Equal(FreeBackup.Decision.Claim, FreeBackup.Check(Free("phone-a"), UserTier.Pro, "/sync/sessions", "phone-a", FreeBackup.NoKey));
     }
 
     [Theory]
@@ -41,32 +53,37 @@ public class FreeBackupTests
     [InlineData("   ")]
     public void Without_a_device_id_the_plan_decides_so_the_web_dashboard_stays_pro(string? device)
     {
-        Assert.Equal(FreeBackup.Decision.NotApplicable, FreeBackup.Check(Free(), UserTier.Pro, "/sync/splits", device, Sid));
+        Assert.Equal(FreeBackup.Decision.NotApplicable, FreeBackup.Check(Free(), UserTier.Pro, "/sync/splits", device, null));
     }
 
     [Fact]
     public void Only_sync_routes_count_as_backup()
     {
-        Assert.Equal(FreeBackup.Decision.NotApplicable, FreeBackup.Check(Free(), UserTier.Pro, "/insights/charts", "phone-a", Sid));
+        Assert.Equal(FreeBackup.Decision.NotApplicable, FreeBackup.Check(Free(), UserTier.Pro, "/insights/charts", "phone-a", null));
     }
 
     [Fact]
     public void Paid_plans_and_studio_only_endpoints_are_left_to_the_plan_check()
     {
         var pro = new User { Tier = UserTier.Pro };
-        Assert.Equal(FreeBackup.Decision.NotApplicable, FreeBackup.Check(pro, UserTier.Pro, "/sync/splits", "phone-a", Sid));
-        Assert.Equal(FreeBackup.Decision.NotApplicable, FreeBackup.Check(Free(), UserTier.Studio, "/sync/splits", "phone-a", Sid));
+        Assert.Equal(FreeBackup.Decision.NotApplicable, FreeBackup.Check(pro, UserTier.Pro, "/sync/splits", "phone-a", null));
+        Assert.Equal(FreeBackup.Decision.NotApplicable, FreeBackup.Check(Free(), UserTier.Studio, "/sync/splits", "phone-a", null));
     }
 
     [Fact]
-    public void Signing_in_on_a_phone_moves_the_backup_there()
+    public void Signing_in_on_a_phone_moves_the_backup_there_but_the_phone_holding_it_keeps_its_key()
     {
         var user = Free("phone-a");
-        FreeBackup.MoveTo(user, "phone-b", Sid);
-        Assert.Equal(("phone-b", Sid), (user.BackupDeviceId, user.BackupSessionId));
+        var key = FreeBackup.MoveTo(user, "phone-b", FreeBackup.NoKey);
+        Assert.NotNull(key);
+        Assert.Equal("phone-b", user.BackupDeviceId);
 
-        FreeBackup.MoveTo(user, null, Guid.NewGuid()); // the web: nothing moves
-        Assert.Equal(("phone-b", Sid), (user.BackupDeviceId, user.BackupSessionId));
+        Assert.Null(FreeBackup.SignIn(user, "phone-b", FreeBackup.NoKey)); // the same phone: nothing changes
+        Assert.Equal(FreeBackup.Decision.Allowed, FreeBackup.Check(user, UserTier.Pro, "/sync/sessions", "phone-b", key));
+
+        Assert.Null(FreeBackup.MoveTo(user, null, FreeBackup.NoKey)); // the web: nothing moves
+        Assert.Equal("phone-b", user.BackupDeviceId);
+        Assert.Null(FreeBackup.MoveTo(Free(), "phone-a", null)); // an older app gets no key, only the id
     }
 
     [Fact]
