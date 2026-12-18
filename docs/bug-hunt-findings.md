@@ -2339,3 +2339,15 @@ Pausing for a week away worked and both sides agreed (ease 6). Everything about 
 | 31.63 | "Switch to paid elsewhere…" in the menu, "Mark paid" on the button; the table shows no price or package, only "Paid up to" | open (with 31.61) |
 | 31.64 | Noel joined on the web page, then had to type the coach's code again in the app (same as 31.39) | fixed with 31.39 |
 | 31.65 | My coach didn't show the pause until Noel left the screen and came back | open |
+
+### Brad: US phone, pounds only (re-test of the lb work)
+
+No kilograms, centimetres or comma decimals anywhere; every planned barbell weight loads with 45 lb plates and bar (ease 5–6).
+
+| # | What | Status |
+|---|---|---|
+| 31.66 | Meal times are 24-hour on a US phone ("Time eaten 05 : 26", "· 05:25") | open |
+| 31.67 | Bench max "about 265 lb" at setup, "about 230 lb Est. 1RM" on Progress | fixed by concept audit 2, finding 2 (tested on the build before it) — re-check |
+| 31.68 | "4 ONZ (113 g)", "84.0g" in food results | fixed (31.13) |
+| 31.69 | British spellings on a US phone: Favourites, fibre, salt | kept: one English for now |
+| 31.70 | "Train in blocks?": Skip only answered at the right edge of the header | open |
