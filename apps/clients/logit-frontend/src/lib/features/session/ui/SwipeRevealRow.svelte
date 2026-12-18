@@ -153,7 +153,7 @@
   <div
     use:swipeAction
     data-no-tab-swipe
-    role="row"
+    role="group"
     class="relative bg-background"
     style="transform: translate3d({dx}px, 0, 0); transition: {dragging ? 'none' : 'transform 140ms ease'};"
     onclick={() => { if (open) close(); }}

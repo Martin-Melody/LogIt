@@ -355,7 +355,7 @@
     if (split?.schedule !== "weekdays" || day.weekday == null || day.weekday === dayOfWeek(dateIso)) return null;
     if (day.weekMoves?.some((m) => m.week === weekStartIso(dateIso))) return `Moved from ${WEEKDAYS[day.weekday]}.`;
     // Why in one go: the order moved it along (round 30, Nora read "Usually Wednesday. The days keep their order." as a contradiction).
-    return `Moved along from ${WEEKDAYS[day.weekday]}.`;
+    return `Next in your plan (normally ${WEEKDAYS[day.weekday]}).`;
   }
 
   // After the card's next workout: the one after it, with its date.
@@ -804,10 +804,11 @@
 {#snippet exerciseRows(lines: Line[])}
   <ul class="flex w-full flex-col gap-2.5 text-[15px]">
     {#each lines as line, i (i)}
-      <li class="flex items-baseline justify-between gap-3">
+      <!-- On a narrow phone the plan drops under the name instead of squeezing it mid-word ("Overhea d Press"). -->
+      <li class="flex flex-wrap items-baseline justify-between gap-x-3">
         <span class="min-w-0 line-clamp-2 break-words">{line.name}</span>
         {#if line.pct}<span class="ml-auto shrink-0 rounded-md border border-sky-300/70 px-1.5 text-xs text-sky-700 dark:border-sky-800 dark:text-sky-300">{line.pct}%</span>{/if}
-        {#if line.target}<span class="shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}{#if line.extra}<span class="ml-1 font-medium text-muted-foreground">+{line.extra}</span>{/if}</span>{/if}
+        {#if line.target}<span class="ml-auto shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}{#if line.extra}<span class="ml-1 font-medium text-muted-foreground">+{line.extra}</span>{/if}</span>{/if}
       </li>
     {/each}
   </ul>

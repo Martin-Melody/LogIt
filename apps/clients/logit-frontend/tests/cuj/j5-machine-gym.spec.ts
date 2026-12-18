@@ -32,7 +32,7 @@ async function plannedWeights(page: Page, exercise: string) {
     const i = heads.findIndex((h) => h.getAttribute("aria-label") === `${name} — open details`);
     const after = (el: Element) => !!(heads[i].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
     const beforeNext = (el: Element) => !heads[i + 1] || !!(heads[i + 1].compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING);
-    return [...document.querySelectorAll('[role="row"]')]
+    return [...document.querySelectorAll('[data-no-tab-swipe][role="group"]')]
       .filter((r) => after(r) && beforeNext(r) && r.querySelector('[aria-label="Mark complete"]'))
       .map((r) => {
         const w = r.querySelector('[aria-label*=" weight"]');

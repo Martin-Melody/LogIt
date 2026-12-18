@@ -206,6 +206,13 @@ describe("comparePlan", () => {
     return session(13, [squat, calves, rdl, press, stretch]);
   }
 
+  it("a lift planned with no weight isn't 'heavier' when it gets one", () => {
+    const plan = session(13, [strength("Barbell Row", [1, 2].map(() => set(0, 0, { target: { reps: 5, weight: 0 }, completed: false })))]);
+    const source = { kind: "split" as const, parentId: "sp", parentName: "UL", dayId: "d", dayName: "Upper", plan: planSnapshot(plan) };
+    const done = { ...plan, source, blocks: plan.blocks.map((b) => ({ ...b, data: { ...(b.data as object), sets: [set(40, 5), set(40, 5)] } })) } as WorkoutSession;
+    expect(comparePlan(done)!.rows[0]!.kgHeavier).toBe(0);
+  });
+
   it("says what was done as planned, better, worse, swapped, skipped and added", () => {
     const plan = planned();
     const source = { kind: "split" as const, parentId: "sp", parentName: "UL", dayId: "d", dayName: "Lower 2", plan: planSnapshot(plan) };

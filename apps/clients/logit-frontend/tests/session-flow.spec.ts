@@ -723,7 +723,7 @@ test.describe("supersets", () => {
     // One new set for the hamstring, one L/R pair for the pigeon.
     await expect(page.locator('[data-testid="set-number"]')).toHaveCount(4);
     // Round 1 is all done, so the open hold rows are the new ones, each with the 30 s target.
-    const holdRows = page.getByRole("row", { name: /Start hold timer/ });
+    const holdRows = page.getByRole("group", { name: /Start hold timer/ });
     await expect(holdRows).toHaveCount(3);
     await expect(page.locator('input[placeholder="30"]')).toHaveCount(3);
   });

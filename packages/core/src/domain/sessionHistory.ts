@@ -529,7 +529,8 @@ export function comparePlan(session: WorkoutSession): PlanComparison | null {
       for (let i = 0; i < Math.min(planned.length, done.length); i++) {
         const p = planned[i]!;
         const d = done[i]!;
-        const dw = d.weight - p.weight;
+        // No weight in the plan (a first-time lift) isn't a plan of 0 kg: "40 kg heavier" than nothing (31.20).
+        const dw = p.weight === 0 && findExerciseByName(CORE_EXERCISES, item.name)?.exerciseType !== "bodyweight" ? 0 : d.weight - p.weight;
         if (dw < -EPS) row.kgLighter = Math.max(row.kgLighter, -dw);
         if (dw > EPS) row.kgHeavier = Math.max(row.kgHeavier, dw);
         if (d.reps < p.reps) row.repsShort += p.reps - d.reps;

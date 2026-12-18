@@ -393,6 +393,7 @@
             bind:value={form.password} />
           <button type="button"
             class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+            aria-label={showPassword ? "Hide password" : "Show password"}
             onclick={() => (showPassword = !showPassword)}>
             {#if showPassword}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if}
           </button>
@@ -419,6 +420,7 @@
               bind:value={form.confirmPassword} />
             <button type="button"
               class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-label={showConfirmPassword ? "Hide password" : "Show password"}
               onclick={() => (showConfirmPassword = !showConfirmPassword)}>
               {#if showConfirmPassword}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if}
             </button>

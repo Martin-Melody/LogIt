@@ -214,6 +214,7 @@
   <span
     class="h-10 min-w-0 truncate text-left text-[13px] leading-10 tabular-nums text-muted-foreground"
     aria-label={`${setName}${added ? ", added this week" : ""}, ${lastText ? `last time ${lastText}` : "nothing last time"}`}
+    role="img"
     data-testid="set-last"
   >
     {#if added}<span class="mr-1 rounded bg-muted px-1 py-0.5 text-[11px] font-semibold text-foreground">Added</span>{/if}{#if lastPrefix}<span class="text-foreground/80">{lastPrefix}</span>{#if lastText} · {/if}{/if}{lastText}

@@ -184,6 +184,12 @@ export const test = base.extend<{ journey: Journey }>({
           }).pop();
           return ((full ?? document.body).innerText.match(/\S+/g) ?? []).length;
         });
+        if (process.env.AXE_JS) {
+          // Local accessibility sweep (not in CI): axe on every journey step, results appended as JSON lines.
+          await page.addScriptTag({ path: process.env.AXE_JS });
+          const v = await page.evaluate(async () => (await (window as any).axe.run(document, { resultTypes: ["violations"] })).violations.map((x: any) => ({ id: x.id, impact: x.impact, help: x.help, nodes: x.nodes.slice(0, 4).map((n: any) => ({ html: n.html.slice(0, 220), why: (n.failureSummary ?? "").slice(0, 200) })), count: x.nodes.length })));
+          fs.appendFileSync(process.env.AXE_OUT!, JSON.stringify({ test: info.title, step: name, url: new URL(page.url()).pathname, v }) + "\n");
+        }
         if (process.env.CUJ_DUMP) fs.writeFileSync(path.join(dir, `${String(steps.length + 1).padStart(2, "0")}-text.txt`), await page.evaluate(() => document.body.innerText));
         const file = path.join(dir, `${String(++n).padStart(2, "0")}-${slug(name)}.png`);
         await page.screenshot({ path: file });
