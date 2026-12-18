@@ -2205,10 +2205,10 @@ Agent testers on cheaper models against main 6983c407 (harness as round 30). Sta
 | # | What | Status |
 |---|---|---|
 | 31.1 | Plan preview after setup: "Start Full Body A now" is below the fold on a small screen; looked like there was no button | open |
-| 31.2 | Home next-workout card breaks a name mid-word ("Overhea d Press") | open |
-| 31.3 | First workout done on a Friday, Home says "Full Body B · Next · Monday · Moved along from Wednesday": nothing was planned for Wednesday | open |
-| 31.4 | After-workout "Next time Squat 25 kg × 9/9 · 22.5 kg × 8" after doing 8, 8, 7: unclear | open |
-| 31.5 | Food search "apple": pouches, pie and soda before a plain apple | open |
+| 31.2 | Home next-workout card breaks a name mid-word ("Overhea d Press") | fixed (5ca18dc2): the plan drops under the name |
+| 31.3 | First workout done on a Friday, Home says "Full Body B · Next · Monday · Moved along from Wednesday": nothing was planned for Wednesday | fixed (5ca18dc2): the line reads "Next in your plan (normally Wednesday)." |
+| 31.4 | After-workout "Next time Squat 25 kg × 9/9 · 22.5 kg × 8" after doing 8, 8, 7: unclear | kept: each set carries its own weight on; the first-workout "Next time" now plans three sets like every other screen (afbdb4ca) |
+| 31.5 | Food search "apple": pouches, pie and soda before a plain apple | open: check on a phone (the browser harness may not use the bundled food list) |
 | 31.6 | Food search "added" bar covers the last results; after-workout note field half hidden above Save | open |
 
 ### Nina: a missed day, a skipped day and a moved day (re-test of round 30 call A)
@@ -2220,7 +2220,7 @@ Missed card, Skip it, Move to another day, the moved workout on Saturday and the
 | 31.7 | First time on a lift the weight box is empty; ticking the set only shows a toast "What weight did you use?" and doesn't take you to the box | open |
 | 31.8 | Sessions calendar and last week's list show nothing for a skipped or moved day | open (feature ask) |
 | 31.9 | "Week one · 1 of 3" quietly becomes "1 of 2" after a skip | open (wording) |
-| 31.10 | The week strip's days open a sheet with Move, but nothing hints they can be tapped | open |
+| 31.10 | The week strip's days open a sheet with Move, but nothing hints they can be tapped | fixed with 31.40 |
 
 ### Marta: phone set to Polish, English as a second language
 
@@ -2228,12 +2228,12 @@ All three tasks done (ease 6, 5, 5). The app is English only; that stays until t
 
 | # | What | Status |
 |---|---|---|
-| 31.11 | Dates come out in the phone's language inside English sentences ("Then Full Body C śr., 23 gru", "grudzień 2026") | open |
+| 31.11 | Dates come out in the phone's language inside English sentences ("Then Full Body C śr., 23 gru", "grudzień 2026") | fixed (5ca18dc2): a phone in another language gets English dates, day first |
 | 31.12 | A comma typed in a weight (22,5) is taken, and shown with a dot | kept: English app, English numbers |
-| 31.13 | Food results show "100.0g", "4.0g", "8 ONZ (227 g)" next to "100 g" | open |
+| 31.13 | Food results show "100.0g", "4.0g", "8 ONZ (227 g)" next to "100 g" | fixed: "100 g", "8 oz" |
 | 31.14 | + on a food result adds 100 g at once; no way to say how much before it's added | open |
-| 31.15 | "Next time: 27.5 kg × 4 / 4 / 4" after doing 3, 2, 3 (same as 31.4) | open |
-| 31.16 | "Moved along from Wednesday" on Home after a first workout on a Friday (second tester, same as 31.3) | open |
+| 31.15 | "Next time: 27.5 kg × 4 / 4 / 4" after doing 3, 2, 3 (same as 31.4) | kept (see 31.4) |
+| 31.16 | "Moved along from Wednesday" on Home after a first workout on a Friday (second tester, same as 31.3) | fixed with 31.3 |
 | 31.17 | Hard words for a non-native reader: show you the ropes, keeps up with you, the big three, Pick up where you left off, All in, Head start, Moved along, Reps left?, Warm-up ramp, something to beat, Train anyway, macro, P / C / F, sat fat | Martin's call (wording list) |
 
 ### Kev: dark mode, signal lost mid-workout (signed in, Pro)
@@ -2242,9 +2242,9 @@ Nothing broke without signal: sets, finishing, saving, history and the numbers w
 
 | # | What | Status |
 |---|---|---|
-| 31.18 | Best lift bench 70 kg × 5 typed at setup; first workout plans 57.5 kg × 5 with only "From your best lift" as the reason | open (check the start share) |
-| 31.19 | Offline: a small dot and "Offline" in the workout header only; the finish screens never say "saved on your phone" and nothing says "backed up" when signal returns; the Home dot (red/green) has no word | open |
-| 31.20 | History: "Plan 3 × 3–6 · 40 kg heavier" on a lift done for the first time (heavier than what?) | open |
+| 31.18 | Best lift bench 70 kg × 5 typed at setup; first workout plans 57.5 kg × 5 with only "From your best lift" as the reason | kept, explained: the reason now reads "Your best lift was 70 kg × 5, so this first session is lighter. It goes up from what you do today." (afbdb4ca) |
+| 31.19 | Offline: a small dot and "Offline" in the workout header only; the finish screens never say "saved on your phone" and nothing says "backed up" when signal returns; the Home dot (red/green) has no word | fixed (aff9f0f2): "Saved on this phone. It backs up when you're online." on the finish screen; the Home dot has a word when it isn't green |
+| 31.20 | History: "Plan 3 × 3–6 · 40 kg heavier" on a lift done for the first time (heavier than what?) | fixed (5ca18dc2) |
 | 31.21 | Dark mode: calendar day numbers, input placeholders and small grey captions are faint (readable, low contrast) | open |
 
 ### Tom: powerlifter, meet in 10 weeks (re-test of round 30 call F)
@@ -2253,10 +2253,10 @@ Setup with best lifts and a meet date worked (ease 6); the meet page's dates and
 
 | # | What | Status |
 |---|---|---|
-| 31.22 | One squat, three maxes: "about 197.5 kg max" at setup and on the finish screen, "Your strength estimate is 177.5 kg" in Why, "now about 164" in Set your total | open (concept audit 2, finding 2) |
-| 31.23 | Plan preview says squat "3 × 3–6", bench "3 × 3–6"; the workout gives 3 × 5 and 4 × 4 | open |
-| 31.24 | Overhead Press planned at 30 kg × 9 for someone who typed bench 120 × 3 | open |
-| 31.25 | Meet page shows no total now and none for the day until each lift is done twice, though three bests were typed | open |
+| 31.22 | One squat, three maxes: "about 197.5 kg max" at setup and on the finish screen, "Your strength estimate is 177.5 kg" in Why, "now about 164" in Set your total | fixed (e0d39848): one estimate everywhere, 197.5 for that squat; the Why sheet no longer shows the first-session discount as the estimate |
+| 31.23 | Plan preview says squat "3 × 3–6", bench "3 × 3–6"; the workout gives 3 × 5 and 4 × 4 | fixed (afbdb4ca): the preview says "starts lighter than your 180 kg × 3"; 3 × 5 and 4 × 4 are inside the plan's ranges |
+| 31.24 | Overhead Press planned at 30 kg × 9 for someone who typed bench 120 × 3 | fixed (afbdb4ca): the guess from a related lift isn't discounted twice (30 × 9 → 32.5 × 10); the first set's answer moves it from there |
+| 31.25 | Meet page shows no total now and none for the day until each lift is done twice, though three bests were typed | fixed (e0d39848): typed bests count, so the meet shows a total straight after setup |
 | 31.26 | "I compete" never asks body weight or class | open |
 | 31.27 | Week view is dots plus the next two workouts; no whole week with weights | open (feature ask) |
 
@@ -2267,7 +2267,7 @@ Follow, follow back, the workout in Ciara's feed (name, sets × reps, weight, no
 | # | What | Status |
 |---|---|---|
 | 31.28 | Ciara's own workouts showed to followers with no acceptance step | harness artefact: test servers make new accounts public (`Social__NewAccountsPrivate=false`); a real new account is private, so "Your followers" means people she accepted |
-| 31.29 | The workouts choice is the row "Workouts, story and training now" under the heading "Who can reach you": sounds like messages | open |
+| 31.29 | The workouts choice is the row "Workouts, story and training now" under the heading "Who can reach you": sounds like messages | fixed: "Who sees your workouts and story" under "Who can see and reach you" |
 | 31.30 | Follow turns to Following with no word on what the other person can now see | open |
 | 31.31 | A cheer arrives in the bell, a comment in Messages; nothing links them | kept: comments are private messages by design (round 30, call H) |
 | 31.32 | "Save workout" and "Save and share" on the finish screen: the difference isn't said | open |
@@ -2278,11 +2278,11 @@ Logging shows "BW+20" clearly; Progress counts the whole load (dips est. 1RM 121
 
 | # | What | Status |
 |---|---|---|
-| 31.33 | Outside the log the "BW+" goes: "Next time, Dips 20 kg × 7", Home "Top: Dips 20 kg × 6", Records "Dips 20 kg × 6" | open |
-| 31.34 | Best lifts at setup: only the four barbell lifts are offered; typing "Weighted Dip" makes a second exercise beside Dips, read as a 20 kg total ("about 25 kg max"), and it shows twice in Records | open |
-| 31.35 | Bench from 90 × 5: the plan preview says 70 kg × 7, Home later says 72.5 kg × 6 (with 31.23: the preview and the plan disagree) | open |
-| 31.36 | Assisted Pull-Up: the weight box is a plain "kg"; nothing says the number is help | open |
-| 31.37 | Finish screen lists the exercises not done as "0 sets" under "What you did" | open |
+| 31.33 | Outside the log the "BW+" goes: "Next time, Dips 20 kg × 7", Home "Top: Dips 20 kg × 6", Records "Dips 20 kg × 6" | fixed (8e0d9b34): one formatter, "BW+20 kg × 7" on Next time, Home, Records, posts, the web lists |
+| 31.34 | Best lifts at setup: only the four barbell lifts are offered; typing "Weighted Dip" makes a second exercise beside Dips, read as a 20 kg total ("about 25 kg max"), and it shows twice in Records | fixed (09bbe975): typing "dip" or "pull up" picks the library lift, the field says "added kg", the max is from the whole load |
+| 31.35 | Bench from 90 × 5: the plan preview says 70 kg × 7, Home later says 72.5 kg × 6 (with 31.23: the preview and the plan disagree) | fixed (afbdb4ca): a call without the day's targets planned one set from the typed best (75 × 4 against 72.5 × 6); all screens now agree |
+| 31.36 | Assisted Pull-Up: the weight box is a plain "kg"; nothing says the number is help | fixed (0ec1801e): the box reads "BW−" |
+| 31.37 | Finish screen lists the exercises not done as "0 sets" under "What you did" | fixed (dd8ab736) |
 | 31.38 | Body weight is asked only when the first bodyweight lift is added, not at setup | kept: asked when it's needed |
 
 ### Pat (coach, web) and Sam (new client, phone): an invite link that carries a program (re-test of round 30 call B)
@@ -2291,13 +2291,13 @@ Building the program, the link, joining, "What Pat can see" and the first workou
 
 | # | What | Status |
 |---|---|---|
-| 31.39 | Sam joins Pat on the web page, then signs in on the app: the app runs the whole "What do you want from training?" setup, offers its own plan and leaves a second, active split; Pat's program shows only after "I'll start later" | open |
-| 31.40 | Sam couldn't find how to skip the next day on Pat's program (Home card, Start, the program page, the workout menu, My coach). Skip exists behind a tap on the week strip's day (also 31.10) | open |
-| 31.41 | Finish screen says "Sets 6" after 3 sets | open |
+| 31.39 | Sam joins Pat on the web page, then signs in on the app: the app runs the whole "What do you want from training?" setup, offers its own plan and leaves a second, active split; Pat's program shows only after "I'll start later" | fixed: signing in with a coach already joined goes to My coach, no setup, no second plan |
+| 31.40 | Sam couldn't find how to skip the next day on Pat's program (Home card, Start, the program page, the workout menu, My coach). Skip exists behind a tap on the week strip's day (also 31.10) | fixed (a5203346): "Can't make it?" on the Home card opens the day sheet; a coach's program shows Skip and Move on the card when the day is due |
+| 31.41 | Finish screen says "Sets 6" after 3 sets | fixed: a hold that wasn't done was counted |
 | 31.42 | Pat's web: "Day 2 Wed — Not done" on the day Sam joined (week 1 starts the day you join) | fixed by concept audit 2, finding 3 (the card follows the program's own week start) — re-check |
-| 31.43 | Plank: Pat wrote "3 × 30 s"; Pat's day page says "3 rounds", Sam's phone calls it "Mobility", the plan table "Timed" | open |
+| 31.43 | Plank: Pat wrote "3 × 30 s"; Pat's day page says "3 rounds", Sam's phone calls it "Mobility", the plan table "Timed" | fixed (382c8844): holds read "3 × 30 s" everywhere through one formatter |
 | 31.44 | "Beat the plan" on a first session: 10 kg against a plan with no weight | fixed with 31.20 |
-| 31.45 | After joining on the web page: "Install LogIt from Google Play" for someone who has the app; no "Open the app" | open |
+| 31.45 | After joining on the web page: "Install LogIt from Google Play" for someone who has the app; no "Open the app" | fixed (ee7f569b): "Open the app" above the store link |
 | 31.46 | Program builder: "Add day" is at the bottom, copies are named "Day 1 (copy)", the invite link only shows after Copy, "They start" defaults to the Monday after | open (Martin's call on the default) |
 | 31.47 | Web sign-up from a coach's link has Name, Email, Password; the name became the username | open |
 
@@ -2309,7 +2309,7 @@ Logging from an empty workout, a custom exercise, editing history, a past workou
 |---|---|---|
 | 31.48 | No "I just want to log": six questions, then a plan; "I'll start later" still leaves Full Body on Home; after the first empty workout "When will you train? · That's my plan" | Martin's call: the "just let me log" start was parked on 1 Dec until real testers; two agent rounds have now hit it (24, 31) |
 | 31.49 | In an empty workout the app still runs "First time: start light", fills reps she didn't type and re-plans set 3 to 122.5 kg | part of 31.48 |
-| 31.50 | Settings › Progression › "Disable suggestions": nothing says they're off afterwards | open |
+| 31.50 | Settings › Progression › "Disable suggestions": nothing says they're off afterwards | fixed (dd5cbbd8): a toast and "Suggestions are off" on the page; found by searching "suggestions" or "just log" |
 | 31.51 | A past workout gets a made-up name ("Push") and a made-up hour ("1h 0m"); an empty workout was named "Full body" | open |
 | 31.52 | Backup is the last of 20+ Settings rows | kept |
 
@@ -2319,13 +2319,13 @@ The welcome back ("It's been 3 weeks, so today starts about 10% lighter") read a
 
 | # | What | Status |
 |---|---|---|
-| 31.53 | Changing training days took 9+ taps (More › Splits › the split › By weekday); the Profile Training tab's plan doesn't open anything; no "training days" anywhere | open |
-| 31.54 | Programs › 5×5 Strength › "Just follow it" seemed to do nothing; "Start as a block" worked | open |
-| 31.55 | Switching to a program: nothing says the old plan is kept or what happens to history; the new plan is "In order" and ignores his Tue/Sat days | open |
+| 31.53 | Changing training days took 9+ taps (More › Splits › the split › By weekday); the Profile Training tab's plan doesn't open anything; no "training days" anywhere | fixed (dd5cbbd8): the Profile plan opens the split; "Training days" in Settings › Training and in search |
+| 31.54 | Programs › 5×5 Strength › "Just follow it" seemed to do nothing; "Start as a block" worked | fixed (aca1b372): it only hid the card; now it makes the program the plan and says so |
+| 31.55 | Switching to a program: nothing says the old plan is kept or what happens to history; the new plan is "In order" and ignores his Tue/Sat days | fixed (aca1b372): both buttons say "Your previous plan is kept in Splits. Your history is untouched."; the days question stays open |
 | 31.56 | Block dates differ between the two phones | harness artefact (the new phone was on the real date, three weeks earlier) |
-| 31.57 | Account deleted on the new phone: the old phone carries on as if signed in; Profile says "User not found.", workouts would save to nowhere | open |
-| 31.58 | After deleting the account the app drops to the welcome screen without saying it's deleted | open |
-| 31.59 | Back after three weeks: "Welcome back" and, right under it, an orange "Missed: Full Body A was Monday" | open |
+| 31.57 | Account deleted on the new phone: the old phone carries on as if signed in; Profile says "User not found.", workouts would save to nowhere | fixed (a1336f54): the phone checks at start, signs out, keeps what's on it and says "This account was deleted. What's on this phone stays here." |
+| 31.58 | After deleting the account the app drops to the welcome screen without saying it's deleted | fixed (a1336f54) |
+| 31.59 | Back after three weeks: "Welcome back" and, right under it, an orange "Missed: Full Body A was Monday" | fixed (8540c0b8): no Missed card after 14 days away |
 | 31.60 | "Add to your story?" after a new user's second workout | kept |
 
 ### Grace (coach, web) and Noel: changing a client's package (transition T7)
@@ -2334,8 +2334,8 @@ Pausing for a week away worked and both sides agreed (ease 6). Everything about 
 
 | # | What | Status |
 |---|---|---|
-| 31.61 | With Stripe not switched on (production today), a coach can't make any package: Payments › Packages says only "Payments aren't switched on for this server yet", so there's no free or paid-directly offer, the invite's package list has only "None", and Clients › ⋯ › "Change package…" answers "Make a package in Payments first" | open |
-| 31.62 | Payments' subtitle says "Clients pay you directly through your Stripe account" to a coach who wants bank transfer; "paid elsewhere" is only under Payments › Clients › Manage | open (with 31.61) |
+| 31.61 | With Stripe not switched on (production today), a coach can't make any package: Payments › Packages says only "Payments aren't switched on for this server yet", so there's no free or paid-directly offer, the invite's package list has only "None", and Clients › ⋯ › "Change package…" answers "Make a package in Payments first" | fixed: with payments off, Payments is the paid-elsewhere list only and Change package says why it can't; packages without card payments are Martin's call |
+| 31.62 | Payments' subtitle says "Clients pay you directly through your Stripe account" to a coach who wants bank transfer; "paid elsewhere" is only under Payments › Clients › Manage | fixed with 31.61 |
 | 31.63 | "Switch to paid elsewhere…" in the menu, "Mark paid" on the button; the table shows no price or package, only "Paid up to" | open (with 31.61) |
 | 31.64 | Noel joined on the web page, then had to type the coach's code again in the app (same as 31.39) | fixed with 31.39 |
 | 31.65 | My coach didn't show the pause until Noel left the screen and came back | open |
