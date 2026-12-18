@@ -33,11 +33,13 @@ describe("round 30 food logging", () => {
   });
 
   it("rounds float noise in serving labels from the food database", () => {
-    expect(servingText("236.58799999999997g")).toBe("236.6g");
+    expect(servingText("236.58799999999997g")).toBe("236.6 g");
+    expect(servingText("100.0g")).toBe("100 g");
+    expect(servingText("8 ONZ (227 g)")).toBe("8 oz (227 g)");
     expect(servingText("1 cup (240 ml)")).toBe("1 cup (240 ml)");
     const servings = [{ id: "s1", label: "236.58799999999997g", grams: 237 }];
-    expect(rowPortion({ servings }).label).toBe("236.6g");
-    expect(portionOptions(servings)[0].label).toBe("236.6g");
+    expect(rowPortion({ servings }).label).toBe("236.6 g");
+    expect(portionOptions(servings)[0].label).toBe("236.6 g");
   });
 
   it("a recipe that was never weighed logs as servings, without a notional (100 g)", () => {
