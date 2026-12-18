@@ -696,7 +696,7 @@ class ApiClient {
    * the token that requests actually carry. A rejected/duplicate token clears local auth
    * so the app falls back to login instead of showing a ghost session; transient failures
    * (offline, 5xx) keep the last-known blob and retry next boot. */
-  async reconcileSession(): Promise<void> {
+  async reconcileSession(): Promise<"deleted" | void> {
     if (!this.tokens) return;
     try {
       const me = await this.fetch<{
@@ -722,6 +722,8 @@ class ApiClient {
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 404)) {
         await this.clearLocal();
+        // A valid token whose user has no row: the account was deleted (on another phone). A 401 is an ended session.
+        if (err.status === 404) return "deleted";
       }
     }
   }

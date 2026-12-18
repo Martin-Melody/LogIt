@@ -35,7 +35,7 @@ describe("groups and measures (6.6)", () => {
     const plank = ex("Plank", 0, undefined, { measure: "time", perSide: false, sets: [set(0, { durationSec: 45 }), set(1, { durationSec: 45 })] });
     const carry = ex("Farmer's carry", 1, undefined, { measure: "distance", sets: [set(0, { distanceM: 40 }), set(1, { distanceM: 40 })] });
     const pushup = ex("Push-up", 2, undefined, { measure: "reps", sets: [set(0, { weight: 20 })] });
-    expect(strengthSummary(plank)).toBe("2 × 0:45");
+    expect(strengthSummary(plank)).toBe("2 × 45 s");
     const s = programDaySession({ id: "d", orderIndex: 0, blocks: [plank, carry, pushup] });
     expect(s.blocks.map((b) => b.type)).toEqual(["mobility", "cardio", "strength"]);
     expect((s.blocks[0]!.data as { sets: { targetSec?: number }[] }).sets.map((x) => x.targetSec)).toEqual([45, 45]);

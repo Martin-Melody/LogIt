@@ -359,7 +359,7 @@
           </li>
           <li class="flex items-center gap-3 text-sm font-semibold">
             <span class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-primary text-[13px] font-bold">2</span>
-            Get the app: {connected ? "your program will be waiting in it" : "you'll see them there once they accept"}
+            Open or get the app and sign in with this account: {connected ? "your program will be waiting in it" : "you'll see them there once they accept"}
           </li>
           <li class="flex items-center gap-3 text-sm text-muted-foreground">
             <span class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-border text-[13px] font-bold">3</span>
@@ -386,7 +386,7 @@
       {/if}
     </section>
     {#if signedIn && !info.isSelf && done !== "paid" && (done === "active" || asked)}
-      <GetTheApp title="Get LogIt on your phone">
+      <GetTheApp title="Get LogIt on your phone" openHref="logit://c/{code}">
         <span class="text-[13px] text-slate-400">{coachName}'s program, check-ins and messages all live in the app.</span>
       </GetTheApp>
     {/if}

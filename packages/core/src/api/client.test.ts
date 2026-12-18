@@ -107,3 +107,26 @@ describe("forgetPickedServer", () => {
     expect(localStorage.getItem("logit:auth:access")).toBe("a");
   });
 });
+
+describe("reconcileSession", () => {
+  const signedIn = () => { (apiClient as unknown as { tokens: object }).tokens = { accessToken: "a", refreshToken: "r" }; };
+
+  it("says the account is deleted when the server has no such user, and signs out locally", async () => {
+    await apiClient.reloadSession();
+    signedIn();
+    vi.stubGlobal("fetch", vi.fn(async () => reply(404)));
+    expect(await apiClient.reconcileSession()).toBe("deleted");
+    expect((apiClient as unknown as { tokens: unknown }).tokens).toBeNull();
+  });
+
+  it("is not 'deleted' for an ended session or when offline", async () => {
+    await apiClient.reloadSession();
+    signedIn();
+    vi.stubGlobal("fetch", vi.fn(async () => reply(401)));
+    expect(await apiClient.reconcileSession()).toBeUndefined();
+    signedIn();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    expect(await apiClient.reconcileSession()).toBeUndefined();
+    expect((apiClient as unknown as { tokens: unknown }).tokens).not.toBeNull();
+  });
+});

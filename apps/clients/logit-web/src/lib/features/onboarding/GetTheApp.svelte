@@ -6,7 +6,8 @@
   import QRCode from "qrcode";
   import { apiClient } from "@logit/core/api/client";
 
-  let { title = "Get LogIt on your phone", children }: { title?: string; children?: import("svelte").Snippet } = $props();
+  // `openHref`: a logit:// link that opens the app for someone who already has it (a coach's link).
+  let { title = "Get LogIt on your phone", openHref, children }: { title?: string; openHref?: string; children?: import("svelte").Snippet } = $props();
 
   const PLAY_URL = "https://play.google.com/store/apps/details?id=ie.logit.app";
   const username = apiClient.getUser()?.username;
@@ -27,6 +28,10 @@
       {/if}
     </div>
     <div class="flex min-w-0 flex-[1_1_180px] flex-col gap-2">
+      {#if openHref}
+        <span class="text-sm leading-relaxed text-slate-300">Already have LogIt? Open it and sign in as <strong class="text-slate-50">@{username}</strong>.</span>
+        <a href={openHref} class="inline-flex h-11 w-fit items-center rounded-lg bg-white px-4 text-sm font-semibold text-slate-900 no-underline hover:bg-slate-200">Open the app</a>
+      {/if}
       <span class="text-sm leading-relaxed text-slate-300">
         <span class="pointer-coarse:hidden">Scan with your phone's camera to install LogIt</span><span class="hidden pointer-coarse:inline">Install LogIt from Google Play</span>, then sign in as <strong class="text-slate-50">@{username}</strong>.
       </span>

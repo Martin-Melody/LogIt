@@ -202,3 +202,15 @@ describe("reminderDays: workout reminders follow what Home shows", () => {
     expect(days(renamed, [], MON)).toContain("2026-12-23 Pull");
   });
 });
+
+describe("back after a break: what was missed inside it isn't asked about", () => {
+  const THU = "2026-12-24"; // Mon's A and Wed's B are gone by
+  it("asks about the missed days after a short gap", () => {
+    expect(homeWeek(mwf, [did("2026-12-18", c!.id)], THU, "2026-11-30").missed.map((m) => m.dayName)).toEqual(["Full Body A", "Full Body B"]);
+  });
+  it("asks about nothing after 14+ days without a workout", () => {
+    const hw = homeWeek(mwf, [did("2026-12-09", c!.id)], THU, "2026-11-30");
+    expect(hw.missed).toEqual([]);
+    expect(rows(hw)[0]).toBe("2026-12-25 Full Body C");
+  });
+});

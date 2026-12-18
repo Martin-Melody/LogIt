@@ -20,6 +20,7 @@
   import { get } from "svelte/store";
 
   import { authStore } from "$lib/api/authStore.svelte";
+  import { connectionStatus } from "@logit/core/api/connectionStatus.svelte";
   import { profile } from "$lib/stores/profile.store";
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
   import Confetti from "./Confetti.svelte";
@@ -487,6 +488,9 @@
     class="shrink-0 border-t border-border bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col gap-2"
     in:fade={{ duration: 300, delay: 650 }}
   >
+    {#if authStore.isAuthenticated && connectionStatus.state === "disconnected"}
+      <p class="text-center text-[13px] text-muted-foreground">Saved on this phone. It backs up when you're online.</p>
+    {/if}
     <Button class="h-12 w-full rounded-xl text-[15px] font-semibold" onclick={async () => { if (note.trim() !== (session.note ?? "")) await onNote?.(note.trim()); void onDone(); }}>Save workout</Button>
     {#if onShare && authStore.isAuthenticated}
       <Button variant="outline" class="h-11 w-full rounded-xl" onclick={async () => { if (note.trim() !== (session.note ?? "")) await onNote?.(note.trim()); onShare({ ...session, note: note.trim() || null }); }}>Save and share</Button>

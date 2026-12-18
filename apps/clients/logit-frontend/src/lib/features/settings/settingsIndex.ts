@@ -73,11 +73,12 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { page: "Workout", href: "/settings/workout#circuits", title: "Circuits", detail: "Get ready and rest between exercises", keywords: "circuit countdown" },
 
   { page: "Training", href: "/settings/training#goal", title: "Goal, days and equipment", detail: "What you told LogIt when you started", keywords: "goal strength muscle days week equipment gym home dumbbells" },
+  { page: "Training", href: "/settings/training#days", title: "Training days", detail: "Which weekdays you train, in your split", keywords: "weekdays monday tuesday schedule move days week when will you train" },
   { page: "Training", href: "/settings/training#time", title: "Time for a workout", detail: "How long a workout can be", keywords: "minutes time length duration" },
   { page: "Sets", href: "/settings/sets#between-blocks", title: "Next block's sets", detail: "Keep mine, ask me first, or adjust automatically", keywords: "volume sets block automatic responsive" },
   { page: "Sets", href: "/settings/sets#during-block", title: "Sets during a block", detail: "Keep muscles inside their aim; stalled lifts", keywords: "week planner stalled volume" },
   { page: "Sets", href: "/settings/sets#limits", title: "Limits on set changes", detail: "How far sets can move; never touch main lifts", keywords: "main lifts squat bench deadlift" },
-  { page: "Progression", href: "/settings/progression", title: "Progression algorithm", detail: "How your next weights and reps are worked out", keywords: "adaptive linear suggestions next weight" },
+  { page: "Progression", href: "/settings/progression", title: "Progression algorithm", detail: "How your next weights and reps are worked out", keywords: "adaptive linear suggestions next weight planning just log disable off turn off" },
   { page: "Progression", href: "/settings/progression#build", title: "Build an algorithm", detail: "Your own progression rules", keywords: "recipe custom code" },
   { page: "Progression", href: "/settings/progression#overrides", title: "Exercises set differently", detail: "Their own rep range or algorithm", keywords: "rep range override" },
 

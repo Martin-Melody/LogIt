@@ -1,7 +1,7 @@
 import { createId } from "./ids";
-import { addDays, dayOfWeek, weekStartIso } from "./dateIso";
+import { addDays, dayOfWeek, daysBetween, weekStartIso } from "./dateIso";
 import { touchSplit, type PlannedBlock, type PlannedGroup, type SplitDay, type WorkoutSplit } from "./WorkoutSplit";
-import { dayIdsDoneOn, planNextWeek, planWeek, slotEntries, weekdayInWeek, type WeekPlan, type WeekSlot } from "./weekPlan";
+import { dayIdsDoneOn, localIso, planNextWeek, planWeek, slotEntries, weekdayInWeek, type WeekPlan, type WeekSlot } from "./weekPlan";
 export { weekdayInWeek };
 
 /**
@@ -67,6 +67,9 @@ export type HomeWeek = {
   of: number;
 };
 
+/** Days without a lift before the next session starts lighter, and before a missed day stops being news. */
+export const BREAK_DAYS = 14;
+
 export function homeWeek(
   split: WorkoutSplit,
   sessions: NonNullable<SplitProgress["week"]>["sessions"],
@@ -94,6 +97,9 @@ export function homeWeek(
     shown = moveDayInWeek(shown, m.dayId, monday, null);
     week = planWeek(shown, sessions, todayIso, planStartIso);
   }
+  // Back after a break: what was missed inside it isn't news (Home says "welcome back" instead).
+  const lastMs = Math.max(0, ...sessions.map((s) => s.startedAtMs));
+  if (lastMs && daysBetween(localIso(lastMs), todayIso) >= BREAK_DAYS) missed.length = 0;
   const nextWeek = planNextWeek(shown, sessions, todayIso, planStartIso);
   const byId = new Map(split.days.map((d) => [d.id, d]));
   const upcoming: TimelineEntry[] = [...week.slots, ...nextWeek.slots]

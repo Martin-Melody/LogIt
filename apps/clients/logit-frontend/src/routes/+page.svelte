@@ -95,7 +95,7 @@
     <h1 class="page-title">Home</h1>
     <div class="flex items-center gap-2">
       {#if authStore.isAuthenticated}
-        <ConnectionDot />
+        <ConnectionDot word />
       {/if}
       <Button
         variant="ghost"
