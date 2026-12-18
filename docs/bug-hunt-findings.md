@@ -2312,3 +2312,18 @@ Logging from an empty workout, a custom exercise, editing history, a past workou
 | 31.50 | Settings › Progression › "Disable suggestions": nothing says they're off afterwards | open |
 | 31.51 | A past workout gets a made-up name ("Push") and a made-up hour ("1h 0m"); an empty workout was named "Full body" | open |
 | 31.52 | Backup is the last of 20+ Settings rows | kept |
+
+### Finn: three weeks away, new days, a new program, a new phone, then deletes the account (persona P7)
+
+The welcome back ("It's been 3 weeks, so today starts about 10% lighter") read as friendly, the weights after the break were sensible, and everything arrived on the new phone (ease 6).
+
+| # | What | Status |
+|---|---|---|
+| 31.53 | Changing training days took 9+ taps (More › Splits › the split › By weekday); the Profile Training tab's plan doesn't open anything; no "training days" anywhere | open |
+| 31.54 | Programs › 5×5 Strength › "Just follow it" seemed to do nothing; "Start as a block" worked | open |
+| 31.55 | Switching to a program: nothing says the old plan is kept or what happens to history; the new plan is "In order" and ignores his Tue/Sat days | open |
+| 31.56 | Block dates differ between the two phones | harness artefact (the new phone was on the real date, three weeks earlier) |
+| 31.57 | Account deleted on the new phone: the old phone carries on as if signed in; Profile says "User not found.", workouts would save to nowhere | open |
+| 31.58 | After deleting the account the app drops to the welcome screen without saying it's deleted | open |
+| 31.59 | Back after three weeks: "Welcome back" and, right under it, an orange "Missed: Full Body A was Monday" | open |
+| 31.60 | "Add to your story?" after a new user's second workout | kept |
