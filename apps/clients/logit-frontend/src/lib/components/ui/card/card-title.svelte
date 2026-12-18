@@ -13,6 +13,8 @@
 <div
 	bind:this={ref}
 	data-slot="card-title"
+	role="heading"
+	aria-level={2}
 	class={cn("leading-none font-semibold", className)}
 	{...restProps}
 >

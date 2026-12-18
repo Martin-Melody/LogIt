@@ -41,17 +41,14 @@
         {:else}
           {@const entry = byDay.get(day)}
           {@const worked = !!entry}
-          <button
-            type="button"
-            disabled={!entry?.action}
-            onclick={() => entry?.action && runWidgetAction(entry.action)}
-            aria-label={`${day}${worked ? " — worked out" : ""}`}
-            class="flex aspect-square w-full items-center justify-center rounded-[3px] text-[10px] leading-none
-              {worked ? 'bg-primary font-medium text-primary-foreground active:opacity-70' : 'bg-muted text-muted-foreground'}
-              {day === todayDay ? 'ring-1 ring-primary ring-offset-1 ring-offset-card' : ''}"
-          >
-            {day}
-          </button>
+          {@const name = `${day} ${new Date(year, month - 1, 1).toLocaleDateString("en-GB", { month: "long" })}, ${worked ? "workout logged" : "no workout"}`}
+          {@const look = `flex aspect-square w-full items-center justify-center rounded-[3px] text-[10px] leading-none ${worked ? "bg-primary font-medium text-primary-foreground active:opacity-70" : "bg-muted text-muted-foreground"} ${day === todayDay ? "ring-1 ring-primary ring-offset-1 ring-offset-card" : ""}`}
+          <!-- Only a day with a workout to open is a button; the rest are plain text (no 31 dead buttons named "18"). -->
+          {#if entry?.action}
+            <button type="button" onclick={() => runWidgetAction(entry!.action!)} aria-label={name} class={look}>{day}</button>
+          {:else}
+            <div class={look}><span aria-hidden="true">{day}</span><span class="sr-only">{name}</span></div>
+          {/if}
         {/if}
       {/each}
     </div>

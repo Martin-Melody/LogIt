@@ -801,6 +801,7 @@
   <!-- The days after, with their dates (call A, board A1). -->
   {#if rows.length}
     <div class="flex flex-col gap-1.5 border-t border-border pt-3">
+      <h3 class="sr-only">Coming up</h3>
       {#each rows as e, i (`${e.dateIso}:${e.day?.id}`)}
         <div class="flex items-baseline justify-between gap-3 text-[13px]">
           <span class="text-muted-foreground">{i === 0 ? first : "Then"}</span>

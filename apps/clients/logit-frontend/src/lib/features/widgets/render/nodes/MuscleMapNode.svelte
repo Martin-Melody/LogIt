@@ -43,6 +43,14 @@
     return "var(--muscle-high)";
   }
 
+  // One sentence for the whole figure: the 90 shapes are only for the eye.
+  const summary = $derived.by(() => {
+    const done = (Object.entries(node.values) as [MuscleGroup, number][])
+      .filter(([, n]) => Math.round(n) > 0)
+      .map(([g, n]) => `${g} ${Math.round(n)}`);
+    return `Sets per muscle: ${done.length ? done.join(", ") : "none"}`;
+  });
+
   function title(id: string): string {
     const group = ID_TO_GROUP.get(id);
     if (!group) return "";
@@ -53,13 +61,13 @@
 </script>
 
 <div class="muscle-map flex flex-col gap-3">
-  <div class="flex justify-center gap-4">
+  <div class="flex justify-center gap-4" role="img" aria-label={summary}>
     {#each views as v (v.label)}
       <div class="flex flex-col items-center gap-1">
         <span class="text-xs text-muted-foreground uppercase tracking-wide font-medium">{v.label}</span>
-        <svg viewBox={v.viewBox} width="110" height="auto" role="img" aria-label="{v.label} body muscle map">
+        <svg viewBox={v.viewBox} width="110" height="auto" aria-hidden="true">
           {#each v.muscles as m (m.id)}
-            <path d={m.path} fill={fill(m.id)} role="img" aria-label={title(m.id) || m.name}>
+            <path d={m.path} fill={fill(m.id)}>
               {#if ID_TO_GROUP.has(m.id)}<title>{title(m.id)}</title>{/if}
             </path>
           {/each}
