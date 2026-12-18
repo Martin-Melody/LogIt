@@ -6,7 +6,7 @@
 	import * as Dialog from "./index.js";
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
 	import type { ComponentProps } from "svelte";
-	import { onBack, sheetDrag } from "$lib/components/sheet/sheet";
+	import { inertAround, onBack, sheetDrag, SR_CLOSE_CLASS } from "$lib/components/sheet/sheet";
 
 	// Every dialog closes with Android's back (newest first), and a bottom sheet (`sheet`) also
 	// closes by dragging it down (Martin, 2026-11-18). Both go through the Close button, so the
@@ -19,6 +19,7 @@
 		children,
 		showCloseButton = true,
 		sheet = false,
+		onCloseAutoFocus,
 		...restProps
 	}: WithoutChildrenOrChild<DialogPrimitive.ContentProps> & {
 		portalProps?: WithoutChildrenOrChild<ComponentProps<typeof DialogPortal>>;
@@ -40,6 +41,17 @@
 		return onBack(close, () => el.isConnected);
 	});
 
+	// aria-modal alone isn't honoured by every screen reader: the page behind goes inert while it's open.
+	let release: (() => void) | null = null;
+	$effect(() => {
+		if (!ref) return;
+		release = inertAround(ref);
+		return () => {
+			release?.();
+			release = null;
+		};
+	});
+
 	$effect(() => {
 		if (!sheet || !ref) return;
 		const drag = sheetDrag(ref, { onDismiss: close });
@@ -58,6 +70,12 @@
 				"grid-cols-[minmax(0,1fr)] top-auto bottom-0 left-0 max-w-full translate-x-0 translate-y-0 rounded-b-none rounded-t-2xl border-x-0 border-b-0 max-h-[90dvh] overflow-y-auto overscroll-contain px-4 pt-0 pb-[calc(1.25rem+env(safe-area-inset-bottom))] data-[state=closed]:zoom-out-100 data-[state=open]:zoom-in-100 data-[state=open]:slide-in-from-bottom-10 data-[state=closed]:slide-out-to-bottom-10 sm:left-[50%] sm:max-w-[420px] sm:translate-x-[-50%]",
 			className
 		)}
+		onCloseAutoFocus={(e) => {
+			// The page must be reachable again before focus goes back to what opened this.
+			release?.();
+			release = null;
+			onCloseAutoFocus?.(e);
+		}}
 		{...restProps}
 	>
 		{#if sheet}
@@ -67,7 +85,8 @@
 		{/if}
 		{@render children?.()}
 		{#if !showCloseButton}
-			<DialogPrimitive.Close bind:ref={closeEl} class="sr-only" tabindex={-1}>Close</DialogPrimitive.Close>
+			<!-- Invisible but a real 44px target a screen reader can reach and press; shown when keyboard-focused. -->
+			<DialogPrimitive.Close bind:ref={closeEl} class={SR_CLOSE_CLASS}>Close</DialogPrimitive.Close>
 		{:else}
 			<DialogPrimitive.Close
 				bind:ref={closeEl}
