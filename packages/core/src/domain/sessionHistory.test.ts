@@ -81,6 +81,13 @@ describe("nameFromMuscles", () => {
 });
 
 describe("sessionTitle", () => {
+  it("is named by its date with planning off, unless named or planned", () => {
+    const at = new Date(2026, 11, 18, 10).getTime();
+    const s = { ...legs, startedAtMs: at, name: null };
+    expect(sessionTitle(s, { musclesOf, byDate: true })).toBe("Workout · Fri 18 Dec");
+    expect(sessionTitle({ ...s, name: "Heavy legs" }, { byDate: true })).toBe("Heavy legs");
+    expect(sessionTitle(s, { musclesOf })).not.toMatch(/^Workout ·/);
+  });
   const legs = session(2, [strength("Squat", [set(100, 5)]), strength("Leg Curl", [set(50, 10)])]);
   const muscles: Record<string, MuscleGroup[]> = { squat: ["quads", "glutes"], "leg curl": ["hamstrings"] };
   const musclesOf = (_: string | undefined, name: string) => muscles[name.toLowerCase()];

@@ -214,6 +214,8 @@ export type TitleContext = {
   musclesOf?: MusclesOf;
   /** For a workout from before sessions kept their source: the split day it looks like. */
   inferredDayName?: string | null;
+  /** Planning off ("Just log"): a workout with no name or plan is "Workout · Fri 18 Dec", not a guess like "Push". */
+  byDate?: boolean;
 };
 
 /** The built-in exercises' muscles: what a caller without the lifter's own list goes by. */
@@ -227,6 +229,7 @@ export function sessionTitle(session: WorkoutSession, ctx: TitleContext = {}): s
     session.name?.trim() ||
     session.source?.dayName ||
     ctx.inferredDayName ||
+    (ctx.byDate ? `Workout · ${new Date(session.startedAtMs).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }).replace(",", "")}` : "") ||
     autoSessionName(session, ctx.musclesOf ?? coreMusclesOf)
   );
 }

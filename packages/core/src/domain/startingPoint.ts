@@ -73,7 +73,7 @@ export function startingPoint(
     const perWeek = Math.round((recent.length / weeks) * 10) / 10;
     const weekdays = byDay.map((n, d) => ({ n, d })).filter((x) => x.n >= Math.max(weeks > 1 ? 2 : 1, recent.length / weeks / 2)).sort((a, b) => b.n - a.n).slice(0, Math.max(1, Math.round(perWeek))).map((x) => x.d).sort();
     const startHour = median(recent.map((s) => new Date(s.startedAtMs).getHours() + new Date(s.startedAtMs).getMinutes() / 60));
-    const minutes = median(recent.filter((s) => s.endedAtMs! - s.startedAtMs < 4 * 3600_000).map((s) => Math.round((s.endedAtMs! - s.startedAtMs) / 60_000)));
+    const minutes = median(recent.filter((s) => s.endedAtMs! > s.startedAtMs && s.endedAtMs! - s.startedAtMs < 4 * 3600_000).map((s) => Math.round((s.endedAtMs! - s.startedAtMs) / 60_000)));
     const sets = median(recent.map((s) => loggedExercises(s).reduce((n, ex) => n + ex.sets.filter((x) => x.setType !== "warmup" && x.reps > 0).length, 0)));
     habits = { perWeek, weekdays, startHour, minutes, sets };
   }

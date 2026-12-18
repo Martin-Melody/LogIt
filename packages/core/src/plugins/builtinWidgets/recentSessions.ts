@@ -63,7 +63,8 @@ export const recentSessionsWidget: WidgetPlugin = {
               sublabel: topSet
                 ? `Top: ${topSet}`
                 : `${s.exercises.length} exercise${s.exercises.length === 1 ? "" : "s"}`,
-              trailing: s.endedAtMs ? duration(s.startedAtMs, s.endedAtMs) : "in progress",
+              // A workout logged afterwards without times ends when it starts: no length shown.
+              trailing: s.endedAtMs ? (s.endedAtMs > s.startedAtMs ? duration(s.startedAtMs, s.endedAtMs) : undefined) : "in progress",
               action: { navigate: `/sessions/${s.id}` },
             };
           }),
