@@ -233,10 +233,12 @@ public static class BillingEndpoints
     private static async Task<IResult> Webhook(HttpRequest request, AppDbContext db, IConfiguration config, ILoggerFactory loggerFactory, TimeProvider clock)
     {
         var log = loggerFactory.CreateLogger("Logit.Billing");
+        // Stripe.net accepts an empty key, so without a secret anyone could sign an event.
+        var webhookSecret = config["Stripe:WebhookSecret"];
+        if (string.IsNullOrEmpty(webhookSecret)) return Results.NotFound();
         using var reader = new StreamReader(request.Body);
         var json = await reader.ReadToEndAsync();
 
-        var webhookSecret = config["Stripe:WebhookSecret"] ?? "";
         Event stripeEvent;
         try
         {
