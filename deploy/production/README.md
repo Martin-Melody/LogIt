@@ -68,9 +68,10 @@ migration that drops or renames something needs a fix forward instead.
 ## Changing a secret
 
 Edit `/opt/logit/.env`, then `docker compose up -d`. Changing `JWT_SECRET` signs everyone out.
-`ADMIN_KEY` claims admin for your own account (the dashboard home offers "Make this account the
-admin" while nobody is one). Once your account is an admin, remove `ADMIN_KEY` from `.env` so the
-key can't be tried at all; add it back only to recover if no admin can sign in.
+`ADMIN_KEY` does nothing on this server: with `Deployment__SelfHosted: "false"` in Production the
+API ignores the key (header, sign-up and claim), so a leftover value can't unlock accounts. It stays
+for self-hosted servers, where it makes the first admin. To make the first admin here, set
+`"Users"."IsAdmin"` for your account in Postgres (`docker compose exec db psql ...`).
 
 ## Admin console behind Cloudflare Access
 
@@ -90,7 +91,7 @@ are in `.env`, the API doesn't check for it, so set Access up first, then the se
 5. Check: opening https://app.getlogit.app/admin asks for the Cloudflare sign-in first, and
    `curl https://api.getlogit.app/admin/api/stats` with an admin's token answers 403.
 
-After this, claim admin on your own account from the dashboard, then remove `ADMIN_KEY` (above).
+After this, make your own account an admin (see "Changing a secret" above).
 
 ## Backups
 

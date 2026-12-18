@@ -34,6 +34,7 @@ public static class GroupEndpoints
         g.MapGet("/{id:guid}/members", Members).RequireAuthorization();
         g.MapPut("/{id:guid}/members/{username}/role", SetRole).RequireAuthorization();
         g.MapDelete("/{id:guid}/members/{username}", Remove).RequireAuthorization();
+        g.MapDelete("/{id:guid}/bans/{username}", LiftBan).RequireAuthorization();
         g.MapPut("/{id:guid}/me", MySettings).RequireAuthorization();
         g.MapGet("/search", Search).RequireAuthorization();
         g.MapPut("/{id:guid}/members/{username}/mute", Mute).RequireAuthorization();
@@ -91,6 +92,19 @@ public static class GroupEndpoints
 
     private static Task<GroupMember?> MembershipAsync(AppDbContext db, Guid groupId, Guid me) =>
         db.GroupMembers.Include(m => m.Group).FirstOrDefaultAsync(m => m.GroupId == groupId && m.UserId == me);
+
+    /// Removed or muted (and not yet over): can't join, ask or post, even after leaving.
+    public static Task<bool> IsBannedAsync(AppDbContext db, Guid groupId, Guid userId, DateTime now) =>
+        db.GroupBans.AnyAsync(b => b.GroupId == groupId && b.UserId == userId && (b.Until == null || b.Until > now));
+
+    private static async Task SetBanAsync(AppDbContext db, Guid groupId, Guid userId, DateTime? until, bool muted)
+    {
+        var ban = await db.GroupBans.FindAsync(groupId, userId);
+        if (ban is null) db.GroupBans.Add(ban = new GroupBan { GroupId = groupId, UserId = userId });
+        (ban.Until, ban.Muted) = (until, muted);
+    }
+
+    private static IResult Banned() => Results.Json(new { error = "A moderator removed or muted you in this group." }, statusCode: 403);
 
     private static IResult Gone() => Results.NotFound(new { error = "This group doesn't exist, or you're not in it." });
     private static IResult NotOrganiser() => Results.Json(new { error = "Only the group's organisers can do that." }, statusCode: 403);
@@ -160,7 +174,7 @@ public static class GroupEndpoints
         var noteBy = g.NoteById is { } nb ? await db.Users.FindAsync(nb) : null;
         var requests = CanModerate(mine) ? await db.GroupJoinRequests.CountAsync(r => r.GroupId == groupId) : 0;
         var reports = CanModerate(mine) ? await db.Reports.CountAsync(r => r.GroupId == groupId && r.GroupResolvedAt == null) : 0;
-        return new GroupDto(g.Id, g.Name, g.Kind, g.Place, PhotoOf(g), count, threadId, g.InviteCode,
+        return new GroupDto(g.Id, g.Name, g.Kind, g.Place, PhotoOf(g), count, threadId, CanModerate(mine) || g.Access == GroupAccess.Open ? g.InviteCode : "",
             g.Note is null ? null : new NoteDto(g.Note, noteBy is null ? null : Person(noteBy), Ms(g.NoteAt ?? g.CreatedAt)),
             new MeDto(mine.Role.ToString(), mine.OnBoard, mine.Notify.ToString()),
             [.. organisers.Select(Person)], [.. preview.Select(Person)], g.Access.ToString(), requests, reports,
@@ -339,15 +353,9 @@ public static class GroupEndpoints
 
     private static async Task<IResult> Join(string code, JoinRequest? req, ClaimsPrincipal caller, AppDbContext db, TimeProvider clock)
     {
-        var me = caller.GetUserId();
         var g = await db.Groups.FirstOrDefaultAsync(x => x.InviteCode == code);
         if (g is null) return Results.NotFound(new { error = "This group link doesn't work any more. Ask for a new one." });
-        if (await db.GroupMembers.AnyAsync(m => m.GroupId == g.Id && m.UserId == me)) return Results.Ok(new { id = g.Id });
-        if (await db.GroupMembers.CountAsync(m => m.GroupId == g.Id) >= MaxMembers) return Results.BadRequest(new { error = "This group is full." });
-        if (await db.GroupMembers.CountAsync(m => m.UserId == me) >= MaxGroupsPerPerson)
-            return Results.BadRequest(new { error = $"You're in {MaxGroupsPerPerson} groups. Leave one first." });
-        await AddMemberAsync(db, g.Id, me, req?.OnBoard ?? true, clock.GetUtcNow().UtcDateTime);
-        return Results.Ok(new { id = g.Id });
+        return await JoinGroupAsync(g, true, req, caller.GetUserId(), db, clock);
     }
 
     /// Adds someone to a group and its chat (which starts from now for them: earlier messages
@@ -424,18 +432,25 @@ public static class GroupEndpoints
     /// request when it asks (organisers are told); not at all for an invite-only group.
     private static async Task<IResult> JoinById(Guid id, JoinRequest? req, ClaimsPrincipal caller, AppDbContext db, TimeProvider clock)
     {
-        var me = caller.GetUserId();
         var g = await db.Groups.FirstOrDefaultAsync(x => x.Id == id);
         if (g is null) return Gone();
+        return await JoinGroupAsync(g, false, req, caller.GetUserId(), db, clock);
+    }
+
+    /// With the invite code (shared by organisers) an invite-only group lets you straight in; a group that asks still asks.
+    private static async Task<IResult> JoinGroupAsync(Group g, bool withCode, JoinRequest? req, Guid me, AppDbContext db, TimeProvider clock)
+    {
+        var id = g.Id;
         if (await db.GroupMembers.AnyAsync(m => m.GroupId == id && m.UserId == me)) return Results.Ok(new { id, status = "member" });
+        if (await IsBannedAsync(db, id, me, clock.GetUtcNow().UtcDateTime)) return Banned();
         var invited = await db.GroupInvites.AnyAsync(i => i.GroupId == id && i.InviteeId == me);
-        if (!invited && g.Access == GroupAccess.InviteOnly) return Gone();
+        if (!invited && !withCode && g.Access == GroupAccess.InviteOnly) return Gone();
         if (await db.GroupMembers.CountAsync(m => m.GroupId == id) >= MaxMembers) return Results.BadRequest(new { error = "This group is full." });
         if (await db.GroupMembers.CountAsync(m => m.UserId == me) >= MaxGroupsPerPerson)
             return Results.BadRequest(new { error = $"You're in {MaxGroupsPerPerson} groups. Leave one first." });
         var now = clock.GetUtcNow().UtcDateTime;
         var goingTo = req?.EventId is { } eventId && await db.GroupEvents.AnyAsync(e => e.Id == eventId && e.GroupId == id && e.CancelledAt == null) ? eventId : (Guid?)null;
-        if (invited || g.Access == GroupAccess.Open)
+        if (invited || g.Access == GroupAccess.Open || (withCode && g.Access == GroupAccess.InviteOnly))
         {
             await AddMemberAsync(db, id, me, req?.OnBoard ?? true, now);
             if (goingTo is { } ev) await GoingAsync(db, ev, me, now);
@@ -571,6 +586,8 @@ public static class GroupEndpoints
         if (them.UserId == mine.UserId || (them.Role != GroupRole.Member && mine.Role != GroupRole.Organiser)) return NotModerator();
         if (req.Minutes is { } m && m is < 1 or > 60 * 24 * 30) return Results.BadRequest(new { error = "Between a minute and 30 days." });
         them.MutedUntil = req.Minutes is { } minutes ? clock.GetUtcNow().UtcDateTime.AddMinutes(minutes) : null;
+        if (them.MutedUntil is { } until) await SetBanAsync(db, id, them.UserId, until, true);
+        else db.GroupBans.RemoveRange(await db.GroupBans.Where(b => b.GroupId == id && b.UserId == them.UserId && b.Muted).ToListAsync());
         await db.SaveChangesAsync();
         return Results.NoContent();
     }
@@ -674,6 +691,7 @@ public static class GroupEndpoints
         if (them is null) return Results.NotFound();
         // Organisers remove anyone; moderators remove members (not organisers or other moderators).
         if (them.UserId != me && !(mine.Role == GroupRole.Organiser || (mine.Role == GroupRole.Moderator && them.Role == GroupRole.Member))) return NotModerator();
+        if (them.UserId != me) await SetBanAsync(db, id, them.UserId, null, false); // leaving yourself isn't a ban
         db.GroupMembers.Remove(them);
         await db.DmMembers.Where(m => m.Thread.GroupId == id && m.UserId == them.UserId).ExecuteDeleteAsync(ct);
         await db.EventRsvps.Where(r => r.Event.GroupId == id && r.UserId == them.UserId).ExecuteDeleteAsync(ct); // off the going lists
@@ -681,6 +699,20 @@ public static class GroupEndpoints
         // The last one out deletes the group.
         if (!await db.GroupMembers.AnyAsync(m => m.GroupId == id, ct)) await DeleteGroupAsync(db, store, mine.Group, ct);
         else await EnsureOrganiserAsync(db, id);
+        return Results.NoContent();
+    }
+
+    /// Lets someone removed or muted back in (and unmutes them if they're still a member).
+    private static async Task<IResult> LiftBan(Guid id, string username, ClaimsPrincipal caller, AppDbContext db)
+    {
+        var mine = await MembershipAsync(db, id, caller.GetUserId());
+        if (mine is null) return Gone();
+        if (!CanModerate(mine)) return NotModerator();
+        var userId = await db.Users.Where(u => u.Username == username.ToLowerInvariant()).Select(u => (Guid?)u.Id).FirstOrDefaultAsync();
+        if (userId is null) return Results.NotFound();
+        db.GroupBans.RemoveRange(await db.GroupBans.Where(b => b.GroupId == id && b.UserId == userId).ToListAsync());
+        if (await db.GroupMembers.FirstOrDefaultAsync(m => m.GroupId == id && m.UserId == userId) is { } them) them.MutedUntil = null;
+        await db.SaveChangesAsync();
         return Results.NoContent();
     }
 

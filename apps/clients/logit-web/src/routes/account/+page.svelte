@@ -195,8 +195,7 @@
           {#if paysThroughPlay}
             <Alert.Root class="border-warning/40 bg-warning/10">
               <Alert.Description class="text-foreground">
-                You still pay for <strong>{billing?.subscription?.plan}</strong> through Google Play. Deleting your account
-                <strong>doesn't cancel it</strong>. Cancel in Google Play first, or you'll keep being charged.
+                Your subscription is billed by Google Play. Cancel it there too, or it keeps renewing.
                 <a class="mt-1 block font-semibold underline underline-offset-4" href={billing?.subscription?.manageUrl ?? "https://play.google.com/store/account/subscriptions"} target="_blank" rel="noopener">Open Google Play subscriptions</a>
               </Alert.Description>
             </Alert.Root>

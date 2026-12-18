@@ -36,7 +36,7 @@ public class CoachAccessTests
         // Guards against a database default of true overriding an explicit false on insert.
         var (conn, db) = await NewDb();
         await using var _ = conn;
-        var coach = NewUser("coach");
+        var coach = NewUser("coach"); coach.Tier = UserTier.Studio; // a coach who dropped to a lower plan reads nothing
         var client = NewUser("client");
         db.Users.AddRange(coach, client);
         var rel = new CoachClientRelationship { CoachId = coach.Id, ClientId = client.Id, Status = CoachClientStatus.Active };
@@ -55,8 +55,8 @@ public class CoachAccessTests
     {
         var (conn, db) = await NewDb();
         await using var _ = conn;
-        var coach = NewUser("coach");
-        var other = NewUser("other");
+        var coach = NewUser("coach"); coach.Tier = UserTier.Studio; // a coach who dropped to a lower plan reads nothing
+        var other = NewUser("other"); other.Tier = UserTier.Studio;
         var client = NewUser("client");
         db.Users.AddRange(coach, other, client);
         db.CoachClientRelationships.Add(new CoachClientRelationship { CoachId = coach.Id, ClientId = client.Id, Status = CoachClientStatus.Pending });

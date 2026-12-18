@@ -125,7 +125,7 @@ export const groupsApi = {
   settings: (id: string, s: { onBoard?: boolean; notify?: GroupNotify }) => apiClient.fetch<Group["me"]>(`/groups/${id}/me`, json("PUT", s)),
   /** The join screen; works for the group's own server only (federation comes later). */
   preview: (code: string) => apiClient.fetch<GroupPreview>(`/groups/join/${encodeURIComponent(code)}`),
-  join: (code: string, onBoard: boolean) => apiClient.fetch<{ id: string }>(`/groups/join/${encodeURIComponent(code)}`, json("POST", { onBoard })),
+  join: (code: string, onBoard: boolean) => apiClient.fetch<{ id: string; status: string }>(`/groups/join/${encodeURIComponent(code)}`, json("POST", { onBoard })),
   search: (q: string) => apiClient.fetch<GroupSearchResult[]>(`/groups/search?q=${encodeURIComponent(q)}`),
   /** The join screen from search or an invite card. */
   about: (id: string) => apiClient.fetch<GroupPreview>(`/groups/${id}/about`),

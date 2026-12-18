@@ -1433,6 +1433,27 @@ namespace Logit.Api.Migrations
                     b.ToTable("Groups");
                 });
 
+            modelBuilder.Entity("Logit.Api.Data.Entities.GroupBan", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Muted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("Until")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("GroupId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("GroupBans");
+                });
+
             modelBuilder.Entity("Logit.Api.Data.Entities.GroupComment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2382,6 +2403,25 @@ namespace Logit.Api.Migrations
                     b.ToTable("Reports");
                 });
 
+            modelBuilder.Entity("Logit.Api.Data.Entities.RetiredPlugin", b =>
+                {
+                    b.Property<string>("PluginId")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Version")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("PluginId");
+
+                    b.ToTable("RetiredPlugins");
+                });
+
             modelBuilder.Entity("Logit.Api.Data.Entities.ServerErrorCount", b =>
                 {
                     b.Property<DateOnly>("Date")
@@ -3308,6 +3348,9 @@ namespace Logit.Api.Migrations
                     b.Property<string>("BackupDeviceId")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("BackupSessionId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Bio")
                         .HasColumnType("TEXT");
 
@@ -4037,6 +4080,21 @@ namespace Logit.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Inviter");
+                });
+
+            modelBuilder.Entity("Logit.Api.Data.Entities.GroupBan", b =>
+                {
+                    b.HasOne("Logit.Api.Data.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Logit.Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Logit.Api.Data.Entities.GroupComment", b =>

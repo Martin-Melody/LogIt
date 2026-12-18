@@ -31,6 +31,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// Sets Admin:Key (ADMIN_KEY) for this server; null leaves it unset.
     public string? AdminKey { get; init; }
 
+    /// The hosting environment: "Testing" unless a test needs to look like production.
+    public string Environment { get; init; } = "Testing";
+
     /// Any other settings, e.g. Deployment:SelfHosted.
     public Dictionary<string, string> Settings { get; init; } = [];
 
@@ -41,7 +44,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         // A copy of the migrated template: the app's own start-up migrate then has nothing to do.
         if (!File.Exists(_dbPath)) File.Copy(Template.Value, _dbPath);
-        builder.UseEnvironment("Testing");
+        builder.UseEnvironment(Environment);
         builder.UseSetting("ConnectionStrings:Default", $"Data Source={_dbPath}");
         builder.UseSetting("Jwt:Secret", "test-secret-that-is-at-least-32-characters-long");
         builder.UseSetting("Registration:Mode", "Open");

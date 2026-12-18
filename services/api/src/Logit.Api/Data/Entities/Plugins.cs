@@ -91,3 +91,14 @@ public class SyncedPluginInstall : ISyncedClientRow
     public long? DeletedAtMs { get; set; }
     public DateTime SyncedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// What stays of a plugin id once its owner deletes it (or their account) after publishing a version:
+/// the id stays theirs and its versions only go up, so a pinned /plugins/r/{id}/{version}/bundle URL can
+/// never serve different code. OwnerId has no foreign key on purpose: it outlives the account.
+public class RetiredPlugin
+{
+    public string PluginId { get; set; } = string.Empty;
+    public Guid OwnerId { get; set; }
+    /// The highest version it ever had ("1.2.0").
+    public string Version { get; set; } = string.Empty;
+}
