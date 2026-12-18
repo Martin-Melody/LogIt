@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ChevronRight, Trophy, TrendingUp, TrendingDown } from "lucide-svelte";
   import type { WeightUnit } from "@logit/core/domain/units";
-  import { blockDisplayName, type SessionBlock, type StrengthBlockData, type MobilityBlockData } from "@logit/core/domain/workout";
+  import { blockDisplayName, loggedBlocks, type SessionBlock, type StrengthBlockData, type MobilityBlockData } from "@logit/core/domain/workout";
   import { sessionMatches } from "@logit/core/domain/sessionHistory";
   import type { HistoryEntry } from "./history";
   import { changeClass, changeLabel, dayLabel, durationLabel, setsSummary, timeLabel, volumeLabel } from "./format";
@@ -33,12 +33,13 @@
   const hasLogged = $derived(main.setCount > 0);
 
   function names(e: HistoryEntry): string {
-    const all = [...e.session.blocks].sort((a, b) => a.orderIndex - b.orderIndex).map(blockDisplayName);
+    const all = loggedBlocks(e.session.blocks).sort((a, b) => a.orderIndex - b.orderIndex).map(blockDisplayName);
     return all.length > 3 ? `${all.slice(0, 3).join(" · ")} +${all.length - 3}` : all.join(" · ");
   }
 
   function itemWord(e: HistoryEntry): string {
-    const allMobility = e.session.blocks.length > 0 && e.session.blocks.every((b) => b.type === "mobility");
+    const logged = loggedBlocks(e.session.blocks);
+    const allMobility = logged.length > 0 && logged.every((b) => b.type === "mobility");
     const w = allMobility ? "drill" : "exercise";
     return `${e.itemCount} ${w}${e.itemCount === 1 ? "" : "s"}`;
   }

@@ -1613,6 +1613,25 @@ export function blockGroup(b: SessionBlock): SupersetInfo | undefined {
   return blockSuperset(b);
 }
 
+/** Sets a block actually logged (plugin blocks say how they count elsewhere, so 0 here). */
+export function loggedSetsInBlock(b: SessionBlock): number {
+  if (b.type === "strength") return (b.data as StrengthBlockData).sets.filter((x) => x.reps > 0 || x.completed).length;
+  if (b.type === "cardio") return (b.data as CardioBlockData).intervals.filter(isLoadedInterval).length;
+  if (b.type === "mobility") {
+    return mobilitySetGroups(b.data as MobilityBlockData).filter((g) =>
+      g.kind === "single"
+        ? g.set.completed || (g.set.durationSec ?? 0) > 0 || (g.set.reps ?? 0) > 0
+        : [g.left, g.right].some((x) => x && (x.completed || (x.durationSec ?? 0) > 0 || (x.reps ?? 0) > 0)),
+    ).length;
+  }
+  return 0;
+}
+
+/** The blocks a workout list counts and names: only those with a logged set (plugin blocks always). */
+export function loggedBlocks(blocks: SessionBlock[]): SessionBlock[] {
+  return blocks.filter((b) => b.type.startsWith("plugin:") || loggedSetsInBlock(b) > 0);
+}
+
 /** The name a block goes by in lists and pickers: exercise, activity or drill. */
 export function blockDisplayName(b: SessionBlock): string {
   switch (b.type) {

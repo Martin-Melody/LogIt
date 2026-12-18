@@ -1,6 +1,6 @@
 import { writable, get } from "svelte/store";
-import type { WorkoutSession, StrengthBlockData, MobilityBlockData, CardioBlockData } from "@logit/core/domain/workout";
-import { isLoadedInterval, mobilitySetGroups } from "@logit/core/domain/workout";
+import type { WorkoutSession } from "@logit/core/domain/workout";
+import { loggedBlocks, loggedSetsInBlock } from "@logit/core/domain/workout";
 import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 import type { MuscleGroup } from "@logit/core/domain/exercise";
 import {
@@ -48,21 +48,7 @@ export type History = {
   musclesOf: MusclesOf;
 };
 
-function loggedSetCount(s: WorkoutSession): number {
-  let n = 0;
-  for (const b of s.blocks) {
-    if (b.type === "strength") n += (b.data as StrengthBlockData).sets.filter((x) => x.reps > 0 || x.completed).length;
-    else if (b.type === "cardio") n += (b.data as CardioBlockData).intervals.filter(isLoadedInterval).length;
-    else if (b.type === "mobility") {
-      n += mobilitySetGroups(b.data as MobilityBlockData).filter((g) =>
-        g.kind === "single"
-          ? g.set.completed || (g.set.durationSec ?? 0) > 0 || (g.set.reps ?? 0) > 0
-          : [g.left, g.right].some((x) => x && (x.completed || (x.durationSec ?? 0) > 0 || (x.reps ?? 0) > 0)),
-      ).length;
-    }
-  }
-  return n;
-}
+const loggedSetCount = (s: WorkoutSession): number => s.blocks.reduce((n, b) => n + loggedSetsInBlock(b), 0);
 
 export function buildHistory(
   sessions: WorkoutSession[],
@@ -86,7 +72,7 @@ export function buildHistory(
       prs: prs.get(session.id) ?? [],
       volumeKg: sessionVolumeKg(session, volumeCtx),
       setCount: loggedSetCount(session),
-      itemCount: session.blocks.filter((b) => b.type === "strength" || b.type === "cardio" || b.type === "mobility" || b.type.startsWith("plugin:")).length,
+      itemCount: loggedBlocks(session.blocks).length,
       dayIso: trainedDayIso(session),
       inProgress: session.endedAtMs == null,
     };
