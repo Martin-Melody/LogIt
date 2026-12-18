@@ -611,6 +611,14 @@ describe("bodyweight-relative loads (0 = BW, negative = assisted, positive = add
     });
   const plan = (out: { sets: { reps: unknown; weight: number }[] }) => out.sets.map((s) => [s.reps, s.weight]);
 
+  it("plans an untyped Pull-Up done at BW as a bodyweight load, like the volume and Progress do", async () => {
+    const out = await linearProgression.suggest(baseInput({
+      exercise: { name: "Pull-Up", primaryMuscles: ["back"] } as ProgressionInput["exercise"],
+      history: [session([[8, 0], [8, 0], [8, 0]])],
+    }));
+    expect(out.bodyweightLoad).toBe(true);
+  });
+
   it("moves up from assisted towards bodyweight when every set hits the top of the range", async () => {
     const out = await linearProgression.suggest(baseInput({ exercise: dips(), history: [session([[8, -25], [8, -25], [8, -25]])] }));
     expect(plan(out)).toEqual([[5, -22.5], [5, -22.5], [5, -22.5]]);

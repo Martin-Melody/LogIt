@@ -3,7 +3,7 @@
 // the same numbers aren't sent twice.
 import { boardsApi, type BoardWeek } from "@logit/core/api/boardsApi";
 import { volumeVsUsual } from "@logit/core/domain/boardWeek";
-import { getSessionVolumeKg } from "@logit/core/domain/workout";
+import { loadVolumeContext, sessionVolumeKg } from "$lib/features/bodyweight/bodyweight";
 import { authStore } from "$lib/api/authStore.svelte";
 import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
 import { getWorkoutRepo } from "$lib/data/repoProvider";
@@ -15,13 +15,14 @@ export async function thisBoardWeek(nowMs = Date.now()): Promise<BoardWeek> {
   const streak = await loadWeeklyStreak(nowMs);
   const [y, m, d] = streak.thisWeek.startIso.split("-").map(Number);
   const weekStartMs = new Date(y!, m! - 1, d!).getTime();
+  const ctx = await loadVolumeContext();
   const sessions = (await getWorkoutRepo().listAllSessions()).filter((s) => s.endedAtMs != null && s.startedAtMs >= weekStartMs - 28 * 86_400_000);
   return {
     week: streak.thisWeek.startIso,
     done: streak.thisWeek.done,
     planned: streak.thisWeek.needed,
     weeksKept: streak.currentWeeks,
-    volumePct: volumeVsUsual(sessions.map((s) => ({ startedAtMs: s.startedAtMs, volumeKg: getSessionVolumeKg(s) })), weekStartMs),
+    volumePct: volumeVsUsual(sessions.map((s) => ({ startedAtMs: s.startedAtMs, volumeKg: sessionVolumeKg(s, ctx) })), weekStartMs),
     rest: streak.thisWeek.needed === 0,
   };
 }

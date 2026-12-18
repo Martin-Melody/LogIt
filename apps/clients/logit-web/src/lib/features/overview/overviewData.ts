@@ -23,7 +23,7 @@ import { weekProgress, isSatisfied, dueOn, type Habit, type HabitEntry } from "@
 import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
 import { syncApi, type RemoteProfile } from "@logit/core/api/syncApi";
 import { getOwnNutritionDeps, getWebDeps, getWebNutritionDeps, getWebSplitRepo, loadStartingLifts } from "$lib/deps";
-import { sessionVolumeKg } from "$lib/features/sessionVolume";
+import { loadSessionVolume } from "$lib/features/sessionVolume";
 import { goalSeries } from "$lib/features/habitsGoals/goalsData";
 import { goalViewFromSeries } from "@logit/core/domain/goalView";
 
@@ -86,8 +86,6 @@ function finished(sessions: WorkoutSession[]): WorkoutSession[] {
 function dayOf(s: WorkoutSession): string {
   return localDateIso(new Date(s.startedAtMs));
 }
-
-export { sessionVolumeKg } from "$lib/features/sessionVolume";
 
 type GoalsBlob = Record<string, unknown> & {
   streak?: { weeklyTarget?: number; targetHistory?: TargetChange[]; pauses?: StreakPause[] };
@@ -161,7 +159,7 @@ function buildWeek(sessions: WorkoutSession[], split: WorkoutSplit | null, profi
   return { week, nextUp };
 }
 
-function weeklyVolume(sessions: WorkoutSession[], todayIso: string, weeks = 12) {
+function weeklyVolume(sessions: WorkoutSession[], todayIso: string, sessionVolumeKg: (s: WorkoutSession) => number, weeks = 12) {
   const thisMonday = weekStartIso(todayIso);
   const out = Array.from({ length: weeks }, (_, i) => ({ weekIso: addDays(thisMonday, -7 * (weeks - 1 - i)), kg: 0 }));
   const index = new Map(out.map((w, i) => [w.weekIso, i]));
@@ -252,7 +250,7 @@ export async function loadOverview(clientId?: string): Promise<OverviewData> {
     todayIso,
   });
 
-  const vol = weeklyVolume(sessions, todayIso);
+  const vol = weeklyVolume(sessions, todayIso, await loadSessionVolume(clientId));
   const split = splits.find((s) => s.id === profile?.activeSplitId) ?? null;
   const { week, nextUp } = buildWeek(sessions, split, profile, todayIso);
 

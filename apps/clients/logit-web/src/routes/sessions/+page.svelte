@@ -33,7 +33,7 @@
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
   import { weekStartIso } from "@logit/core/domain/dateIso";
   import { localDateIso } from "@logit/core/domain/nutrition";
-  import { sessionVolumeKg } from "$lib/features/overview/overviewData";
+  import { loadSessionVolume } from "$lib/features/sessionVolume";
   import { blockLighter, sessionEffort } from "@logit/core/domain/lighter";
   import { groupLabel } from "@logit/core/domain/lighterGroups";
   import OptionSelect from "$lib/components/option-select.svelte";
@@ -48,6 +48,7 @@
   // the right. Read-only: workouts are logged on the phone.
 
   let sessions = $state<WorkoutSession[]>([]);
+  let sessionVolumeKg = $state<(s: WorkoutSession) => number>(() => 0);
   let before = $state<StartingLift[]>([]);
   let blockTags = $state<Map<string, TrainingBlockTag>>(new Map());
   /** "90% today · planned 70 kg", or "70% · Left shoulder · planned 85 kg", for a done exercise planned lighter. */
@@ -72,8 +73,9 @@
     loading = true;
     error = null;
     try {
-      const [all, typed] = await Promise.all([getWebDeps(clientId ?? undefined).workoutRepo.listAllSessions(), loadStartingLifts(clientId ?? undefined)]);
+      const [all, typed, volume] = await Promise.all([getWebDeps(clientId ?? undefined).workoutRepo.listAllSessions(), loadStartingLifts(clientId ?? undefined), loadSessionVolume(clientId ?? undefined)]);
       before = typed;
+      sessionVolumeKg = volume;
       sessions = all.filter((s) => s.endedAtMs != null).sort((a, b) => b.startedAtMs - a.startedAtMs);
       // Your blocks (B50): sessions grouped by block and week, each with its week.
       void loadBlocks(clientId ?? undefined).then((b) => (myBlocks = b), () => {});

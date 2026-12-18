@@ -9,7 +9,7 @@ import type {
   SuggestedSet,
 } from "../../domain/progression";
 import type { MuscleGroup } from "../../domain/exercise";
-import { usesBodyweightLoad } from "../../domain/exercise";
+import { getLoadMode } from "../../domain/bodyweight";
 import type { Reasoning, ReasoningConfidence } from "../../domain/reasoning";
 import { BREAK_MS, ESTIMATE_SESSIONS, ESTIMATE_WINDOW_MS, MAX_REPS_FOR_ESTIMATE, repsLeft, setEstimateKg } from "../../domain/strengthEstimate";
 import { nowMs } from "../../domain/time";
@@ -292,7 +292,7 @@ function suggest(input: ProgressionInput, bodyKg = 0): ProgressionOutput | Promi
   const plannedSets = input.plannedTargets?.sets && input.plannedTargets.sets > 0 ? input.plannedTargets.sets : undefined;
 
   // Weights relative to bodyweight, and assistance: Linear Progression plans those.
-  const bwLoad = usesBodyweightLoad(input.exercise.exerciseType, input.history.flatMap((h) => h.sets.map((s) => s.weight)));
+  const bwLoad = getLoadMode(input.exercise.exerciseType, input.history.flatMap((h) => h.sets.map((s) => s.weight)), input.exercise.name) === "bodyweight";
   if (!bodyKg && (input.exercise.exerciseType === "assisted" || bwLoad)) {
     // With weight added or taken off and a bodyweight known, it's planned from the whole load like any lift.
     const weighs = bwLoad && input.history.some((h) => h.sets.some((s) => s.weight !== 0)) ? input.history.find((h) => h.bodyweightKg)?.bodyweightKg : undefined;
