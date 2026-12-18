@@ -8,13 +8,14 @@ namespace Logit.Api.Features.Social;
 
 public static class SocialEndpoints
 {
+
     public static void MapSocialEndpoints(this IEndpointRouteBuilder app)
     {
         var follows = app.MapGroup("/users").WithTags("Social");
         follows.MapPost("/{username}/follow", Follow).RequireAuthorization().RequireRateLimiting("social-write");
         follows.MapDelete("/{username}/follow", Unfollow).RequireAuthorization();
-        follows.MapGet("/{username}/followers", GetFollowers);
-        follows.MapGet("/{username}/following", GetFollowing);
+        follows.MapGet("/{username}/followers", GetFollowers).RequireRateLimiting("public-read");
+        follows.MapGet("/{username}/following", GetFollowing).RequireRateLimiting("public-read");
 
         var posts = app.MapGroup("/posts").WithTags("Posts");
         posts.MapGet("/feed", GetFeed).RequireAuthorization();
@@ -25,14 +26,14 @@ public static class SocialEndpoints
         posts.MapPost("/{id:guid}/like", LikePost).RequireAuthorization();
         posts.MapDelete("/{id:guid}/like", UnlikePost).RequireAuthorization();
         posts.MapPost("/{id:guid}/repost", RepostPost).RequireAuthorization().RequireRateLimiting("social-write");
-        posts.MapGet("/{id:guid}/comments", GetComments);
+        posts.MapGet("/{id:guid}/comments", GetComments).RequireRateLimiting("public-read");
         posts.MapPost("/{id:guid}/comments", AddComment).RequireAuthorization().RequireRateLimiting("social-write");
         posts.MapPatch("/{id:guid}/comments/{commentId:guid}", EditComment).RequireAuthorization();
         posts.MapDelete("/{id:guid}/comments/{commentId:guid}", DeleteComment).RequireAuthorization();
         posts.MapPost("/{id:guid}/comments/{commentId:guid}/like", LikeComment).RequireAuthorization();
         posts.MapDelete("/{id:guid}/comments/{commentId:guid}/like", UnlikeComment).RequireAuthorization();
 
-        follows.MapGet("/{username}/posts", GetUserPosts);
+        follows.MapGet("/{username}/posts", GetUserPosts).RequireRateLimiting("public-read");
     }
 
     /// Following a public account follows it straight away; following a private one sends a
@@ -100,6 +101,7 @@ public static class SocialEndpoints
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Username == username.ToLowerInvariant() && !u.IsSample);
         if (user is null) return Results.NotFound();
+        if (caller.GetUserIdOrNull() is null && !user.ShowOnWeb) return Results.NotFound(); // signed out: only what getlogit.app shows
         if (!await db.CanSeeAsync(caller.GetUserIdOrNull(), user)) return Privacy.PrivateAccount();
 
         var follows = await db.Follows
@@ -114,6 +116,7 @@ public static class SocialEndpoints
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Username == username.ToLowerInvariant() && !u.IsSample);
         if (user is null) return Results.NotFound();
+        if (caller.GetUserIdOrNull() is null && !user.ShowOnWeb) return Results.NotFound(); // signed out: only what getlogit.app shows
         if (!await db.CanSeeAsync(caller.GetUserIdOrNull(), user)) return Privacy.PrivateAccount();
 
         var follows = await db.Follows
@@ -133,6 +136,7 @@ public static class SocialEndpoints
     {
         var user = await db.Users.FirstOrDefaultAsync(u => u.Username == username.ToLowerInvariant() && !u.IsSample);
         if (user is null) return Results.NotFound();
+        if (caller.GetUserIdOrNull() is null && !user.ShowOnWeb) return Results.NotFound(); // signed out: only what getlogit.app shows
 
         Guid? callerId = caller.GetUserIdOrNull();
         if (callerId is not null && await db.Blocks.AnyAsync(b =>
@@ -422,6 +426,7 @@ public static class SocialEndpoints
         id = await db.SharedPostIdAsync(id);
         var post = await db.Posts.Include(p => p.Author).FirstOrDefaultAsync(p => p.Id == id);
         if (post is null || post.DeletedAt is not null) return Results.NotFound();
+        if (caller.GetUserIdOrNull() is null && !post.Author.ShowOnWeb) return Results.NotFound(); // signed out: only what getlogit.app shows
 
         limit = Math.Clamp(limit, 1, 100);
         var after = SocialQueryHelpers.DecodeCursor(cursor);
