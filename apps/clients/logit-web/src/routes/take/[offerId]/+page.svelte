@@ -7,7 +7,7 @@
   import { page } from "$app/state";
   import { apiClient } from "@logit/core/api/client";
   import { coachApi, type Sharing, type TakeInfo } from "@logit/core/api/coachApi";
-  import { formatMoney } from "@logit/core/domain/coachPayments";
+  import { formatMoney, priceText } from "@logit/core/domain/coachPayments";
   import { firstName } from "@logit/core/domain/coachRequest";
   import type { CheckinSchedule } from "@logit/core/domain/Checkin";
   import type { CoachProgram } from "@logit/core/domain/CoachProgram";
@@ -153,7 +153,7 @@
         <div>
           <h1 class="text-lg font-bold">You're coached by {c}</h1>
           <p class="text-xs text-muted-foreground">
-            {o.pays ? (chargeLater ? `First charge ${day(chargeLater)} · ${formatMoney(o.amountCents, o.currency)} a month` : `${formatMoney(o.amountCents, o.currency)} paid · receipt sent to your email`) : "No payment through LogIt"}
+            {o.pays ? (chargeLater ? `First charge ${day(chargeLater)} · ${formatMoney(o.amountCents, o.currency)} a month` : `${formatMoney(o.amountCents, o.currency)} paid · receipt sent to your email`) : o.billing === "free" ? "Free" : o.billing === "direct" ? `${priceText(o)}, paid to ${c} directly` : "No payment through LogIt"}
           </p>
         </div>
       </div>
@@ -210,12 +210,22 @@
           <h2 class="text-[15px] font-semibold">{o.packageName}</h2>
           <p class="text-xs text-muted-foreground">{when}</p>
         </div>
-        {#if o.pays}
+        {#if o.pays || o.billing === "direct"}
           <p class="shrink-0 text-right text-lg font-bold tabular-nums">{formatMoney(o.amountCents, o.currency)}<span class="block text-xs font-normal text-muted-foreground">{o.interval === "month" ? "a month" : "once"}</span></p>
+        {:else if o.billing === "free"}
+          <p class="shrink-0 text-right text-lg font-bold">Free</p>
         {:else}
           <p class="shrink-0 text-right text-[13px] text-muted-foreground">No payment<br />through LogIt</p>
         {/if}
       </div>
+
+      {#if o.billing === "direct"}
+        <div class="flex flex-col gap-1 rounded-[10px] border border-border bg-background px-4 py-3">
+          <p class="text-[13px] font-semibold">You pay {c} directly</p>
+          {#if o.payNote}<p class="break-words text-[13px]">{o.payNote}</p>{/if}
+          <p class="text-xs text-muted-foreground">LogIt doesn't take the payment and holds no card. {c} marks each one as paid; you'll see it in My coach.</p>
+        </div>
+      {/if}
 
       {#if info.otherCoach}
         <div role="note" class="flex flex-col gap-1 rounded-[10px] border border-warning/40 bg-warning/8 px-4 py-3">

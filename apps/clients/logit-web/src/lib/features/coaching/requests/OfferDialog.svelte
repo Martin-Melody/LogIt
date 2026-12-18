@@ -4,7 +4,7 @@
 <script lang="ts">
   import { coachApi } from "@logit/core/api/coachApi";
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
-  import { formatMoney, type CoachPackage } from "@logit/core/domain/coachPayments";
+  import { paysByCard, priceText, type CoachPackage } from "@logit/core/domain/coachPayments";
   import { firstName, type RequestOffer } from "@logit/core/domain/coachRequest";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as RadioGroup from "$lib/components/ui/radio-group";
@@ -83,7 +83,7 @@
   });
 
   const chosen = $derived(packages.find((k) => k.id === pick) ?? null);
-  const pays = $derived(!!chosen);
+  const pays = $derived(!!chosen && paysByCard(chosen));
 
   async function send() {
     if (sending) return;
@@ -126,12 +126,12 @@
         <RadioGroup.Root bind:value={pick} class="gap-0 overflow-hidden rounded-[10px] border border-border">
           {#each packages as k (k.id)}
             <label class="flex cursor-pointer items-center gap-3 border-b border-border px-3.5 py-3 has-[button:disabled]:cursor-not-allowed has-[button:disabled]:opacity-60">
-              <RadioGroup.Item value={k.id} disabled={!ready} />
+              <RadioGroup.Item value={k.id} disabled={!ready && paysByCard(k)} />
               <span class="flex min-w-0 flex-1 flex-col">
                 <span class="text-sm font-medium">{k.name}{#if k.id === interestedPackageId}<span class="ml-1.5 text-xs font-normal text-muted-foreground">· {p} picked this</span>{/if}</span>
-                {#if !ready && connected}<span class="text-xs text-muted-foreground">Can't be paid until you finish in Stripe</span>{/if}
+                {#if !ready && connected && paysByCard(k)}<span class="text-xs text-muted-foreground">Can't be paid until you finish in Stripe</span>{/if}
               </span>
-              <span class="text-sm tabular-nums">{formatMoney(k.amountCents, k.currency)} {k.interval === "month" ? "a month" : "once"}</span>
+              <span class="text-sm tabular-nums">{priceText(k)}</span>
             </label>
           {/each}
           <label class="flex cursor-pointer items-start gap-3 px-3.5 py-3">
@@ -142,7 +142,7 @@
             </span>
           </label>
         </RadioGroup.Root>
-        {#if packages.length && !ready}
+        {#if !ready && packages.some(paysByCard)}
           <div class="flex flex-wrap items-center gap-2">
             <p class="text-xs text-muted-foreground">{connected ? "Stripe needs something before clients can pay you." : "Paid packages need Stripe connected first."}</p>
             <Button variant="outline" size="sm" href="/coaching/payments?tab=packages">{connected ? "Finish in Stripe" : "Connect Stripe first"}</Button>

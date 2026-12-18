@@ -4,7 +4,7 @@
 <script lang="ts">
   import { coachApi } from "@logit/core/api/coachApi";
   import { dmApi, type DmTo } from "@logit/core/api/dmApi";
-  import { formatMoney } from "@logit/core/domain/coachPayments";
+  import { priceText } from "@logit/core/domain/coachPayments";
   import type { ProfilePackage } from "@logit/core/domain/coachProfile";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as RadioGroup from "$lib/components/ui/radio-group";
@@ -72,7 +72,7 @@
       {#if kind === "offer"}
         <RadioGroup.Root bind:value={pkg} class="flex flex-col gap-1.5 rounded-[10px] border border-border p-2">
           {#each packages ?? [] as p (p.id)}
-            <label class="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50"><RadioGroup.Item value={p.id} /><span class="flex-1 text-[13px]">{p.name}</span><span class="text-[13px] tabular-nums text-muted-foreground">{formatMoney(p.amountCents, p.currency)}{p.interval === "month" ? " a month" : ""}</span></label>
+            <label class="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50"><RadioGroup.Item value={p.id} /><span class="flex-1 text-[13px]">{p.name}</span><span class="text-[13px] tabular-nums text-muted-foreground">{priceText(p)}</span></label>
           {/each}
           <label class="flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-muted/50"><RadioGroup.Item value="none" /><span class="flex-1 text-[13px]">No payment through LogIt</span></label>
         </RadioGroup.Root>

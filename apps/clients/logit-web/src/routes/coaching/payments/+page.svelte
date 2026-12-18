@@ -25,7 +25,7 @@
   // "setup" is the old name for Packages (links in emails and Stripe's return).
   const tab = $derived.by((): Tab => {
     const t = page.url.searchParams.get("tab");
-    return t === "settings" ? "settings" : t === "packages" || t === "setup" ? "packages" : "clients";
+    return t === "settings" && data?.configured !== false ? "settings" : t === "packages" || t === "setup" ? "packages" : "clients";
   });
   let newPackage = $state(page.url.searchParams.get("new") === "1");
 
@@ -77,13 +77,12 @@
       <p class="mt-1 text-[13px] text-muted-foreground">
         {#if data?.account.ready && data.summary.monthCents > 0}{formatMoney(data.summary.monthCents, data.summary.currency)} paid to you in {monthName} · before Stripe's fees
         {:else if data?.account.ready}Stripe connected as "{data.account.displayName ?? "your account"}". Clients pay you directly; LogIt takes no cut.
-        {:else if data && !data.configured}Keep track of who has paid you by bank transfer, cash or your own link. Packages and card payments through LogIt aren't switched on for this server yet.
+        {:else if data && !data.configured}What you offer, and who has paid. Clients pay you directly; card payments through LogIt aren't switched on for this server yet.
         {:else}Clients pay you directly through your Stripe account. LogIt takes no cut.{/if}
       </p>
     </div>
     {#if tab === "packages"}
-      <!-- Not while payments are off on this server: there's nowhere for it to open (round 30, Pat). -->
-      {#if data?.configured}<Button onclick={() => (newPackage = true)}>New package</Button>{/if}
+      {#if data}<Button onclick={() => (newPackage = true)}>New package</Button>{/if}
     {:else if data?.account.connected}
       <Button variant="outline" href="https://dashboard.stripe.com/" target="_blank" rel="noopener">Open Stripe dashboard ↗</Button>
     {/if}
@@ -97,11 +96,9 @@
   <Tabs.Root value={tab} onValueChange={(v) => setTab(v as Tab)}>
     <Tabs.List variant="line" aria-label="Payments" data-guide="payments-tabs">
       <Tabs.Trigger value="clients">Clients</Tabs.Trigger>
-      <!-- No packages or settings to make while payments are off: two empty tabs sent a coach in circles (31.61). -->
-      {#if !data || data.configured}
-        <Tabs.Trigger value="packages">Packages</Tabs.Trigger>
-        <Tabs.Trigger value="settings">Settings</Tabs.Trigger>
-      {/if}
+      <Tabs.Trigger value="packages">Packages</Tabs.Trigger>
+      <!-- Settings is all about cards (failed payments, Stripe), so it only shows when they're switched on. -->
+      {#if !data || data.configured}<Tabs.Trigger value="settings">Settings</Tabs.Trigger>{/if}
     </Tabs.List>
   </Tabs.Root>
 
@@ -109,13 +106,11 @@
     <Alert.Root variant="destructive"><Alert.Description>{error}</Alert.Description></Alert.Root>
   {:else if !data}
     <Skeleton class="h-24" /><Skeleton class="h-64" />
-  {:else if !data.configured}
-    <PaymentClients {data} reload={load} onsetup={() => setTab("clients")} />
-  {:else if tab === "clients"}
-    <PaymentClients {data} reload={load} onsetup={() => setTab("packages")} />
   {:else if tab === "packages"}
     <PaymentPackages {data} reload={load} {stripeUrls} onclients={() => setTab("clients")} bind:newOpen={newPackage} />
-  {:else}
+  {:else if tab === "settings" && data.configured}
     <PaymentSettings {data} reload={load} {stripeUrls} />
+  {:else}
+    <PaymentClients {data} reload={load} onsetup={() => setTab("packages")} />
   {/if}
 </div>
