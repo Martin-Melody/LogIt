@@ -221,7 +221,7 @@ public static class CoachPaymentManageEndpoints
 
     /// The changed-to package is due: pay it on Stripe's page (coaching carries on once paid).
     private static async Task<IResult> PayChange(Guid relationshipId, [FromBody] PayChangeBody body, ClaimsPrincipal caller, AppDbContext db,
-        ICoachStripe stripe, CancellationToken ct)
+        ICoachStripe stripe, IConfiguration config, CancellationToken ct)
     {
         var me = caller.GetUserId();
         var rel = await db.CoachClientRelationships.Include(r => r.Payment).Include(r => r.Client)
@@ -235,7 +235,7 @@ public static class CoachPaymentManageEndpoints
         var start = await stripe.CreateCheckoutAsync(new CheckoutStartRequest(
             account.StripeAccountId!, package.Interval == PaymentIntervals.Month, package.Currency, package.AmountCents, package.Name,
             string.IsNullOrWhiteSpace(package.Description) ? null : package.Description,
-            string.IsNullOrWhiteSpace(rel.Client.Email) ? null : rel.Client.Email, me.ToString(), meta.ToMetadata(),
+            string.IsNullOrWhiteSpace(rel.Client.Email) ? null : rel.Client.Email, me.ToString(), meta.ToMetadata(config["Jwt:Secret"] ?? ""),
             body.SuccessUrl + (body.SuccessUrl.Contains('?') ? "&" : "?") + "session_id={CHECKOUT_SESSION_ID}", body.CancelUrl), ct);
         return Results.Ok(new { url = start.Url });
     }

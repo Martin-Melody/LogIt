@@ -512,7 +512,7 @@ public static class CoachRequestEndpoints
     /// a later first charge when the offer says so. Coaching starts when Stripe says it's paid
     /// (webhook, or the take page confirming), even if the hold ran out meanwhile.
     private static async Task<IResult> Checkout(Guid offerId, [FromBody] OfferCheckoutBody body, ClaimsPrincipal caller,
-        AppDbContext db, Payments.ICoachStripe stripe, ILoggerFactory lf, CancellationToken ct)
+        AppDbContext db, Payments.ICoachStripe stripe, IConfiguration config, ILoggerFactory lf, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(body.SuccessUrl) || string.IsNullOrWhiteSpace(body.CancelUrl))
             return Results.BadRequest(new { error = "successUrl and cancelUrl are required." });
@@ -549,7 +549,7 @@ public static class CoachRequestEndpoints
                 Description: string.IsNullOrWhiteSpace(offer.PackageDescription) ? null : offer.PackageDescription,
                 CustomerEmail: string.IsNullOrWhiteSpace(rel.Client.Email) ? null : rel.Client.Email,
                 ClientReferenceId: me.ToString(),
-                Metadata: meta.ToMetadata(),
+                Metadata: meta.ToMetadata(config["Jwt:Secret"] ?? ""),
                 SuccessUrl: successUrl,
                 CancelUrl: body.CancelUrl,
                 FirstChargeAt: monthly ? firstCharge : null), ct);
