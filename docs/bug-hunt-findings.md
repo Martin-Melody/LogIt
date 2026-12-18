@@ -2431,3 +2431,44 @@ Signed in, trained through a lost signal, came back from the home screen to a ru
 | 31.81 | Sessions list: "7 exercises" for a workout where 2 were done | fixed (01fca896): only exercises with a logged set are counted and named |
 | 31.82 | Coach web: "Done · 3 of 6 sets" for a workout ended early | fixed (e4275efc): "Ended early · 3 of 6 sets" on the coach's web and phone |
 | 31.83 | Web join page, step 3 "Pick your training days" when the coach already set them | fixed (c4815349): "Start week 1" when the program has its days |
+
+## Round 32 (18 Dec 2026): the five open calls from round 31
+
+Martin's call: "we can go with your suggestions here". Mock-ups (9 boards: just log JL1–JL5, packages PK1–PK4) approved before building.
+
+| # | What | Status |
+|---|---|---|
+| 32.1 | "Just let me log" (31.48, parked 1 Dec): a lifter who wants a notebook was pushed through plans and suggested weights | built: "Just log my workouts" on the welcome screen and one "Plan my weights" switch in Settings (`planningOn()` in core). With it off a workout keeps empty boxes, asks nothing, finishes straight Home; Home says "Ready when you are" and offers suggestions once, after ten workouts |
+| 32.2 | Packages without card payments (31.61): with Stripe off a coach couldn't offer anything | built: a package is Free or "pay me directly" (with a note on how); the coach marks a client paid; Payments shows Packages and who has paid without Stripe. The phone answers the offer and shows Paid to / Due, but no price or how-to-pay text (Play payments policy): that is on the web |
+| 32.3 | S.9–S.13 | fixed, see the round 31 security table. S.10 was reworked before merge (32.9) |
+| 32.4 | Hard words (31.17) | fixed (589eb77c): plainer words in setup, Home, the finish screen, nutrition targets and the reps-left question |
+| 32.5 | 12-hour times on US phones (31.66) | fixed (53d428cc): `formatClock` follows the phone's own convention |
+| 32.6 | Low-contrast greys (A11Y.4–6) | fixed (6c023703): toasts, macro labels, tags and placeholders pass in both themes |
+| 32.7 | Screen-reader pass (a tester given only the accessibility tree, not the pixels): no screen titles, sheets that didn't take focus, changes nothing announced, tables and headings read as loose text | fixed (6aa82545 … 33895594): every screen has a title, one polite announcer, sheets and dialogs take focus and give it back, setup says what is picked, the workout announces a set done / next weights / rest ending, meals and Home cards are headings, a past workout's sets are a table |
+
+### Found by the full suites after merging the six pieces
+
+| # | What | Status |
+|---|---|---|
+| 32.8 | The Home tour had become a modal with the page behind it inert, so the control each step points at couldn't be used (9 phone journeys and J9 failed) | fixed (4cce5c0b): a labelled, non-modal dialog; sheets stay modal |
+| 32.9 | S.10's first fix tied a Free backup to the signed-in session: a token refresh, signing out and in, or the same phone reading its backup lost it (pulls came back empty) | fixed (1759dfcc): the server gives the phone a key when the backup moves to it (stored as a hash); the key outlives sessions. An installed app that sends only its device id keeps its claim for that id until it updates |
+| 32.10 | S.10's coach rule shut out a Free coach trying coaching with their own sample clients (403 on reviews) | fixed (1759dfcc): `CoachAccess.ActiveRelationship` uses the same rule as `RequireCoaching` |
+| 32.11 | Journey word budgets counted screen-reader-only text; the More menu counted as an opened sheet | fixed in the journey counter (4cce5c0b): it counts what a sighted person reads. No budget was raised |
+| 32.12 | Nutrition: with the longer "Set a goal…" copy, Dinner sits under the bottom bar on a small phone until scrolled | test scrolls first (813134f9); the layout itself is as before |
+
+### Decisions made (Martin can overrule)
+
+- Prices stay off the phone for coach packages.
+- "Plan my weights" off is the existing progression setting, not a second mode; turning it off and on puts the algorithm back to the default.
+- A downgraded coach keeps the relationship but reads nothing.
+- The admin key works only on self-hosted servers and in development; production has no first-admin route by key (deploy/production/README.md).
+- Refresh-token reuse still only refuses (S.14).
+
+### Left open
+
+- An exercise with its own algorithm still gets suggestions with planning off.
+- No list of banned group members for organisers (un-ban is by username).
+- If the reply carrying a new backup key is lost, the phone is told its backup is elsewhere and has to tap "Back up this phone instead".
+- Sessions calendar: future days are disabled buttons.
+- 31.5 (food ranking on a phone), 31.80 (labels).
+- Not done on a real phone: TalkBack by hand, reminders, deleted-account sign-out, the rest-alert prompt, the backup key over the Capacitor bridge.
