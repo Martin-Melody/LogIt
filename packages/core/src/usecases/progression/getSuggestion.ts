@@ -1,8 +1,9 @@
+import { BREAK_DAYS } from "../../domain/splitSchedule";
 import { weekSuggestedSets, type WeekType } from "../../domain/weekTypes";
 import type { ProgressionAlgorithm, ProgressionGoalInput, ProgressionInput, ProgressionOutput, PrecedingExercise, ExerciseHistoryEntry } from "../../domain/progression";
 import { liftGoalPace, sameExercise, type Goal } from "../../domain/goals";
 import { getExerciseProgressionSettings, getMuscleSetTargets, resolveAlgorithmId } from "./exerciseProgressionSettings";
-import { strengthEstimate } from "../../progression/algorithms/adaptiveProgression";
+import { setStrengthKg, strengthEstimate } from "../../domain/strengthEstimate";
 import { setTargetFor, SECONDARY_SET_WEIGHT } from "../../domain/weeklySets";
 import { weekBucket } from "../../domain/time";
 import type { Machine, MuscleGroup } from "../../domain/exercise";
@@ -15,7 +16,6 @@ import type { PlannedTargets } from "../../domain/WorkoutSplit";
 import { getExerciseHistory } from "./getExerciseHistory";
 import type { ProgressionDeps } from "./deps";
 import { startingLiftEntry, startingLiftLine, withBeforeLogIt, type StartingLift } from "../../domain/startingLift";
-import { estimated1RM } from "../../domain/oneRepMax";
 import { formatEstimate, formatRate, formatWeight, fromDisplayWeight, type WeightUnit } from "../../domain/units";
 import { knownLifts, minRelatedE1rm, relatedEstimate, solidLifts, type RelatedEstimate } from "../../domain/relatedLifts";
 
@@ -28,7 +28,7 @@ const HISTORY_WINDOW = 20;
 /** 5 lb, the smallest jump on most lb bars and dumbbell racks. */
 const LB_STEP_KG = fromDisplayWeight(5, "lbs");
 /** Days without a lift before its next session starts lighter (call 3). */
-export const BREAK_DAYS = 14;
+export { BREAK_DAYS };
 
 /** For the first few sessions back from a break, only those count: planned from the best sets before it,
  * the session after a lighter comeback jumped straight back up (Ciara's squat: 20 kg back, then 25). */
@@ -106,7 +106,7 @@ export async function getSuggestion(
     // Best lifts typed in at setup count too: a deliberate heavy set, as solid as two workouts.
     const typed = ((await deps.progressionRepo.listExerciseSettings?.().catch(() => [])) ?? [])
       .filter((r) => !r.deletedAtMs && r.startingLift && r.startingLift.weightKg > 0)
-      .map((r) => ({ name: r.exerciseName, e1rm: estimated1RM(r.startingLift!.weightKg, r.startingLift!.reps), weight: r.startingLift!.weightKg, reps: r.startingLift!.reps, atMs: r.startingLift!.enteredAtMs, sessions: 2 }));
+      .map((r) => ({ name: r.exerciseName, e1rm: setStrengthKg({ weight: r.startingLift!.weightKg, reps: r.startingLift!.reps }), weight: r.startingLift!.weightKg, reps: r.startingLift!.reps, atMs: r.startingLift!.enteredAtMs, sessions: 2 }));
     const logged = solidLifts(knownLifts(await workoutRepo.listAllSessions().catch(() => []), nowMs()));
     related = relatedEstimate(exercise.name, [...logged, ...typed.filter((t) => !logged.some((l) => l.name.toLowerCase() === t.name.toLowerCase()))]);
     if (related && related.e1rmKg < minRelatedE1rm(exercise.name)) related = null;
@@ -241,7 +241,8 @@ export async function getSuggestion(
     history: sinceBreak(history),
     state,
     userPreferences,
-    plannedTargets: plannedTargets ?? (currentSession ? undefined : lastTimeSets(history)),
+    // A typed or related start isn't "last time": its one set would plan one set, and a different weight than the split day's three.
+    plannedTargets: plannedTargets ?? (currentSession || startingLift ? undefined : lastTimeSets(history)),
     incrementOverride,
     ...(deps.weightUnit ? { weightUnit: deps.weightUnit() } : {}),
     sessionContext,
@@ -278,7 +279,7 @@ export async function getSuggestion(
     ] } };
   } else if (startingLift) {
     // Not "−17.5 kg" or "+1 rep" against a set nobody logged.
-    output = { ...output, change: { kind: "first", text: "From your best lift", detail: startingLiftLine(startingLift, deps.weightUnit?.() ?? "kg") } };
+    output = { ...output, change: { kind: "first", text: "From your best lift", detail: `Your best lift was ${formatWeight(startingLift.weightKg, deps.weightUnit?.() ?? "kg")} × ${startingLift.reps}, so this first session is lighter. It goes up from what you do today.` } };
   }
   if (startingLift && !related && output.reasoning) {
     output = { ...output, reasoning: { ...output.reasoning, inputs: { ...output.reasoning.inputs, startingLift: `${startingLift.weightKg} × ${startingLift.reps}` }, summary: [

@@ -67,3 +67,12 @@ export function matchExercises(names: string[], library: LibraryEntry[]): Exerci
       : { name, kind: "unknown" };
   });
 }
+
+/** A name typed by hand ("dip", "Weighted Dip", "pull up") as the library exercise it is, or null: "weighted" only says the load is added. */
+export function matchTypedExercise(name: string, library: LibraryEntry[]): LibraryEntry | null {
+  const plain = name.replace(/\bweighted\b/i, "").trim();
+  for (const m of matchExercises([name, ...(plain && plain !== name ? [plain] : [])], library)) {
+    if (m.kind === "matched") return { id: m.exerciseId, name: m.libraryName };
+  }
+  return null;
+}

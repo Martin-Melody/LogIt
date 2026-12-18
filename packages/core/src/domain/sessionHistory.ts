@@ -4,7 +4,7 @@
  * back into a split day. Pure functions over sessions; the pages load the data.
  */
 import { createId } from "./ids";
-import { estimated1RM } from "./oneRepMax";
+import { setStrengthKg } from "./strengthEstimate";
 import { CORE_EXERCISES, coreExerciseById, findExerciseByName } from "./coreExercises";
 import type { MuscleGroup } from "./exercise";
 import type { ProgramDay, ProgramStrength } from "./CoachProgram";
@@ -259,14 +259,21 @@ export function inferSplitDay(
 
 export type BestSet = { weight: number; reps: number };
 
-/** The heaviest working set, most reps breaking a tie. */
-export function bestWorkingSet(sets: SetEntry[]): BestSet | null {
+/** Whether an exercise (by id) is an assisted lift, where the weight is the help. Sessions don't carry the type. */
+export type AssistedOf = (exerciseId: string | undefined) => boolean;
+
+/** Is `a` a better set than `b`: heavier, then more reps. On an assisted lift the number is the help, so less is better. */
+export function isBetterSet(a: BestSet, b: BestSet, assisted = false): boolean {
+  const d = assisted ? b.weight - a.weight : a.weight - b.weight;
+  return d > EPS || (Math.abs(d) < EPS && a.reps > b.reps);
+}
+
+/** The best working set (see isBetterSet). */
+export function bestWorkingSet(sets: SetEntry[], assisted = false): BestSet | null {
   let best: BestSet | null = null;
   for (const s of workingSets(sets)) {
     if (s.reps <= 0) continue;
-    if (!best || s.weight > best.weight + EPS || (Math.abs(s.weight - best.weight) < EPS && s.reps > best.reps)) {
-      best = { weight: s.weight, reps: s.reps };
-    }
+    if (!best || isBetterSet(s, best, assisted)) best = { weight: s.weight, reps: s.reps };
   }
   return best;
 }
@@ -295,18 +302,20 @@ export type SessionComparison = {
 };
 
 /** Up, down or the same, from the best set now and last time. */
-export function compareBest(now: BestSet, prev: BestSet | null | undefined): Pick<LiftChange, "kind" | "weightDelta" | "repsDelta"> {
+export function compareBest(now: BestSet, prev: BestSet | null | undefined, assisted = false): Pick<LiftChange, "kind" | "weightDelta" | "repsDelta"> {
   if (!prev) return { kind: "new" };
   const weightDelta = Math.abs(now.weight - prev.weight) < EPS ? 0 : now.weight - prev.weight;
   const repsDelta = now.reps - prev.reps;
+  const gain = assisted ? -weightDelta : weightDelta; // less help is the gain on an assisted lift
   let kind: ChangeKind;
-  if (weightDelta >= 0 && repsDelta >= 0) kind = weightDelta > 0 || repsDelta > 0 ? "up" : "same";
-  else if (weightDelta <= 0 && repsDelta <= 0) kind = "down";
+  if (assisted && gain * repsDelta < 0) kind = isBetterSet(now, prev, true) ? "up" : "down";
+  else if (gain >= 0 && repsDelta >= 0) kind = gain > 0 || repsDelta > 0 ? "up" : "same";
+  else if (gain <= 0 && repsDelta <= 0) kind = "down";
   else {
     // One up, one down (heavier for fewer reps): judge by the estimated max. Bodyweight
     // lifts store the added load, so compare as is.
-    const a = estimated1RM(now.weight, now.reps);
-    const b = estimated1RM(prev.weight, prev.reps);
+    const a = setStrengthKg(now);
+    const b = setStrengthKg(prev);
     kind = Math.abs(a - b) <= Math.max(Math.abs(b), 1) * 0.005 ? "same" : a > b ? "up" : "down";
   }
   return { kind, weightDelta, repsDelta };
@@ -345,7 +354,7 @@ function blockKeys(b: SessionBlock): string[] {
  * first so "last time" is always earlier. Sessions without an end (the running one) are
  * left out.
  */
-export function compareSessions(sessions: readonly WorkoutSession[]): Map<string, SessionComparison> {
+export function compareSessions(sessions: readonly WorkoutSession[], assistedOf: AssistedOf = () => false): Map<string, SessionComparison> {
   const out = new Map<string, SessionComparison>();
   const last = new Map<string, Last>();
   const sorted = sessions.filter((s) => s.endedAtMs != null).sort((a, b) => a.startedAtMs - b.startedAtMs);
@@ -359,9 +368,10 @@ export function compareSessions(sessions: readonly WorkoutSession[]): Map<string
       const prev = keys.map((k) => last.get(k)).find(Boolean);
       if (b.type === "strength") {
         const d = b.data as StrengthBlockData;
-        const best = bestWorkingSet(d.sets);
+        const assisted = assistedOf(d.exerciseId);
+        const best = bestWorkingSet(d.sets, assisted);
         if (!best) continue;
-        const change: LiftChange = { ...compareBest(best, prev?.best) };
+        const change: LiftChange = { ...compareBest(best, prev?.best, assisted) };
         if (prev) {
           change.previousSessionId = prev.sessionId;
           if (prev.sets?.length) change.previousSets = prev.sets;
@@ -413,7 +423,7 @@ export type HistoryPR = {
  * exercise's best working set beat every earlier one. A first time isn't a PR here. `before`: the best lifts
  * typed in at setup, the ones to beat from the start (round 30, call C; startingLiftsFrom).
  */
-export function historyPRs(sessions: readonly WorkoutSession[], before: readonly StartingLift[] = []): Map<string, HistoryPR[]> {
+export function historyPRs(sessions: readonly WorkoutSession[], before: readonly StartingLift[] = [], assistedOf: AssistedOf = () => false): Map<string, HistoryPR[]> {
   const out = new Map<string, HistoryPR[]>();
   const bestByKey = new Map<string, BestSet>();
   for (const l of before) {
@@ -426,17 +436,14 @@ export function historyPRs(sessions: readonly WorkoutSession[], before: readonly
     for (const b of byOrder(s.blocks)) {
       if (b.type !== "strength") continue;
       const d = b.data as StrengthBlockData;
-      const best = bestWorkingSet(d.sets);
+      const assisted = assistedOf(d.exerciseId);
+      const best = bestWorkingSet(d.sets, assisted);
       if (!best) continue;
       const keys = blockKeys(b);
       const prev = keys.map((k) => bestByKey.get(k)).find(Boolean);
-      if (prev) {
-        if (best.weight > prev.weight + EPS) prs.push({ blockId: b.id, exerciseName: d.exerciseName, ...best, kind: "weight" });
-        else if (Math.abs(best.weight - prev.weight) < EPS && best.reps > prev.reps) {
-          prs.push({ blockId: b.id, exerciseName: d.exerciseName, ...best, kind: "reps" });
-        }
-      }
-      const top = !prev || best.weight > prev.weight + EPS || (Math.abs(best.weight - prev.weight) < EPS && best.reps > prev.reps) ? best : prev;
+      const better = !prev || isBetterSet(best, prev, assisted);
+      if (prev && better) prs.push({ blockId: b.id, exerciseName: d.exerciseName, ...best, kind: Math.abs(best.weight - prev.weight) < EPS ? "reps" : "weight" });
+      const top = better ? best : prev;
       updates.push([keys, top]);
     }
     for (const [keys, best] of updates) for (const k of keys) bestByKey.set(k, best);
@@ -529,7 +536,8 @@ export function comparePlan(session: WorkoutSession): PlanComparison | null {
       for (let i = 0; i < Math.min(planned.length, done.length); i++) {
         const p = planned[i]!;
         const d = done[i]!;
-        const dw = d.weight - p.weight;
+        // No weight in the plan (a first-time lift) isn't a plan of 0 kg: "40 kg heavier" than nothing (31.20).
+        const dw = p.weight === 0 && findExerciseByName(CORE_EXERCISES, item.name)?.exerciseType !== "bodyweight" ? 0 : d.weight - p.weight;
         if (dw < -EPS) row.kgLighter = Math.max(row.kgLighter, -dw);
         if (dw > EPS) row.kgHeavier = Math.max(row.kgHeavier, dw);
         if (d.reps < p.reps) row.repsShort += p.reps - d.reps;

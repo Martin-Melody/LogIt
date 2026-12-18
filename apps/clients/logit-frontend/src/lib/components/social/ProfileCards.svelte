@@ -3,7 +3,7 @@
 
 <script lang="ts">
   import { profile } from "$lib/stores/profile.store";
-  import { formatWeight } from "@logit/core/domain/units";
+import { formatSetLoad } from "@logit/core/domain/bodyweight";
   import { Badge } from "$lib/components/ui/badge";
   import { photoSrc } from "@logit/core/api/photosApi";
   import type { PublicProfileData } from "@logit/core/api/socialApi";
@@ -12,7 +12,11 @@
   import StreakWidget from "$lib/features/profileWidgets/components/StreakWidget.svelte";
   import MilestoneBadgesWidget from "$lib/features/profileWidgets/components/MilestoneBadgesWidget.svelte";
 
-  const { data, name }: { data: PublicProfileData; name: string } = $props();
+  import { activeSplit } from "$lib/stores/activeSplit.store";
+
+  // `own`: your own plan opens the split you're on (days, weekdays), not a dead card.
+  const { data, name, own = false }: { data: PublicProfileData; name: string; own?: boolean } = $props();
+  const splitHref = $derived(own && $activeSplit ? `/splits/${$activeSplit.id}` : null);
   const cards = $derived(shownCards(data));
   const fmt = (v: number | null | undefined, unit: string) => (v != null ? `${v} ${unit}` : "—");
 </script>
@@ -32,7 +36,7 @@
         </dl>
       {:else if kind === "split" && data.activeSplit}
         {@render head("Training")}
-        <div class="rounded-xl border border-border bg-card px-3.5 py-3">
+        <svelte:element this={splitHref ? "a" : "div"} href={splitHref ?? undefined} class="block rounded-xl border border-border bg-card px-3.5 py-3">
           <p class="flex items-center justify-between gap-2 text-[15px] font-medium">{data.activeSplit.name}{#if data.activeSplit.block}<span class="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-semibold">Week {data.activeSplit.block.number} of {data.activeSplit.block.of}</span>{/if}</p>
           <ul class="mt-1.5 flex flex-col gap-1">
             {#each data.activeSplit.days as day, i (i)}
@@ -42,14 +46,14 @@
               </li>
             {/each}
           </ul>
-        </div>
+        </svelte:element>
       {:else if kind === "prs" && data.personalRecords}
         {@render head("Records")}
         <ul class="flex flex-col divide-y divide-border rounded-xl border border-border bg-card">
           {#each data.personalRecords as pr (pr.exerciseName)}
             <li class="flex items-center justify-between gap-2 px-3.5 py-2.5 text-[15px]">
               <span class="flex min-w-0 items-center gap-2"><span class="truncate">{pr.exerciseName}</span>{#if pr.beforeLogIt}<Badge variant="outline" class="shrink-0 font-medium">Before LogIt</Badge>{/if}</span>
-              <span class="shrink-0 font-semibold tabular-nums">{formatWeight(pr.weight, $profile.weightUnit)} × {pr.reps}</span>
+              <span class="shrink-0 font-semibold tabular-nums">{formatSetLoad(pr, $profile.weightUnit, undefined, pr.exerciseName)}</span>
             </li>
           {/each}
         </ul>

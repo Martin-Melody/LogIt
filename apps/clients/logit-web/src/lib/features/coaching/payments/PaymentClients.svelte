@@ -215,7 +215,7 @@
                 <DropdownMenu.Content align="end" class="w-72">
                   <DropdownMenu.Item onclick={() => goto(`/clients/${c.client.id}`)}>Open {nameOf(c)}</DropdownMenu.Item>
                   <DropdownMenu.Separator />
-                  <DropdownMenu.Item onclick={() => (changeFor = c)}>Change package…</DropdownMenu.Item>
+                  {#if data.configured}<DropdownMenu.Item onclick={() => (changeFor = c)}>Change package…</DropdownMenu.Item>{/if}
                   {#if c.mode === "stripe"}
                     <DropdownMenu.Item onclick={() => (refundFor = c)}>Refund…</DropdownMenu.Item>
                   {/if}

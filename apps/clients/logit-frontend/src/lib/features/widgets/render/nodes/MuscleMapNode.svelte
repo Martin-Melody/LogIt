@@ -59,7 +59,7 @@
         <span class="text-xs text-muted-foreground uppercase tracking-wide font-medium">{v.label}</span>
         <svg viewBox={v.viewBox} width="110" height="auto" role="img" aria-label="{v.label} body muscle map">
           {#each v.muscles as m (m.id)}
-            <path d={m.path} fill={fill(m.id)} aria-label={title(m.id) || m.name}>
+            <path d={m.path} fill={fill(m.id)} role="img" aria-label={title(m.id) || m.name}>
               {#if ID_TO_GROUP.has(m.id)}<title>{title(m.id)}</title>{/if}
             </path>
           {/each}

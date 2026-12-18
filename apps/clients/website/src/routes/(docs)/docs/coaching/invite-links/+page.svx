@@ -14,8 +14,10 @@ title: Invite links
 
 A link opens your profile with Ask to be coached, so make one per place (your bio, a poster, a
 chat) to know where people came from. Each shows how many asked through it and how many became
-clients. Pick a package for them if you like; it's chosen when they ask. **Pay and start straight
-away** skips asking and the conversation, for a set program you sell to anyone.
+clients. Pick a package for them if you like; it's chosen when they ask. A link can also carry a
+**Program**, with **They start** set to The day they join, The Monday after, or A date. Turn on **Join
+straight away** and anyone who opens the link is your client at once, with the program, and no request
+to answer. With a package, they pay first.
 
 Every link has a QR code: download it, print a poster, or show it full screen to someone in the gym.
 Edit a link, or switch it off and on again, from its ⋯ menu.
@@ -27,8 +29,8 @@ the web, and you can invite someone by username or cancel an invite you sent fro
 Trying Studio with sample clients, your links are real but not live yet: Copy and QR switch on with
 Studio, and **Try it as Niamh** shows you what a request through the link looks like.
 
-To invite someone you've already talked to, use **Invite someone you know** on Clients: they get your
-offer in their messages and skip the questions.
+To invite someone you've already talked to, use **Invite a client** on Clients: pick the program and when they start, then copy the link or show its
+QR code. **See it as they do** shows what they'll see. They skip the questions.
 
 People who open a free link answer your questions and wait in Clients › Requests; see
 [Requests and your waiting list](/docs/coaching/clients#requests-and-your-waiting-list). You can also

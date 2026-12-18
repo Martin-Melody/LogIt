@@ -9,4 +9,12 @@ title: Bodyweight
 <FeatureFacts id="bodyweight" />
 
 Log your weight under Nutrition › Weight. LogIt shows the trend rather than each day's ups and downs.
-Bodyweight also counts towards lifts like pull-ups and dips.
+Your **Body weight** is also at the top of Progress › Summary and on your Profile (only you see it there).
+Tap it to open the weight page. With no weigh-ins yet it says "Add your weight".
+
+The **Goal weight** card on the weight page takes a goal and, if you like, a date to reach it by. It
+shows how far you have to go and about how much you need to lose or gain each week, and your nutrition
+targets follow it.
+
+Bodyweight also counts towards lifts like pull-ups and dips. When you add weight to them, the plan
+uses your body weight plus the added weight.

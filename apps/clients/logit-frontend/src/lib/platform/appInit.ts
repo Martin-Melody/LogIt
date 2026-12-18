@@ -102,6 +102,8 @@ export async function appInit(): Promise<void> {
         if (!authStore.isAuthenticated) return;
         void syncAll();
         startBackgroundSync();
+        // Finds out whether the account was deleted on another phone.
+        void authStore.refreshUser();
         // Reports Play purchases the server hasn't seen (restores, purchases finished while the
         // app was closed) and keeps the plan status fresh.
         void import("$lib/billing/billing.svelte").then((m) => m.billing.start());
@@ -117,6 +119,8 @@ export async function appInit(): Promise<void> {
     initSessionMusic();
 
     await rehydrateStores();
+
+    void import("$lib/features/onboarding/workoutReminders").then((m) => m.startReminderSync());
 
     // Works the slow screens (Insights, Progress, the Today card's weights) out in the background
     // whenever what they show changes, so they open with the new numbers.

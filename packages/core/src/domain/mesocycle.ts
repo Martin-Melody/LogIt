@@ -7,6 +7,7 @@ import { WEEK_TYPES, isEasierWeek, sessionWeek, weekTypeLabel, type SessionWeek,
 import type { WorkoutSplit } from "./WorkoutSplit";
 import { rotationSlots } from "./splitSchedule";
 import { createId } from "./ids";
+import { addWeeks, weekIndex } from "./time";
 import type { StrengthBlockData, WorkoutSession } from "./workout";
 
 export type BlockDeload = "planned" | "when-needed" | "off";
@@ -133,8 +134,7 @@ export function mondayOf(ms: number): number {
 
 /** The Monday after `ms` (today when it is a Monday morning: "from Monday" means the next week's start). */
 export function nextMonday(ms: number): number {
-  const m = mondayOf(ms);
-  return m + WEEK;
+  return addWeeks(mondayOf(ms), 1);
 }
 
 const type = (k: Exclude<keyof typeof WEEK_TYPES, "normal">): WeekType => {
@@ -250,7 +250,7 @@ export function blockWeekNumber(m: Mesocycle, atMs: number, split?: WorkoutSplit
       && s.source?.kind === "split" && s.source.parentId === split.id).length;
     return Math.floor(done / perPass) + 1;
   }
-  return Math.floor(Math.round((mondayOf(at) - m.startedAtMs) / DAY) / 7) + 1;
+  return weekIndex(m.startedAtMs, mondayOf(at)) + 1;
 }
 
 export function blockStatus(m: Mesocycle, atMs: number, week?: number): BlockStatus {
@@ -284,7 +284,7 @@ export function blockToday(m: Mesocycle, atMs: number, split?: WorkoutSplit | nu
   return {
     block: m, status, number, of: m.weeks.length, type: t,
     week: sessionWeek(t, number, m.weeks.length, m.id),
-    ...(calendar && m.startedAtMs ? { weekStartMs: m.startedAtMs + (number - 1) * WEEK } : {}),
+    ...(calendar && m.startedAtMs ? { weekStartMs: addWeeks(m.startedAtMs, number - 1) } : {}),
   };
 }
 
@@ -313,7 +313,7 @@ export function resumeBlock(m: Mesocycle, atMs: number, split?: WorkoutSplit | n
   const week = Math.min(blockWeekNumber(m, atMs, split, sessions), m.weeks.length);
   const { pausedAtMs: _p, pausedFor: _f, ...rest } = m;
   const calendar = !(m.plan.kind === "split" && split && (split.schedule ?? "rotation") === "rotation");
-  return { ...rest, ...(calendar ? { startedAtMs: mondayOf(atMs) - (week - 1) * WEEK } : {}), updatedAtMs: atMs };
+  return { ...rest, ...(calendar ? { startedAtMs: addWeeks(mondayOf(atMs), -(week - 1)) } : {}), updatedAtMs: atMs };
 }
 
 /** Back after a break, easing in (B8): one Intro week (load −10%) goes in before the week it waited at, so
@@ -349,11 +349,11 @@ export function easierWeek(atMs: number): Mesocycle {
  * that repeats, so the next easier week comes round on time. */
 export function everyNthWeek(m: Mesocycle, length: number, atMs: number): Mesocycle {
   const at = m.weeks.findIndex((w) => w?.kind === "deload");
-  const easyMonday = (m.startedAtMs ?? nextMonday(atMs)) + Math.max(0, at) * WEEK;
+  const easyMonday = addWeeks(m.startedAtMs ?? nextMonday(atMs), Math.max(0, at));
   return {
     ...m, name: undefined, planner: { id: "build-deload", prefs: { deload: "planned" } },
     weeks: templateWeeks("build-deload", length, "planned"), pinnedWeeks: [],
-    startedAtMs: easyMonday - (length - 1) * WEEK, endsWith: "repeat", updatedAtMs: atMs,
+    startedAtMs: addWeeks(easyMonday, -(length - 1)), endsWith: "repeat", updatedAtMs: atMs,
   };
 }
 
@@ -371,7 +371,7 @@ export function currentBlock(blocks: Mesocycle[], atMs: number): Mesocycle | nul
  * straight after. Null when it isn't due. */
 export function repeatIfDue(m: Mesocycle, atMs: number): { ended: Mesocycle; next: Mesocycle } | null {
   if (m.endsWith !== "repeat" || blockStatus(m, atMs) !== "done" || !m.startedAtMs) return null;
-  const end = m.startedAtMs + m.weeks.length * WEEK;
+  const end = addWeeks(m.startedAtMs, m.weeks.length);
   return { ended: endBlock(m, end - 1), next: { ...runAgain(m, atMs), startedAtMs: end } };
 }
 
@@ -380,7 +380,7 @@ export function repeatIfDue(m: Mesocycle, atMs: number): { ended: Mesocycle; nex
 export function easierWeekDue(sessions: { startedAtMs: number; endedAtMs?: number | null }[], atMs: number, weeks = 5): boolean {
   const thisMonday = mondayOf(atMs);
   for (let w = 1; w <= weeks; w++) {
-    const from = thisMonday - w * WEEK, to = from + WEEK;
+    const from = addWeeks(thisMonday, -w), to = addWeeks(from, 1);
     if (sessions.filter((s) => s.endedAtMs != null && s.startedAtMs >= from && s.startedAtMs < to).length < 3) return false;
   }
   return true;
@@ -427,7 +427,7 @@ export function deloadProposal(
   const main = new Set(mainLifts.map((n) => n.trim().toLowerCase()));
   const stuck = lifts.filter((l) => main.has(l.exerciseName.trim().toLowerCase()) && (l.status === "plateaued" || l.status === "regressing"))
     .map((l) => ({ name: l.exerciseName, status: l.status === "regressing" ? "Down" as const : "Flat" as const, detail: l.statusDetail }));
-  const weeksSince = lastEasierMs != null ? Math.floor((atMs - lastEasierMs) / WEEK) : b.startedAtMs ? Math.floor((atMs - b.startedAtMs) / WEEK) : 0;
+  const weeksSince = lastEasierMs != null ? weekIndex(lastEasierMs, atMs) : b.startedAtMs ? weekIndex(b.startedAtMs, atMs) : 0;
   if (stuck.length >= 2) return { reason: `${stuck.length === 2 ? "Two" : stuck.length} main lifts have stopped moving${weeksSince >= 3 ? `, and your last deload was ${weeksSince} weeks ago` : ""}.`, lifts: stuck };
   if (weeksSince >= 6) return { reason: `It's been ${weeksSince} weeks without an easier week.`, lifts: stuck };
   return null;
@@ -449,8 +449,8 @@ export function easierSpans(blocks: readonly Mesocycle[]): { fromMs: number; toM
   for (const b of blocks) {
     if (!b.startedAtMs || b.deletedAtMs) continue;
     b.weeks.forEach((t, i) => {
-      const fromMs = b.startedAtMs! + i * WEEK;
-      if (t && isEasierWeek(t) && (b.endedAtMs == null || fromMs < b.endedAtMs)) out.push({ fromMs, toMs: fromMs + WEEK, label: weekTypeLabel(t) });
+      const fromMs = addWeeks(b.startedAtMs!, i);
+      if (t && isEasierWeek(t) && (b.endedAtMs == null || fromMs < b.endedAtMs)) out.push({ fromMs, toMs: addWeeks(fromMs, 1), label: weekTypeLabel(t) });
     });
   }
   return out.sort((a, b) => a.fromMs - b.fromMs);

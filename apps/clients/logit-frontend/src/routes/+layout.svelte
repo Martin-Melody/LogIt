@@ -29,6 +29,7 @@
   import { Toaster } from "$lib/components/ui/sonner/index";
   import PhotoChooserHost from "$lib/features/photos/PhotoChooserHost.svelte";
   import { onMount } from "svelte";
+  import { showQueuedToast } from "$lib/platform/toastNext";
   import { page } from "$app/state";
   import { appInit } from "$lib/platform/appInit";
   import { appReady, appInitError, needsAccountAuth } from "$lib/stores/appReady.store";
@@ -84,6 +85,7 @@
 
   onMount(async () => {
     void appInit();
+    showQueuedToast();
 
     try {
       const { LocalNotifications } = await import("@capacitor/local-notifications");

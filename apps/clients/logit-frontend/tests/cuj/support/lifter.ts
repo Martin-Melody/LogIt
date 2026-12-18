@@ -51,7 +51,7 @@ export async function doWorkout(j: J, opts: { weights?: Record<string, number>; 
       }
       break;
     }
-    const row = page.getByRole("row").filter({ has: tick }).first();
+    const row = page.locator("[data-no-tab-swipe][role=group]").filter({ has: tick }).first();
     const weight = row.getByRole("textbox", { name: /weight/ });
     if ((await weight.count()) && !(await weight.inputValue()) && !(await weight.getAttribute("placeholder"))) {
       const exercise = await tick.evaluate((el) => {

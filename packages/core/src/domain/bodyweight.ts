@@ -1,5 +1,7 @@
 import { usesBodyweightLoad, type ExerciseType } from "./exercise";
-import { localDateIso } from "./nutrition";
+import { localDateIso, type WeightEntry } from "./nutrition";
+import { smoothWeightSeries } from "../nutrition/trend";
+import { formatLoad, fromDisplayWeight, type WeightUnit } from "./units";
 
 /**
  * What a logged set weight means for the load actually moved:
@@ -31,6 +33,23 @@ export function getLoadMode(
   if (usesBodyweightLoad(exerciseType, weights)) return "bodyweight";
   if (name && looksLikeBodyweightExercise(name)) return "bodyweight";
   return "external";
+}
+
+/** A load as its mode says it: "BW+20 kg", "BW−25 kg" (assisted: the stored number is the help), "80 kg". */
+export function formatModeLoad(kg: number, mode: LoadMode, unit: WeightUnit, opts: { withUnit?: boolean; space?: boolean } = {}): string {
+  return formatLoad(mode === "assisted" ? -kg : kg, unit, mode !== "external", opts);
+}
+
+/** One set of a named exercise: "BW+20 kg × 7", "BW × 10", "80 kg × 3", "12 reps" (no weight). */
+export function formatSetLoad(
+  set: { weight: number; reps: number },
+  unit: WeightUnit,
+  exerciseType: ExerciseType | undefined,
+  name?: string,
+): string {
+  const mode = getLoadMode(exerciseType, [set.weight], name);
+  if (mode === "external" && !(set.weight > 0)) return `${set.reps} reps`;
+  return `${formatModeLoad(set.weight, mode, unit)} × ${set.reps}`;
 }
 
 /**
@@ -83,4 +102,17 @@ export function makeBodyweightLookup(
     }
     return found.weightKg;
   };
+}
+
+/** Today's bodyweight in kg: the weigh-in trend, else the last weigh-in, else the profile weight (stored in its own unit). */
+export function bodyweightKgNow(
+  entries: WeightEntry[],
+  profile: { weight?: number | null; weightUnit?: string | null } | null | undefined,
+): number | null {
+  const live = entries.filter((e) => !e.deletedAtMs);
+  const latest = live.length ? live.reduce((a, b) => (a.dateIso >= b.dateIso ? a : b)) : null;
+  const logged = smoothWeightSeries(entries).currentKg ?? latest?.weightKg ?? null;
+  if (logged != null) return logged;
+  const w = profile?.weight;
+  return w != null && w > 0 ? fromDisplayWeight(w, (profile?.weightUnit ?? "kg") as WeightUnit) : null;
 }

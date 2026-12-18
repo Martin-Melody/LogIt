@@ -6,7 +6,6 @@ import type { ExerciseType } from "./exercise";
 import { estimated1RM, repsAtLoad } from "./oneRepMax";
 import { repsLeft } from "./strengthEstimate";
 
-export const DEFAULT_REST_MS = 90_000;
 
 export type SetType =
   | "normal"
@@ -1914,9 +1913,13 @@ function updateStrengthBlock(
 // (if it has a rest), cleared when the rest ends, is dismissed, or the set is unticked. The
 // app's rest service, the progress bars and the collapsed-card indicator all read it.
 
-/** How long a strength set rests: its own override, else the profile default for its type. */
-export function strengthRestMs(set: SetEntry, restDefaults: Record<string, number | undefined>): number {
-  return set.restDurationMs ?? restDefaults[set.setType] ?? DEFAULT_REST_MS;
+/**
+ * How long a strength set rests: the group's rest (a positive number), else the set's own, else the profile
+ * default for its type. null = no rest. "Off" is stored as 0 because JSON drops undefined.
+ */
+export function restForSet(set: SetEntry, groupMs: number | undefined, restDefaults: Record<string, number | undefined>): number | null {
+  const ms = groupMs && groupMs > 0 ? groupMs : (set.restDurationMs ?? restDefaults[set.setType]);
+  return ms && ms > 0 ? ms : null;
 }
 
 /** How long a mobility set rests: its own override, else the block's rest (60 s if neither). */
@@ -1936,7 +1939,7 @@ export function getRunningRests(
     if (block.type === "strength") {
       for (const set of (block.data as StrengthBlockData).sets) {
         if (typeof set.restStartedAtMs !== "number") continue;
-        out.push({ setId: set.id, startedAtMs: set.restStartedAtMs, endsAtMs: set.restStartedAtMs + strengthRestMs(set, restDefaults) });
+        out.push({ setId: set.id, startedAtMs: set.restStartedAtMs, endsAtMs: set.restStartedAtMs + (restForSet(set, undefined, restDefaults) ?? 0) });
       }
     } else if (block.type === "mobility") {
       const data = block.data as MobilityBlockData;
@@ -1966,7 +1969,7 @@ export function adjustRest(
       const set = data.sets.find((s) => s.id === setId && typeof s.restStartedAtMs === "number");
       if (!set) return block;
       changed = true;
-      const restDurationMs = Math.max(0, strengthRestMs(set, restDefaults) + deltaMs);
+      const restDurationMs = Math.max(0, (restForSet(set, undefined, restDefaults) ?? 0) + deltaMs);
       return { ...block, data: { ...data, sets: data.sets.map((s) => (s.id === setId ? { ...s, restDurationMs } : s)) } };
     }
     if (block.type === "mobility") {

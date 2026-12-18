@@ -1,6 +1,7 @@
 <!-- One of a client's workouts, planned next to done (round 30, board J1): what their plan asked for, what they did,
      and how it went, a row per exercise. Opened from a session row on their Training tab. -->
 <script lang="ts">
+  import { effortFor } from "@logit/core/domain/effort";
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import PageCrumbs from "$lib/components/PageCrumbs.svelte";
@@ -13,6 +14,7 @@
   import { getWebCoachProgramRepo, getWebDeps } from "$lib/deps";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { formatWeight } from "@logit/core/domain/units";
+  import { formatModeLoad, getLoadMode } from "@logit/core/domain/bodyweight";
   import { comparePlan, planRowWords, sessionTitle, type PlanRow } from "@logit/core/domain/sessionHistory";
   import { blockDisplayName, isContinuationSet, type SessionBlock, type StrengthBlockData, type WorkoutSession } from "@logit/core/domain/workout";
   import { getProgramProgress, type CoachProgram } from "@logit/core/domain/CoachProgram";
@@ -66,14 +68,16 @@
   function doneText(b: SessionBlock | undefined): string {
     if (!b) return "–";
     if (b.type !== "strength") return blockDisplayName(b);
-    return doneSets(b).map((s) => (s.weight ? `${formatWeight(s.weight, weightUnit(), { withUnit: false })} × ${s.reps}` : `${s.reps}`)).join(", ") || "–";
+    const sets = doneSets(b);
+    const mode = getLoadMode(undefined, sets.map((s) => s.weight), blockDisplayName(b));
+    return sets.map((s) => (s.weight || mode !== "external" ? `${formatModeLoad(s.weight, mode, weightUnit(), { withUnit: false })} × ${s.reps}` : `${s.reps}`)).join(", ") || "–";
   }
   /** The reps they had left on the last set, as they answered it (3+ / 2 / 1 / 0). */
   function repsLeft(b: SessionBlock | undefined): string | null {
     const rpe = doneSets(b).at(-1)?.rpe;
     if (rpe == null) return null;
-    const left = Math.max(0, Math.round(10 - rpe));
-    return `Last set: ${left >= 3 ? "3+" : left} ${left === 1 ? "rep" : "reps"} left`;
+    const left = effortFor(rpe)!.left;
+    return `Last set: ${left} ${left === "1" ? "rep" : "reps"} left`;
   }
   const tone = (r: PlanRow) => (r.status === "under" ? "bg-warning/12 text-warning" : r.status === "skipped" ? "bg-muted text-muted-foreground" : r.status === "swapped" ? "bg-info/12 text-info" : "bg-success/12 text-success");
   const programHref = $derived(program && client ? `/clients/${clientId}/programs/${program.id}?u=${encodeURIComponent(client.username)}` : null);

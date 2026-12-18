@@ -16,7 +16,7 @@ import type { Sharing } from "@logit/core/api/coachApi";
 import { chartToRow, chartsFromRows, insightChartsApi } from "@logit/core/api/insightChartsApi";
 import type { InsightDeps } from "@logit/core/usecases/insights/getInsightAnswers";
 import { getOwnNutritionDeps, getOwnProfile, getWebDeps, getWebNutritionDeps } from "$lib/deps";
-import { sessionVolumeKg } from "$lib/features/sessionVolume";
+import { loadSessionVolume } from "$lib/features/sessionVolume";
 import { goalsFromProfile, goalViews, ownBodyweightView } from "$lib/features/habitsGoals/goalsData";
 import { parseRows } from "$lib/features/overview/overviewData";
 
@@ -82,7 +82,7 @@ export async function insightsSetup(owner: InsightsOwner = {}): Promise<Insights
     progression,
     nutrition,
     streak,
-    sessionVolumeKg,
+    sessionVolumeKg: await loadSessionVolume(clientId),
     hidden,
     ownerName: owner.name,
     async loadGoalViews(): Promise<GoalView[]> {

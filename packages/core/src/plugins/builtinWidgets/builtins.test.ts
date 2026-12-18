@@ -25,13 +25,22 @@ describe("recentSessionsWidget", () => {
     }
   });
 
-  it("shows bodyweight work as reps, not × 0 (bug hunt 13.5)", () => {
+  it("keeps the BW+ on added weight (round 31)", () => {
+    const view = recentSessionsWidget.compute({
+      ...base,
+      workouts: [{ id: "a", startedAtMs: NOW - 3600_000, endedAtMs: NOW - 1800_000, exercises: [{ name: "Dips", sets: [{ weight: 20, reps: 6 }] }] }],
+    });
+    const list = view.body[0];
+    if (list.kind === "list") expect(list.items[0].sublabel).toBe("Top: Dips BW+20 kg × 6");
+  });
+
+  it("shows bodyweight work as BW, not × 0 (bug hunt 13.5)", () => {
     const view = recentSessionsWidget.compute({
       ...base,
       workouts: [{ id: "a", startedAtMs: NOW - 3600_000, endedAtMs: NOW - 1800_000, exercises: [{ name: "Push-Up", sets: [{ weight: 0, reps: 15 }] }] }],
     });
     const list = view.body[0];
-    if (list.kind === "list") expect(list.items[0].sublabel).toBe("Top: Push-Up 15 reps");
+    if (list.kind === "list") expect(list.items[0].sublabel).toBe("Top: Push-Up BW × 15");
   });
 
   it("is empty with no sessions", () => {

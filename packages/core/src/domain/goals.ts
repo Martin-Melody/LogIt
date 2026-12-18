@@ -1,10 +1,9 @@
-import { estimated1RM } from "./oneRepMax";
 import { weekBucket } from "./time";
 import type { ExerciseHistoryEntry } from "./progression";
 import type { SetEntry, WorkoutSession } from "./workout";
-import { exerciseHistoryFrom } from "./exerciseHistory";
-import { isBeforeLogIt } from "./startingLift";
-import { ESTIMATE_SESSIONS, ESTIMATE_WINDOW_MS } from "./strengthEstimate";
+import { exerciseHistoryFrom, liftStrengthNow } from "./exerciseHistory";
+import { isBeforeLogIt, startingLiftEntry, startingLiftFor, type StartingLift } from "./startingLift";
+import { ESTIMATE_SESSIONS, ESTIMATE_WINDOW_MS, repsLeft, setEstimateKg } from "./strengthEstimate";
 
 /**
  * Goals the lifter sets for themself, and how far along they are. A goal stores only what
@@ -40,18 +39,14 @@ export type GoalPoint = { tMs: number; value: number };
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 
-/** Sets past this many reps don't say much about a heavy single, so they're left out of lift
- * estimates (they still count for an actual hit). */
-export const MAX_REPS_FOR_ESTIMATE = 12;
-
 function isWorkingSet(s: SetEntry): boolean {
   return (s.setType === "normal" || !s.setType) && s.completed !== false && s.reps > 0;
 }
 
 /** What a set of `reps` × `weightKg` suggests you could do for `targetReps` (Epley). */
-export function estimateWeightForReps(weightKg: number, reps: number, targetReps: number): number {
-  if (reps === targetReps) return weightKg;
-  const oneRm = estimated1RM(weightKg, reps);
+export function estimateWeightForReps(weightKg: number, reps: number, targetReps: number, left = 0): number {
+  if (reps === targetReps && !left) return weightKg;
+  const oneRm = setEstimateKg(weightKg, reps, left);
   return targetReps <= 1 ? oneRm : oneRm / (1 + targetReps / 30);
 }
 
@@ -91,8 +86,7 @@ export function liftGoalSeries(
     for (const s of e.sets) {
       if (!isWorkingSet(s) || !(s.weight > 0)) continue;
       if (achievedAtMs == null && s.weight >= goal.weightKg && s.reps >= goal.reps) achievedAtMs = entryTime(e);
-      if (s.reps > MAX_REPS_FOR_ESTIMATE && s.reps !== goal.reps) continue;
-      const est = estimateWeightForReps(s.weight, s.reps, goal.reps);
+      const est = estimateWeightForReps(s.weight, s.reps, goal.reps, repsLeft(s.rpe));
       if (best == null || est > best) best = est;
     }
     if (best == null) continue;
@@ -398,13 +392,18 @@ export function liftGoalPace(
   return { pace: onPace ? "on_pace" : "behind", currentKg, neededPerWeekKg, ratePerWeekKg };
 }
 
-/** A lift's estimated max now and its weekly gain: the same trend a 1-rep goal draws (B21, B35, B37), so the
- * goal page, the season pages and meet week's openers agree. Easier weeks are left out. Null with no sets. */
-export function liftTrend(sessions: readonly WorkoutSession[], name: string, nowMs: number): { nowKg: number; perWeekKg: number } | null {
-  const { points } = liftGoalSeries(exerciseHistoryFrom(sessions, { name }, { includeExcluded: true }), { weightKg: Infinity, reps: 1 });
+/** A lift's estimated max now (the strength estimate every plan comes from, a best typed at setup counted) and its
+ * weekly gain from the goal chart's trend, so the goal page, the season pages and meet week's openers agree.
+ * Easier weeks are left out of the trend. Null with no sets. */
+export function liftTrend(sessions: readonly WorkoutSession[], name: string, nowMs: number, startingLifts: readonly StartingLift[] = []): { nowKg: number; perWeekKg: number } | null {
+  const history = exerciseHistoryFrom(sessions, { name }, { includeExcluded: true });
+  const typed = startingLiftFor(startingLifts, name);
+  if (typed) history.push(startingLiftEntry(typed));
+  const { points } = liftGoalSeries(history, { weightKg: Infinity, reps: 1 });
   if (!points.length) return null;
+  const nowKg = Math.round((liftStrengthNow(sessions, name, nowMs, startingLifts) ?? points.at(-1)!.value) * 10) / 10;
   const trend = robustTrend(recentPoints(points, nowMs, 84, 4));
-  // Under 4 sessions there's no pace yet: the last estimate, standing still.
-  if (!trend || points.length < 4) return { nowKg: points.at(-1)!.value, perWeekKg: 0 };
-  return { nowKg: Math.round(trend.valueAt(nowMs) * 10) / 10, perWeekKg: Math.max(0, trend.slopePerMs * WEEK_MS) };
+  // Under 4 sessions there's no pace yet.
+  if (!trend || points.length < 4) return { nowKg, perWeekKg: 0 };
+  return { nowKg, perWeekKg: Math.max(0, trend.slopePerMs * WEEK_MS) };
 }

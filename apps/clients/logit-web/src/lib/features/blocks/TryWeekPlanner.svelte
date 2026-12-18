@@ -3,6 +3,7 @@
 <script lang="ts">
   import OptionSelect from "$lib/components/option-select.svelte";
   import { blockTitle, type Mesocycle } from "@logit/core/domain/mesocycle";
+  import { addWeeks, weekIndex } from "@logit/core/domain/time";
   import { planWeek, setsInWeek, weekLifts, weekPlanFromPlugin, weekPlannerInput, type WeekChange } from "@logit/core/domain/weekPlanner";
   import { DEFAULT_SET_TARGETS } from "@logit/core/domain/weeklySets";
   import { isEasierWeek } from "@logit/core/domain/weekTypes";
@@ -10,7 +11,6 @@
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 
-  const WEEK = 7 * 86_400_000;
   // shortcut: the phone's set-change limit and own aims aren't on the web, so this uses 2 and LogIt's aims; read them from synced prefs when the web has them.
   const MAX = 2;
 
@@ -21,7 +21,7 @@
 
   // Block weeks that have started (each is planned at its start), week 2 on (week 1 has no week before it).
   const weeks = $derived(blocks.filter((b) => b.plan.kind === "split" && b.startedAtMs && b.startedAtMs <= Date.now()).flatMap((b) => {
-    const done = Math.min(b.weeks.length, Math.floor((Date.now() - b.startedAtMs!) / WEEK) + 1);
+    const done = Math.min(b.weeks.length, weekIndex(b.startedAtMs!, Date.now()) + 1);
     return Array.from({ length: Math.max(0, done - 1) }, (_, i) => ({ b, n: done - i }));
   }));
   const splitOf = (b: Mesocycle) => splits.find((x) => x.id === (b.plan as { splitId: string }).splitId);
@@ -30,8 +30,8 @@
   const at = $derived(weeks.find((w) => `${w.b.id}|${w.n}` === pick) ?? null);
   const split = $derived(at ? splitOf(at.b) : undefined);
   // shortcut: a paused block's weeks are later than this; uses the start date plus whole weeks.
-  const from = $derived(at ? at.b.startedAtMs! + (at.n - 1) * WEEK : 0);
-  const last = $derived(at ? setsInWeek(sessions, from - WEEK, musclesOf) : new Map<MuscleGroup, number>());
+  const from = $derived(at ? addWeeks(at.b.startedAtMs!, at.n - 1) : 0);
+  const last = $derived(at ? setsInWeek(sessions, addWeeks(from, -1), musclesOf) : new Map<MuscleGroup, number>());
   const easier = $derived(at ? isEasierWeek(at.b.weeks[at.n - 1] ?? null) : false);
   const logit = $derived(split && !easier ? planWeek(split, last, musclesOf, { maxPerMuscle: MAX }).changes : []);
   const ran = $derived(at?.b.weekPlans?.[at.n] ?? null);
@@ -67,12 +67,12 @@
 {#if !at || !split}
   <p class="rounded-[10px] border border-border bg-card p-6 text-sm text-muted-foreground">Two weeks into a block on a split and you can try week planners on it here.</p>
 {:else}
-  <div class="w-72"><OptionSelect size="sm" bind:value={pick} aria-label="Week to try it on" options={weeks.map((w) => ({ value: `${w.b.id}|${w.n}`, label: `${blockTitle(w.b, splitOf(w.b)?.name)}, week ${w.n} (${fmt(w.b.startedAtMs! + (w.n - 1) * WEEK)})` }))} /></div>
+  <div class="w-72"><OptionSelect size="sm" bind:value={pick} aria-label="Week to try it on" options={weeks.map((w) => ({ value: `${w.b.id}|${w.n}`, label: `${blockTitle(w.b, splitOf(w.b)?.name)}, week ${w.n} (${fmt(addWeeks(w.b.startedAtMs!, w.n - 1))})` }))} /></div>
   {#if easier}
     <p class="text-[13px]">Week {at.n} was easier on purpose. Week planners leave those weeks alone, so there's nothing to compare.</p>
   {:else}
     <section class="flex flex-col gap-2 rounded-[10px] border border-border bg-card px-[18px] py-4">
-      <h2 class="text-sm font-semibold">The week before (from {fmt(from - WEEK)}): sets per muscle against the aim</h2>
+      <h2 class="text-sm font-semibold">The week before (from {fmt(addWeeks(from, -1))}): sets per muscle against the aim</h2>
       <div class="flex flex-wrap gap-2 text-[13px]">
         {#each muscles as m (m)}
           {@const a = DEFAULT_SET_TARGETS[m]}

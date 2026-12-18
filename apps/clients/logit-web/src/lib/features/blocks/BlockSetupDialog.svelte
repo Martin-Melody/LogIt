@@ -10,6 +10,7 @@
   import {
     BLOCK_TEMPLATES, blockTitle, mondayOf, newMesocycle, nextMonday, replanWeeks, setBlockWeek, type BlockDeload, type Mesocycle,
   } from "@logit/core/domain/mesocycle";
+  import { addWeeks, weekIndex } from "@logit/core/domain/time";
   import { WEEK_TYPES, weekTypeLabel, type WeekKind, type WeekType } from "@logit/core/domain/weekTypes";
 
   let { open = $bindable(false), plan, planName, block = null, onsaved, onnext }: {
@@ -22,7 +23,6 @@
     onnext?: () => void;
   } = $props();
 
-  const WEEK = 7 * 86_400_000;
   const now = Date.now();
   let draft = $state<Mesocycle | null>(null);
   let startsNext = $state(true);
@@ -36,7 +36,7 @@
 
   const running = $derived(!!block?.startedAtMs && block.startedAtMs <= now);
   const startMs = $derived(running ? block!.startedAtMs! : block?.plannedStartMs ?? (startsNext ? nextMonday(now) : mondayOf(now)));
-  const doneWeeks = $derived(running ? Math.max(0, Math.floor((mondayOf(now) - block!.startedAtMs!) / WEEK)) : 0);
+  const doneWeeks = $derived(running ? Math.max(0, weekIndex(block!.startedAtMs!, mondayOf(now))) : 0);
   const deload = $derived<BlockDeload>(draft?.planner.prefs?.deload ?? "planned");
   const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const kinds: Exclude<WeekKind, "own">[] = ["normal", "intro", "heavy", "test", "deload", "find"];
@@ -81,7 +81,7 @@
               <b class="w-8 text-center tabular-nums">{draft.weeks.length}</b>
               <button type="button" class="h-full w-10 disabled:opacity-40" aria-label="One week more" disabled={draft.weeks.length >= 16} onclick={() => (draft = replanWeeks(draft!, draft!.weeks.length + 1, deload))}>+</button>
             </div>
-            <span class="text-[13px] text-muted-foreground">Ends {fmt(startMs + draft.weeks.length * WEEK - 86_400_000)}</span>
+            <span class="text-[13px] text-muted-foreground">Ends {fmt(addWeeks(startMs, draft.weeks.length) - 1)}</span>
           </div>
         </div>
       </div>

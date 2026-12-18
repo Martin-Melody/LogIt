@@ -84,8 +84,9 @@
   import { getBlockDeclaration } from "$lib/plugins/blockPluginStore";
   import PluginBlockView from "$lib/features/session/blocks/plugin/PluginBlockView.svelte";
   import { Puzzle } from "lucide-svelte";
-  import { usesBodyweightLoad } from "@logit/core/domain/exercise";
+  import { formatSetLoad, getLoadMode } from "@logit/core/domain/bodyweight";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
+  import { effortLabel } from "@logit/core/domain/effort";
 
   const props = $props<{ params: { id: string } }>();
   const id = $derived(props.params.id);
@@ -161,7 +162,7 @@
   });
 
   function bodyweightOf(d: StrengthBlockData): boolean {
-    return usesBodyweightLoad(d.exerciseId ? history?.volumeCtx?.typeById.get(d.exerciseId) : undefined, d.sets.map((s) => s.weight));
+    return getLoadMode(d.exerciseId ? history?.volumeCtx?.typeById.get(d.exerciseId) : undefined, d.sets.map((s) => s.weight), d.exerciseName) === "bodyweight";
   }
 
   function logged(d: StrengthBlockData) {
@@ -248,7 +249,7 @@
     const text = [
       cardTitle(card, unit),
       ...(card.data.exercises ?? []).map((e) => e.top ? `${e.name}: ${e.top}` : `${e.name}: ${e.sets} ${e.sets === 1 ? "set" : "sets"}`),
-      ...(entry?.prs ?? []).map((pr) => `New record: ${pr.exerciseName} ${formatWeight(pr.weight, unit)} × ${pr.reps}`),
+      ...(entry?.prs ?? []).map((pr) => `New record: ${pr.exerciseName} ${formatSetLoad(pr, unit, undefined, pr.exerciseName)}`),
     ].join("\n");
     try {
       if (Capacitor.isNativePlatform()) {
@@ -530,7 +531,7 @@
           <div class="flex items-center gap-2.5">
             <Trophy class="h-[18px] w-[18px] shrink-0 text-highlight" />
             <div class="min-w-0">
-              <p class="text-sm font-semibold">{pr.exerciseName} {formatWeight(pr.weight, unit)} × {pr.reps}</p>
+              <p class="text-sm font-semibold">{pr.exerciseName} {formatSetLoad(pr, unit, undefined, pr.exerciseName)}</p>
               <p class="text-xs text-highlight">
                 {pr.kind === "weight" ? `Heaviest yet. Estimated 1RM ${formatWeight(Math.round(estimated1RM(pr.weight, pr.reps)), unit)}` : `Most reps at ${formatWeight(pr.weight, unit)}`}
               </p>
@@ -626,7 +627,7 @@
                     {#if prSetIds.has(s.id)}<span class="rounded border border-highlight-fill/60 bg-highlight-fill/15 px-1 text-[10px] font-bold text-highlight">PR</span>{/if}
                   </span>
                   <!-- Reps left, as the workout asks it: "6@9" read as jargon (round 30, Dev). -->
-                  <span>{s.reps}{#if s.rpe != null}<span class="text-xs text-muted-foreground"> · {10 - s.rpe >= 3 ? "3+" : Math.max(0, 10 - s.rpe)} left</span>{/if}</span>
+                  <span>{s.reps}{#if s.rpe != null}<span class="text-xs text-muted-foreground"> · {effortLabel(s.rpe)}</span>{/if}</span>
                   <span class="text-right text-xs text-muted-foreground">{p ? `${formatLoad(p.weight, unit, bw, { withUnit: false })} × ${p.reps}` : ""}</span>
                 </div>
               {/each}

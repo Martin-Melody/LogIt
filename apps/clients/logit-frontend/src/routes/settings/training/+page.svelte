@@ -5,6 +5,7 @@
   import SettingsSection, { settingRow } from "$lib/features/settings/SettingsSection.svelte";
   import { chip } from "$lib/components/ui/choice";
   import { getTraining, setTraining } from "$lib/features/blocks/trainingPrefs";
+  import { activeSplit } from "$lib/stores/activeSplit.store";
   import type { DaysPerWeek, PlanEquipment, TrainingGoal } from "@logit/core/domain/starterPlan";
 
   let t = $state(getTraining());
@@ -24,6 +25,9 @@
     <div class="flex flex-wrap gap-2 p-3" role="radiogroup" aria-label="Days a week">
       {#each DAYS as d (d)}<button type="button" role="radio" aria-checked={t.days === d} class={chip(t.days === d, "w-12")} onclick={() => (t = setTraining({ days: d }))}>{d}</button>{/each}
     </div>
+    {#if $activeSplit}
+      <a href="/splits/{$activeSplit.id}" class="{settingRow} text-[15px] font-medium">Training days<span class="flex-1 text-right text-[13px] font-normal text-muted-foreground">Pick the weekdays in {$activeSplit.name}</span></a>
+    {/if}
   </SettingsSection>
   <SettingsSection id="time" title="Time for a workout">
     <div class={settingRow}>

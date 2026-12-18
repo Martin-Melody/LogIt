@@ -6,7 +6,7 @@ import { formatWeight, type WeightUnit } from "./units";
 import { getProgramStartMs, renameExercise, touchCoachProgram, type CoachProgram, type ProgramStrength } from "./CoachProgram";
 import { editTemplate, forBuilder, setLength, setLighterWeeks } from "./programBuilder";
 import { createId } from "./ids";
-import { estimated1RM } from "./oneRepMax";
+import { setStrengthKg } from "./strengthEstimate";
 import { DEFAULT_SET_TARGETS } from "./weeklySets";
 import { getExercises, type LastingSwap, type WorkoutSession } from "./workout";
 import type { MuscleGroup } from "./exercise";
@@ -36,7 +36,7 @@ function best(name: string, sessions: WorkoutSession[]): LiftPoint | null {
       if (e.exerciseName.trim().toLowerCase() !== key) continue;
       for (const set of e.sets) {
         if (!set.completed || set.setType === "warmup" || set.reps <= 0) continue;
-        if (set.weight > 0) kg = Math.max(kg, estimated1RM(set.weight, set.reps));
+        if (set.weight > 0) kg = Math.max(kg, setStrengthKg(set));
         else reps = Math.max(reps, set.reps);
       }
     }

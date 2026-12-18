@@ -20,6 +20,7 @@
   import { get } from "svelte/store";
 
   import { authStore } from "$lib/api/authStore.svelte";
+  import { connectionStatus } from "@logit/core/api/connectionStatus.svelte";
   import { profile } from "$lib/stores/profile.store";
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
   import Confetti from "./Confetti.svelte";
@@ -126,13 +127,14 @@
   const topSet = getTopSetHighlight(session);
   // Working sets, as the workout's header counts them: 22 here against "20 of 20" there (round 30, Marcus).
   // Mobility and holds too: 16 here against the header's 19 with a 3-set plank (round 30, Sam).
+  // Only the holds that were done: a plank left out still counted, "Sets 6" after 3 (31.41).
   // Weighted pushes and carries (a sled push) are sets too: 40 kg × 20 m.
   const loadedCardio = session.blocks.filter((b) => b.type === "cardio").sort((a, b) => a.orderIndex - b.orderIndex)
     .map((b) => ({ id: b.id, name: (b.data as CardioBlockData).activityName, sets: (b.data as CardioBlockData).intervals.filter(isLoadedInterval) }))
     .filter((b) => b.sets.length > 0);
   const totalSets = exercises.reduce((n, ex) => n + ex.sets.filter((x) => x.setType !== "warmup").length, 0)
     + loadedCardio.reduce((n, b) => n + b.sets.length, 0)
-    + session.blocks.reduce((n, b) => n + (b.type === "mobility" ? (b.data as MobilityBlockData).sets.length : 0), 0);
+    + session.blocks.reduce((n, b) => n + (b.type === "mobility" ? (b.data as MobilityBlockData).sets.filter((x) => x.completed || (x.durationSec ?? 0) > 0 || (x.reps ?? 0) > 0).length : 0), 0);
   // Under a minute means the sets were logged after the fact, so "0m" says nothing.
   const showDuration = durationMs >= 60_000;
 
@@ -268,7 +270,8 @@
   }
 
   // Per-exercise breakdown — superset members folded into a bracketed group.
-  const breakdown = foldSupersets(exercises);
+  // Exercises left out (no sets after the unlogged ones were dropped) are in the "left out" line, not here.
+  const breakdown = foldSupersets(exercises.filter((ex) => ex.sets.length > 0));
 
   function isBodyweight(ex: ExerciseEntry): boolean {
     // By name too: a push-up or pull-up whose exercise has no type yet is still bodyweight work.
@@ -485,6 +488,9 @@
     class="shrink-0 border-t border-border bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] flex flex-col gap-2"
     in:fade={{ duration: 300, delay: 650 }}
   >
+    {#if authStore.isAuthenticated && connectionStatus.state === "disconnected"}
+      <p class="text-center text-[13px] text-muted-foreground">Saved on this phone. It backs up when you're online.</p>
+    {/if}
     <Button class="h-12 w-full rounded-xl text-[15px] font-semibold" onclick={async () => { if (note.trim() !== (session.note ?? "")) await onNote?.(note.trim()); void onDone(); }}>Save workout</Button>
     {#if onShare && authStore.isAuthenticated}
       <Button variant="outline" class="h-11 w-full rounded-xl" onclick={async () => { if (note.trim() !== (session.note ?? "")) await onNote?.(note.trim()); onShare({ ...session, note: note.trim() || null }); }}>Save and share</Button>

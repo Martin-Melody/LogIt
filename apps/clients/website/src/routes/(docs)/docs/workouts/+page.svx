@@ -16,19 +16,26 @@ Tap Start on Home's Today card. With an active split, today's day loads with its
 start an empty workout. The exercise you're on is lifted out as a card; the ones you've finished fold to
 one line with what you did, and the rest wait under Up next with their plan in blue. Tap any of them to
 open it. Tap the circle on a set when you've done it: it fills in what was planned and starts your rest
-timer in the bar at the bottom (−15, +15 or Skip), then asks how many more you could have done: one tap,
-or ignore it. You can turn that off in Settings › Workout. Tap the line under an exercise's name ("+2 kg ·
+timer. Under the set, **Reps left?** asks how many more you could have done: tap 3+, 2, 1 or 0, or ignore
+it. It stays until you tick your next set, then folds into a small tag like "2 left" on that set; tap
+the tag to change your answer. Settings › Workout › Ask how hard a set was has Every set, Last set or
+Off. While you rest, a panel at the bottom shows the next exercise and set, the clock and −15 and +15;
+The Add button stays beside it. At zero it says "Rest done" until you tick the next set.
+
+Tap the line under an exercise's name ("+2 kg ·
 A set goes up at 7 reps") to see why it planned that weight. Swipe a set left for its options (the kind
 of set, reps left, rest after it, a note, move it or delete it), and hold its number to drag it. The ⋯ next
 to an exercise swaps it (just today, or in your plan too), groups it into a superset or circuit, adds
 warm-ups, sets its rest or machine, or removes it. Add to workout at the bottom finds exercises, cardio,
 drills and plugin blocks, several at once. The ⋮ menu at the top has Undo, Redo, Change the order and
 Discard workout. Tap Finish when you're done: you see what's planned for next time and what you skipped,
-and progression works out your next targets from it. The chevron at the top left minimises the workout
+and progression works out your next targets from it. The Share button at the top of a workout in your history opens **Share this workout**: Post to your feed, Add to your story, Send in a message, or Share to other apps. The chevron at the top left minimises the workout
 to a bar above the nav, so you can look at anything else and come straight back. The tour the app shows on your first
 workout:
 
 <HowTo id="app.session" />
+
+Dips and pull-ups with weight added are planned from your body weight plus the weight you add, so the plan follows your real strength. Keep your weight up to date (see [Bodyweight](/docs/bodyweight)). Sled push and yoke carry log weight and distance. Signed in and can't reach the server? The workout says "Offline" at the top; it's saved on your phone and syncs when you're back online.
 
 ## On the web
 

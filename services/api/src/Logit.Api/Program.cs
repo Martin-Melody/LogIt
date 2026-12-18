@@ -214,6 +214,18 @@ builder.Services.AddRateLimiter(o =>
                 Window = TimeSpan.FromMinutes(10),
                 QueueLimit = 0,
             }));
+    // Password reset emails and reset attempts: 5 per address per 10 minutes, so nobody can use the
+    // forgot form to flood an inbox. Auth:ResetsPer10Minutes overrides it (tests raise it).
+    var resetLimit = Math.Max(1, builder.Configuration.GetValue("Auth:ResetsPer10Minutes", 5));
+    o.AddPolicy(Registration.ResetRateLimitPolicy, ctx =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = resetLimit,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+            }));
     // Scan-to-sign-in: starting a request, and the phone looking one up or answering it.
     // 20 per address per 10 minutes. Polling (every 2 s for up to 2 min) has its own, looser
     // limit. Pairing:StartsPer10Minutes / Pairing:PollsPerMinute override them.
@@ -260,14 +272,15 @@ builder.Services.AddRateLimiter(o =>
                 Window = TimeSpan.FromHours(1),
                 QueueLimit = 0,
             }));
-    // Crash reports need no sign-in: 10 per phone (or address) per hour. The app sends at most
-    // a few per session, so this only stops a crash loop or someone posting junk.
+    // Crash reports need no sign-in: 30 per address per hour. The app sends at most a few per
+    // session, so this only stops a crash loop or someone posting junk. Keyed on the address,
+    // not the X-Logit-Device header, which the sender chooses (rotating it would skip the limit).
     o.AddPolicy(DiagnosticsEndpoints.CrashRateLimitPolicy, ctx =>
         RateLimitPartition.GetFixedWindowLimiter(
-            DiagnosticsEndpoints.DeviceIdOf(ctx) ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
+                PermitLimit = 30,
                 Window = TimeSpan.FromHours(1),
                 QueueLimit = 0,
             }));
@@ -325,6 +338,20 @@ if (trustForwardedHeaders) app.UseForwardedHeaders();
 // outside the exception handler so a 500's body still reaches the browser app.
 app.UseRequestLogging();
 app.UseCors();
+// Body size: 2 MB unless the route legitimately takes more. Sync keeps Kestrel's 30 MB (a push can
+// carry photos still held as data URLs); photos and voice notes have their own caps in their endpoints.
+app.Use(async (ctx, next) =>
+{
+    var path = ctx.Request.Path;
+    long limit = path.StartsWithSegments("/sync") ? 30_000_000
+        : path.StartsWithSegments("/photos") ? 16 * 1024 * 1024
+        : path.StartsWithSegments("/voice") ? 3 * 1024 * 1024
+        : 2 * 1024 * 1024;
+    if (ctx.Request.ContentLength > limit) { ctx.Response.StatusCode = StatusCodes.Status413PayloadTooLarge; return; }
+    // Kestrel enforces it for bodies with no Content-Length (chunked).
+    if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } f) f.MaxRequestBodySize = limit;
+    await next();
+});
 app.UseJsonExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -545,6 +545,8 @@ public static class CoachPaymentEndpoints
 
         var me = caller.GetUserId();
         if (link.CoachId == me) return Results.BadRequest(new { error = "This is your own link." });
+        if (await db.Blocks.AnyAsync(b => (b.BlockerId == link.CoachId && b.BlockedId == me) || (b.BlockerId == me && b.BlockedId == link.CoachId), ct))
+            return Error(404, "not_found", "That link doesn't exist.");
         if (link.PaidPackage is not { } package)
             return Results.BadRequest(new { error = "This link is free: send a request instead.", code = "no_package" });
 
@@ -575,7 +577,7 @@ public static class CoachPaymentEndpoints
                 Description: package.Description,
                 CustomerEmail: string.IsNullOrWhiteSpace(client.Email) ? null : client.Email,
                 ClientReferenceId: me.ToString(),
-                Metadata: meta.ToMetadata(),
+                Metadata: meta.ToMetadata(config["Jwt:Secret"] ?? ""),
                 SuccessUrl: successUrl,
                 CancelUrl: req.CancelUrl), ct);
             return Results.Ok(new { url = start.Url });
@@ -599,7 +601,7 @@ public static class CoachPaymentEndpoints
     /// waiting for the webhook (both are safe to run).
     private static async Task<IResult> ConfirmCheckout(
         [FromBody] ConfirmCheckoutRequest req, ClaimsPrincipal caller, AppDbContext db, ICoachStripe stripe,
-        CoachPaymentService payments, TimeProvider clock, ILoggerFactory lf, CancellationToken ct)
+        CoachPaymentService payments, IConfiguration config, TimeProvider clock, ILoggerFactory lf, CancellationToken ct)
     {
         // Paid through a link (its code) or for an offer (canvas J1).
         Guid? coachId = null;
@@ -627,7 +629,7 @@ public static class CoachPaymentEndpoints
             lf.CreateLogger("Logit.CoachPayments").LogWarning("Couldn't read checkout {Session}: {Reason}", req.SessionId, ex.Message);
             return Results.NotFound();
         }
-        if (CheckoutMeta.From(info.Metadata) is not { } meta || meta.ClientId != caller.GetUserId()) return Results.NotFound();
+        if (CheckoutMeta.From(info.Metadata, config["Jwt:Secret"] ?? "") is not { } meta || meta.ClientId != caller.GetUserId()) return Results.NotFound();
         if (!info.Paid) return Results.Ok(new { status = "pending" });
 
         var rel = await payments.FulfillCheckoutAsync(account.StripeAccountId, info, clock.GetUtcNow().UtcDateTime, ct);

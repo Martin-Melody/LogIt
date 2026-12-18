@@ -84,7 +84,7 @@ for (const [label, planName, dayNames] of NAMES) {
     await expect(next.getByRole("button", { name: "Sunday: rest" })).toBeVisible();
     await expect(page.getByText(/Mon,? 21 Dec/)).toHaveCount(2);
     await expect(page.getByText(/Sun,? 27 Dec/)).toHaveCount(0);
-    await expect(page.getByText(/Moved along/)).toHaveCount(0);
+    await expect(page.getByText(/Next in your plan/)).toHaveCount(0);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-${label}-next-week.png`, fullPage: true });
 
     // Monday's sheet shows one workout and offers the other.
@@ -111,7 +111,7 @@ test("a missed workout leaves every other workout on its own weekday", async ({ 
   await expect(strip.getByRole("button", { name: `Friday: ${dayNames[0]}, planned` })).toBeVisible();
   await expect(strip.getByRole("button", { name: `Saturday: ${dayNames[2]}, planned` })).toBeVisible();
   await expect(strip.getByRole("button", { name: "Sunday: rest" })).toBeVisible();
-  await expect(page.getByText(/carried over|Moved along|moved to/)).toHaveCount(0);
+  await expect(page.getByText(/carried over|Next in your plan|moved to/)).toHaveCount(0);
   // Monday's second workout is asked about, and skipping it changes nothing else.
   await expect(page.getByText(`${dayNames[2]} was Monday`)).toBeVisible();
   await expect(page.getByText("Do it today as an extra, or skip it. Your other days stay where they are.")).toBeVisible();

@@ -2,7 +2,7 @@
 // did, and what happens next. A program ends when its weeks are over, or as soon as every day of its last
 // week is done (a one-week block finished on Thursday is finished, not "week 1 of 1" until Sunday).
 import { dayForWeek, getProgramProgress, getProgramStartMs, type CoachProgram } from "./CoachProgram";
-import { estimated1RM } from "./oneRepMax";
+import { setStrengthKg } from "./strengthEstimate";
 import type { WorkoutSession, StrengthBlockData } from "./workout";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -77,7 +77,7 @@ export function endedProgram(programs: CoachProgram[], sessions: Session[], nowM
       const key = data.exerciseName.toLowerCase();
       for (const set of data.sets) {
         if (!set.completed || set.setType === "warmup" || !(set.weight > 0) || !(set.reps > 0)) continue;
-        const e = estimated1RM(set.weight, set.reps);
+        const e = setStrengthKg(set);
         if (!bestBy.has(key) || e > bestBy.get(key)!.e) bestBy.set(key, { exerciseName: data.exerciseName, weight: set.weight, reps: set.reps, e });
       }
     }

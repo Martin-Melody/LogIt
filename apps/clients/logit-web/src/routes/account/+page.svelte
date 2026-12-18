@@ -84,6 +84,10 @@
       passwordError = "Passwords don't match.";
       return;
     }
+    if (newPassword.length < 8) {
+      passwordError = "Passwords need at least 8 characters.";
+      return;
+    }
     savingPassword = true;
     try {
       await apiClient.changePassword(currentPassword, newPassword);

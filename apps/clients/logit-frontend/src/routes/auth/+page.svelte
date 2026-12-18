@@ -126,7 +126,7 @@
     (mode === "register" && !ageOk) ||
     !form.username.trim() ||
     !form.password ||
-    (mode === "register" && (!form.email.trim() || passwordMismatch || !form.confirmPassword)) ||
+    (mode === "register" && (!form.email.trim() || passwordMismatch || !form.confirmPassword || form.password.length < 8)) ||
     (inviteRequired && !inviteCode.trim())
   );
 
@@ -242,6 +242,18 @@
           form.username.trim(), form.email.trim(), form.password, displayName,
           inviteRequired ? inviteCode : undefined,
         );
+      }
+      // Joined a coach on the web first (their invite link), then signed in here: the coach's program is the
+      // plan, as it is after joining in the app, so no "What do you want from training?" and no second plan (31.39).
+      if (!get(onboarding).completed && !redirectTo.startsWith("/onboarding/")) {
+        const { coachApi } = await import("@logit/core/api/coachApi");
+        if ((await coachApi.listCoaches().catch(() => [])).some((r) => r.status === "active")) {
+          const [{ resetTours }, { pullAfterJoin }] = await Promise.all([import("$lib/tour/index"), import("$lib/sync/syncService")]);
+          resetTours();
+          onboarding.complete();
+          await pullAfterJoin();
+          return void (await goto("/my-coach?joined=1"));
+        }
       }
       await goto(resolveRedirect());
     } catch (e) {
@@ -393,6 +405,7 @@
             bind:value={form.password} />
           <button type="button"
             class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+            aria-label={showPassword ? "Hide password" : "Show password"}
             onclick={() => (showPassword = !showPassword)}>
             {#if showPassword}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if}
           </button>
@@ -419,6 +432,7 @@
               bind:value={form.confirmPassword} />
             <button type="button"
               class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
+              aria-label={showConfirmPassword ? "Hide password" : "Show password"}
               onclick={() => (showConfirmPassword = !showConfirmPassword)}>
               {#if showConfirmPassword}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if}
             </button>

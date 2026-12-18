@@ -19,9 +19,31 @@ The first time you open LogIt it asks three things: what you want from training,
 been lifting, and how many days a week you can train. From those it makes a plan: full body for 2 or
 3 days, upper/lower for 4, or upper/lower plus push/pull/legs for 5 or 6, each day on a weekday. On
 the plan screen you can say what equipment you have (full gym, home gym, dumbbells only) and how long
-a workout can be, and the exercises change to match. Your goal sets each exercise's rep range (for
+a workout can be, and the exercises change to match. If you've lifted before, LogIt also asks you to **Pick up where you left off**: **Import my history**, or **Just enter my best lifts** (a recent heavy set is enough). Your first sets are planned from them. They show as "Before LogIt" on the exercise's page and count as records to beat. Your goal sets each exercise's rep range (for
 example 5–8 on the big lifts for "stronger and bigger"), and the days become your weekly target.
-It's an ordinary split afterwards: change anything in it, or tap Other plans and then Build my own.
+If you choose **I compete**, the plan is a powerlifting one: squat, bench and deadlift twice a week, with a few accessories, on the weekdays you pick, and you can add a meet date (see [Seasons](/docs/blocks#seasons)). It's an ordinary split afterwards: change anything in it, or tap Other plans and then Build my own.
+
+## Your week on Home
+
+Home's Today card says what's today and what's next. On a rest day it says "Rest day" with the next
+workout and its date under **Next**, then the ones after under **Then**, and a **Train anyway** button. Tap a day in the
+week strip to see it. **Next week** shows next week's strip with its dates (you can also swipe the days
+sideways), and **This week** takes you back.
+
+In a split set to **By weekday**, every workout stays on its own weekday, every week. Nothing is
+carried over. In a split set to **In order**, the days follow each other: a workout you miss is still next.
+Change this at the top of the split's page.
+
+If a workout's weekday goes by without it, Home shows a **Missed** box that says "Do it today as an
+extra, or skip it. Your other days stay where they are." Tap **Do it today** or **Skip it**.
+
+To change one week only, tap the day in the strip and choose **Move to another day** (a day that's still free) or
+**Skip this day**. This works for this week and next week, and a skipped day has **Put it back**. Your
+plan doesn't change. When you pick a new weekday for a day in the split itself, LogIt asks whether it
+starts **This week** or **Next week**.
+
+A plan you make yourself, or a program from your coach, asks for its first day when you start it:
+today, next Monday or a date you pick. Until then Home keeps your current split.
 
 ## On the phone
 

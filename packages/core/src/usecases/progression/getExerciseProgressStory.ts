@@ -9,7 +9,7 @@ import type { MuscleGroup } from "../../domain/exercise";
 import { isWithinTrainingBlockTag } from "../../domain/trainingBlockTag";
 import { getExerciseAnalytics } from "./getExerciseAnalytics";
 import { getSuggestion } from "./getSuggestion";
-import { bestWorkingSet } from "./getSessionPRs";
+import { bestWorkingSet, isBetterSet } from "../../domain/sessionHistory";
 import type { ExerciseHistoryEntry } from "../../domain/progression";
 import type { ProgressionDeps } from "./deps";
 import { getExerciseProgressionSettings } from "./exerciseProgressionSettings";
@@ -177,7 +177,7 @@ export function recordDates(history: ExerciseHistoryEntry[], before?: { weightKg
   for (const h of [...history].sort((a, b) => a.performedAtMs - b.performedAtMs)) {
     const set = bestWorkingSet(h.sets.filter((s) => s.completed !== false));
     if (!set) continue;
-    if (!best || set.weight > best.weight || (set.weight === best.weight && set.reps > best.reps)) {
+    if (!best || isBetterSet(set, best)) {
       out.add(h.performedAtMs);
       best = { weight: set.weight, reps: set.reps };
     }

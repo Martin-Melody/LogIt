@@ -21,6 +21,7 @@
   import * as Card from "$lib/components/ui/card";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import WeekDaySheet from "./WeekDaySheet.svelte";
+  import { Button } from "$lib/components/ui/button";
   import StartPlanSheet from "$lib/features/plans/StartPlanSheet.svelte";
   import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
   import { groupLabel, lighterGroups, lighterTags, loadLighterTags, type LighterGroup } from "$lib/features/lighter/lighterBlocks";
@@ -355,7 +356,7 @@
     if (split?.schedule !== "weekdays" || day.weekday == null || day.weekday === dayOfWeek(dateIso)) return null;
     if (day.weekMoves?.some((m) => m.week === weekStartIso(dateIso))) return `Moved from ${WEEKDAYS[day.weekday]}.`;
     // Why in one go: the order moved it along (round 30, Nora read "Usually Wednesday. The days keep their order." as a contradiction).
-    return `Moved along from ${WEEKDAYS[day.weekday]}.`;
+    return `Next in your plan (normally ${WEEKDAYS[day.weekday]}).`;
   }
 
   // After the card's next workout: the one after it, with its date.
@@ -366,6 +367,8 @@
 
   /** A day of a coach's program: moved or skipped this program week (`to` null), or put back (undefined), with Undo. */
   let movingProgramDay = $state(false);
+  // "Can't make it?" on a coach's next day: Skip and Move were only on the card the day it was due (31.40, two testers).
+  let cantMakeNext = $state(false);
   async function changeProgramDay(day: ProgramDay, to: number | null | undefined, said: string) {
     const c = coached;
     if (!c || c.absWeek == null) return;
@@ -405,6 +408,14 @@
     openSlot = workoutSlots([...(week?.slots ?? []), ...(nextWeek?.slots ?? [])]).find((x) => x.dateIso === dateIso && x.dayId === day.id)
       ?? { dateIso, weekday: dayOfWeek(dateIso), dayId: day.id, dayName: name(day), state: dateIso === todayIso ? "today" : "planned" };
   }
+  // "Can't make it?": the card's workout day, when its sheet has Skip / Move to offer (a weekday plan, still ahead).
+  const changeSlot = $derived.by(() => {
+    const day = shownDay;
+    if (!day || coached || showNext || split?.schedule !== "weekdays") return null;
+    const dateIso = startDay ? todayIso : card.kind === "done" || card.kind === "rest" ? card.next?.dateIso : null;
+    const slot = dateIso ? workoutSlots([...(week?.slots ?? []), ...(nextWeek?.slots ?? [])]).find((x) => x.dateIso === dateIso && x.dayId === day.id) : null;
+    return slot && (slot.state === "today" || slot.state === "planned") ? slot : null;
+  });
   const slotWeek = $derived(openSlot && nextWeek?.slots.some((x) => x.dateIso === openSlot!.dateIso) ? nextWeek : week);
   const openDay = $derived(openSlot?.dayId && split ? (split.days.find((d) => d.id === openSlot!.dayId) ?? null) : null);
   const openSessionId = $derived(
@@ -620,6 +631,13 @@
             {@render exerciseList(programLines(coached.next.day), Math.max(0, coached.next.day.blocks.length - SHOWN))}
           </div>
         {/if}
+        {#if coached.next && canChangeProgramDay && coached.next.atMs <= Date.now()}
+          {#if cantMakeNext}
+            {@render dayChange(coached.next.day, "Skip this day")}
+          {:else}
+            <Button variant="outline" class="h-11 min-h-11 w-full rounded-[10px] text-sm font-medium" onclick={() => (cantMakeNext = true)}>Can't make it?</Button>
+          {/if}
+        {/if}
         <div class="flex gap-2">
           {#if coached.next}
             <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startProgramDay(coached!.next!.day)}>Train anyway</button>
@@ -670,6 +688,9 @@
           <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => (picking = true)}>Another day</button>
         {/if}
         <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
+        {#if changeSlot}
+          <Button variant="outline" class="h-11 min-h-11 flex-1 rounded-[10px] text-sm font-medium" onclick={() => (openSlot = changeSlot)}>Can't make it?</Button>
+        {/if}
       </div>
       {@render comingUp(upcoming.slice(0, 2), "Next")}
     {:else if card.kind === "done" || card.kind === "rest"}
@@ -700,6 +721,9 @@
           <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => nextDay && void start(nextDay)}>Train anyway</button>
         {/if}
         <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
+        {#if changeSlot}
+          <Button variant="outline" class="h-11 min-h-11 flex-1 rounded-[10px] text-sm font-medium" onclick={() => (openSlot = changeSlot)}>Can't make it?</Button>
+        {/if}
       </div>
     {:else}
       {@const myCoach = !split && authStore.isAuthenticated ? cachedCoaches()[0] : undefined}
@@ -804,10 +828,11 @@
 {#snippet exerciseRows(lines: Line[])}
   <ul class="flex w-full flex-col gap-2.5 text-[15px]">
     {#each lines as line, i (i)}
-      <li class="flex items-baseline justify-between gap-3">
+      <!-- On a narrow phone the plan drops under the name instead of squeezing it mid-word ("Overhea d Press"). -->
+      <li class="flex flex-wrap items-baseline justify-between gap-x-3">
         <span class="min-w-0 line-clamp-2 break-words">{line.name}</span>
         {#if line.pct}<span class="ml-auto shrink-0 rounded-md border border-sky-300/70 px-1.5 text-xs text-sky-700 dark:border-sky-800 dark:text-sky-300">{line.pct}%</span>{/if}
-        {#if line.target}<span class="shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}{#if line.extra}<span class="ml-1 font-medium text-muted-foreground">+{line.extra}</span>{/if}</span>{/if}
+        {#if line.target}<span class="ml-auto shrink-0 font-semibold tabular-nums text-sky-700 dark:text-sky-300">{line.target}{#if line.extra}<span class="ml-1 font-medium text-muted-foreground">+{line.extra}</span>{/if}</span>{/if}
       </li>
     {/each}
   </ul>

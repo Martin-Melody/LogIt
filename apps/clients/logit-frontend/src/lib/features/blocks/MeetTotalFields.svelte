@@ -4,7 +4,7 @@
   import { profile } from "$lib/stores/profile.store";
   import { fromDisplayWeight, formatWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { totalKg, type MeetTotal } from "@logit/core/domain/season";
-  import type { bigThreeNow } from "./seasonPace";
+  import type { bigThreeNow } from "@logit/core/domain/season";
 
   let { total = $bindable(null), estimate = null, initial = null, optional = true }: { total: MeetTotal | null; estimate?: ReturnType<typeof bigThreeNow> | null; initial?: MeetTotal | null; optional?: boolean } = $props();
 
@@ -25,7 +25,7 @@
         <span class="text-[12px] text-muted-foreground">{label}</span>
         <input class={input} type="text" inputmode="decimal" placeholder={weightUnitLabel(unit)}
           aria-label="{label} for the meet, {weightUnitLabel(unit)}" bind:value={typed[k as "squat"]} />
-        {#if est}<span class="text-right text-[11px] text-muted-foreground tabular-nums">now about {Math.round(toDisplayWeight(est, unit))}</span>{/if}
+        {#if est}<span class="text-right text-[11px] text-muted-foreground tabular-nums">now about {show(est)}</span>{/if}
       </label>
     {/each}
   </div>

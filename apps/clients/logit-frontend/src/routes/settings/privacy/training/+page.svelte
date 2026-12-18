@@ -1,4 +1,4 @@
-<!-- Settings › Privacy › Workouts, story and training now (design canvas S4; workouts: round 30,
+<!-- Settings › Privacy › Who sees your workouts and story (design canvas S4; workouts: round 30,
      call H, Strava's activity privacy inside the account's own): Close friends and Hide story
      from (Instagram's story controls), who can cheer and reply, and training now (Instagram's
      activity status). -->
@@ -58,7 +58,7 @@
   const option = "flex min-h-13 cursor-pointer items-center justify-between gap-3 border-b border-border px-3 text-[15px] last:border-b-0";
 </script>
 
-<SettingsPage title="Workouts, story and training now">
+<SettingsPage title="Who sees your workouts and story">
   {#if error}
     <p class="px-1 text-sm text-muted-foreground">Couldn't load your settings. <button type="button" class="font-medium text-foreground underline underline-offset-4" onclick={load}>Try again</button></p>
   {:else if !settings}

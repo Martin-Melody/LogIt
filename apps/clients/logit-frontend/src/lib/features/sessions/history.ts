@@ -71,8 +71,9 @@ export function buildHistory(
   volumeCtx: VolumeContext | null,
   before: StartingLift[] = [],
 ): History {
-  const comparisons = compareSessions(sessions);
-  const prs = historyPRs(sessions, before);
+  const assistedOf = (id: string | undefined) => !!id && volumeCtx?.typeById.get(id) === "assisted";
+  const comparisons = compareSessions(sessions, assistedOf);
+  const prs = historyPRs(sessions, before, assistedOf);
   const entries: HistoryEntry[] = sessions.map((session) => {
     const inferred = session.source ? null : inferSplitDay(session, splits);
     const autoTitle = sessionTitle({ ...session, name: null }, { musclesOf, inferredDayName: inferred?.dayName });

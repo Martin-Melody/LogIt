@@ -1,3 +1,4 @@
+import { bodyweightKgNow } from "@logit/core/domain/bodyweight";
 import { plannedBlockName } from "@logit/core/domain/WorkoutSplit";
 import type { WidgetDataNeed, WidgetInput } from "@logit/core/plugins/widgetView";
 import { gatherWidgetInputFrom } from "@logit/core/plugins/widgetInputGather";
@@ -125,7 +126,7 @@ export async function gatherWidgetInput(needs: WidgetDataNeed[]): Promise<Widget
       // Their own plan isn't a coach's (round 30, Ciara: "from your coach's program" with no coach).
       return { from: coached.own ? "your plan" : name ? `${name}'s program` : "your coach's program", rows: programNextTargets(coached.program, sessions, Date.now(), 4, get(profile).weightUnit) };
     },
-    fallbackWeightKg: p.weight != null && p.weightUnit === "kg" ? p.weight : null,
+    fallbackWeightKg: bodyweightKgNow([], p),
     weightUnit: (p.weightUnit as "kg" | "lbs") ?? "kg",
     plan: () => {
       const split = get(activeSplit);

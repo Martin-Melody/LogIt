@@ -6,7 +6,7 @@
 // movement's level stand in. Suggestions take the low end: starting too light costs one easy set,
 // too heavy a failed one. Machines are the least sure (stacks differ by brand).
 
-import { estimated1RM } from "./oneRepMax";
+import { setStrengthKg } from "./strengthEstimate";
 import { loggedExercises } from "./loggedSets";
 import type { WorkoutSession } from "./workout";
 
@@ -104,7 +104,7 @@ export function knownLifts(sessions: WorkoutSession[], now: number, days = 180):
       for (const set of ex.sets) {
         if (set.withoutKit?.length || set.lighter) continue;
         if (set.setType === "warmup" || set.weight <= 0 || set.reps < 1 || set.reps > 12) continue;
-        const e1rm = estimated1RM(set.weight, set.reps);
+        const e1rm = setStrengthKg(set);
         const key = ex.exerciseName.trim().toLowerCase();
         const cur = by.get(key);
         if (!cur || e1rm > cur.e1rm) by.set(key, { name: ex.exerciseName.trim(), e1rm, weight: set.weight, reps: set.reps, atMs: s.startedAtMs });

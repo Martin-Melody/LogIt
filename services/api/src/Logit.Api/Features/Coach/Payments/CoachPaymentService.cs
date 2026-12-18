@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Logit.Api.Data;
 using Logit.Api.Data.Entities;
 using Logit.Api.Features.Email;
@@ -9,7 +11,14 @@ namespace Logit.Api.Features.Coach.Payments;
 /// coaching without anything stored before the client paid.
 public record CheckoutMeta(Guid CoachId, Guid ClientId, Guid? LinkId, Guid? PackageId, SharingDto Sharing, Guid? OfferId = null)
 {
-    public Dictionary<string, string> ToMetadata() => new()
+    public Dictionary<string, string> ToMetadata(string secret)
+    {
+        var m = Fields();
+        m["logit_sig"] = Sign(m, secret);
+        return m;
+    }
+
+    private Dictionary<string, string> Fields() => new()
     {
         ["logit_coach"] = CoachId.ToString(),
         ["logit_client"] = ClientId.ToString(),
@@ -22,8 +31,16 @@ public record CheckoutMeta(Guid CoachId, Guid ClientId, Guid? LinkId, Guid? Pack
             .Select(b => b ? '1' : '0')),
     };
 
-    public static CheckoutMeta? From(IReadOnlyDictionary<string, string> m)
+    // A coach owns their Stripe account and can make a session with any metadata, so only
+    // metadata LogIt signed when it created the session is believed.
+    private static string Sign(IReadOnlyDictionary<string, string> m, string secret) => Convert.ToHexString(HMACSHA256.HashData(
+        Encoding.UTF8.GetBytes("checkout-meta:" + secret),
+        Encoding.UTF8.GetBytes(string.Join('|', m.Where(kv => kv.Key.StartsWith("logit_") && kv.Key != "logit_sig").OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + "=" + kv.Value)))));
+
+    public static CheckoutMeta? From(IReadOnlyDictionary<string, string> m, string secret)
     {
+        if (secret.Length == 0 || !m.TryGetValue("logit_sig", out var sig)
+            || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(sig), Encoding.UTF8.GetBytes(Sign(m, secret)))) return null;
         if (!m.TryGetValue("logit_coach", out var c) || !Guid.TryParse(c, out var coachId)) return null;
         if (!m.TryGetValue("logit_client", out var k) || !Guid.TryParse(k, out var clientId)) return null;
         Guid? link = m.TryGetValue("logit_link", out var l) && Guid.TryParse(l, out var lid) ? lid : null;
@@ -69,7 +86,7 @@ public class CoachPaymentService(
         string accountId, CheckoutInfo info, DateTime now, CancellationToken ct)
     {
         if (!info.Paid) return null;
-        var meta = CheckoutMeta.From(info.Metadata);
+        var meta = CheckoutMeta.From(info.Metadata, config["Jwt:Secret"] ?? "");
         if (meta is null)
         {
             log.LogWarning("Checkout {SessionId} on {Account} has no LogIt details; ignored", info.SessionId, accountId);

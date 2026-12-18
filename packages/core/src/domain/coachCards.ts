@@ -9,6 +9,7 @@ import { questionsFor, type AskedQuestion, type CheckinAnswer, type CheckinSched
 import { dayTotals, type DiaryDay, type WeightEntry } from "./nutrition";
 import { dueOn, isSatisfied, type Habit, type HabitEntry } from "./habit";
 import { addDays } from "./dateIso";
+import { formatModeLoad, getLoadMode } from "./bodyweight";
 import { exerciseIndex } from "./exerciseIndex";
 import { smoothWeightSeries } from "../nutrition/trend";
 import type { WorkoutSession } from "./workout";
@@ -182,7 +183,7 @@ function trainingCard(i: CoachCardInput): WidgetView {
   // Up as shown, rounded to the plate step: a sliver more counted as a record next to "30 → 30 kg ±0" (round 30, Dev).
   const u = i.weightUnit ?? "kg";
   const records = now.filter((h) => { const p = prior.get(h.id); return !!p && p.e1rm > 0 && shownEstimateKg(h.e1rm, u) > shownEstimateKg(p.e1rm, u); });
-  stats.push({ label: "New records", value: String(records.length), sublabel: records.slice(0, 3).map((r) => `${r.name} ${kg(r.weight, i.weightUnit)} × ${r.reps}`).join(", ") || undefined });
+  stats.push({ label: "New records", value: String(records.length), sublabel: records.slice(0, 3).map((r) => `${r.name} ${formatModeLoad(r.weight, getLoadMode(undefined, [r.weight], r.name), u, { withUnit: false })} × ${r.reps}`).join(", ") || undefined });
   return { title: "Training", body: [{ kind: "stat-grid", stats }], action: { navigate: "?tab=training" } };
 }
 

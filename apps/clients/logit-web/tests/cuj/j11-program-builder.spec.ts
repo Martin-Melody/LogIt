@@ -132,8 +132,8 @@ test("J11 a program built on the web, followed on the phone", async ({ journey }
   await tap(page.getByRole("button", { name: "Check them" }));
   const check = page.getByRole("dialog", { name: "Ava's weights" });
   await expect(check.getByRole("row", { name: /^Squat/ })).toContainText("80 kg × 6 @ 9");
-  await expect(check.getByRole("textbox", { name: "Squat estimated max" })).toHaveValue("96");
-  await expect(check.getByRole("textbox", { name: "Bench Press estimated max" })).toHaveValue("66");
+  await expect(check.getByRole("textbox", { name: "Squat estimated max" })).toHaveValue("99");
+  await expect(check.getByRole("textbox", { name: "Bench Press estimated max" })).toHaveValue("68");
   // What week 2 plans from them, as Ava's phone will (21.67).
   await expect(check.getByRole("row", { name: /^Squat/ })).toContainText("77.5 kg × 5 / 5 / 5");
   await expect(check.getByRole("row", { name: /^Bench Press/ })).toContainText("50 kg × 8 / 8 / 8");

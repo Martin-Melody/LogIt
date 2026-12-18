@@ -1,3 +1,4 @@
+import { bodyweightKgNow } from "@logit/core/domain/bodyweight";
 import { trainingDayOn } from "./trainingDay";
 import {
   addDiaryItem,
@@ -56,7 +57,7 @@ export async function dayContext(
 ): Promise<{ eaten: MacroTotals; target: MacroTotals | null; day: DiaryDay | null }> {
   const repo = getNutritionRepo();
   const p = get(profile);
-  const fallbackKg = p.weight != null && p.weightUnit === "kg" ? p.weight : null;
+  const fallbackKg = bodyweightKgNow([], p);
   const [day, nut] = await Promise.all([
     repo.getDay(dateIso),
     trainingDayOn(dateIso).then((trainingDay) => getNutritionTargets(getNutritionDeps(), { fallbackWeightKg: fallbackKg, dateIso, trainingDay })).catch(() => null),

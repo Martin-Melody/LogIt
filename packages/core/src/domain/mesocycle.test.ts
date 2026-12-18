@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { deloadNextWeek, deloadProposal, cellKey, copyWeek, fillCellToEnd, insertWeek, setBlockCell, startDraft, easierWeekDue, repeatIfDue, blockToday, easierSpans, easierSpansText, blockWeekNumber, currentBlock, easierWeek, everyNthWeek, mondayOf, newMesocycle, nextMonday, pauseBlock, replanWeeks, resumeBlock, runAgain, setBlockWeek, shouldPauseForBreak, weeksAway, templateWeeks } from "./mesocycle";
 import type { WorkoutSplit } from "./WorkoutSplit";
 
@@ -147,5 +147,19 @@ describe("weeksAway", () => {
     expect(weeksAway(28)).toBe(4);
     expect(weeksAway(31)).toBe(4);
     expect(weeksAway(0)).toBe(1);
+  });
+});
+
+describe("block weeks over a clock change (Europe/Dublin)", () => {
+  const prev = process.env.TZ;
+  beforeAll(() => { process.env.TZ = "Europe/Dublin"; });
+  afterAll(() => { process.env.TZ = prev; });
+
+  it("a block started Monday 22 March 2027 is in week 3 on Monday 5 April, and repeats on a Monday", () => {
+    const m = { ...newMesocycle({ plan: { kind: "none" }, template: "own", length: 2, nowMs: 0 }), startedAtMs: new Date(2027, 2, 22).getTime() };
+    expect(blockWeekNumber(m, new Date(2027, 3, 5, 0, 30).getTime())).toBe(3);
+    expect(blockToday(m, new Date(2027, 3, 1).getTime())!.weekStartMs).toBe(new Date(2027, 2, 29).getTime());
+    expect(nextMonday(new Date(2027, 2, 25).getTime())).toBe(new Date(2027, 2, 29).getTime());
+    expect(new Date(nextMonday(new Date(2026, 9, 21).getTime())).getHours()).toBe(0);
   });
 });

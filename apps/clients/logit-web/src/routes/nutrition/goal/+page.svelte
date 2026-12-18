@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bodyweightKgNow } from "@logit/core/domain/bodyweight";
   import { weightUnitLabel } from "@logit/core/domain/units";
   import { DateField } from "$lib/components/ui/date-field/index.js";
   import OptionSelect from "$lib/components/option-select.svelte";
@@ -20,7 +21,6 @@
     type Sex,
   } from "@logit/core/domain/nutrition";
   import { macroTargets } from "@logit/core/nutrition/targets";
-  import { smoothWeightSeries } from "@logit/core/nutrition/trend";
   import type { AlgorithmPreferencesField } from "@logit/core/domain/progression";
   import type { NutritionAlgorithm, NutritionAlgorithmMeta, DailyIntakePoint } from "@logit/core/domain/nutritionAlgorithm";
   import type { MacroTotals, WeightEntry } from "@logit/core/domain/nutrition";
@@ -150,8 +150,7 @@
       dailyIntake = intake;
       algorithms = config.algorithms;
 
-      const trend = smoothWeightSeries(weights);
-      currentWeightKg = trend.currentKg ?? (profile?.weight != null && profile.weightUnit === "kg" ? profile.weight : null);
+      currentWeightKg = bodyweightKgNow(weights, profile);
 
       if (existing) {
         goal = existing;

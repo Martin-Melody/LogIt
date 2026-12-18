@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { buildStarterPlan, starterPlanToSplit } from "./starterPlan";
 import { addDays } from "./dateIso";
-import { homeWeek, moveDayInWeek, planSplit, splitTimeline, type HomeWeek } from "./splitSchedule";
+import { homeWeek, moveDayInWeek, planSplit, reminderDays, splitTimeline, type HomeWeek } from "./splitSchedule";
 import { todayCard } from "./todayCard";
 import type { WorkoutSplit } from "./WorkoutSplit";
 
@@ -176,5 +176,41 @@ describe("Nora: the week ends with a workout still due", () => {
     expect(todayCard(hw.plan, { inProgress: false })).toMatchObject({ kind: "start", day: { id: a!.id } });
     expect(rows(hw)).toEqual(["2026-12-30 Full Body B", "2027-01-01 Full Body C", "2027-01-04 Full Body A"]);
     expect([hw.week.done, hw.of]).toEqual([0, 3]);
+  });
+});
+
+describe("reminderDays: workout reminders follow what Home shows", () => {
+  const MON = "2026-12-21";
+  const days = (split: WorkoutSplit, sessions: Sessions, today: string) =>
+    reminderDays(homeWeek(split, sessions, today, MON), today).map((r) => `${r.dateIso} ${r.name}`);
+
+  it("is the plan's days from today on, with each workout's name", () => {
+    expect(days(mwf, [], MON)).toEqual([
+      "2026-12-21 Full Body A", "2026-12-23 Full Body B", "2026-12-25 Full Body C",
+      "2026-12-28 Full Body A", "2026-12-30 Full Body B", "2027-01-01 Full Body C",
+    ]);
+  });
+  it("leaves out today once it's trained", () => {
+    expect(days(mwf, [did(MON, a!.id)], MON)[0]).toBe("2026-12-23 Full Body B");
+  });
+  it("follows a day moved to Thursday and drops a skipped one", () => {
+    const moved = moveDayInWeek(moveDayInWeek(mwf, b!.id, MON, 4), c!.id, MON, null);
+    expect(days(moved, [], MON).slice(0, 3)).toEqual(["2026-12-21 Full Body A", "2026-12-24 Full Body B", "2026-12-28 Full Body A"]);
+  });
+  it("uses a renamed day's name", () => {
+    const renamed = { ...mwf, days: mwf.days.map((d) => (d.id === b!.id ? { ...d, name: "Pull" } : d)) };
+    expect(days(renamed, [], MON)).toContain("2026-12-23 Pull");
+  });
+});
+
+describe("back after a break: what was missed inside it isn't asked about", () => {
+  const THU = "2026-12-24"; // Mon's A and Wed's B are gone by
+  it("asks about the missed days after a short gap", () => {
+    expect(homeWeek(mwf, [did("2026-12-18", c!.id)], THU, "2026-11-30").missed.map((m) => m.dayName)).toEqual(["Full Body A", "Full Body B"]);
+  });
+  it("asks about nothing after 14+ days without a workout", () => {
+    const hw = homeWeek(mwf, [did("2026-12-09", c!.id)], THU, "2026-11-30");
+    expect(hw.missed).toEqual([]);
+    expect(rows(hw)[0]).toBe("2026-12-25 Full Body C");
   });
 });

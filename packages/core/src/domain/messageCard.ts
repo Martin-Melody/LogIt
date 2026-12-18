@@ -4,6 +4,7 @@
 import { type CardioBlockData, type StrengthBlockData, type WorkoutSession } from "./workout";
 import { formatDuration } from "./time";
 import { formatWeight, fromDisplayWeight, type WeightUnit } from "./units";
+import { formatModeLoad, getLoadMode } from "./bodyweight";
 
 export type CardType = "WorkoutSession" | "PersonalRecord";
 export type WorkoutCard = { name?: string | null; atMs?: number; duration?: number; exercises?: { name: string; sets: number; top?: string }[] };
@@ -45,7 +46,7 @@ export function cardTitle(card: Card, viewerUnit: WeightUnit = "kg"): string {
   if (card.type === "PersonalRecord") {
     const { exerciseName, weight, unit, reps } = card.data;
     const kg = (unit === "lbs" || unit === "lb") && weight ? fromDisplayWeight(weight, "lbs") : (weight ?? 0);
-    return [exerciseName, weight ? `${formatWeight(kg, viewerUnit)}${reps ? ` × ${reps}` : ""}` : reps ? `${reps} reps` : ""].filter(Boolean).join(" ");
+    return [exerciseName, weight ? `${formatModeLoad(kg, getLoadMode(undefined, [kg], exerciseName), viewerUnit)}${reps ? ` × ${reps}` : ""}` : reps ? `${reps} reps` : ""].filter(Boolean).join(" ");
   }
   const { name, duration, exercises } = card.data;
   const n = exercises?.length ?? 0;

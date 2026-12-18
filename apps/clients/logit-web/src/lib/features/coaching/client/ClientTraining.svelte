@@ -13,9 +13,10 @@
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import { bestWorkingSet, historyPRs, sessionTitle, type HistoryPR } from "@logit/core/domain/sessionHistory";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
+  import { setStrengthKg } from "@logit/core/domain/strengthEstimate";
   import { getWebDeps } from "$lib/deps";
   import { viewingClient } from "$lib/viewingClient.svelte";
-  import { sessionVolumeKg } from "$lib/features/sessionVolume";
+  import { loadSessionVolume } from "$lib/features/sessionVolume";
   import NotShared from "./NotShared.svelte";
   import TrainingProgramCard from "./TrainingProgramCard.svelte";
   import StartingPoint from "./StartingPoint.svelte";
@@ -48,6 +49,7 @@
 
   const DAY = 86_400_000;
   let sessions = $state<WorkoutSession[]>([]);
+  let volumeOf = $state<((s: WorkoutSession) => number) & { assistedOf?: (id: string | undefined) => boolean }>(() => 0);
   let loading = $state(true);
   let error = $state<string | null>(null);
 
@@ -55,6 +57,7 @@
     if (!sharing.workouts) return void loadProgram();
     try {
       const all = await getWebDeps(clientId).workoutRepo.listAllSessions();
+      volumeOf = await loadSessionVolume(clientId);
       sessions = all.filter((s) => s.endedAtMs != null).sort((a, b) => b.startedAtMs - a.startedAtMs);
       await loadProgram();
     } catch (e) {
@@ -65,7 +68,7 @@
   });
 
   const recent = $derived(sessions.filter((s) => s.startedAtMs >= Date.now() - 28 * DAY));
-  const prs = $derived<Map<string, HistoryPR[]>>(historyPRs(sessions));
+  const prs = $derived<Map<string, HistoryPR[]>>(historyPRs(sessions, [], volumeOf.assistedOf));
 
   // Main lifts: the three exercises trained most in the last 12 weeks, best estimated 1RM per
   // session, oldest to newest.
@@ -80,7 +83,7 @@
         if (!best || best.weight <= 0) continue;
         const key = ex.exerciseName;
         const list = by.get(key) ?? [];
-        list.push({ t: s.startedAtMs, e1rm: estimated1RM(best.weight, best.reps) });
+        list.push({ t: s.startedAtMs, e1rm: setStrengthKg(best) });
         by.set(key, list);
       }
     }
@@ -213,7 +216,7 @@
                   <button type="button" class="text-left font-medium hover:underline" onclick={(e) => { e.stopPropagation(); void goto(`/clients/${clientId}/sessions/${s.id}`); }}>{sessionTitle(s)}</button>
                 </Table.Cell>
                 <Table.Cell class="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{s.endedAtMs && s.endedAtMs > s.startedAtMs ? `${Math.round((s.endedAtMs - s.startedAtMs) / 60_000)} min` : ""}</Table.Cell>
-                <Table.Cell class="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{(sessionVolumeKg(s) / 1000).toFixed(1)} t</Table.Cell>
+                <Table.Cell class="whitespace-nowrap px-3 py-2.5 text-muted-foreground">{(volumeOf(s) / 1000).toFixed(1)} t</Table.Cell>
                 <Table.Cell class="px-3 py-2.5">{#if p.length}<span class="rounded-full bg-warning/12 px-2 py-0.5 text-[11px] font-semibold text-warning">{p.length === 1 ? "PR" : `${p.length} PRs`}</span>{/if}</Table.Cell>
               </Table.Row>
             {:else}

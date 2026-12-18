@@ -7,6 +7,7 @@
   import { blockGrid, gridSetsByMuscle } from "@logit/core/domain/blockGrid";
   import PlanTable from "$lib/features/plans/PlanTable.svelte";
   import { blockCellsFromPlan, splitToPlan } from "@logit/core/domain/plan";
+  import { weekIndex } from "@logit/core/domain/time";
   import { copyWeek, insertWeek, mondayOf, setBlockWeek, templateLabel, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { WEEK_TYPES, weekTypeLabel, type WeekKind, type WeekType } from "@logit/core/domain/weekTypes";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
@@ -25,11 +26,10 @@
     onchange: (next: Mesocycle) => void;
   } = $props();
 
-  const WEEK = 7 * 86_400_000;
   const now = Date.now();
   const n = $derived(block.weeks.length);
   const start = $derived(block.startedAtMs ?? block.plannedStartMs ?? mondayOf(now));
-  const thisWeek = $derived(draft || !block.startedAtMs ? 0 : Math.max(1, Math.floor((mondayOf(now) - block.startedAtMs) / WEEK) + 1));
+  const thisWeek = $derived(draft || !block.startedAtMs ? 0 : Math.max(1, weekIndex(block.startedAtMs, mondayOf(now)) + 1));
   const rows = $derived(blockGrid(block, split, sessions, now, draft ? 1 : undefined));
   /** The block as a plan for the table; the lifter's numbers move like LogIt Adaptive (as the old grid planned them). */
   const asPlan = $derived({ ...splitToPlan(split, block), rule: { kind: "adaptive" as const } });

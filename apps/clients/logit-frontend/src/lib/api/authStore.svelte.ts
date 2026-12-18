@@ -9,6 +9,7 @@ import { rehydrateStores, startBackgroundSync, stopBackgroundSync } from "$lib/p
 import { needsAccountAuth } from "$lib/stores/appReady.store";
 import { syncAll, markFullUploadDue, planIncludesSync } from "$lib/sync/syncService";
 import { log } from "@logit/core/platform/log";
+import { toastAfterReload, showQueuedToast } from "$lib/platform/toastNext";
 import { onboarding } from "$lib/stores/onboarding.store";
 
 /** Re-initialize repos then flush all data stores for the new active owner. */
@@ -417,6 +418,7 @@ function createAuthStore() {
       // welcome screen when nobody is left (as after signing out).
       const ownerId = getActiveOwnerId();
       if (ownerId) await removeFromPhone(ownerId);
+      toastAfterReload("Your account was deleted.");
       await openNextAccount();
     } else {
       const { clearAllData } = await import("$lib/usecases/clearAllData");
@@ -424,11 +426,23 @@ function createAuthStore() {
     }
   }
 
+  /** The server has no such account any more (deleted on another phone): sign out here, keep what's on this phone. */
+  async function accountDeletedElsewhere(): Promise<void> {
+    log.info("auth", "The account was deleted elsewhere; signed out on this phone");
+    toastAfterReload("This account was deleted. What's on this phone stays here.");
+    if (isNativePlatform() && (await canKeepHere())) return signOutOfAccount({ keepHere: true });
+    user = null;
+    stopBackgroundSync();
+    if (!isNativePlatform()) return showQueuedToast();
+    setActiveOwnerId(null);
+    window.location.href = "/accounts";
+  }
+
   /** Re-reads who the server says we are (the plan, after a purchase or a store notice). */
   async function refreshUser() {
     if (!user) return;
     const couldSync = planIncludesSync();
-    await apiClient.reconcileSession();
+    if ((await apiClient.reconcileSession()) === "deleted") return accountDeletedElsewhere();
     user = apiClient.getUser();
     // Just bought (or got back) a plan with sync: send what's waiting now rather than at the
     // next 5-minute sync.

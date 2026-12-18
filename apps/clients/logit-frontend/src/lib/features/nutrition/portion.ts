@@ -28,13 +28,17 @@ const UNIT_LABEL: Record<MeasureUnit, string> = {
  * database lists it as a serving too), which the g unit already covers. */
 export function isRealServing(s: ServingOption): boolean {
   if (!(s.grams > 0) || s.id === "g") return false;
-  return !(s.grams === 100 && /^100\s*g$/i.test(s.label.trim()));
+  return !(s.grams === 100 && /^100(\.0+)?\s*g$/i.test(s.label.trim()));
 }
 
 /** A serving label as the food database gave it, with float noise rounded off
  * (Open Food Facts has "236.58799999999997g"). */
 export function servingText(label: string): string {
-  return label.replace(/\d+\.\d{3,}/g, (n) => String(Number(Number(n).toFixed(1))));
+  // Also the database's own styles, so one list reads one way: "100.0g" → "100 g", "8 ONZ" → "8 oz" (31.13).
+  return label
+    .replace(/\d+\.\d+/g, (n) => String(Number(Number(n).toFixed(1))))
+    .replace(/(\d)(g|ml)\b/gi, "$1 $2")
+    .replace(/\bONZ\b/g, "oz");
 }
 
 /** Named servings first (they're what people mean: "1 scoop", "1 tin"), then raw units.

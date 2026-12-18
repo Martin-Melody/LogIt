@@ -3,7 +3,7 @@
 // change goes in the program's handoffs, and the next phase plans from it (withHandoffs).
 import { getProgramStartMs, inWeek, type CoachProgram, type ProgramPhase } from "./CoachProgram";
 import { loggedExercises } from "./loggedSets";
-import { estimated1RM } from "./oneRepMax";
+import { setStrengthKg } from "./strengthEstimate";
 import type { WorkoutSession } from "./workout";
 
 const WEEK = 7 * 86_400_000;
@@ -36,7 +36,7 @@ export function foundWeights(program: CoachProgram, phase: ProgramPhase, session
       if (ex.exerciseName.trim().toLowerCase() !== name.trim().toLowerCase()) continue;
       for (const set of ex.sets) {
         if (set.setType === "warmup" || set.reps < 1 || set.weight <= 0) continue;
-        const e = estimated1RM(set.weight, set.reps);
+        const e = setStrengthKg(set);
         if (e > best) { best = e; top = { weight: set.weight, reps: set.reps, ...(set.rpe ? { rpe: set.rpe } : {}) }; }
       }
     }
@@ -66,7 +66,7 @@ export function maxesFound(program: CoachProgram, phase: ProgramPhase, sessions:
         if (!same(ex.exerciseName, name)) continue;
         for (const set of ex.sets) {
           if (set.setType === "warmup" || set.reps < 1 || set.weight <= 0) continue;
-          const e = estimated1RM(set.weight, set.reps);
+          const e = setStrengthKg(set);
           if (at >= from && at < to) { nowE = Math.max(nowE, e); if (set.reps === 1) single = Math.max(single, set.weight); }
           else if (at < start + 2 * WEEK) startKg = Math.max(startKg, e);
         }
@@ -77,7 +77,7 @@ export function maxesFound(program: CoachProgram, phase: ProgramPhase, sessions:
       const early = mine.filter((s) => (s.startedAtMs ?? 0) < from).sort((a, b) => (a.startedAtMs ?? 0) - (b.startedAtMs ?? 0));
       for (const s of early) {
         const sets = loggedExercises(s).filter((ex) => same(ex.exerciseName, name)).flatMap((ex) => ex.sets).filter((x) => x.setType !== "warmup" && x.reps >= 1 && x.weight > 0);
-        if (sets.length) { startKg = Math.max(...sets.map((x) => estimated1RM(x.weight, x.reps))); break; }
+        if (sets.length) { startKg = Math.max(...sets.map((x) => setStrengthKg(x))); break; }
       }
     }
     const now = single || nowE;

@@ -11,7 +11,7 @@
   import { DateField } from "$lib/components/ui/date-field";
   import { toast } from "$lib/components/ui/sonner";
   import { reveal } from "$lib/transitions";
-  import { getOwnProfile, getWebDeps } from "$lib/deps";
+  import { getOwnProfile, getWebDeps, loadStartingLifts } from "$lib/deps";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { loadSplits } from "$lib/features/plan/splits";
   import { loadPlans } from "$lib/features/plans/plans";
@@ -20,11 +20,9 @@
   import { parseProgram, type CoachProgram } from "@logit/core/domain/CoachProgram";
   import { programToday } from "@logit/core/domain/programToday";
   import { createId } from "@logit/core/domain/ids";
-  import { liftTrend } from "@logit/core/domain/goals";
-  import { estimatesFrom } from "@logit/core/domain/programPlan";
   import { blockToday, currentBlock, mondayOf, nextMonday, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { fromDisplayWeight, formatWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
-  import { PART_LABEL, bigThreeNames, fitSeason, planSeason, seasonIds, seasonView, seasonWeeks, totalKg, weeksToMeet, type MeetTotal, type SeasonPart } from "@logit/core/domain/season";
+  import { PART_LABEL, bigThreeNow, fitSeason, planSeason, seasonIds, seasonView, seasonWeeks, totalKg, weeksToMeet, type MeetTotal, type SeasonPart } from "@logit/core/domain/season";
 
   let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -48,13 +46,14 @@
     if (!open) return;
     ready = null;
     void (async () => {
-      const [blocks, all, splits, profile, assigned, own] = await Promise.all([
+      const [blocks, all, splits, profile, assigned, own, starts] = await Promise.all([
         loadBlocks().catch(() => [] as Mesocycle[]),
         getWebDeps().workoutRepo.listAllSessions().catch(() => []),
         loadSplits().catch(() => []),
         getOwnProfile().catch(() => null),
         coachProgramApi.pullAssigned(0).catch(() => []),
         loadPlans().catch(() => []),
+        loadStartingLifts().catch(() => []),
       ]);
       const sessions = all.filter((s) => s.endedAtMs != null);
 
@@ -77,12 +76,7 @@
         : split ? { plan: { kind: "split", splitId: split.id }, name: split.name } : { plan: { kind: "none" } };
 
       // Squat, bench and deadlift's estimated max now, each when there is one.
-      const names = bigThreeNames(estimatesFrom(sessions, now).keys());
-      const estimate: Partial<MeetTotal> = {};
-      for (const [k] of LIFTS) {
-        const kg = names[k] ? liftTrend(sessions, names[k], now)?.nowKg : undefined;
-        if (kg) estimate[k] = Math.round(kg * 2) / 2;
-      }
+      const estimate = bigThreeNow(sessions, starts, now).lifts;
       ready = { blocks, start, on, estimate };
     })();
   });
@@ -148,7 +142,7 @@
               {@const est = ready.estimate[k]}
               <div class="flex flex-col gap-1">
                 <Label for="meet-{k}" class="text-xs font-normal text-muted-foreground">{label}, {weightUnitLabel(unit)}</Label>
-                <Input id="meet-{k}" class="text-right tabular-nums" inputmode="decimal" placeholder={est ? String(Math.round(toDisplayWeight(est, unit))) : ""} bind:value={typed[k]} />
+                <Input id="meet-{k}" class="text-right tabular-nums" inputmode="decimal" placeholder={est ? String(Math.round(toDisplayWeight(est, unit) * 10) / 10) : ""} bind:value={typed[k]} />
               </div>
             {/each}
           </div>

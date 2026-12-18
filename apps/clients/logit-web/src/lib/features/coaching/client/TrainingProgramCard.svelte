@@ -13,6 +13,8 @@
   import EllipsisIcon from "@lucide/svelte/icons/ellipsis";
   import { archiveCoachProgram, dayForWeek, getProgramStartMs, renameExercise, revertSwap, ruleLabel, usesProgramRule, type CoachProgram, type ProgramRule } from "@logit/core/domain/CoachProgram";
   import { moveOfDay } from "@logit/core/domain/programWeekMoves";
+  import { programDayDate, programToday } from "@logit/core/domain/programToday";
+  import { addWeeks, weekIndex } from "@logit/core/domain/time";
   import { activeLastingSwaps } from "@logit/core/domain/swaps";
   import { pluginsNeeded } from "@logit/core/domain/programPlan";
   import type { PluginConsent } from "@logit/core/api/coachApi";
@@ -91,10 +93,10 @@
 
   const p = $derived(status?.program ?? null);
   const start = $derived(p ? getProgramStartMs(p) : null);
-  // Counted from their start across rounds, like their phone's moves are keyed (programWeekMoves.ts; the week a
-  // plan that repeats is in is not its absolute week).
-  const absWeek = $derived(start != null && status?.week ? Math.max(1, Math.floor((Date.now() - start) / (7 * DAY)) + 1) : null);
-  const weekStart = $derived(start != null && absWeek != null ? start + (absWeek - 1) * 7 * DAY : null);
+  // Their phone's own answer (programToday): the absolute week their moves are keyed by, and the week's real start.
+  const today = $derived(p && status?.state === "running" ? programToday(p, sessions, Date.now()) : null);
+  const absWeek = $derived(today?.absWeek ?? null);
+  const weekStart = $derived(today?.weekStartMs ?? (start != null && status?.week ? addWeeks(start, weekIndex(start, Date.now())) : null));
   const week = $derived(p && status?.week ? p.weeks.find((w) => w.weekNumber === status.week) ?? null : null);
   const nextLighter = $derived(p && status?.week ? p.weeks.filter((w) => w.lighter && w.weekNumber >= status.week!).map((w) => w.weekNumber)[0] ?? null : null);
 
@@ -102,7 +104,7 @@
   function doneFor(dayId: string): WorkoutSession | null {
     if (!p || weekStart == null) return null;
     return sessions.find((s) => s.source?.kind === "program" && s.source.parentId === p.id && s.source.dayId === dayId
-      && s.startedAtMs >= weekStart && s.startedAtMs < weekStart + 7 * DAY) ?? null;
+      && s.startedAtMs >= weekStart) ?? null;
   }
   function planned(day: CoachProgram["weeks"][number]["days"][number]): number {
     return day.blocks.reduce((n, b) => n + (b.type === "strength" ? b.sets.filter((s) => s.setType !== "warmup").length : 0), 0);
@@ -210,7 +212,7 @@
           {@const s = shared ? doneFor(d.id) : null}
           {@const move = absWeek != null ? moveOfDay(p!, absWeek, d.id) : undefined}
           {@const weekday = move ? move.to : d.weekday}
-          {@const gone = !s && shared && weekday != null && (weekday + 6) % 7 < (new Date().getDay() + 6) % 7}
+          {@const gone = !s && shared && weekStart != null && programDayDate(weekStart, { weekday: weekday ?? undefined }, Date.now())?.missed === true}
           <div class="flex items-center justify-between gap-3 border-t border-border py-2 text-[13px]">
             <span><b class="font-medium">{d.name ?? `Day ${i + 1}`}</b>{#if d.weekday != null}<span class="ml-1 text-muted-foreground">{WEEKDAYS[d.weekday]}</span>{/if}{#if move && move.to !== null}<span class="ml-1 text-muted-foreground">moved to {WEEKDAYS[move.to]}</span>{/if}</span>
             <!-- A day gone by without it isn't "Planned" (agent round 23, N3: Wed and Fri still said so on Saturday). -->

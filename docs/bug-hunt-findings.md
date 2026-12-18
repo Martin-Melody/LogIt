@@ -2195,3 +2195,239 @@ Screenshots: this folder (A*, B*, C*, D*, W*, R1, M2).
 | G18.3 | JM Press done second instead of third: "Set 1 was 2 reps short". | Not a bug in the message. The order re-plan only changes a plan once the lift has been done first three times and later three times; JM Press has never been first, so its plan is the same anywhere. Next plan is 50 × 8, no penalty. | None. Left as is: one workout isn't enough to learn from. |
 
 Known limits (marked `shortcut:` in the code): all of bodyweight counts, so push-ups with a plate are overestimated; one bodyweight for every session in the history. Push-ups and pull-ups with nothing ever added still add reps first.
+
+## Round 31 — hard conditions, re-test of round 30, thin personas, concept audit 2 (2026-12-18, test/round-31)
+
+Agent testers on cheaper models against main 6983c407 (harness as round 30). Status column is filled in as fixes land.
+
+### Dara: new lifter, small phone (360 × 640)
+
+| # | What | Status |
+|---|---|---|
+| 31.1 | Plan preview after setup: "Start Full Body A now" is below the fold on a small screen; looked like there was no button | open |
+| 31.2 | Home next-workout card breaks a name mid-word ("Overhea d Press") | fixed (5ca18dc2): the plan drops under the name |
+| 31.3 | First workout done on a Friday, Home says "Full Body B · Next · Monday · Moved along from Wednesday": nothing was planned for Wednesday | fixed (5ca18dc2): the line reads "Next in your plan (normally Wednesday)." |
+| 31.4 | After-workout "Next time Squat 25 kg × 9/9 · 22.5 kg × 8" after doing 8, 8, 7: unclear | kept: each set carries its own weight on; the first-workout "Next time" now plans three sets like every other screen (afbdb4ca) |
+| 31.5 | Food search "apple": pouches, pie and soda before a plain apple | open: check on a phone (the browser harness may not use the bundled food list) |
+| 31.6 | Food search "added" bar covers the last results; after-workout note field half hidden above Save | open |
+
+### Nina: a missed day, a skipped day and a moved day (re-test of round 30 call A)
+
+Missed card, Skip it, Move to another day, the moved workout on Saturday and the new week were all right and clear (ease 6–7).
+
+| # | What | Status |
+|---|---|---|
+| 31.7 | First time on a lift the weight box is empty; ticking the set only shows a toast "What weight did you use?" and doesn't take you to the box | open |
+| 31.8 | Sessions calendar and last week's list show nothing for a skipped or moved day | open (feature ask) |
+| 31.9 | "Week one · 1 of 3" quietly becomes "1 of 2" after a skip | open (wording) |
+| 31.10 | The week strip's days open a sheet with Move, but nothing hints they can be tapped | fixed with 31.40 |
+
+### Marta: phone set to Polish, English as a second language
+
+All three tasks done (ease 6, 5, 5). The app is English only; that stays until there are translations.
+
+| # | What | Status |
+|---|---|---|
+| 31.11 | Dates come out in the phone's language inside English sentences ("Then Full Body C śr., 23 gru", "grudzień 2026") | fixed (5ca18dc2): a phone in another language gets English dates, day first |
+| 31.12 | A comma typed in a weight (22,5) is taken, and shown with a dot | kept: English app, English numbers |
+| 31.13 | Food results show "100.0g", "4.0g", "8 ONZ (227 g)" next to "100 g" | fixed: "100 g", "8 oz" |
+| 31.14 | + on a food result adds 100 g at once; no way to say how much before it's added | open |
+| 31.15 | "Next time: 27.5 kg × 4 / 4 / 4" after doing 3, 2, 3 (same as 31.4) | kept (see 31.4) |
+| 31.16 | "Moved along from Wednesday" on Home after a first workout on a Friday (second tester, same as 31.3) | fixed with 31.3 |
+| 31.17 | Hard words for a non-native reader: show you the ropes, keeps up with you, the big three, Pick up where you left off, All in, Head start, Moved along, Reps left?, Warm-up ramp, something to beat, Train anyway, macro, P / C / F, sat fat | Martin's call (wording list) |
+
+### Kev: dark mode, signal lost mid-workout (signed in, Pro)
+
+Nothing broke without signal: sets, finishing, saving, history and the numbers were all right; nothing doubled when signal came back.
+
+| # | What | Status |
+|---|---|---|
+| 31.18 | Best lift bench 70 kg × 5 typed at setup; first workout plans 57.5 kg × 5 with only "From your best lift" as the reason | kept, explained: the reason now reads "Your best lift was 70 kg × 5, so this first session is lighter. It goes up from what you do today." (afbdb4ca) |
+| 31.19 | Offline: a small dot and "Offline" in the workout header only; the finish screens never say "saved on your phone" and nothing says "backed up" when signal returns; the Home dot (red/green) has no word | fixed (aff9f0f2): "Saved on this phone. It backs up when you're online." on the finish screen; the Home dot has a word when it isn't green |
+| 31.20 | History: "Plan 3 × 3–6 · 40 kg heavier" on a lift done for the first time (heavier than what?) | fixed (5ca18dc2) |
+| 31.21 | Dark mode: calendar day numbers, input placeholders and small grey captions are faint (readable, low contrast) | open |
+
+### Tom: powerlifter, meet in 10 weeks (re-test of round 30 call F)
+
+Setup with best lifts and a meet date worked (ease 6); the meet page's dates and blocks were right. He gave up on finding his total (ease 2).
+
+| # | What | Status |
+|---|---|---|
+| 31.22 | One squat, three maxes: "about 197.5 kg max" at setup and on the finish screen, "Your strength estimate is 177.5 kg" in Why, "now about 164" in Set your total | fixed (e0d39848): one estimate everywhere, 197.5 for that squat; the Why sheet no longer shows the first-session discount as the estimate |
+| 31.23 | Plan preview says squat "3 × 3–6", bench "3 × 3–6"; the workout gives 3 × 5 and 4 × 4 | fixed (afbdb4ca): the preview says "starts lighter than your 180 kg × 3"; 3 × 5 and 4 × 4 are inside the plan's ranges |
+| 31.24 | Overhead Press planned at 30 kg × 9 for someone who typed bench 120 × 3 | fixed (afbdb4ca): the guess from a related lift isn't discounted twice (30 × 9 → 32.5 × 10); the first set's answer moves it from there |
+| 31.25 | Meet page shows no total now and none for the day until each lift is done twice, though three bests were typed | fixed (e0d39848): typed bests count, so the meet shows a total straight after setup |
+| 31.26 | "I compete" never asks body weight or class | open |
+| 31.27 | Week view is dots plus the next two workouts; no whole week with weights | open (feature ask) |
+
+### Mia and Ciara: two friends, follow, share a workout, cheer and comment (re-test of round 30 call H)
+
+Follow, follow back, the workout in Ciara's feed (name, sets × reps, weight, no notes), Cheer, Comment and the reply all worked (ease 5–6).
+
+| # | What | Status |
+|---|---|---|
+| 31.28 | Ciara's own workouts showed to followers with no acceptance step | harness artefact: test servers make new accounts public (`Social__NewAccountsPrivate=false`); a real new account is private, so "Your followers" means people she accepted |
+| 31.29 | The workouts choice is the row "Workouts, story and training now" under the heading "Who can reach you": sounds like messages | fixed: "Who sees your workouts and story" under "Who can see and reach you" |
+| 31.30 | Follow turns to Following with no word on what the other person can now see | open |
+| 31.31 | A cheer arrives in the bell, a comment in Messages; nothing links them | kept: comments are private messages by design (round 30, call H) |
+| 31.32 | "Save workout" and "Save and share" on the finish screen: the difference isn't said | open |
+
+### Eoin: weighted dips and pull-ups at 78 kg (re-test of the 18 Dec gym-note fix)
+
+Logging shows "BW+20" clearly; Progress counts the whole load (dips est. 1RM 121 kg, volume 1.7 t) and next time is +1 rep at the same added weight, no jump.
+
+| # | What | Status |
+|---|---|---|
+| 31.33 | Outside the log the "BW+" goes: "Next time, Dips 20 kg × 7", Home "Top: Dips 20 kg × 6", Records "Dips 20 kg × 6" | fixed (8e0d9b34): one formatter, "BW+20 kg × 7" on Next time, Home, Records, posts, the web lists |
+| 31.34 | Best lifts at setup: only the four barbell lifts are offered; typing "Weighted Dip" makes a second exercise beside Dips, read as a 20 kg total ("about 25 kg max"), and it shows twice in Records | fixed (09bbe975): typing "dip" or "pull up" picks the library lift, the field says "added kg", the max is from the whole load |
+| 31.35 | Bench from 90 × 5: the plan preview says 70 kg × 7, Home later says 72.5 kg × 6 (with 31.23: the preview and the plan disagree) | fixed (afbdb4ca): a call without the day's targets planned one set from the typed best (75 × 4 against 72.5 × 6); all screens now agree |
+| 31.36 | Assisted Pull-Up: the weight box is a plain "kg"; nothing says the number is help | fixed (0ec1801e): the box reads "BW−" |
+| 31.37 | Finish screen lists the exercises not done as "0 sets" under "What you did" | fixed (dd8ab736) |
+| 31.38 | Body weight is asked only when the first bodyweight lift is added, not at setup | kept: asked when it's needed |
+
+### Pat (coach, web) and Sam (new client, phone): an invite link that carries a program (re-test of round 30 call B)
+
+Building the program, the link, joining, "What Pat can see" and the first workout matched on both sides (ease 5–6). Skipping a day failed.
+
+| # | What | Status |
+|---|---|---|
+| 31.39 | Sam joins Pat on the web page, then signs in on the app: the app runs the whole "What do you want from training?" setup, offers its own plan and leaves a second, active split; Pat's program shows only after "I'll start later" | fixed: signing in with a coach already joined goes to My coach, no setup, no second plan |
+| 31.40 | Sam couldn't find how to skip the next day on Pat's program (Home card, Start, the program page, the workout menu, My coach). Skip exists behind a tap on the week strip's day (also 31.10) | fixed (a5203346): "Can't make it?" on the Home card opens the day sheet; a coach's program shows Skip and Move on the card when the day is due |
+| 31.41 | Finish screen says "Sets 6" after 3 sets | fixed: a hold that wasn't done was counted |
+| 31.42 | Pat's web: "Day 2 Wed — Not done" on the day Sam joined (week 1 starts the day you join) | fixed by concept audit 2, finding 3 (the card follows the program's own week start) — re-check |
+| 31.43 | Plank: Pat wrote "3 × 30 s"; Pat's day page says "3 rounds", Sam's phone calls it "Mobility", the plan table "Timed" | fixed (382c8844): holds read "3 × 30 s" everywhere through one formatter |
+| 31.44 | "Beat the plan" on a first session: 10 kg against a plan with no weight | fixed with 31.20 |
+| 31.45 | After joining on the web page: "Install LogIt from Google Play" for someone who has the app; no "Open the app" | fixed (ee7f569b): "Open the app" above the store link |
+| 31.46 | Program builder: "Add day" is at the bottom, copies are named "Day 1 (copy)", the invite link only shows after Copy, "They start" defaults to the Monday after | open (Martin's call on the default) |
+| 31.47 | Web sign-up from a coach's link has Name, Email, Password; the name became the username | open |
+
+### Orla: only wants a notebook (persona P5, no plan, no account)
+
+Logging from an empty workout, a custom exercise, editing history, a past workout and the backup file all worked. Getting there without a plan didn't (ease 2).
+
+| # | What | Status |
+|---|---|---|
+| 31.48 | No "I just want to log": six questions, then a plan; "I'll start later" still leaves Full Body on Home; after the first empty workout "When will you train? · That's my plan" | Martin's call: the "just let me log" start was parked on 1 Dec until real testers; two agent rounds have now hit it (24, 31) |
+| 31.49 | In an empty workout the app still runs "First time: start light", fills reps she didn't type and re-plans set 3 to 122.5 kg | part of 31.48 |
+| 31.50 | Settings › Progression › "Disable suggestions": nothing says they're off afterwards | fixed (dd5cbbd8): a toast and "Suggestions are off" on the page; found by searching "suggestions" or "just log" |
+| 31.51 | A past workout gets a made-up name ("Push") and a made-up hour ("1h 0m"); an empty workout was named "Full body" | open |
+| 31.52 | Backup is the last of 20+ Settings rows | kept |
+
+### Finn: three weeks away, new days, a new program, a new phone, then deletes the account (persona P7)
+
+The welcome back ("It's been 3 weeks, so today starts about 10% lighter") read as friendly, the weights after the break were sensible, and everything arrived on the new phone (ease 6).
+
+| # | What | Status |
+|---|---|---|
+| 31.53 | Changing training days took 9+ taps (More › Splits › the split › By weekday); the Profile Training tab's plan doesn't open anything; no "training days" anywhere | fixed (dd5cbbd8): the Profile plan opens the split; "Training days" in Settings › Training and in search |
+| 31.54 | Programs › 5×5 Strength › "Just follow it" seemed to do nothing; "Start as a block" worked | fixed (aca1b372): it only hid the card; now it makes the program the plan and says so |
+| 31.55 | Switching to a program: nothing says the old plan is kept or what happens to history; the new plan is "In order" and ignores his Tue/Sat days | fixed (aca1b372): both buttons say "Your previous plan is kept in Splits. Your history is untouched."; the days question stays open |
+| 31.56 | Block dates differ between the two phones | harness artefact (the new phone was on the real date, three weeks earlier) |
+| 31.57 | Account deleted on the new phone: the old phone carries on as if signed in; Profile says "User not found.", workouts would save to nowhere | fixed (a1336f54): the phone checks at start, signs out, keeps what's on it and says "This account was deleted. What's on this phone stays here." |
+| 31.58 | After deleting the account the app drops to the welcome screen without saying it's deleted | fixed (a1336f54) |
+| 31.59 | Back after three weeks: "Welcome back" and, right under it, an orange "Missed: Full Body A was Monday" | fixed (8540c0b8): no Missed card after 14 days away |
+| 31.60 | "Add to your story?" after a new user's second workout | kept |
+
+### Grace (coach, web) and Noel: changing a client's package (transition T7)
+
+Pausing for a week away worked and both sides agreed (ease 6). Everything about packages was blocked (ease 1).
+
+| # | What | Status |
+|---|---|---|
+| 31.61 | With Stripe not switched on (production today), a coach can't make any package: Payments › Packages says only "Payments aren't switched on for this server yet", so there's no free or paid-directly offer, the invite's package list has only "None", and Clients › ⋯ › "Change package…" answers "Make a package in Payments first" | fixed: with payments off, Payments is the paid-elsewhere list only and Change package says why it can't; packages without card payments are Martin's call |
+| 31.62 | Payments' subtitle says "Clients pay you directly through your Stripe account" to a coach who wants bank transfer; "paid elsewhere" is only under Payments › Clients › Manage | fixed with 31.61 |
+| 31.63 | "Switch to paid elsewhere…" in the menu, "Mark paid" on the button; the table shows no price or package, only "Paid up to" | open (with 31.61) |
+| 31.64 | Noel joined on the web page, then had to type the coach's code again in the app (same as 31.39) | fixed with 31.39 |
+| 31.65 | My coach didn't show the pause until Noel left the screen and came back | open |
+
+### Brad: US phone, pounds only (re-test of the lb work)
+
+No kilograms, centimetres or comma decimals anywhere; every planned barbell weight loads with 45 lb plates and bar (ease 5–6).
+
+| # | What | Status |
+|---|---|---|
+| 31.66 | Meal times are 24-hour on a US phone ("Time eaten 05 : 26", "· 05:25") | open |
+| 31.67 | Bench max "about 265 lb" at setup, "about 230 lb Est. 1RM" on Progress | fixed by concept audit 2, finding 2 (tested on the build before it) — re-check |
+| 31.68 | "4 ONZ (113 g)", "84.0g" in food results | fixed (31.13) |
+| 31.69 | British spellings on a US phone: Favourites, fibre, salt | kept: one English for now |
+| 31.70 | "Train in blocks?": Skip only answered at the right edge of the header | open |
+
+### Concept audit, second pass (the full write-up with file:line is in the PR description's source, `docs/concept-audit.md` has the first pass)
+
+Ten ideas built in more than one place since 1 December, each now with one home in `packages/core`.
+
+| # | Idea | Where it disagreed | Status |
+|---|---|---|---|
+| CA2.1 | A set's load on a bodyweight lift | Web volume was weight × reps: 3 × 10 pull-ups at 80 kg = 0 t on the web, 2.4 t on the phone; assisted dips went negative; the group board skipped bodyweight | fixed (a9e0e0b3): the web calls core `getSessionVolumeKg` |
+| CA2.2 | How strong a lifter is on a lift now | Five formulas: 123.3 / 116.7 / 117.5 for the same bench; goals capped reps at 12, the plan at 15 | fixed (e0d39848): `setStrengthKg`, `liftStrengthNow`, `bigThreeNow` in core |
+| CA2.3 | A client's week as the coach sees it | Phone coach screen used the wrong week in round 2 of a repeating program and ignored skips; web assumed a Monday week; "next workout" ignored a move | fixed (dc33d9f9): both read `programToday` |
+| CA2.4 | A record on an assisted lift | More assistance showed as "Weight PR" with confetti everywhere but Progress | fixed (03f3bf59, dd4b8f9d): one `isBetterSet` |
+| CA2.5 | Week numbers across a clock change | `floor` on milliseconds: one week behind from the last Sunday of March to the block's end | fixed (c2bf0819): `weekIndex`, `addWeeks` on calendar days |
+| CA2.6 | Rest between sets | Three resolvers, a 120 s label fallback, and "off" lost on reload | fixed (bd232cb8): `restForSet`; off is stored as 0 |
+| CA2.7 | Body weight when there's no weigh-in | Seven places ignored a profile weight in lb | fixed (65956055): `bodyweightKgNow` |
+| CA2.8 | Workout reminders | A frozen weekly copy of the plan: "Pull today" on a moved, skipped or already-done day | fixed (1a55c62d): dated reminders from `homeWeek`, re-made when the plan, a move or a workout changes; not yet tried on a phone |
+| CA2.9 | Reps left from a half RPE | "2 left" / "1.5 left" / "2 reps left" by screen | fixed (c8c73107): `effortLabel` in core |
+| CA2.10 | A weigh-in on the web | One decimal (82.4) against the phone's 82.35 | fixed (b1dfb28e) |
+
+### Screen reader sweep (axe on every step of the ten phone journeys, 127 screens)
+
+| # | What | Status |
+|---|---|---|
+| A11Y.1 | Workout set rows had `role="row"` with no table around them and no cells: a screen reader gets broken table semantics on every set | fixed (5ca18dc2): `role="group"` |
+| A11Y.2 | "Last time" on a set, and the muscle map's shapes, carried labels a screen reader ignores | fixed (5ca18dc2) |
+| A11Y.3 | Show/hide password had no name | fixed (5ca18dc2) |
+| A11Y.4 | Low contrast: toast text, the "Same weight" badge, the macro colours on the food log | open |
+| A11Y.5 | Onboarding screens have no main landmark or level-one heading | open |
+| A11Y.6 | Not done: TalkBack on a phone (axe checks markup, not what it's like to use) | open |
+
+To run it again: `AXE_JS=<path to axe.min.js> AXE_OUT=<file> npx playwright test -c playwright.cuj.config.ts --project=default` in the phone app.
+
+### Security read of the API (390 routes, static read, then fixes with tests)
+
+| # | Severity | What | Status |
+|---|---|---|---|
+| S.1 | high | `/billing/webhook` checked Stripe's signature against an empty secret when none is set (production's state): a forged event put any account on Studio. Confirmed by a test. Production checked 18 Dec: no sign it was used | fixed (f9f8408c), hotfix PR #248 |
+| S.2 | high | The coach-payments webhook trusted client and sharing ids in checkout metadata: a coach with a Stripe account could make anyone their client with full sharing | fixed (b8aa46b7): signed metadata. Coach payments aren't on in production |
+| S.3 | medium | Followers, following, posts and comments readable with no sign-in, ignoring "on the web" | fixed (d51b8aad) |
+| S.4 | medium | A blocked person could still repost, re-invite as a coach, or rejoin by link | fixed (2b21255f) |
+| S.5 | medium | A client could accept an invite past an open paid offer; a back-dated message could trigger a "coach is quiet" refund | fixed (ff20be2b, then reworked): messages keep the date they were written; the quiet clock starts no earlier than when the server got the message |
+| S.6 | medium | No request size limits, no length caps, images decoded before their size was checked | fixed (13a7fe8d) |
+| S.7 | medium | Crash-report limit keyed on a header the sender chooses | fixed (45493868) |
+| S.8 | low | No password minimum on the server; no limit on forgot/reset password | fixed (8788e9ea): 8 characters, 5 resets per 10 minutes |
+| S.9 | medium | A muted or removed group member can leave and rejoin; every member sees the invite code | open: needs a ban row that survives leaving |
+| S.10 | medium | A Free account gets every Pro sync route by sending any `X-Logit-Device` header | open: the free backup needs a server-issued device id |
+| S.11 | medium | Deleting an account doesn't cancel its own Play or Stripe subscription; `PlanSuggestion` rows stay | open |
+| S.12 | low | A deleted plugin's id and version can be published again with other code | open |
+| S.13 | low | The admin key path still exists in code. Production has no `ADMIN_KEY` set (checked 18 Dec) | open: remove the path |
+| S.14 | kept | Reusing a rotated refresh token is refused but doesn't sign the session out: on gym Wi-Fi that's a lost reply far more often than a stolen token (and Martin's rule: sessions end only on a password reset) | kept |
+
+### Sinead: Android emulator, text size 1.3, airplane mode mid-workout (round 25's hard conditions, on the fixed build)
+
+Signed in, trained through a lost signal, came back from the home screen to a running workout, and the history matched what she typed. "Saved on this phone. It backs up when you're online." showed on the finish screen. Back never skipped or closed the app (ease 5–6).
+
+| # | What | Status |
+|---|---|---|
+| 31.71 | Rest bar: "Next: S…, set 3", the exercise name cut to a letter | open (polish pass) |
+| 31.72 | "How to" squeezes the exercise title; a wrapped title is cut off under the header | open (polish pass) |
+| 31.73 | Home: "Train anyway" and "Empty workout" wrap to two lines and are clipped behind the bottom bar | open (polish pass) |
+| 31.74 | The rest-alert permission box covers the workout title and Finish | open (polish pass) |
+| 31.75 | "Offline" appears a set late, and stays on Home after the signal is back until something is tapped | open |
+| 31.76 | Session page: "01:50 PM – 01:52 PM" wraps with "PM" alone on a line | open (polish pass) |
+| 31.77 | Food search: the "2 added to Lunch" bar covers a result (third tester: 31.6) | open (polish pass) |
+
+### Re-test on the fixed build (three fresh testers)
+
+| Who | What held | What didn't |
+|---|---|---|
+| Ruth and Cian (coach link with a program) | After joining on the web, signing in goes to "Ruth is your coach" and Home: no setup questions, no second plan, no code (31.39). Finish screen: "3 Sets", the plank "wasn't done, so it's left out" (31.41). Plank reads "3 × 30 s" on both sides (31.43). Payments is one clear page (31.61) | Skip or Move for the next day was still only on the card the day it's due: now "Can't make it?" on the next-day card opens them (31.40, fixed after this re-test, checked on the test phone). "Change package…" was still in Payments › Manage: hidden while payments are off |
+| Tom (powerlifter) | 197.5 at setup, on the finish screen, on the exercise page and in the meet's hints (198 / 132 / 235, total 564.5); the preview no longer names a weight the workout contradicts | The Why sheet's big tile still showed the discounted 177.5 (178.2 under "Show the numbers"): fixed after this re-test. The hints rounded to whole kilos didn't add up to the total: they now show the same half kilos. Overhead press guessed at 35 kg × 7 for a 120 kg bencher: still cautious by design, the first set's answer moves it |
+| Eoin (weighted dips) | "BW+20 kg" on the finish screen, Next time, Home, the session page, Records and the exercise page; dips and pull-ups once each in Records; typing "dip" finds Dips and the box says "added" | Typing the whole of "weighted dip" in the best-lifts search offers only a new exercise; the "added" label goes once a number is typed; Assisted Pull-Up shows "BW−20" but never the word assistance; Progress shows "Est. 1RM 117.5 kg" beside "+20 kg" without saying it includes body weight; the Sessions list counts exercises that weren't done |
+
+| # | What | Status |
+|---|---|---|
+| 31.78 | Best lifts: "weighted dip" typed in full finds nothing; the "added" label disappears after typing | open |
+| 31.79 | Assisted lifts never say "assistance" in words | open |
+| 31.80 | Progress: totals that include body weight aren't labelled; the exercise card's "Est. 1RM" is that workout's number, the page's "Strength estimate" is the lifter's now | open (labels) |
+| 31.81 | Sessions list: "7 exercises" for a workout where 2 were done | open |
+| 31.82 | Coach web: "Done · 3 of 6 sets" for a workout ended early | open (wording) |
+| 31.83 | Web join page, step 3 "Pick your training days" when the coach already set them | open |

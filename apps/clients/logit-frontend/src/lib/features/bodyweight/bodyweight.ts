@@ -5,8 +5,7 @@ import { getExerciseRepo, getNutritionRepo } from "$lib/data/repoProvider";
 import { pushNutritionGoal, pushWeightEntry } from "$lib/sync/syncService";
 import { createWeightEntry, localDateIso, type NutritionGoal, type WeightEntry } from "@logit/core/domain/nutrition";
 import { withGoalWeight } from "@logit/core/nutrition/goalWeight";
-import { smoothWeightSeries } from "@logit/core/nutrition/trend";
-import { getLoadMode, makeBodyweightLookup, type BodyweightLookup } from "@logit/core/domain/bodyweight";
+import { bodyweightKgNow, getLoadMode, makeBodyweightLookup, type BodyweightLookup } from "@logit/core/domain/bodyweight";
 import type { ExerciseType } from "@logit/core/domain/exercise";
 import { getSessionVolumeKg, type WorkoutSession } from "@logit/core/domain/workout";
 import { displayToKg, kgToDisplay, latestWeight, type WeightUnit } from "$lib/features/nutrition/nutrition";
@@ -19,9 +18,7 @@ import { displayToKg, kgToDisplay, latestWeight, type WeightUnit } from "$lib/fe
 
 /** Profile weight in kg, or null. It's stored in the profile's display unit. */
 export function profileBodyweightKg(): number | null {
-  const p = get(profile);
-  if (p.weight == null || !(p.weight > 0)) return null;
-  return displayToKg(p.weight, (p.weightUnit ?? "kg") as WeightUnit);
+  return bodyweightKgNow([], get(profile));
 }
 
 // The Progress page asks once per exercise; one read of the log serves them all.
@@ -131,7 +128,7 @@ export function dismissBodyweightPrompt(): void {
 
 /** Today's weight: the trend, else the last weigh-in, else the profile's. */
 export function currentBodyweightKg(entries: WeightEntry[]): number | null {
-  return smoothWeightSeries(entries).currentKg ?? latestWeight(entries)?.weightKg ?? profileBodyweightKg();
+  return bodyweightKgNow(entries, get(profile));
 }
 
 /** Sets the goal weight on the nutrition goal (null clears it), making one if there's none (round 30, call D). */
