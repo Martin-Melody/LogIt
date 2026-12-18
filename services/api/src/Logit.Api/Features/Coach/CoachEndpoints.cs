@@ -88,6 +88,8 @@ public static class CoachEndpoints
         var client = await db.Users.FirstOrDefaultAsync(u => u.Username == username.ToLowerInvariant() && !u.IsSample);
         if (client is null) return Results.NotFound();
         if (client.Id == coachId) return Results.BadRequest(new { error = "Cannot invite yourself." });
+        if (await db.Blocks.AnyAsync(b => (b.BlockerId == coachId && b.BlockedId == client.Id) || (b.BlockerId == client.Id && b.BlockedId == coachId)))
+            return Results.NotFound();
 
         // (CoachId, ClientId) is unique, so there is at most one row per pair whatever its
         // status. A Revoked row is reopened rather than duplicated: inserting a second row
@@ -431,6 +433,8 @@ public static class CoachEndpoints
         // Not found also covers "exists but caller isn't the client" — don't leak existence
         // of other people's pending invites to non-participants.
         if (relationship is null) return Results.NotFound();
+        if (await CoachRequestEndpoints.HasOpenPaidOfferAsync(db, relationship.Id, default))
+            return CoachRequestEndpoints.PaymentRequired(await db.Users.FirstAsync(u => u.Id == relationship.CoachId));
 
         // Older apps send no body and so share everything, as before the switches existed.
         relationship.ApplySharing(req?.Sharing ?? SharingDto.All);
@@ -1076,7 +1080,8 @@ public static class CoachEndpoints
         ClaimsPrincipal caller,
         AppDbContext db,
         Logit.Api.Features.Email.IEmailSender email,
-        IConfiguration config)
+        IConfiguration config,
+        TimeProvider clock)
     {
         var callerId = caller.GetUserId();
         if (string.IsNullOrWhiteSpace(req.MessageId))
@@ -1127,7 +1132,9 @@ public static class CoachEndpoints
             RelationshipId = relationship.Id,
             SenderUserId = callerId,
             Body = body,
-            CreatedAtMs = req.CreatedAtMs,
+            // Server time (kept after the thread's last message): a client-chosen date could back-date a message to make the coach look quiet.
+            CreatedAtMs = Math.Max(clock.GetUtcNow().ToUnixTimeMilliseconds(),
+                1 + (await db.CoachMessages.Where(m => m.RelationshipId == relationship.Id).MaxAsync(m => (long?)m.CreatedAtMs) ?? 0)),
             ContextDateIso = string.IsNullOrWhiteSpace(req.ContextDateIso) ? null : req.ContextDateIso,
         };
         db.CoachMessages.Add(message);

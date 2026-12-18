@@ -36,4 +36,20 @@ public class BlockTests
         Assert.Equal(HttpStatusCode.NotFound, (await dev.PostAsJsonAsync($"/posts/{post}/comments", new { body = "still here" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await dev.PostAsync($"/posts/{post}/like", null)).StatusCode);
     }
+
+    [Fact]
+    public async Task A_blocked_person_cant_repost_invite_or_ask_for_coaching()
+    {
+        using var api = new ApiFactory();
+        var (ava, _, _) = await api.SignUpAsync("ava", Logit.Api.Data.Entities.UserTier.Studio);
+        var (dev, _, _) = await api.SignUpAsync("dev", Logit.Api.Data.Entities.UserTier.Studio);
+        var post = (await Json(await ava.PostAsJsonAsync("/posts", new { type = "Text", body = "squats" }))).GetProperty("id").GetString();
+        var code = (await Json(await ava.PostAsJsonAsync("/coach/links", new { name = "Bio" }))).GetProperty("code").GetString();
+        (await ava.PostAsync("/users/dev/block", null)).EnsureSuccessStatusCode();
+
+        Assert.Equal(HttpStatusCode.NotFound, (await dev.PostAsJsonAsync($"/posts/{post}/repost", new { body = "quote" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await dev.PostAsJsonAsync("/coach/clients/ava/invite", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await dev.PostAsJsonAsync($"/coach/links/code/{code}/request", new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await dev.PostAsJsonAsync($"/coach/links/code/{code}/checkout", new { successUrl = "https://x/y", cancelUrl = "https://x/z" })).StatusCode);
+    }
 }

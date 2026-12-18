@@ -169,7 +169,7 @@ public static class ModerationEndpoints
             TargetId = req.TargetId,
             GroupId = groupId,
             Reason = reason,
-            Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim(),
+            Note = string.IsNullOrWhiteSpace(req.Note) ? null : req.Note.Trim()[..Math.Min(req.Note.Trim().Length, 1000)],
         });
         await db.SaveChangesAsync();
         return Results.NoContent();

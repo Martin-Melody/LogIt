@@ -59,7 +59,7 @@
     !loading &&
     (mode === "login"
       ? step === "who" ? !!usernameOrEmail.trim() : !!password
-      : !!password && !!username.trim() && !!email.trim() && !!displayName.trim() && !!confirmPassword && !passwordMismatch &&
+      : !!password && !!username.trim() && !!email.trim() && !!displayName.trim() && !!confirmPassword && !passwordMismatch && password.length >= 8 &&
         (!inviteRequired || !!inviteCode.trim()) && (!settingUp || !!adminKey.trim()) && ageOk),
   );
 
@@ -232,7 +232,8 @@
           </div>
           <div class="flex flex-col gap-1.5">
             <Label for="password">Password</Label>
-            <Input id="password" type="password" bind:value={password} autocomplete="new-password" />
+            <Input id="password" type="password" bind:value={password} autocomplete="new-password" aria-describedby="password-help" />
+            <p id="password-help" class="text-xs text-muted-foreground">At least 8 characters.</p>
           </div>
           <div class="flex flex-col gap-1.5">
             <Label for="confirm-password">Confirm password</Label>

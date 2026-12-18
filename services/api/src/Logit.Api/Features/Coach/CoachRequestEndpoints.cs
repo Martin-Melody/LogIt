@@ -290,6 +290,13 @@ public static class CoachRequestEndpoints
         });
     }
 
+    internal static Task<bool> HasOpenPaidOfferAsync(AppDbContext db, Guid relationshipId, CancellationToken ct) =>
+        db.CoachOffers.AnyAsync(o => o.RelationshipId == relationshipId && o.State == OfferStates.Open && o.PackageId != null && o.HoldUntil > DateTime.UtcNow, ct);
+
+    internal static IResult PaymentRequired(User coach) =>
+        Results.Json(new { error = $"{CoachIntake.NameOf(coach)} sent you an offer to pay for. Take it in your messages.", code = "payment_required" },
+            statusCode: StatusCodes.Status402PaymentRequired);
+
     private static async Task<IResult> Ask(string username, [FromBody] AskBody body, ClaimsPrincipal caller, AppDbContext db, IConfiguration config)
     {
         var coach = await CoachByUsername(db, username);
@@ -327,6 +334,8 @@ public static class CoachRequestEndpoints
             case { Status: CoachClientStatus.Paused }:
                 return Results.Conflict(new { error = "Coaching with them is paused until it's paid.", code = "paused" });
             case { Status: CoachClientStatus.Pending, RequestedByClient: false }:
+                // An offer they'd pay for stays the way in: asking back doesn't skip paying for it.
+                if (await HasOpenPaidOfferAsync(db, existing.Id, default)) return PaymentRequired(coach);
                 // The coach already invited you, so asking back is a yes.
                 existing.ApplySharing(sharing ?? SharingDto.All);
                 existing.Status = CoachClientStatus.Active;
@@ -512,7 +521,7 @@ public static class CoachRequestEndpoints
     /// a later first charge when the offer says so. Coaching starts when Stripe says it's paid
     /// (webhook, or the take page confirming), even if the hold ran out meanwhile.
     private static async Task<IResult> Checkout(Guid offerId, [FromBody] OfferCheckoutBody body, ClaimsPrincipal caller,
-        AppDbContext db, Payments.ICoachStripe stripe, ILoggerFactory lf, CancellationToken ct)
+        AppDbContext db, Payments.ICoachStripe stripe, IConfiguration config, ILoggerFactory lf, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(body.SuccessUrl) || string.IsNullOrWhiteSpace(body.CancelUrl))
             return Results.BadRequest(new { error = "successUrl and cancelUrl are required." });
@@ -549,7 +558,7 @@ public static class CoachRequestEndpoints
                 Description: string.IsNullOrWhiteSpace(offer.PackageDescription) ? null : offer.PackageDescription,
                 CustomerEmail: string.IsNullOrWhiteSpace(rel.Client.Email) ? null : rel.Client.Email,
                 ClientReferenceId: me.ToString(),
-                Metadata: meta.ToMetadata(),
+                Metadata: meta.ToMetadata(config["Jwt:Secret"] ?? ""),
                 SuccessUrl: successUrl,
                 CancelUrl: body.CancelUrl,
                 FirstChargeAt: monthly ? firstCharge : null), ct);

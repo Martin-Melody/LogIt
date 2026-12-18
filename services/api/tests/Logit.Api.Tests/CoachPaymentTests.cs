@@ -55,7 +55,7 @@ public class CoachPaymentTests : IAsyncLifetime
     private CheckoutInfo Checkout(CoachPackage package, string session = "cs_1", string? sub = "sub_1", bool paid = true,
         SharingDto? sharing = null, Guid? coachId = null) =>
         new(session, paid, package.Interval == PaymentIntervals.Month ? sub : null, "cus_1", package.AmountCents, "eur",
-            new CheckoutMeta(coachId ?? _coach.Id, _client.Id, null, package.Id, sharing ?? SharingDto.All).ToMetadata());
+            new CheckoutMeta(coachId ?? _coach.Id, _client.Id, null, package.Id, sharing ?? SharingDto.All).ToMetadata(Secret));
 
     private async Task<CoachClientRelationship> Rel() =>
         await _db.CoachClientRelationships.Include(r => r.Payment).AsNoTracking().SingleAsync();
@@ -83,9 +83,25 @@ public class CoachPaymentTests : IAsyncLifetime
     public void Checkout_details_survive_stripe_metadata()
     {
         var meta = new CheckoutMeta(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), null, new SharingDto(true, false, true, false, true));
-        var back = CheckoutMeta.From(meta.ToMetadata());
+        var back = CheckoutMeta.From(meta.ToMetadata(Secret), Secret);
         Assert.Equal(meta, back);
-        Assert.Null(CheckoutMeta.From(new Dictionary<string, string>()));
+        Assert.Null(CheckoutMeta.From(new Dictionary<string, string>(), Secret));
+    }
+
+    [Fact]
+    public async Task A_coach_cant_make_their_own_checkout_that_pulls_in_someone_else()
+    {
+        // The coach owns their Stripe account, so they can create a paid session naming any user.
+        var victim = new User { Username = "victim", Email = "v@example.com", DisplayName = "V", PasswordHash = "x" };
+        _db.Users.Add(victim);
+        await _db.SaveChangesAsync();
+        var plain = new CheckoutMeta(_coach.Id, victim.Id, null, _monthly.Id, SharingDto.All).ToMetadata(Secret);
+        plain.Remove("logit_sig");
+        var tampered = new CheckoutMeta(_coach.Id, _client.Id, null, _monthly.Id, SharingDto.All).ToMetadata(Secret);
+        tampered["logit_client"] = victim.Id.ToString();
+        foreach (var meta in new[] { plain, tampered })
+            Assert.Null(await _svc.FulfillCheckoutAsync(Acct, new("cs_forged", true, "sub_1", "cus_1", 12000, "eur", meta), T0, default));
+        Assert.Equal(0, await _db.CoachClientRelationships.CountAsync());
     }
 
     [Fact]
@@ -99,7 +115,7 @@ public class CoachPaymentTests : IAsyncLifetime
         _db.CoachInviteLinks.Add(link);
         await _db.SaveChangesAsync();
         var info = new CheckoutInfo("cs_prog", true, null, "cus_1", _block.AmountCents, "eur",
-            new CheckoutMeta(_coach.Id, _client.Id, link.Id, _block.Id, SharingDto.All).ToMetadata());
+            new CheckoutMeta(_coach.Id, _client.Id, link.Id, _block.Id, SharingDto.All).ToMetadata(Secret));
 
         await _svc.FulfillCheckoutAsync(Acct, info, T0, default);
         await _svc.FulfillCheckoutAsync(Acct, info, T0, default);

@@ -59,13 +59,16 @@ public class CrashReportTests
     }
 
     [Fact]
-    public async Task One_phone_can_send_ten_an_hour()
+    public async Task One_address_can_send_thirty_an_hour_whatever_device_it_claims()
     {
         using var api = new ApiFactory();
         var http = api.CreateClient();
-        http.DefaultRequestHeaders.Add("X-Logit-Device", "aaaaaaaaaaaaaaaaaaaaaaaa");
-        for (var i = 0; i < 10; i++)
-            (await http.PostAsJsonAsync("/diagnostics/crashes", Crash())).EnsureSuccessStatusCode();
+        for (var i = 0; i < 30; i++)
+        {
+            var req = new HttpRequestMessage(HttpMethod.Post, "/diagnostics/crashes") { Content = JsonContent.Create(Crash()) };
+            req.Headers.Add("X-Logit-Device", $"{i:x24}"); // a new device id every time
+            (await http.SendAsync(req)).EnsureSuccessStatusCode();
+        }
         Assert.Equal(HttpStatusCode.TooManyRequests, (await http.PostAsJsonAsync("/diagnostics/crashes", Crash())).StatusCode);
     }
 }

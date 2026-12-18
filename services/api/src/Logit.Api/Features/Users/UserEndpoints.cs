@@ -47,6 +47,9 @@ public static class UserEndpoints
         if (req.Bio is not null && req.Bio.Trim().Length > MaxBioLength)
             return Results.BadRequest(new { error = $"Your bio can be up to {MaxBioLength} characters." });
 
+        if (req.AvatarUrl?.Length > 512 || req.PublicProfileJson?.Length > 20_000)
+            return Results.BadRequest(new { error = "That's too big for a profile." });
+
         var userId = caller.GetUserId();
         var user = await db.Users.FindAsync(userId);
         if (user is null) return Results.NotFound();
