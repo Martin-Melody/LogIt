@@ -90,9 +90,9 @@
       {/if}
     </SettingsSection>
 
-    <SettingsSection title="Who can reach you">
+    <SettingsSection title="Who can see and reach you">
       <a href="/settings/privacy/training" class={link}>
-        <span class="flex-1 text-[15px] font-medium">Workouts, story and training now</span>
+        <span class="flex-1 text-[15px] font-medium">Who sees your workouts and story</span>
         <span class="flex items-center gap-1.5 text-sm text-muted-foreground">{({ Followers: "Your followers", Everyone: "Everyone", OnlyMe: "Only you" } as const)[settings.showWorkouts ?? "Followers"]}<ChevronRight class="size-4" /></span>
       </a>
       <a href="/settings/privacy/messages" class={link}>
