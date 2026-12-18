@@ -25,7 +25,7 @@
   </button>
   <label class="flex h-16 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
     <input
-      class="w-[5.5ch] min-w-0 bg-transparent text-right text-[32px] font-bold tabular-nums tracking-tight outline-none placeholder:text-muted-foreground/50 {planned ? 'text-info' : 'text-foreground'}"
+      class="w-[5.5ch] min-w-0 bg-transparent text-right text-[32px] font-bold tabular-nums tracking-tight outline-none placeholder:text-muted-foreground {planned ? 'text-info' : 'text-foreground'}"
       inputmode="decimal"
       enterkeyhint="done"
       placeholder="0.0"

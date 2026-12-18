@@ -551,7 +551,7 @@
   </div>
 {/snippet}
 
-<div class="flex flex-col min-h-screen bg-background text-foreground">
+<main class="flex flex-col min-h-screen bg-background text-foreground">
   {#if step === 0}
     <div class="flex flex-col flex-1 items-center justify-center gap-9 px-8 text-center" in:fade={{ duration: 150 }}>
       <div class="flex flex-col items-center gap-4">
@@ -592,7 +592,7 @@
           <button type="button" class="min-h-11 shrink-0 rounded-[10px] border border-border bg-background px-3 font-medium" onclick={skipToClients}>Skip</button>
         </div>
       {/if}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">What do you want from training?</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">What do you want from training?</h1>
       <p class="text-sm text-muted-foreground mb-6">Your plan and weights are built around it.</p>
       <div class="flex flex-col gap-2">
         {#each GOALS as goal (goal)}
@@ -614,7 +614,7 @@
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
       <p class="text-[13px] font-semibold text-muted-foreground mb-1.5">{echo}</p>
-      <h2 class="text-2xl font-bold leading-tight mb-6">How long have you been lifting?</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-6">How long have you been lifting?</h1>
       <div class="flex flex-col gap-2.5">
         {#each EXPERIENCE as e (e.id)}
           <button type="button"
@@ -631,7 +631,7 @@
     <!-- F1: a competitor picks how they train (round 30, Ciara got Upper / Lower with curls), the days, and a meet. -->
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">How do you want to train?</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">How do you want to train?</h1>
       <p class="text-sm text-muted-foreground mb-5">You said you compete in powerlifting.</p>
       <div class="flex flex-col gap-2" role="radiogroup" aria-label="How do you want to train?">
         {#each [["powerlifting", "Powerlifting", `Squat, bench and deadlift each 2× a week, a few accessories.${answers.fresh ? "" : " Weights from your best lifts."}`], ["upperlower", "Upper / Lower", "General strength and size."], ["own", "My own program", "You follow a coach's sheet or your own. Type it in or import it after this."]] as [id, title, blurb] (id)}
@@ -682,7 +682,7 @@
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
       <p class="text-[13px] font-semibold text-muted-foreground mb-1.5">{echo}</p>
-      <h2 class="text-2xl font-bold leading-tight mb-6">How many days a week can you train?</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-6">How many days a week can you train?</h1>
       <div class="flex flex-col gap-2.5">
         {#each DAYS as d (d.days)}
           <button type="button"
@@ -701,7 +701,7 @@
   {:else if step === 5}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">Bring your training with you</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">Bring your training with you</h1>
       <p class="text-sm text-muted-foreground mb-6">LogIt plans from your real numbers, not from zero.</p>
       <div class="flex flex-col gap-2.5">
         <button type="button" class="flex flex-col gap-0.5 min-h-[72px] rounded-xl bg-primary px-4 py-3.5 text-left text-primary-foreground" onclick={() => go(8)}>
@@ -731,7 +731,7 @@
         </div>
       {/snippet}
       {@render header(unitToggle)}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">Your best lifts</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">Your best lifts</h1>
       <p class="text-sm text-muted-foreground mb-5">A recent heavy set is enough, a max works too. Your first sets are planned from these.</p>
       <ul class="flex flex-col rounded-xl border border-border">
         {#each answers.lifts as lift, i (lift.name)}
@@ -782,9 +782,9 @@
       {#if history}
         <div>
           <p class="mb-1 text-[13px] font-semibold text-muted-foreground">Your history, imported</p>
-          <h2 class="text-2xl font-bold leading-tight">
+          <h1 class="text-2xl font-bold leading-tight">
             {years >= 1 ? `${years >= 1.5 ? Math.round(years) : 1} year${years >= 1.5 ? "s" : ""} of training, all here` : `${history.workouts} workouts, all here`}
-          </h2>
+          </h1>
         </div>
         <div class="grid grid-cols-3 gap-2">
           {#each [[history.workouts, "workouts"], [history.prs, "PRs found"], [history.exercises, "exercises"]] as [n, label] (label)}
@@ -861,7 +861,7 @@
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {#snippet skip()}<button type="button" class="min-h-11 text-sm font-medium" onclick={() => { save({ blocks: "no" }); go(7); }}>Skip</button>{/snippet}
       {@render header(skip)}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">Train in blocks?</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">Train in blocks?</h1>
       <p class="text-sm text-muted-foreground mb-5">Many lifters past their first couple of years run a few weeks, then an easier week. You can turn this on or off any time.</p>
       <div class="flex flex-col gap-2" role="radiogroup" aria-label="Train in blocks?">
         {#each [["deload", "Yes, 4 weeks then a deload", `Your ${historySplit?.name ?? plan?.name ?? ""} plan, with an easier 5th week`], ["when-needed", "Deload when I need it", "LogIt asks when your lifts stop moving"], ["no", "Not now", "Your plan repeats week to week"]] as [id, title, blurb] (id)}
@@ -880,7 +880,7 @@
   {:else if step === 7 && (historySplit || (plan && firstDay))}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">Train your way</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">Train your way</h1>
       <p class="text-sm text-muted-foreground mb-5">Pick what sets the weights. You can change it for any exercise later.</p>
       <div class="flex flex-col gap-2">
         {#each TRAINING_STYLES as t (t.id)}
@@ -913,7 +913,7 @@
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
       <p class="text-[13px] font-semibold text-muted-foreground mb-1.5">Your plan</p>
-      <h2 class="text-2xl font-bold leading-tight mb-3">{echo} in {plan.daysPerWeek} days a week</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-3">{echo} in {plan.daysPerWeek} days a week</h1>
       <div class="flex flex-wrap gap-2 mb-3.5">
         <Select.Root type="single" value={answers.equipment} onValueChange={(v) => save({ equipment: v as PlanEquipment })}>
           <Select.Trigger size="sm" class="rounded-full bg-background text-[13px] font-medium" aria-label="Equipment">{EQUIPMENT_LABELS[answers.equipment]}</Select.Trigger>
@@ -1010,4 +1010,4 @@
       </div>
     </div>
   {/if}
-</div>
+</main>

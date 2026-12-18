@@ -39,6 +39,13 @@ body {
   font-family: var(--font-sans);
 }
 
+/* Preflight's placeholder is the text colour at 50%, under 4.5:1 in both themes. */
+@layer base {
+  ::placeholder {
+    color: var(--muted-foreground);
+  }
+}
+
 :root {
   --font-sans:
     "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
@@ -62,16 +69,16 @@ body {
   --destructive: oklch(0.53 0.22 27.325);
   /* Status colours. Use these, not raw amber/emerald/sky: each is dark enough in
      light mode for text on its own /10 tint (≥4.5:1) and light enough in dark mode. */
-  --success: oklch(0.508 0.118 165.612);
+  --success: oklch(0.46 0.118 165.612);
   --warning: oklch(0.5 0.14 48);
-  --info: oklch(0.5 0.134 242.749);
+  --info: oklch(0.47 0.134 242.749);
   /* PRs, trophies, favourites. */
   --highlight: oklch(0.5 0.14 48);
   --highlight-fill: oklch(0.828 0.189 84.429);
-  /* Macro bars, the same everywhere. */
-  --macro-protein: oklch(0.696 0.17 162.48);
-  --macro-carbs: oklch(0.769 0.188 70.08);
-  --macro-fat: oklch(0.645 0.246 16.439);
+  /* Macro bars and labels. Darker than the dark theme's: as text they need 4.5:1 on white and on muted. */
+  --macro-protein: oklch(0.5 0.17 162.48);
+  --macro-carbs: oklch(0.54 0.188 70.08);
+  --macro-fat: oklch(0.55 0.246 16.439);
   --border: oklch(0.929 0.013 255.508);
   --input: oklch(0.929 0.013 255.508);
   --ring: oklch(0.704 0.04 256.788);
