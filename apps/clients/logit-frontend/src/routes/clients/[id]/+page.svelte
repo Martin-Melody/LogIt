@@ -22,7 +22,7 @@
   import { createRemoteNutritionRepo } from "@logit/core/data/remote/remoteNutritionRepo";
   import { createRemoteCoachHabitRepo, fetchClientHabitEntries } from "@logit/core/data/remote/remoteCoachHabitRepo";
   import { createRemoteCheckinRepo } from "@logit/core/data/remote/remoteCheckinRepo";
-  import { clientWeek, workoutLedger, type ClientWeek } from "@logit/core/domain/clientWeek";
+  import { clientWeek, dayDoneWord, workoutLedger, type ClientWeek } from "@logit/core/domain/clientWeek";
   import { coachHabitAsHabit } from "@logit/core/domain/CoachHabit";
   import { weekSquares } from "@logit/core/domain/habit";
   import { localDateIso } from "@logit/core/domain/nutrition";
@@ -130,7 +130,7 @@
             <span class="min-w-0 flex-1">
               <span class="block text-[15px] font-medium">{d.title}{d.weekday != null ? ` · ${DAYS[d.weekday]}` : ""}</span>
               {#if d.done}
-                <span class="block truncate text-[13px] text-muted-foreground"><span class="text-success">Done {dayOf(d.done.session.startedAtMs)}</span> · {d.done.setsDone} of {d.done.setsTotal} sets · {d.done.minutes} min</span>
+                <span class="block truncate text-[13px] text-muted-foreground"><span class={d.done.setsDone < d.done.setsTotal ? "" : "text-success"}>{dayDoneWord(d.done.setsDone, d.done.setsTotal)} {dayOf(d.done.session.startedAtMs)}</span> · {d.done.setsDone} of {d.done.setsTotal} sets · {d.done.minutes} min</span>
               {:else if d.skipped}
                 <span class="block truncate text-[13px] text-muted-foreground">Skipped</span>
               {:else if d.missed}

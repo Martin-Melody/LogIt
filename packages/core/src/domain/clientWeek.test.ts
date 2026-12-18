@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CoachProgram, ProgramDay } from "./CoachProgram";
-import { clientWeek, workoutLedger } from "./clientWeek";
+import { clientWeek, dayDoneWord, workoutLedger } from "./clientWeek";
 import type { WorkoutSession } from "./workout";
 
 const DAY = 86_400_000;
@@ -60,5 +60,13 @@ describe("a client's week on the coach's phone", () => {
 
   it("the last workout set against its plan", () => {
     expect(workoutLedger(upper)).toEqual([{ name: "Bench", plan: "2 × 8 · 60", done: "62.5 × 6", doneSub: "2 sets" }]);
+  });
+});
+
+describe("dayDoneWord", () => {
+  it("says Ended early when fewer sets than planned were done", () => {
+    expect(dayDoneWord(3, 6)).toBe("Ended early");
+    expect(dayDoneWord(6, 6)).toBe("Done");
+    expect(dayDoneWord(0, 0)).toBe("Done");
   });
 });

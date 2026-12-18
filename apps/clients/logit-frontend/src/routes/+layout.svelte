@@ -177,7 +177,7 @@
   </div>
 {/if}
 
-<Toaster position="top-center" richColors />
+<Toaster position="top-center" richColors mobileOffset={{ bottom: "calc(112px + env(safe-area-inset-bottom))" }} />
 <PhotoChooserHost />
 <CheerPill />
 {#if inviteSheet.open}<InviteFriendSheet onclose={() => (inviteSheet.open = false)} />{/if}

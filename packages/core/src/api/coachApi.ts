@@ -228,7 +228,7 @@ export interface InviteLinkInfo {
   /** Round 30, B2: opening it makes them a client at once, no asking. */
   joinStraightAway?: boolean;
   /** The program that comes with the link. */
-  program?: { name: string; weeks: number; start: LinkProgramStart | null; startsOn: string | null } | null;
+  program?: { name: string; weeks: number; /** Every workout day has its weekday: nothing to pick. Missing on older servers. */ hasDays?: boolean; start: LinkProgramStart | null; startsOn: string | null } | null;
 }
 
 /** A client asking to be coached, through a link. */

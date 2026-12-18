@@ -99,14 +99,16 @@ public static class CoachLinkEndpoints
         return rows.ToDictionary(r => r.ProgramId, r => ProgramInfo(r.DataJson).Name);
     }
 
-    private static (string Name, int Weeks) ProgramInfo(string json)
+    /// HasDays: every workout day of week 1 already has its weekday, so the client has none to pick.
+    private static (string Name, int Weeks, bool HasDays) ProgramInfo(string json)
     {
         try
         {
             var p = System.Text.Json.Nodes.JsonNode.Parse(json);
-            return (p?["name"]?.GetValue<string>() ?? "Program", p?["weeks"]?.AsArray().Count ?? 0);
+            var days = p?["weeks"]?.AsArray().FirstOrDefault()?["days"]?.AsArray().Where(d => d?["rest"]?.GetValue<bool>() != true).ToList();
+            return (p?["name"]?.GetValue<string>() ?? "Program", p?["weeks"]?.AsArray().Count ?? 0, days is { Count: > 0 } && days.All(d => d?["weekday"] is not null));
         }
-        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { return ("Program", 0); }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { return ("Program", 0, false); }
     }
 
     /// Null when the program and its start can go on a link, else the error to answer. An empty
@@ -257,7 +259,7 @@ public static class CoachLinkEndpoints
             : await db.CoachPaymentAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.CoachId == link.CoachId);
         var template = link.ProgramId is null ? null : await db.CoachPrograms.AsNoTracking().FirstOrDefaultAsync(p =>
             p.CoachId == link.CoachId && p.ProgramId == link.ProgramId && p.RecipientUserId == null && p.DeletedAtMs == null);
-        var program = template is null ? ((string Name, int Weeks)?)null : ProgramInfo(template.DataJson);
+        var program = template is null ? ((string Name, int Weeks, bool HasDays)?)null : ProgramInfo(template.DataJson);
 
         return Results.Ok(new
         {
@@ -292,7 +294,7 @@ public static class CoachLinkEndpoints
             otherCoach = me is { } id ? await CoachIntake.OtherCoachAsync(db, id, link.CoachId) : null,
             // Round 30, B1: a free link that coaches them at once, and the program it brings.
             joinStraightAway = link.JoinStraightAway && package is null,
-            program = program is { } pr ? new { name = pr.Name, weeks = pr.Weeks, start = link.ProgramStart, startsOn = link.ProgramStartsOn } : null,
+            program = program is { } pr ? new { name = pr.Name, weeks = pr.Weeks, hasDays = pr.HasDays, start = link.ProgramStart, startsOn = link.ProgramStartsOn } : null,
         });
     }
 

@@ -138,11 +138,11 @@
   {/if}
   <div class="flex items-stretch gap-2">
     {#if restSetId}
-      <div class="relative flex h-[52px] min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-[10px] bg-muted pl-3.5 pr-1"
+      <div class="relative flex min-h-[52px] min-w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden rounded-[10px] bg-muted py-1 pl-3.5 pr-1"
         role="timer" aria-live="off" aria-label={restDone ? "Rest done" : `Rest timer, ${clock} left`} transition:fade={{ duration: motionOK() ? 150 : 0 }}>
-        <span class="flex min-w-0 flex-1 flex-col">
+        <span class="flex min-w-[7.5rem] flex-1 flex-col"><!-- wraps the buttons below before the name loses room -->
           {#if next}
-            <span class="flex min-w-0 text-xs text-muted-foreground"><span class="shrink-0">Next:&nbsp;</span><span class="truncate">{next.name}</span>{#if next.set}<span class="shrink-0">, set {next.set}</span>{/if}</span>
+            <span class="line-clamp-2 break-words text-xs text-muted-foreground">Next:&nbsp;{next.name}{#if next.set}, set {next.set}{/if}</span>
           {/if}
           <span class="text-lg leading-6 font-semibold tabular-nums">{restDone ? "Rest done" : clock}</span>
         </span>

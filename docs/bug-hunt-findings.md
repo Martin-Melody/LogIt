@@ -2204,12 +2204,12 @@ Agent testers on cheaper models against main 6983c407 (harness as round 30). Sta
 
 | # | What | Status |
 |---|---|---|
-| 31.1 | Plan preview after setup: "Start Full Body A now" is below the fold on a small screen; looked like there was no button | open |
+| 31.1 | Plan preview after setup: "Start Full Body A now" is below the fold on a small screen; looked like there was no button | fixed (8e4bb288): the start button is pinned to the bottom of the screen |
 | 31.2 | Home next-workout card breaks a name mid-word ("Overhea d Press") | fixed (5ca18dc2): the plan drops under the name |
 | 31.3 | First workout done on a Friday, Home says "Full Body B · Next · Monday · Moved along from Wednesday": nothing was planned for Wednesday | fixed (5ca18dc2): the line reads "Next in your plan (normally Wednesday)." |
 | 31.4 | After-workout "Next time Squat 25 kg × 9/9 · 22.5 kg × 8" after doing 8, 8, 7: unclear | kept: each set carries its own weight on; the first-workout "Next time" now plans three sets like every other screen (afbdb4ca) |
 | 31.5 | Food search "apple": pouches, pie and soda before a plain apple | open: check on a phone (the browser harness may not use the bundled food list) |
-| 31.6 | Food search "added" bar covers the last results; after-workout note field half hidden above Save | open |
+| 31.6 | Food search "added" bar covers the last results; after-workout note field half hidden above Save | fixed (da450266): the list clears the bar; the note field scrolls into view when focused (not reproduced) |
 
 ### Nina: a missed day, a skipped day and a moved day (re-test of round 30 call A)
 
@@ -2407,13 +2407,13 @@ Signed in, trained through a lost signal, came back from the home screen to a ru
 
 | # | What | Status |
 |---|---|---|
-| 31.71 | Rest bar: "Next: S…, set 3", the exercise name cut to a letter | open (polish pass) |
-| 31.72 | "How to" squeezes the exercise title; a wrapped title is cut off under the header | open (polish pass) |
-| 31.73 | Home: "Train anyway" and "Empty workout" wrap to two lines and are clipped behind the bottom bar | open (polish pass) |
-| 31.74 | The rest-alert permission box covers the workout title and Finish | open (polish pass) |
-| 31.75 | "Offline" appears a set late, and stays on Home after the signal is back until something is tapped | open |
-| 31.76 | Session page: "01:50 PM – 01:52 PM" wraps with "PM" alone on a line | open (polish pass) |
-| 31.77 | Food search: the "2 added to Lunch" bar covers a result (third tester: 31.6) | open (polish pass) |
+| 31.71 | Rest bar: "Next: S…, set 3", the exercise name cut to a letter | fixed (a0f2dd52): the −15/+15 buttons wrap before the name loses room |
+| 31.72 | "How to" squeezes the exercise title; a wrapped title is cut off under the header | fixed (a0f2dd52) |
+| 31.73 | Home: "Train anyway" and "Empty workout" wrap to two lines and are clipped behind the bottom bar | fixed (da450266): buttons grow with their text and the page scrolls clear of the bottom bar |
+| 31.74 | The rest-alert permission box covers the workout title and Finish | fixed (a0f2dd52): the prompt sits at the bottom above the rest bar; not yet seen on a phone |
+| 31.75 | "Offline" appears a set late, and stays on Home after the signal is back until something is tapped | fixed (2227d66b): re-checks when the signal returns and when the app comes back; not yet seen on a phone |
+| 31.76 | Session page: "01:50 PM – 01:52 PM" wraps with "PM" alone on a line | fixed (da450266) |
+| 31.77 | Food search: the "2 added to Lunch" bar covers a result (third tester: 31.6) | fixed (da450266) |
 
 ### Re-test on the fixed build (three fresh testers)
 
@@ -2425,9 +2425,9 @@ Signed in, trained through a lost signal, came back from the home screen to a ru
 
 | # | What | Status |
 |---|---|---|
-| 31.78 | Best lifts: "weighted dip" typed in full finds nothing; the "added" label disappears after typing | open |
-| 31.79 | Assisted lifts never say "assistance" in words | open |
+| 31.78 | Best lifts: "weighted dip" typed in full finds nothing; the "added" label disappears after typing | fixed (8e4bb288): "weighted dip" offers Dips; the box keeps "kg added" |
+| 31.79 | Assisted lifts never say "assistance" in words | fixed (a0f2dd52): the column reads "kg assistance" |
 | 31.80 | Progress: totals that include body weight aren't labelled; the exercise card's "Est. 1RM" is that workout's number, the page's "Strength estimate" is the lifter's now | open (labels) |
-| 31.81 | Sessions list: "7 exercises" for a workout where 2 were done | open |
-| 31.82 | Coach web: "Done · 3 of 6 sets" for a workout ended early | open (wording) |
-| 31.83 | Web join page, step 3 "Pick your training days" when the coach already set them | open |
+| 31.81 | Sessions list: "7 exercises" for a workout where 2 were done | fixed (01fca896): only exercises with a logged set are counted and named |
+| 31.82 | Coach web: "Done · 3 of 6 sets" for a workout ended early | fixed (e4275efc): "Ended early · 3 of 6 sets" on the coach's web and phone |
+| 31.83 | Web join page, step 3 "Pick your training days" when the coach already set them | fixed (c4815349): "Start week 1" when the program has its days |

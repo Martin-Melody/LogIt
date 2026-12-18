@@ -1655,7 +1655,7 @@
         {/if}
       </div>
     {/if}
-    <SetsTableHeader weightUnit={$profile.weightUnit} {repRange} />
+    <SetsTableHeader weightUnit={$profile.weightUnit} {repRange} {assisted} />
     {@const sortedSets = [...data.sets].sort(sortByOrderIndex)}
     {@const liveSets = liveSetOrder(sortedSets)}
     {@const liveGroups = buildSetGroups(liveSets)}

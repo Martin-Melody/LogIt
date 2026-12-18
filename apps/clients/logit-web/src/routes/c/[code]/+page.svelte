@@ -363,7 +363,7 @@
           </li>
           <li class="flex items-center gap-3 text-sm text-muted-foreground">
             <span class="flex size-7 shrink-0 items-center justify-center rounded-full border-2 border-border text-[13px] font-bold">3</span>
-            Pick your training days and start week 1
+            {info.program?.hasDays ? "Start week 1" : "Pick your training days and start week 1"}
           </li>
         </ol>
         {#if !isFree}
