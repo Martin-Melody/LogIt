@@ -277,7 +277,7 @@
             <span class="flex items-start justify-between gap-3">
               <span class="text-base font-semibold {st === 'replaced' ? 'line-through' : ''}">{offer.packageName}</span>
               <!-- The client's app shows no price (store rules); the coach sees what they offered. -->
-              <span class="text-right text-base font-bold tabular-nums">{offer.pays && isCoach ? formatMoney(offer.amountCents, offer.currency) : ""}<span class="block text-xs font-normal text-muted-foreground">{offer.pays ? (isCoach ? (offer.interval === "month" ? "a month" : "once") : "Paid on the website") : "No payment through LogIt"}</span></span>
+              <span class="text-right text-base font-bold tabular-nums">{offer.billing === "free" ? "Free" : (offer.pays && isCoach) || offer.billing === "direct" ? formatMoney(offer.amountCents, offer.currency) : ""}<span class="block text-xs font-normal text-muted-foreground">{offer.billing === "free" ? "" : offer.billing === "direct" ? (offer.interval === "month" ? "a month, paid to the coach directly" : "once, paid to the coach directly") : offer.pays ? (isCoach ? (offer.interval === "month" ? "a month" : "once") : "Paid on the website") : "No payment through LogIt"}</span></span>
             </span>
             {#if st === "open" && isCoach}
               <span class="text-[13px] text-muted-foreground">Held for {c} until {day(offer.holdUntilMs)}.{offer.startsOnMs ? ` Starts ${day(offer.startsOnMs)}.` : ""}</span>

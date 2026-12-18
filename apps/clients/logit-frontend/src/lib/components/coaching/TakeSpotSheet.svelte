@@ -16,6 +16,7 @@
   import RichText from "@logit/ui/RichText.svelte";
   import { coachApi, type Sharing, type TakeInfo } from "@logit/core/api/coachApi";
   import { firstName } from "@logit/core/domain/coachRequest";
+  import { priceText } from "@logit/core/domain/coachPayments";
   import { pullAfterJoin } from "$lib/sync/syncService";
 
   let { open, offerId, onclose }: { open: boolean; offerId: string; onclose: () => void } = $props();
@@ -77,7 +78,14 @@
       {#if !info && !error}
         <p class="flex items-center gap-2 text-sm text-muted-foreground"><Spinner class="size-4" /> Loading the offer…</p>
       {:else if info && sharing}
-        <p class="text-[14px] text-muted-foreground">{info.offer.packageName} · No payment through LogIt · {starts}</p>
+        <p class="break-words text-[14px] text-muted-foreground">{info.offer.packageName} · {info.offer.billing === "free" || info.offer.billing === "direct" ? priceText({ ...info.offer, billing: info.offer.billing }) : "No payment through LogIt"} · {starts}</p>
+        {#if info.offer.billing === "direct"}
+          <section class="flex flex-col gap-1 rounded-xl border border-border p-3.5">
+            <span class="text-[15px] font-semibold">You pay {c} directly</span>
+            {#if info.offer.payNote}<span class="break-words text-[14px]">{info.offer.payNote}</span>{/if}
+            <span class="text-[13px] text-muted-foreground">LogIt doesn't take the payment and holds no card. {c} marks each one as paid; you'll see it in My coach.</span>
+          </section>
+        {/if}
         {#if info.otherCoach}
           <p class="rounded-lg bg-muted px-3 py-2.5 text-[14px]">This ends coaching with {info.otherCoach.name}{info.otherCoach.paidUntil ? ` after ${new Date(info.otherCoach.paidUntil).toLocaleDateString(undefined, { day: "numeric", month: "short" })}, as you paid for` : ""}.</p>
         {/if}

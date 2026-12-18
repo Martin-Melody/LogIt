@@ -5,7 +5,7 @@
   import { coachApi, type InviteLink, type LinkProgramStart } from "@logit/core/api/coachApi";
   import { programSummary } from "@logit/core/domain/CoachProgram";
   import { createRemoteCoachProgramRepo } from "@logit/core/data/remote/remoteCoachProgramRepo";
-  import { formatMoney, type CoachPackage } from "@logit/core/domain/coachPayments";
+  import { priceText, type CoachPackage } from "@logit/core/domain/coachPayments";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import * as Select from "$lib/components/ui/select/index.js";
   import DateField from "$lib/components/ui/date-field";
@@ -62,7 +62,7 @@
   const programLabel = (id: string) => id === NONE ? "No program yet" : programs.find((p) => p.id === id)?.label ?? (id === link?.programId ? link.programName : null) ?? "Program";
   const pkgLabel = (id: string) => {
     const k = packages.find((p) => p.id === id);
-    return k ? `${k.name} · ${formatMoney(k.amountCents, k.currency)}${k.interval === "month" ? " a month" : ""}` : "None";
+    return k ? `${k.name} · ${priceText(k)}` : "None";
   };
 
   async function save(on = link?.state !== "off") {
