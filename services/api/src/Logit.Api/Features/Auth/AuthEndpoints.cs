@@ -106,8 +106,8 @@ public static class AuthEndpoints
         user.ShowOnWeb = !user.IsPrivate;
 
         // The phone signing in holds a Free account's backup from now on (FreeBackup).
-        Sync.FreeBackup.MoveTo(user, httpRequest.Headers[Sync.FreeBackup.DeviceHeader]);
         var refresh = tokens.CreateRefreshToken(user.Id, DeviceLabel.From(httpRequest));
+        Sync.FreeBackup.MoveTo(user, httpRequest.Headers[Sync.FreeBackup.DeviceHeader], refresh.SessionKey);
         user.RefreshTokens.Add(refresh);
 
         db.Users.Add(user);
@@ -191,8 +191,8 @@ public static class AuthEndpoints
             && !config.GetValue<bool>("Deployment:SelfHosted")
             && user.Tier == UserTier.Free
             && device is not null && user.BackupDeviceId is not null && user.BackupDeviceId != device;
-        if (!elsewhere) Sync.FreeBackup.MoveTo(user, device);
         var refresh = tokens.CreateRefreshToken(user.Id, DeviceLabel.From(httpRequest));
+        if (!elsewhere) Sync.FreeBackup.MoveTo(user, device, refresh.SessionKey);
         db.RefreshTokens.Add(refresh);
         await db.SaveChangesAsync();
 

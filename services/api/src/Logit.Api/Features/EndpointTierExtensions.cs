@@ -61,12 +61,13 @@ public static class EndpointTierExtensions
             // Free accounts back up one phone: the /sync endpoints let the phone holding the
             // backup through (Features/Sync/FreeBackup.cs).
             var request = context.HttpContext.Request;
-            switch (Sync.FreeBackup.Check(user, minimumTier, request.Path, request.Headers[Sync.FreeBackup.DeviceHeader]))
+            var session = context.HttpContext.User.CurrentSession();
+            switch (Sync.FreeBackup.Check(user, minimumTier, request.Path, request.Headers[Sync.FreeBackup.DeviceHeader], session))
             {
                 case Sync.FreeBackup.Decision.Allowed:
                     return await next(context);
                 case Sync.FreeBackup.Decision.Claim:
-                    Sync.FreeBackup.MoveTo(user, request.Headers[Sync.FreeBackup.DeviceHeader]);
+                    Sync.FreeBackup.MoveTo(user, request.Headers[Sync.FreeBackup.DeviceHeader], session);
                     await db.SaveChangesAsync();
                     return await next(context);
                 case Sync.FreeBackup.Decision.OtherDevice:

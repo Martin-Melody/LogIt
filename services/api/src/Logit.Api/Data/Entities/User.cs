@@ -32,6 +32,10 @@ public class User
     /// The phone that holds a Free account's backup (Features/Sync/FreeBackup.cs). Null until a
     /// phone backs up; signing in on another phone moves it there.
     public string? BackupDeviceId { get; set; }
+    /// The signed-in session (RefreshToken.SessionKey) that holds the backup. This is what the server
+    /// trusts; BackupDeviceId is the phone's own label for it, and on accounts from before sessions
+    /// existed the label alone, until that phone's session presents it (FreeBackup.Check).
+    public Guid? BackupSessionId { get; set; }
     public string? StripeCustomerId { get; set; }
     /// As a coach: the swap rule for every client without their own (see SwapRules). Null = "any".
     public string? CoachSwapRule { get; set; }

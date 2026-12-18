@@ -1,6 +1,8 @@
 using Logit.Api.Data;
 using Logit.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Infrastructure.Internal;
 
 namespace Logit.Api.Features.Coach;
 
@@ -51,10 +53,18 @@ public static class CoachAccess
     public static async Task<long?> WorkoutsSince(AppDbContext db, Guid coachId, Guid clientId) =>
         (await ActiveRelationship(db, coachId, clientId))?.WorkoutsSinceMs;
 
-    public static Task<CoachClientRelationship?> ActiveRelationship(
-        AppDbContext db, Guid coachId, Guid clientId) =>
-        db.CoachClientRelationships.AsNoTracking().FirstOrDefaultAsync(r =>
+    /// Only while the coach can still coach (Studio, or any account on a self-hosted server): a coach who
+    /// dropped to a lower plan keeps the relationship but reads nothing, as on the /coach routes.
+    public static async Task<CoachClientRelationship?> ActiveRelationship(
+        AppDbContext db, Guid coachId, Guid clientId)
+    {
+        var rel = await db.CoachClientRelationships.AsNoTracking().Include(r => r.Coach).FirstOrDefaultAsync(r =>
             r.CoachId == coachId && r.ClientId == clientId && r.Status == CoachClientStatus.Active);
+        if (rel is null) return null;
+        // Settings come from the app's services; a bare context (some tests) has none and counts as hosted.
+        var config = db.GetService<IDbContextOptions>().FindExtension<CoreOptionsExtension>()?.ApplicationServiceProvider?.GetService<IConfiguration>();
+        return rel.Coach.Tier == UserTier.Studio || config?.GetValue<bool>("Deployment:SelfHosted") == true ? rel : null;
+    }
 
     /// 403 body for data the client keeps private, so the UI can tell it from other errors.
     public static IResult NotShared() =>
