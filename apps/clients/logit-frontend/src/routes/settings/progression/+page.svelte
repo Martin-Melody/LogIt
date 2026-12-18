@@ -2,8 +2,7 @@
      and exercises set differently. -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { toast } from "svelte-sonner";
-  import { goto } from "$app/navigation";
+    import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import SettingsPage from "$lib/features/settings/SettingsPage.svelte";
   import SettingsSection from "$lib/features/settings/SettingsSection.svelte";
@@ -66,7 +65,6 @@
       view = { ...view, config: id ? { algorithmId: id } : null };
       // Tells the Home screen's Progression widget to reload; nothing else would until the next sync.
       bumpProgression();
-      if (!id) toast("Suggestions are off. Weights stay as you type them.");
     } catch (e) {
       progUi.error = e instanceof Error ? e.message : "Failed to save setting";
     } finally {
@@ -90,13 +88,10 @@
     <div id="build" class="flex scroll-mt-4 flex-wrap gap-2">
       <Button variant="outline" onclick={() => goto("/settings/progression/build/new")}>Build an algorithm</Button>
       <Button variant="outline" onclick={() => (addingFromCode = true)}>Add from a code</Button>
-      {#if view.config}
-        <Button variant="ghost" class="text-muted-foreground" disabled={progUi.saving} onclick={() => void selectAlgorithm("")}>
-          Disable suggestions
-        </Button>
-      {:else}
-        <p class="self-center text-[13px] text-muted-foreground">Suggestions are off. Pick an algorithm to turn them on.</p>
-      {/if}
+      <!-- One switch for suggestions: Settings › Training › Plan my weights. -->
+      <Button variant="ghost" class="text-muted-foreground" onclick={() => goto("/settings/training#plan-weights")}>
+        {view.config ? "Turn suggestions off" : "Suggestions are off. Turn them on"}
+      </Button>
     </div>
 
     <div data-testid="exercise-overrides">

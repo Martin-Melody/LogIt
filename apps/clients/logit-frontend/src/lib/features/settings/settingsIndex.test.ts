@@ -16,6 +16,10 @@ describe("searchSettings", () => {
     expect(searchSettings("   ")).toEqual([]);
   });
 
+  it("finds the planning switch by what people call it", () => {
+    for (const q of ["just log", "notebook", "suggestions", "planning"]) expect(searchSettings(q).map((e) => e.title)).toContain("Plan my weights");
+  });
+
   it("puts title matches before keyword matches", () => {
     const titles = searchSettings("dark").map((e) => e.title);
     expect(titles).toEqual(["Theme"]);

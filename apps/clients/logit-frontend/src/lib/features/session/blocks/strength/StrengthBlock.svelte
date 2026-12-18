@@ -56,6 +56,7 @@
   import { equipment } from "$lib/stores/equipment.store";
   import { createId } from "@logit/core/domain/ids";
   import { getSuggestion } from "@logit/core/usecases/progression/getSuggestion";
+  import { planning } from "$lib/stores/planning.store";
   import { dismissProgressionNudge } from "@logit/core/usecases/progression/dismissProgressionNudge";
   import { acceptRepRangeExperiment } from "@logit/core/usecases/progression/acceptRepRangeExperiment";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
@@ -236,7 +237,8 @@
   // Planned from another lift (Phase 6.2: "From your deadlift 200 × 5"): not a blank first time;
   // the plan and its reason show, and the first set checks it.
   const fromEstimate = $derived(suggestion?.change?.kind === "first" && /^From your /.test(suggestion.change.text ?? ""));
-  const firstEver = $derived(prevLoaded && prevSets === null && !fromBestLift && !fromEstimate);
+  // Planning off ("Just log"): no first-time help, nothing planned from it.
+  const firstEver = $derived($planning && prevLoaded && prevSets === null && !fromBestLift && !fromEstimate);
   // The coach set this lift's weights: their numbers win, no first-time help (decision 3, Martin 2026-11-30).
   // A coach's workout says so on the session itself, before their program has loaded; their numbers can be the
   // plan or already in the boxes.
@@ -343,6 +345,7 @@
   /** A set 2+ reps short of its aim re-plans the untouched sets after it lighter, 2+ over
    * heavier. Weights on top of bodyweight count the bodyweight their plan did; without one they're left. */
   function withSetReplan(s: WorkoutSession, setId: string): WorkoutSession {
+    if (!$planning) return s;
     // A set planned lighter on purpose (Today's effort) isn't a sign the plan was off.
     if ((bodyweight && !suggestion?.bodyKg) || data.sets.find((x) => x.id === setId)?.lighter) return s;
     return replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit), suggestion?.bodyKg);
@@ -691,6 +694,11 @@
   }
 
   async function loadSuggestion(name: string, exerciseId?: string) {
+    // Planning off: nothing is suggested, planned or filled in.
+    if (!get(planning)) {
+      suggestion = null;
+      return;
+    }
     try {
       const session = get(currentSession) ?? undefined;
       const machine = place ? exerciseData?.machines.find((m) => m.id === exerciseData?.defaultMachineId) : undefined;
@@ -744,7 +752,7 @@
     await onMutate((s: WorkoutSession) =>
       addSet(s, blockId, {
         reps: 0,
-        weight: planned?.weight ?? lastWeight ?? suggestion?.sets[0]?.weight ?? 0,
+        weight: $planning ? (planned?.weight ?? lastWeight ?? suggestion?.sets[0]?.weight ?? 0) : 0,
         machineId: exerciseData?.defaultMachineId,
         ...(planned ? { target: { reps: planned.reps, weight: planned.weight, ...(planned.repsMax !== undefined ? { repsMax: planned.repsMax } : {}) } } : {}),
       }),
@@ -885,7 +893,7 @@
   function askEffort(set: SetEntry) {
     effortSetId = null;
     // A lighter set's answer would say nothing about the plan (its sets don't count, domain/lighter.ts).
-    if (set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null || set.lighter) return;
+    if (!$planning || set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null || set.lighter) return;
     const lastSet = !data.sets.some((s) => s.id !== set.id && !s.completed && s.setType !== "warmup" && !isContinuationSet(s.setType));
     if (!asksEffort({ setting: get(profile).askEffort, exercise: ownAsk, firstTime: firstTimeFlow, lastSet })) return;
     effortSetId = set.id;
@@ -894,7 +902,7 @@
 
   /** A done set whose answer can be given or changed: the tag, or a tap on the set number, opens the question. */
   function canRate(set: SetEntry): boolean {
-    return !!set.completed && set.setType !== "warmup" && !isContinuationSet(set.setType) && !set.lighter;
+    return $planning && !!set.completed && set.setType !== "warmup" && !isContinuationSet(set.setType) && !set.lighter;
   }
   function toggleEffort(set: SetEntry) {
     if (effortSetId === set.id) { effortSetId = null; return; }

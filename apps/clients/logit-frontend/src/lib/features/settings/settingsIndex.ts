@@ -72,6 +72,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { page: "Workout", href: "/settings/workout#exact-alarms", title: "Rest alerts on time", detail: "Android alarms and reminders", keywords: "notification late" },
   { page: "Workout", href: "/settings/workout#circuits", title: "Circuits", detail: "Get ready and rest between exercises", keywords: "circuit countdown" },
 
+  { page: "Training", href: "/settings/training#plan-weights", title: "Plan my weights", detail: "Off: LogIt only records what you do", keywords: "just log notebook suggestions planning suggest weights plan off disable" },
   { page: "Training", href: "/settings/training#goal", title: "Goal, days and equipment", detail: "What you told LogIt when you started", keywords: "goal strength muscle days week equipment gym home dumbbells" },
   { page: "Training", href: "/settings/training#days", title: "Training days", detail: "Which weekdays you train, in your split", keywords: "weekdays monday tuesday schedule move days week when will you train" },
   { page: "Training", href: "/settings/training#time", title: "Time for a workout", detail: "How long a workout can be", keywords: "minutes time length duration" },

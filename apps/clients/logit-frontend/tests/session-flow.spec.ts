@@ -1230,6 +1230,12 @@ test("every workout-screen control is at least 40px tall", async ({ page }) => {
 // ── Finish session ────────────────────────────────────────────────────────────
 
 test.describe("finish session", () => {
+  // The recap with its next weights and records is the one for planning on (Settings › Training › Plan my
+  // weights); seedSession's "suggestions off" is planning off, whose recap is just what you did (just-log.spec.ts).
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("logit:progression:config:v1", JSON.stringify({ algorithmId: "linear-progression" })));
+  });
+
   test("'Finish workout' shows the recap screen", async ({ page }) => {
     await seedSession(page, {
       session: makeSession([

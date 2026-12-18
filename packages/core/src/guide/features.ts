@@ -67,6 +67,7 @@ export const FEATURES: Feature[] = [
     table: "Workouts, splits and progression",
     can: [
       "Log offline; nothing needs a signal",
+      "Just log: no plan and no suggested weights, turned on or off with Plan my weights in Settings › Training",
       "Supersets, circuits, cardio and mobility in one workout",
       "Read every session on the web dashboard (Pro)",
     ],

@@ -16,8 +16,9 @@
   import { sessionMatches } from "@logit/core/domain/sessionHistory";
   import { splitDayName } from "@logit/core/domain/splitSchedule";
   import { localDateIso } from "@logit/core/domain/nutrition";
-  import { createSession, dropUnloggedPlannedSets, finishSession, getExercises, type WorkoutSession } from "@logit/core/domain/workout";
+  import { dropUnloggedPlannedSets, finishSession, getExercises, type WorkoutSession } from "@logit/core/domain/workout";
   import { getWorkoutRepo } from "$lib/data/repoProvider";
+  import { logPastWorkout } from "$lib/usecases/logPastWorkout";
   import { pushSession } from "$lib/sync/syncService";
   import { loadDraftSession } from "$lib/usecases/loadDraftSession";
   import { deleteSession } from "$lib/usecases/deleteSession";
@@ -218,16 +219,10 @@
       : null,
   );
   let loggingPast = $state(false);
-  /** A finished workout of the last hour, opened to fill in: its day and times change in the editor. */
   async function logPast() {
     loggingPast = true;
     try {
-      const end = Date.now();
-      const s: WorkoutSession = { ...createSession(end - 60 * 60_000), endedAtMs: end };
-      await getWorkoutRepo().saveSession(s);
-      pushSession(s);
-      await sessionHistory.refresh();
-      await goto(`/sessions/${s.id}?edit=1`);
+      await logPastWorkout();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Couldn't start it");
     } finally {

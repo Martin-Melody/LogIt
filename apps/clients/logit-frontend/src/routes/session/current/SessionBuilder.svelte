@@ -22,6 +22,7 @@
   import { Plus } from "lucide-svelte";
   import { reveal } from "$lib/transitions";
   import { autoTour, destroyActiveTour } from "$lib/tour/index";
+  import { planningOn } from "$lib/stores/planning.store";
 
   import { listBlockDefs } from "$lib/features/session/blocks/index";
   import { getBlockDeclaration } from "$lib/plugins/blockPluginStore";
@@ -82,7 +83,7 @@
     const opened = Date.now();
     const openedAt = performance.now();
     const startTour = () => {
-      if (document.querySelector("[data-guide='session-set-complete']") || Date.now() - opened > 4000) autoTour("app.session", openedAt);
+      if (document.querySelector("[data-guide='session-set-complete']") || Date.now() - opened > 4000) { if (planningOn()) autoTour("app.session", openedAt); }
       else setTimeout(startTour, 200);
     };
     setTimeout(startTour, 600);
@@ -460,7 +461,7 @@
       const left = p.total - p.done;
       return [`${left} set${left === 1 ? "" : "s"} of ${name}`];
     });
-    recapSession = dropUnloggedPlannedSets(s);
+    recapSession = dropUnloggedPlannedSets(s, !planningOn());
   }
 
   async function confirmFinish() {
@@ -475,7 +476,8 @@
       // The first workout of a plan from onboarding goes on to "When will you train?".
       const workoutsBefore = sessionSnapshot ? (await getWorkoutRepo().listAllSessions()).length : 0;
       const weekDone = sessionSnapshot ? await completesFirstWeek(sessionSnapshot).catch(() => false) : false;
-      const next = sessionSnapshot ? afterWorkoutRoute(sessionSnapshot.id, workoutsBefore, weekDone) : "/";
+      // Planning off: save goes straight Home (no "When will you train?", no account offer).
+      const next = sessionSnapshot && planningOn() ? afterWorkoutRoute(sessionSnapshot.id, workoutsBefore, weekDone) : "/";
       // Save, then leave. Leaving first lost the workout when the app was closed (or the page
       // reloaded) in between: it came back as "Workout in progress" (round 21.35). finish() keeps
       // this screen in its transition state, so it doesn't redirect while saving.
@@ -492,7 +494,7 @@
       void sendBoardWeek();
       // After a record: "Add to your story?" (design canvas S3). Otherwise "Invite a friend"
       // once (T3). Neither on top of onboarding's next step.
-      if (!next.startsWith("/onboarding")) {
+      if (!next.startsWith("/onboarding") && planningOn()) {
         if (sessionSnapshot && recapPrs.length > 0 && authStore.isAuthenticated) {
           const pr = recapPrs[0];
           stories.adding = {
@@ -538,7 +540,7 @@
         ]);
         // Not after a program's workout: its next numbers are the program's, and "+7.5 kg next time" for a
         // coach's client contradicted the coach (round 30, Sam).
-        if (sessionSnapshot.source?.kind !== "program") localInbox.add(
+        if (sessionSnapshot.source?.kind !== "program" && planningOn()) localInbox.add(
           seen(strength.flatMap((ex, i) => progressionNotification(ex, outputs[i]?.change, now, i) ?? [])),
         );
         void notifyGoalsReached(sessionSnapshot.startedAtMs, now);
