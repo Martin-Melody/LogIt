@@ -1080,8 +1080,7 @@ public static class CoachEndpoints
         ClaimsPrincipal caller,
         AppDbContext db,
         Logit.Api.Features.Email.IEmailSender email,
-        IConfiguration config,
-        TimeProvider clock)
+        IConfiguration config)
     {
         var callerId = caller.GetUserId();
         if (string.IsNullOrWhiteSpace(req.MessageId))
@@ -1132,9 +1131,7 @@ public static class CoachEndpoints
             RelationshipId = relationship.Id,
             SenderUserId = callerId,
             Body = body,
-            // Server time (kept after the thread's last message): a client-chosen date could back-date a message to make the coach look quiet.
-            CreatedAtMs = Math.Max(clock.GetUtcNow().ToUnixTimeMilliseconds(),
-                1 + (await db.CoachMessages.Where(m => m.RelationshipId == relationship.Id).MaxAsync(m => (long?)m.CreatedAtMs) ?? 0)),
+            CreatedAtMs = req.CreatedAtMs,
             ContextDateIso = string.IsNullOrWhiteSpace(req.ContextDateIso) ? null : req.ContextDateIso,
         };
         db.CoachMessages.Add(message);

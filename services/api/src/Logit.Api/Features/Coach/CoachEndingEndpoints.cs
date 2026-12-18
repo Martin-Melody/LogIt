@@ -160,8 +160,12 @@ public static class CoachEndingEndpoints
         var lastCoach = await db.CoachMessages.Where(m => m.RelationshipId == rel.Id && m.SenderUserId == rel.CoachId)
             .MaxAsync(m => (long?)m.CreatedAtMs) ?? 0;
         var firstWaiting = await db.CoachMessages.Where(m => m.RelationshipId == rel.Id && m.SenderUserId == rel.ClientId && m.Kind == null && m.CreatedAtMs > lastCoach)
-            .MinAsync(m => (long?)m.CreatedAtMs);
-        return firstWaiting is { } ms ? DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime : null;
+            .OrderBy(m => m.CreatedAtMs).Select(m => new { m.CreatedAtMs, m.SyncedAt }).FirstOrDefaultAsync();
+        if (firstWaiting is null) return null;
+        // Never earlier than the server got it: the sender picks CreatedAtMs, and a back-dated message would
+        // make the coach look quiet for a refund.
+        var written = DateTimeOffset.FromUnixTimeMilliseconds(firstWaiting.CreatedAtMs).UtcDateTime;
+        return written > firstWaiting.SyncedAt ? written : firstWaiting.SyncedAt;
     }
 
     /// Quiet: unanswered for 7 days, counting from the end of the coach's pause if they paused.

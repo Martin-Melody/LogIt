@@ -326,10 +326,10 @@ public class CoachEndingTests
         Assert.Empty((await Json(await w.Client.GetAsync("/coach/saved-replies"))).GetProperty("replies").EnumerateArray());
     }
 
-    /// A client message from the past (the API stamps messages with the server's time, so it's put in the database).
+    /// A client message the server got in the past (the quiet clock starts when the server got it, so it's put in the database).
     private static Task AskedAsync(World w, string messageId, long atMs) => w.Api.WithDbAsync(async db =>
     {
-        db.CoachMessages.Add(new CoachMessage { MessageId = messageId, RelationshipId = w.RelId, SenderUserId = w.ClientId, Body = "Is it coming?", CreatedAtMs = atMs });
+        db.CoachMessages.Add(new CoachMessage { MessageId = messageId, RelationshipId = w.RelId, SenderUserId = w.ClientId, Body = "Is it coming?", CreatedAtMs = atMs, SyncedAt = DateTimeOffset.FromUnixTimeMilliseconds(atMs).UtcDateTime });
         await db.SaveChangesAsync();
     });
 
