@@ -8,7 +8,7 @@ import type { MobilityMetric, SetType, WorkoutSession } from "./workout";
 import type { BlockValue } from "./blockPlugin";
 import type { SharedRecipe } from "./progressionRecipe";
 import { createId } from "./ids";
-import { nowMs } from "./time";
+import { nowMs, weekIndex } from "./time";
 
 // A multi-week training program authored by a coach and assigned to one client. Distinct
 // from WorkoutSplit: the client never edits it (it stays live-linked to the coach's copy)
@@ -724,8 +724,7 @@ export function getProgramProgress(program: CoachProgram, atMs: number = nowMs()
   if (start == null) return { status: "not-started" };
   const elapsedMs = atMs - start;
   if (elapsedMs < 0) return { status: "scheduled", startsAtMs: start };
-  const weekIndex = Math.floor(elapsedMs / WEEK_MS);
-  const at = weekAt(program, weekIndex + 1);
+  const at = weekAt(program, weekIndex(start, atMs) + 1);
   if (!at) return { status: "finished" };
   // `weekNumber` is the program's own week (1…length), so finding the week still works; `round` says which time round.
   return { status: "running", weekNumber: at.week, ...(at.round > 1 ? { round: at.round } : {}) };
@@ -781,7 +780,6 @@ export function getCurrentWeek(
   return program.weeks.find((w) => w.weekNumber === n) ?? null;
 }
 
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 /**
  * The program's days done, as "week:dayId" keys: finished workouts started from this program, in the
@@ -792,10 +790,10 @@ export function programDaysDone(program: CoachProgram, sessions: readonly Workou
   const done = new Set<string>();
   const start = getProgramStartMs(program);
   if (start == null) return done;
-  const roundNow = weekAt(program, Math.floor((atMs - start) / WEEK_MS) + 1)?.round;
+  const roundNow = weekAt(program, weekIndex(start, atMs) + 1)?.round;
   for (const s of sessions) {
     if (s.endedAtMs == null || s.source?.kind !== "program" || s.source.parentId !== program.id) continue;
-    const at = weekAt(program, Math.floor((s.startedAtMs - start) / WEEK_MS) + 1);
+    const at = weekAt(program, weekIndex(start, s.startedAtMs) + 1);
     if (at && (roundNow == null || at.round === roundNow)) done.add(`${at.week}:${s.source.dayId}`);
   }
   return done;

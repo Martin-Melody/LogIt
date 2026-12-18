@@ -6,6 +6,7 @@ import { templateOf } from "./programBuilder";
 import { weekTypeOf, weekTypeLabel, weekTypeText, type WeekType } from "./weekTypes";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { inOrderNext } from "./plan";
+import { addWeeks, weekIndex } from "./time";
 import { moveOfDay, weekdayOfDay } from "./programWeekMoves";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -56,7 +57,7 @@ export function programToday(program: CoachProgram, sessions: DoneSession[], now
   const rounds = roundsOf(program);
   // Counted from the start, across rounds: week 2 of round 2 of a 3-week plan is week 5.
   const abs = (round - 1) * weeks.length + progress.weekNumber;
-  const weekStart = start + (abs - 1) * WEEK_MS;
+  const weekStart = addWeeks(start, abs - 1);
   const mine = sessions.filter((s) => s.source?.kind === "program" && s.source.parentId === program.id);
   const doneIds = new Set(mine.filter((s) => s.startedAtMs >= weekStart).map((s) => s.source!.dayId));
   // Each day as it is that week: an exercise for part of the program shows only in its weeks (6.7).
@@ -79,13 +80,13 @@ export function programToday(program: CoachProgram, sessions: DoneSession[], now
     totalWeeks: weeks.length,
     weekType: (() => { const wt = weekTypeOf(week); return wt ? { type: wt, label: weekTypeLabel(wt), text: weekTypeText(wt) } : null; })(),
     stretch: (() => { const s = stretchesOf(program).find((x) => x.from <= progress.weekNumber && progress.weekNumber <= x.to); return s && !s.plain && s.what.kind !== "week" && s.what.kind !== "find" ? stretchTitle(s) : null; })(),
-    endsAtMs: rounds == null ? Number.MAX_SAFE_INTEGER : start + weeks.length * rounds * WEEK_MS,
+    endsAtMs: rounds == null ? Number.MAX_SAFE_INTEGER : addWeeks(start, weeks.length * rounds),
     round,
     rounds,
     doneThisWeek: days.filter((d) => doneIds.has(d.id)).length,
     daysThisWeek: days.length,
     doneToday,
-    next: open ? { day: open, atMs: nowMs } : nextWeekFirst ? { day: nextWeekFirst, atMs: weekStart + WEEK_MS } : null,
+    next: open ? { day: open, atMs: nowMs } : nextWeekFirst ? { day: nextWeekFirst, atMs: addWeeks(weekStart, 1) } : null,
     weekStartMs: weekStart,
     absWeek: abs,
     skipped,
@@ -103,7 +104,7 @@ function inOrderToday(program: CoachProgram, sessions: DoneSession[], nowMs: num
   const week = weeks.find((w) => w.weekNumber === next.weekNumber);
   if (!week) return null;
   const mine = sessions.filter((s) => s.source?.kind === "program" && s.source.parentId === program.id && s.startedAtMs >= start);
-  const weekStart = start + Math.floor((nowMs - start) / WEEK_MS) * WEEK_MS;
+  const weekStart = addWeeks(start, weekIndex(start, nowMs));
   const todayStart = new Date(nowMs).setHours(0, 0, 0, 0);
   const days = byOrder(week.days).map((d) => dayForWeek(d, week.weekNumber)).filter((d) => !d.rest && d.blocks.length > 0);
   // Days keep their ids in every week, so one week's are all of them.

@@ -17,6 +17,7 @@
   import { blockSoFar } from "@logit/core/domain/blockReview";
   import { isEasierWeek } from "@logit/core/domain/weekTypes";
   import { workoutWeek } from "@logit/core/domain/workout";
+  import { addWeeks } from "@logit/core/domain/time";
   import { deloadProposal, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { attempts, seasonView, weeksToMeet } from "@logit/core/domain/season";
   import SeasonWelcomeBack from "./SeasonWelcomeBack.svelte";
@@ -220,7 +221,7 @@
 {:else if set}
   <!-- B60: an easier week, set. -->
   <div class="flex flex-col gap-2 rounded-xl bg-muted/60 px-3.5 py-3" transition:slide={{ duration: 160 }}>
-    <div class="flex flex-col"><span class="text-[15px] font-semibold">Next week is an easier week</span><span class="text-[13px] text-muted-foreground">{fmt(set.block.startedAtMs!)} to {fmt(set.block.startedAtMs! + WEEK - 86_400_000)}</span></div>
+    <div class="flex flex-col"><span class="text-[15px] font-semibold">Next week is an easier week</span><span class="text-[13px] text-muted-foreground">{fmt(set.block.startedAtMs!)} to {fmt(addWeeks(set.block.startedAtMs!, 1) - 1)}</span></div>
     <p class="text-[13px]">Half the sets, same weights, on whatever you log. That's a deload: an easy week every so often so the hard weeks keep working.</p>
     <div class="grid grid-cols-2 gap-2">
       <button type="button" class="h-11 rounded-[10px] border border-border text-sm font-medium" onclick={undoEasier}>Undo</button>
