@@ -62,6 +62,7 @@ test("the diary card and the nutrients page add up the day", async ({ page }) =>
   let sheet = await logFood(page, "Rolled oats", "100");
   await sheet.getByRole("button", { name: "Add to Breakfast" }).click();
   await expect(page.getByText(/^1 added/)).toBeVisible();
+  await expect(sheet).toBeHidden(); // the page behind a sheet is inert until it has gone
   await page.getByPlaceholder(/Search/).fill("Protein yoghurt");
   await page.getByRole("button", { name: /Protein yoghurt/ }).first().click();
   sheet = page.getByRole("dialog");
