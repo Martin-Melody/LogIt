@@ -26,3 +26,13 @@ export function fmtNum(n: number): string {
 export function macroLine(m: { proteinG: number; carbsG: number; fatG: number }): string {
   return `P ${Math.round(m.proteinG)} · C ${Math.round(m.carbsG)} · F ${Math.round(m.fatG)}`;
 }
+
+/** The same, for a screen reader: "protein 54 g, carbs 32 g, fat 12 g". */
+export function macroSay(m: { proteinG: number; carbsG: number; fatG: number }): string {
+  return `protein ${Math.round(m.proteinG)} g, carbs ${Math.round(m.carbsG)} g, fat ${Math.round(m.fatG)} g`;
+}
+
+/** A food row's detail line, read out: "Speedway, 1 sandwich, 450 kcal, protein 13 g". */
+export function detailSay(detail: string): string {
+  return detail.replace(/ · /g, ", ").replace(/\bP (\d[\d.]*)/g, "protein $1 g");
+}

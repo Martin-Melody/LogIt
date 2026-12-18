@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Check, Plus } from "lucide-svelte";
+  import { detailSay } from "./meals";
 
   // One food in a list: name (+ a small tag), a detail line, and an optional "+" that logs
   // it straight away. The "+" turns into a tick once added.
@@ -21,13 +22,14 @@
       {name}
       {#if tag}<span class="ml-1.5 rounded-[5px] bg-muted px-1.5 py-px align-[1px] text-[10px] font-semibold tracking-wide text-muted-foreground">{tag}</span>{/if}
     </span>
-    <span class="block truncate text-xs text-muted-foreground tabular-nums">{detail}</span>
+    <span class="block truncate text-xs text-muted-foreground tabular-nums" aria-hidden="true">{detail}</span>
+    <span class="sr-only">{detailSay(detail)}</span>
   </button>
   {#if onadd}
     <button
       type="button"
       class="flex size-11 shrink-0 items-center justify-center"
-      aria-label={added ? `Added ${name}` : `${addLabel} ${name}`}
+      aria-label={`${added ? "Added" : addLabel} ${name}${detail ? `, ${detailSay(detail)}` : ""}`}
       onclick={onadd}
     >
       <span class="flex size-[30px] items-center justify-center rounded-full {added ? 'bg-macro-protein text-background' : 'bg-muted'}">
