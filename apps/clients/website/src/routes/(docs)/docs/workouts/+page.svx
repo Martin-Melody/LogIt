@@ -16,7 +16,7 @@ Tap Start on Home's Today card. With an active split, today's day loads with its
 start an empty workout. The exercise you're on is lifted out as a card; the ones you've finished fold to
 one line with what you did, and the rest wait under Up next with their plan in blue. Tap any of them to
 open it. Tap the circle on a set when you've done it: it fills in what was planned and starts your rest
-timer. Under the set, **Reps left?** asks how many more you could have done: tap 3+, 2, 1 or 0, or ignore
+timer. Under the set, **How many more could you do?** (or **Reps left?** on a narrow screen) asks: tap 3+, 2, 1 or 0, or ignore
 it. It stays until you tick your next set, then folds into a small tag like "2 left" on that set; tap
 the tag to change your answer. Settings › Workout › Ask how hard a set was has Every set, Last set or
 Off. While you rest, a panel at the bottom shows the next exercise and set, the clock and −15 and +15;
