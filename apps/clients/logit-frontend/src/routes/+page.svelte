@@ -23,6 +23,13 @@
   import CoachStatusCard from "$lib/features/home/CoachStatusCard.svelte";
   import CoachPausedLine from "$lib/features/home/CoachPausedLine.svelte";
   import PendingCard from "$lib/sync/PendingCard.svelte";
+  import JustLogCard from "$lib/features/home/JustLogCard.svelte";
+  import JustLogMonth from "$lib/features/home/JustLogMonth.svelte";
+  import PlanOfferCard from "$lib/features/home/PlanOfferCard.svelte";
+  import { planning } from "$lib/stores/planning.store";
+  import { activeSplit } from "$lib/stores/activeSplit.store";
+  import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
+  import { homeTop } from "@logit/core/domain/planning";
   import { firstDownloadState } from "$lib/sync/firstDownload";
   import { firstDownloadAt, lastSyncFailed, planIncludesSync, syncRunning } from "$lib/sync/syncService";
 
@@ -52,9 +59,14 @@
   // Saved Insights charts can sit on the home screen too.
   const widgets = $derived([...baseWidgets, ...chartWidgets(insightCharts.list)]);
 
+  // "Just log my workouts": no plan and nothing suggested, so Home leaves out everything that is about a plan
+  // (the user's own layout is kept and comes back with planning or a plan).
+  const justLog = $derived(homeTop({ planning: $planning, hasPlan: !!$activeSplit || $assignedPrograms.some((p) => !p.archived) }) === "ready");
+  const PLAN_WIDGETS = new Set(["today", "this-week", "quick-start", "todays-plan", "next-step", "progression", "muscle-map", "goals", "activity-tracker"]);
+
   const activeWidgets = $derived(
     [...$homeConfig.slots]
-      .filter((s) => s.enabled)
+      .filter((s) => s.enabled && !(justLog && PLAN_WIDGETS.has(s.id)))
       .sort((a, b) => a.orderIndex - b.orderIndex)
       .map((s) => widgets.find((w) => w.id === s.id))
       .filter(
@@ -83,7 +95,7 @@
     // Small delay so widgets render before the tour tries to find them
     const openedAt = performance.now();
     setTimeout(() => {
-      if ($onboarding.completed) autoTour("app.home", openedAt);
+      if ($onboarding.completed && !justLog) autoTour("app.home", openedAt);
     }, 400);
   });
 
@@ -122,6 +134,8 @@
   <CoachStatusCard />
   <CoachPausedLine />
   <NeedsYouCard />
+  {#if justLog}<JustLogCard />{/if}
+  <PlanOfferCard />
 
   {#each activeWidgets as widget, i (widget.id)}
     {@const WidgetComponent = widget.component}
@@ -135,4 +149,5 @@
       </div>
     {/if}
   {/each}
+  {#if justLog}<JustLogMonth />{/if}
 </div>
