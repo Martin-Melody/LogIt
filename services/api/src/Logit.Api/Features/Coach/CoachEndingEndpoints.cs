@@ -210,7 +210,7 @@ public static class CoachEndingEndpoints
             {
                 offerId = change.Id, packageName = change.PackageName, packageDescription = change.PackageDescription,
                 amountCents = change.AmountCents, currency = change.Currency, interval = change.Interval, weeks = change.Weeks,
-                pays = change.PackageId is not null,
+                pays = change.Pays, billing = change.Billing, payNote = change.PayNote,
                 startsOn = p is { Mode: PaymentModes.Stripe, PaidUntil: { } pu } && pu > now ? pu : now,
             },
             payDue = due is null ? null : new { packageName = due.Name, amountCents = due.AmountCents, currency = due.Currency, interval = due.Interval },

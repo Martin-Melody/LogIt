@@ -16,6 +16,7 @@
   import RichText from "@logit/ui/RichText.svelte";
   import { coachApi, type Sharing, type TakeInfo } from "@logit/core/api/coachApi";
   import { firstName } from "@logit/core/domain/coachRequest";
+  import { apiClient } from "@logit/core/api/client";
   import { pullAfterJoin } from "$lib/sync/syncService";
 
   let { open, offerId, onclose }: { open: boolean; offerId: string; onclose: () => void } = $props();
@@ -25,6 +26,19 @@
   let agreed = $state(false);
   let error = $state<string | null>(null);
   let busy = $state(false);
+  let opening = $state(false);
+  const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
+  async function seeDetails() {
+    if (opening) return;
+    opening = true;
+    try {
+      window.open(await apiClient.handoffLink(`${WEB_URL}/take/${offerId}`), "_blank", "noopener");
+    } catch {
+      error = "Couldn't open the website. Check your connection.";
+    } finally {
+      opening = false;
+    }
+  }
 
   $effect(() => {
     if (!open) return;
@@ -77,7 +91,12 @@
       {#if !info && !error}
         <p class="flex items-center gap-2 text-sm text-muted-foreground"><Spinner class="size-4" /> Loading the offer…</p>
       {:else if info && sharing}
-        <p class="text-[14px] text-muted-foreground">{info.offer.packageName} · No payment through LogIt · {starts}</p>
+        <p class="break-words text-[14px] text-muted-foreground">{info.offer.packageName} · {info.offer.billing === "free" ? "Free" : info.offer.billing === "direct" ? "Arranged with " + c : "No payment through LogIt"} · {starts}</p>
+        {#if info.offer.billing === "direct"}
+          <!-- Google Play payments policy: no price, period or how-to-pay text in the app; the website has them. -->
+          <p class="text-[14px]">You arrange payment with {c} directly. LogIt doesn't take payment.</p>
+          <Button variant="outline" class="h-11" disabled={opening} onclick={() => void seeDetails()}>See the details</Button>
+        {/if}
         {#if info.otherCoach}
           <p class="rounded-lg bg-muted px-3 py-2.5 text-[14px]">This ends coaching with {info.otherCoach.name}{info.otherCoach.paidUntil ? ` after ${new Date(info.otherCoach.paidUntil).toLocaleDateString(undefined, { day: "numeric", month: "short" })}, as you paid for` : ""}.</p>
         {/if}

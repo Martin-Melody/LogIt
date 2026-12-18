@@ -104,9 +104,10 @@ public static class CoachPaymentManageEndpoints
         {
             package = await db.CoachPackages.FirstOrDefaultAsync(k => k.Id == pid && k.CoachId == coachId && !k.Hidden, ct);
             if (package is null) return Results.BadRequest(new { error = "That package isn't available." });
-            if (rel.Payment is { Mode: PaymentModes.Stripe } current && current.PackageId == pid && current.State != PaymentStates.Ended)
+            if (rel.Payment is { } current && current.PackageId == pid && current.State != PaymentStates.Ended
+                && (current.Mode == PaymentModes.Stripe || current.Billing == package.Billing))
                 return Results.BadRequest(new { error = "That's the package they have." });
-            if (!await db.CoachPaymentAccounts.AnyAsync(a => a.CoachId == coachId && a.CardPaymentsActive && !a.PaymentsStopped, ct))
+            if (package.Billing == PackageBillings.Card && !await db.CoachPaymentAccounts.AnyAsync(a => a.CoachId == coachId && a.CardPaymentsActive && !a.PaymentsStopped, ct))
                 return Results.BadRequest(new { error = "Paid packages need payments set up first.", code = "payments_not_ready" });
         }
         var now = DateTime.UtcNow;
@@ -119,6 +120,7 @@ public static class CoachPaymentManageEndpoints
         var offer = new CoachOffer
         {
             RelationshipId = rel.Id, IsChange = true, PackageId = package?.Id,
+            Billing = package?.Billing ?? PackageBillings.Card, PayNote = package?.PayNote ?? "",
             PackageName = package?.Name ?? "No payment through LogIt", PackageDescription = package?.Description ?? "",
             AmountCents = package?.AmountCents ?? 0, Currency = package?.Currency ?? rel.Payment?.Currency ?? "eur",
             Interval = package?.Interval ?? PaymentIntervals.Once, Weeks = package?.Weeks,
@@ -156,7 +158,7 @@ public static class CoachPaymentManageEndpoints
         var monthlyNow = p is { Mode: PaymentModes.Stripe, Interval: PaymentIntervals.Month, StripeSubscriptionId: not null } && p.State != PaymentStates.Ended;
         var paidUntil = p?.PaidUntil is { } u && u > now ? u : now;
 
-        if (monthlyNow && offer.PackageId is not null && offer.Interval == PaymentIntervals.Month)
+        if (monthlyNow && offer.Pays && offer.Interval == PaymentIntervals.Month)
         {
             var account = await db.CoachPaymentAccounts.AsNoTracking().FirstAsync(a => a.CoachId == rel.CoachId, ct);
             try { await stripe.ChangeMonthlyPriceAsync(account.StripeAccountId!, p!.StripeSubscriptionId!, offer.AmountCents, offer.Currency, offer.PackageName, ct); }
@@ -180,6 +182,10 @@ public static class CoachPaymentManageEndpoints
             p.PendingPackageId = offer.PackageId;
             p.PendingNoPayment = offer.PackageId is null;
             p.UpdatedAt = now;
+        }
+        else if (offer.PackageId is not null && !offer.Pays)
+        {
+            payments.StartManualPackage(rel, CoachPaymentService.ManualTerms.From(offer), now);
         }
         else
         {
@@ -285,7 +291,7 @@ public static class CoachPaymentManageEndpoints
         account.PaymentsStopped = true;
         account.UpdatedAt = now;
         // Open paid offers can't be paid any more.
-        foreach (var o in await db.CoachOffers.Where(o => o.Relationship.CoachId == coachId && o.PackageId != null && o.State == OfferStates.Open).ToListAsync(ct))
+        foreach (var o in await db.CoachOffers.Where(o => o.Relationship.CoachId == coachId && o.PackageId != null && o.Billing == PackageBillings.Card && o.State == OfferStates.Open).ToListAsync(ct))
         {
             o.State = OfferStates.Withdrawn;
             o.ClosedAt = now;

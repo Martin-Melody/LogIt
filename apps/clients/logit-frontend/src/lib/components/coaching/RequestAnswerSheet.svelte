@@ -15,7 +15,7 @@
   import { chip } from "$lib/components/ui/choice";
   import { coachApi } from "@logit/core/api/coachApi";
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
-  import { formatMoney, type CoachPackage } from "@logit/core/domain/coachPayments";
+  import { paysByCard, priceText, type CoachPackage } from "@logit/core/domain/coachPayments";
   import { firstName, type RequestOffer } from "@logit/core/domain/coachRequest";
 
   let {
@@ -73,7 +73,7 @@
         (o) => {
           packages = o.packages.filter((k) => !k.hidden);
           ready = o.account.ready;
-          pick = current ? (current.packageId ?? null) : ready && interestedPackageId && packages.some((k) => k.id === interestedPackageId) ? interestedPackageId : null;
+          pick = current ? (current.packageId ?? null) : interestedPackageId && packages.some((k) => k.id === interestedPackageId && (ready || !paysByCard(k))) ? interestedPackageId : null;
         },
         () => (packages = []),
       );
@@ -82,7 +82,8 @@
     return () => closeOverlay();
   });
 
-  const chosen = $derived(packages.find((k) => k.id === pick) ?? null);
+  // Only a card package is paid for: a free or direct-pay one starts the day it is taken.
+  const chosen = $derived(packages.find((k) => k.id === pick && paysByCard(k)) ?? null);
 
   async function send() {
     if (sending || !kind) return;
@@ -93,7 +94,7 @@
     try {
       if (kind === "offer") {
         await coachApi.offerSpot(relationshipId, {
-          packageId: chosen?.id ?? null,
+          packageId: pick,
           holdDays: hold,
           startsOn: datedStart ? startsOn! : null,
           firstChargeOn: chosen && datedCharge ? firstChargeOn! : null,
@@ -137,11 +138,11 @@
         <div class="flex flex-col gap-2" role="radiogroup" aria-label="Package">
           <span class="text-sm font-semibold">Package</span>
           {#each packages as k (k.id)}
-            <button type="button" role="radio" aria-checked={pick === k.id} disabled={!ready}
+            <button type="button" role="radio" aria-checked={pick === k.id} disabled={!ready && paysByCard(k)}
               class="flex min-h-12 items-center justify-between gap-3 rounded-[10px] border px-3.5 text-left text-[15px] disabled:opacity-50 {pick === k.id ? 'border-primary bg-primary/5' : 'border-border'}"
               onclick={() => (pick = k.id)}>
               <span>{k.name}{#if k.id === interestedPackageId}<span class="block text-xs text-muted-foreground">{p} picked this</span>{/if}</span>
-              <span class="text-sm tabular-nums">{formatMoney(k.amountCents, k.currency)} {k.interval === "month" ? "a month" : "once"}</span>
+              <span class="text-sm tabular-nums">{priceText(k)}</span>
             </button>
           {/each}
           <button type="button" role="radio" aria-checked={pick === null}
@@ -149,7 +150,7 @@
             <span class="text-[15px]">No payment through LogIt</span>
             <span class="text-xs text-muted-foreground">You sort payment out yourself.</span>
           </button>
-          {#if packages.length && !ready}<span class="text-xs text-muted-foreground">Paid packages need payments set up, on the web.</span>{/if}
+          {#if !ready && packages.some(paysByCard)}<span class="text-xs text-muted-foreground">Paid packages need payments set up, on the web.</span>{/if}
         </div>
         <div class="flex flex-col gap-2">
           <span id="hold-label" class="text-sm font-semibold">Hold the spot for</span>

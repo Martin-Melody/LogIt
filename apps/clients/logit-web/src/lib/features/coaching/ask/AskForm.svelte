@@ -5,7 +5,7 @@
 <script lang="ts">
   import { ApiError, apiClient } from "@logit/core/api/client";
   import type { AskQuestion } from "@logit/core/domain/coachRequest";
-  import { formatMoney } from "@logit/core/domain/coachPayments";
+  import { priceText } from "@logit/core/domain/coachPayments";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
@@ -76,7 +76,7 @@
   );
 
   function price(p: Pkg) {
-    return `${formatMoney(p.amountCents, p.currency)}${p.interval === "month" ? " a month" : p.weeks ? ` · ${p.weeks} weeks` : ""}`;
+    return priceText(p);
   }
 
   async function submit(e: SubmitEvent) {

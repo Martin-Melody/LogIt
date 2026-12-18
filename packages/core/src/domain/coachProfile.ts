@@ -17,6 +17,8 @@ export interface PublicPackage {
   currency: string;
   interval: "month" | "once";
   weeks: number | null;
+  /** Free packages read "Free"; missing from older servers: card. */
+  billing?: "card" | "direct" | "free";
 }
 
 /** What someone else sees. `askCode` is the invite link the button opens (null: no live link);

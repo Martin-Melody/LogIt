@@ -23,7 +23,7 @@ public static class CoachProfileEndpoints
 
     public record SaveCoachProfileRequest(CoachProfile? Profile, List<Guid>? PackagesOnProfile);
 
-    public record PublicPackageDto(string Name, string Description, long AmountCents, string Currency, string Interval, int? Weeks);
+    public record PublicPackageDto(string Name, string Description, long AmountCents, string Currency, string Interval, int? Weeks, string Billing = PackageBillings.Card);
 
     /// What others see. AskCode is the invite link the button opens: the newest free link (ask
     /// first), else the newest paid one (AskPays: pay and start); null when there's no live link.
@@ -63,7 +63,7 @@ public static class CoachProfileEndpoints
         var packages = await db.CoachPackages.AsNoTracking()
             .Where(k => k.CoachId == u.Id && !k.Hidden && k.ShowOnProfile)
             .OrderBy(k => k.AmountCents)
-            .Select(k => new PublicPackageDto(k.Name, k.Description, k.AmountCents, k.Currency, k.Interval, k.Weeks))
+            .Select(k => new PublicPackageDto(k.Name, k.Description, k.AmountCents, k.Currency, k.Interval, k.Weeks, k.Billing))
             .ToListAsync();
         var ask = await db.CoachInviteLinks.AsNoTracking()
             .Where(l => l.CoachId == u.Id && l.RevokedAt == null && (l.ExpiresAt == null || l.ExpiresAt > now))

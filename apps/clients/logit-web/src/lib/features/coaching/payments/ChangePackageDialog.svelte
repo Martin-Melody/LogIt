@@ -3,7 +3,7 @@
      their next payment, so nobody pays twice. -->
 <script lang="ts">
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
-  import { formatMoney, priceText, shortDate, type CoachPackage, type PaymentClient } from "@logit/core/domain/coachPayments";
+  import { formatMoney, paysByCard, priceText, shortDate, type CoachPackage, type PaymentClient } from "@logit/core/domain/coachPayments";
   import { firstName } from "@logit/core/domain/coachRequest";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as RadioGroup from "$lib/components/ui/radio-group";
@@ -24,7 +24,7 @@
 
   $effect(() => {
     if (!open) return;
-    pick = packages.find((k) => !k.hidden && k.name !== client?.packageName)?.id ?? NONE;
+    pick = packages.find((k) => !k.hidden && k.id !== client?.packageId)?.id ?? NONE;
     message = "";
     error = null;
   });
@@ -35,6 +35,10 @@
     if (!client) return "";
     const monthly = client.mode === "stripe" && client.interval === "month" && client.state !== "ended";
     if (!chosen) return monthly ? `${p}'s monthly plan stops renewing. From ${nextDate}, ${p} pays you another way.` : `${p} pays you another way.`;
+    if (!paysByCard(chosen)) {
+      const stops = monthly ? `${p}'s monthly plan stops renewing. ` : "";
+      return chosen.billing === "free" ? `${stops}${p} moves to ${chosen.name}, which is free.` : `${stops}${p} pays you ${priceText(chosen)} directly. LogIt takes no payment; you mark each one paid.`;
+    }
     if (monthly && chosen.interval === "month") return `From ${nextDate}, ${p} pays ${priceText(chosen)} instead. Nothing is charged now.`;
     return `${monthly ? `${p}'s monthly plan stops renewing. ` : ""}On ${nextDate} ${p} pays ${formatMoney(chosen.amountCents, chosen.currency)} for ${chosen.name}.`;
   });
@@ -60,12 +64,12 @@
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
       <Dialog.Title>Change {p}'s package</Dialog.Title>
-      <Dialog.Description>Now: {client?.packageName ? `${client.packageName}${client.paidUntil ? `, next payment ${nextDate}` : ""}` : "no package through LogIt"}.</Dialog.Description>
+      <Dialog.Description>Now: {client?.packageName ? `${client.packageName}${client.mode === "stripe" && client.paidUntil ? `, next payment ${nextDate}` : ""}` : "no package"}.</Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-col gap-4">
       <RadioGroup.Root bind:value={pick} class="gap-1.5">
         {#each packages.filter((k) => !k.hidden) as k (k.id)}
-          {@const current = client?.packageName === k.name && client?.mode === "stripe"}
+          {@const current = !!client && client.packageId === k.id && client.state !== "ended"}
           <label class="flex items-center gap-3 rounded-[10px] border px-3.5 py-2.5 text-[13px] {pick === k.id ? 'border-primary/50 bg-primary/5' : 'border-border'} {current ? 'opacity-60' : ''}">
             <RadioGroup.Item value={k.id} disabled={current} />
             <span class="flex-1">{k.name}{#if current}<span class="ml-1.5 text-xs text-muted-foreground">current</span>{/if}</span>

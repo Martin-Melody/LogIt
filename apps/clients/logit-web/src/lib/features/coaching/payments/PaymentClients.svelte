@@ -11,6 +11,7 @@
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
   import {
     coachClientChip,
+    coachPackageText,
     coachProblemText,
     formatMoney,
     needsCoach,
@@ -43,13 +44,6 @@
     bad: "bg-destructive/12 text-destructive",
     muted: "bg-muted text-muted-foreground",
   };
-
-  function packageText(c: PaymentClient): string {
-    if (c.mode === "elsewhere") return "Paid elsewhere";
-    if (c.mode === "none") return "Not paying through LogIt";
-    const money = c.amountCents != null && c.currency ? formatMoney(c.amountCents, c.currency) : "";
-    return `${c.packageName} · ${money}${c.interval === "month" ? " a month" : " once"}`;
-  }
 
   function nextText(c: PaymentClient): string {
     if (c.mode === "none") return "";
@@ -97,6 +91,11 @@
     void run(() => coachPaymentsApi.setClientRule(c.relationshipId, rule, rule ? ruleDays : null), `Saved for ${nameOf(c)}`);
   }
 
+  // One tap for a direct-pay client: paid up for one more period, and they're told.
+  function markPaid(c: PaymentClient) {
+    void run(() => coachPaymentsApi.markPaid(c.relationshipId), `${nameOf(c)} marked as paid`);
+  }
+
   // Paid elsewhere
   let elsewhereFor = $state<PaymentClient | null>(null);
   let elsewhereUntil = $state("");
@@ -120,6 +119,7 @@
   }
 </script>
 
+{#if data.configured}
 <div class="flex flex-wrap gap-3">
   <div class="flex flex-[1_1_180px] flex-col gap-1 rounded-[10px] border border-border bg-card px-[18px] py-4">
     <span class="text-xs text-muted-foreground">Paid to you this month</span>
@@ -141,6 +141,7 @@
     {#if problems.length}<span class="text-xs text-muted-foreground">{problems.slice(0, 3).map(nameOf).join(", ")}</span>{/if}
   </div>
 </div>
+{/if}
 
 {#if !data.account.ready && data.configured}
   <section class="flex flex-wrap items-center gap-3 rounded-[10px] border border-border bg-card px-[18px] py-4">
@@ -168,7 +169,9 @@
             <button type="button" disabled={busy} onclick={() => run(() => coachPaymentsApi.setClientRule(c.relationshipId, "keep", null), `${nameOf(c)} keeps being coached`)}
               class="h-[30px] rounded-lg border border-border px-2.5 text-xs hover:bg-background disabled:opacity-50">{c.status === "paused" ? `Restart ${nameOf(c)} anyway` : `Don't ${c.rule === "end" ? "end" : "pause"} ${nameOf(c)}`}</button>
           {/if}
-          {#if c.mode === "elsewhere"}
+          {#if c.billing === "direct"}
+            <button type="button" disabled={busy} onclick={() => markPaid(c)} class="h-[30px] rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">Mark as paid</button>
+          {:else if c.mode === "elsewhere"}
             <button type="button" disabled={busy} onclick={() => openElsewhere(c)} class="h-[30px] rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">Mark paid</button>
           {/if}
         </span>
@@ -179,8 +182,8 @@
 
 <section class="rounded-[10px] border border-border bg-card px-1.5 py-2">
   <div class="overflow-x-auto">
-    <Table.Root class="w-full min-w-[860px] border-collapse text-[13px]">
-      <Table.Header><Table.Row class="text-left text-xs text-muted-foreground"><Table.Head class="px-3 py-2 font-medium">Client</Table.Head><Table.Head class="px-3 py-2 font-medium">Package</Table.Head><Table.Head class="px-3 py-2 font-medium">Status</Table.Head><Table.Head class="px-3 py-2 font-medium">Next payment</Table.Head><Table.Head class="px-3 py-2 font-medium">If a payment fails</Table.Head><Table.Head></Table.Head></Table.Row></Table.Header>
+    <Table.Root class="w-full {data.configured ? 'min-w-[860px]' : 'min-w-[680px]'} border-collapse text-[13px]">
+      <Table.Header><Table.Row class="text-left text-xs text-muted-foreground"><Table.Head class="px-3 py-2 font-medium">Client</Table.Head><Table.Head class="px-3 py-2 font-medium">Package</Table.Head><Table.Head class="px-3 py-2 font-medium">Status</Table.Head>{#if data.configured}<Table.Head class="px-3 py-2 font-medium">Next payment</Table.Head><Table.Head class="px-3 py-2 font-medium">If a payment fails</Table.Head>{/if}<Table.Head></Table.Head></Table.Row></Table.Header>
       <Table.Body>
         {#each data.clients as c (c.relationshipId)}
           {@const chip = coachClientChip(c, now)}
@@ -191,7 +194,7 @@
                 <span><span class="block font-medium">{nameOf(c)}</span><span class="text-xs text-muted-foreground">@{c.client.username}</span></span>
               </a>
             </Table.Cell>
-            <Table.Cell class="px-3 py-3 {c.mode === 'stripe' ? '' : 'text-muted-foreground'}">{packageText(c)}</Table.Cell>
+            <Table.Cell class="px-3 py-3 {c.mode === 'stripe' || c.billing ? '' : 'text-muted-foreground'}">{coachPackageText(c)}</Table.Cell>
             <Table.Cell class="px-3 py-3">
               {#if c.disputed}
                 <!-- K10: a dispute changes nothing on its own; it's answered in Stripe. -->
@@ -203,9 +206,16 @@
               {/if}
               {#if c.pendingPackage}<span class="mt-1 block text-xs text-muted-foreground">Moving to {c.pendingPackage}</span>{/if}
             </Table.Cell>
-            <Table.Cell class="px-3 py-3 {c.state === 'paid' && c.interval === 'month' && !c.stopsAtPeriodEnd ? '' : 'text-muted-foreground'}">{c.disputed ? "Coaching carries on" : c.pausedUntil ? `After ${shortDate(c.pausedUntil, now)}` : nextText(c)}</Table.Cell>
-            <Table.Cell class="px-3 py-3 {c.ownRule ? '' : 'text-muted-foreground'}">{ruleCell(c)}</Table.Cell>
+            {#if data.configured}
+              <Table.Cell class="px-3 py-3 {c.state === 'paid' && c.interval === 'month' && !c.stopsAtPeriodEnd ? '' : 'text-muted-foreground'}">{c.disputed ? "Coaching carries on" : c.pausedUntil ? `After ${shortDate(c.pausedUntil, now)}` : nextText(c)}</Table.Cell>
+              <Table.Cell class="px-3 py-3 {c.ownRule ? '' : 'text-muted-foreground'}">{ruleCell(c)}</Table.Cell>
+            {/if}
             <Table.Cell class="px-3 py-3 text-right">
+              <span class="inline-flex flex-wrap items-center justify-end gap-1.5">
+              {#if c.billing === "direct"}
+                <button type="button" disabled={busy} onclick={() => markPaid(c)} class="h-[30px] rounded-lg bg-primary px-2.5 text-xs font-semibold text-primary-foreground disabled:opacity-50">Mark as paid</button>
+              {/if}
+              <button type="button" onclick={() => (changeFor = c)} class="h-[30px] rounded-lg border border-border px-2.5 text-xs hover:bg-muted">{c.mode === "none" ? "Choose a package" : "Change package"}</button>
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger>
                   {#snippet child({ props })}
@@ -215,14 +225,14 @@
                 <DropdownMenu.Content align="end" class="w-72">
                   <DropdownMenu.Item onclick={() => goto(`/clients/${c.client.id}`)}>Open {nameOf(c)}</DropdownMenu.Item>
                   <DropdownMenu.Separator />
-                  {#if data.configured}<DropdownMenu.Item onclick={() => (changeFor = c)}>Change package…</DropdownMenu.Item>{/if}
+                  <DropdownMenu.Item onclick={() => (changeFor = c)}>Change package…</DropdownMenu.Item>
                   {#if c.mode === "stripe"}
                     <DropdownMenu.Item onclick={() => (refundFor = c)}>Refund…</DropdownMenu.Item>
                   {/if}
                   {#if c.mode === "stripe"}
                     <DropdownMenu.Item onclick={() => openRule(c)}>If a payment fails: {c.ownRule ? ruleText(c.rule, c.days) : `your default (${ruleText(c.rule, c.days).toLowerCase()})`}…</DropdownMenu.Item>
                   {/if}
-                  <DropdownMenu.Item onclick={() => openElsewhere(c)}>{c.mode === "elsewhere" ? "Mark paid again…" : "Switch to paid elsewhere…"}</DropdownMenu.Item>
+                  <DropdownMenu.Item onclick={() => openElsewhere(c)}>{c.billing === "direct" ? "Set paid-up date…" : c.mode === "elsewhere" ? "Mark paid again…" : "Switch to paid elsewhere…"}</DropdownMenu.Item>
                   {#if c.mode === "stripe" && c.interval === "month" && c.state !== "ended"}
                     {#if c.stopsAtPeriodEnd}
                       <DropdownMenu.Item onclick={() => stopPlan(c, false)}>Keep their plan going</DropdownMenu.Item>
@@ -238,10 +248,11 @@
                   <DropdownMenu.Item class="text-destructive" onclick={() => goto(`/clients/${c.client.id}?end=1`)}>Pause or end coaching…</DropdownMenu.Item>
                 </DropdownMenu.Content>
               </DropdownMenu.Root>
+              </span>
             </Table.Cell>
           </Table.Row>
         {:else}
-          <Table.Row><Table.Cell colspan={6} class="px-3 py-6 text-center text-muted-foreground">No clients yet. When someone pays through one of your invite links they show up here.</Table.Cell></Table.Row>
+          <Table.Row><Table.Cell colspan={data.configured ? 6 : 4} class="px-3 py-6 text-center text-muted-foreground">No clients yet. When someone takes your offer or joins from an invite link they show up here.</Table.Cell></Table.Row>
         {/each}
       </Table.Body>
     </Table.Root>

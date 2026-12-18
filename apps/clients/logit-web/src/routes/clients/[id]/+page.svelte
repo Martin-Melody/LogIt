@@ -176,7 +176,6 @@
     try {
       const o = await coachPaymentsApi.overview();
       const p = o.clients.find((x) => x.relationshipId === c.relationshipId) ?? null;
-      if (!o.configured) return void toast("Packages come with card payments, which aren't switched on for this server. You can mark them as paid elsewhere in Payments.", { action: { label: "Payments", onClick: () => void goto("/coaching/payments") } });
       if (!o.packages.some((k) => !k.hidden)) return void toast("Make a package in Payments first.", { action: { label: "Payments", onClick: () => void goto("/coaching/payments?tab=packages") } });
       if (!p) return void toast.error("Couldn't find their payments");
       packages = o.packages;

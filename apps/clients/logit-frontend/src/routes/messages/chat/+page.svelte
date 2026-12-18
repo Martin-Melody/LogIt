@@ -36,7 +36,7 @@
   import CoachInviteCard from "$lib/components/social/CoachInviteCard.svelte";
   import AskSheet from "$lib/components/coaching/AskSheet.svelte";
   import { coachApi } from "@logit/core/api/coachApi";
-  import { formatMoney } from "@logit/core/domain/coachPayments";
+  import { priceText } from "@logit/core/domain/coachPayments";
   import type { ProfilePackage } from "@logit/core/domain/coachProfile";
   import GroupInviteCard from "$lib/components/social/GroupInviteCard.svelte";
   import { toast } from "svelte-sonner";
@@ -657,7 +657,7 @@
   ]} />
 <ActionSheet open={invitePick === "package"} onOpenChange={(v) => { if (!v) invitePick = null; }} title="Offer a spot" subtitle="Pick a package"
   items={[
-    ...myPackages.map((p) => ({ icon: Dumbbell, label: p.name, value: `${formatMoney(p.amountCents, p.currency)}${p.interval === "month" ? " a month" : ""}`, onSelect: () => { invitePick = null; void sendCoachInvite(p.id); } })),
+    ...myPackages.map((p) => ({ icon: Dumbbell, label: p.name, value: priceText(p), onSelect: () => { invitePick = null; void sendCoachInvite(p.id); } })),
     { icon: Dumbbell, label: "No payment through LogIt", onSelect: () => { invitePick = null; void sendCoachInvite(null); } },
   ]} />
 {#if askingCoach}
