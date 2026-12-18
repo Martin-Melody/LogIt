@@ -2351,3 +2351,52 @@ No kilograms, centimetres or comma decimals anywhere; every planned barbell weig
 | 31.68 | "4 ONZ (113 g)", "84.0g" in food results | fixed (31.13) |
 | 31.69 | British spellings on a US phone: Favourites, fibre, salt | kept: one English for now |
 | 31.70 | "Train in blocks?": Skip only answered at the right edge of the header | open |
+
+### Concept audit, second pass (the full write-up with file:line is in the PR description's source, `docs/concept-audit.md` has the first pass)
+
+Ten ideas built in more than one place since 1 December, each now with one home in `packages/core`.
+
+| # | Idea | Where it disagreed | Status |
+|---|---|---|---|
+| CA2.1 | A set's load on a bodyweight lift | Web volume was weight × reps: 3 × 10 pull-ups at 80 kg = 0 t on the web, 2.4 t on the phone; assisted dips went negative; the group board skipped bodyweight | fixed (a9e0e0b3): the web calls core `getSessionVolumeKg` |
+| CA2.2 | How strong a lifter is on a lift now | Five formulas: 123.3 / 116.7 / 117.5 for the same bench; goals capped reps at 12, the plan at 15 | fixed (e0d39848): `setStrengthKg`, `liftStrengthNow`, `bigThreeNow` in core |
+| CA2.3 | A client's week as the coach sees it | Phone coach screen used the wrong week in round 2 of a repeating program and ignored skips; web assumed a Monday week; "next workout" ignored a move | fixed (dc33d9f9): both read `programToday` |
+| CA2.4 | A record on an assisted lift | More assistance showed as "Weight PR" with confetti everywhere but Progress | fixed (03f3bf59, dd4b8f9d): one `isBetterSet` |
+| CA2.5 | Week numbers across a clock change | `floor` on milliseconds: one week behind from the last Sunday of March to the block's end | fixed (c2bf0819): `weekIndex`, `addWeeks` on calendar days |
+| CA2.6 | Rest between sets | Three resolvers, a 120 s label fallback, and "off" lost on reload | fixed (bd232cb8): `restForSet`; off is stored as 0 |
+| CA2.7 | Body weight when there's no weigh-in | Seven places ignored a profile weight in lb | fixed (65956055): `bodyweightKgNow` |
+| CA2.8 | Workout reminders | A frozen weekly copy of the plan: "Pull today" on a moved, skipped or already-done day | fixed (1a55c62d): dated reminders from `homeWeek`, re-made when the plan, a move or a workout changes; not yet tried on a phone |
+| CA2.9 | Reps left from a half RPE | "2 left" / "1.5 left" / "2 reps left" by screen | fixed (c8c73107): `effortLabel` in core |
+| CA2.10 | A weigh-in on the web | One decimal (82.4) against the phone's 82.35 | fixed (b1dfb28e) |
+
+### Screen reader sweep (axe on every step of the ten phone journeys, 127 screens)
+
+| # | What | Status |
+|---|---|---|
+| A11Y.1 | Workout set rows had `role="row"` with no table around them and no cells: a screen reader gets broken table semantics on every set | fixed (5ca18dc2): `role="group"` |
+| A11Y.2 | "Last time" on a set, and the muscle map's shapes, carried labels a screen reader ignores | fixed (5ca18dc2) |
+| A11Y.3 | Show/hide password had no name | fixed (5ca18dc2) |
+| A11Y.4 | Low contrast: toast text, the "Same weight" badge, the macro colours on the food log | open |
+| A11Y.5 | Onboarding screens have no main landmark or level-one heading | open |
+| A11Y.6 | Not done: TalkBack on a phone (axe checks markup, not what it's like to use) | open |
+
+To run it again: `AXE_JS=<path to axe.min.js> AXE_OUT=<file> npx playwright test -c playwright.cuj.config.ts --project=default` in the phone app.
+
+### Security read of the API (390 routes, static read, then fixes with tests)
+
+| # | Severity | What | Status |
+|---|---|---|---|
+| S.1 | high | `/billing/webhook` checked Stripe's signature against an empty secret when none is set (production's state): a forged event put any account on Studio. Confirmed by a test. Production checked 18 Dec: no sign it was used | fixed (f9f8408c), hotfix PR #248 |
+| S.2 | high | The coach-payments webhook trusted client and sharing ids in checkout metadata: a coach with a Stripe account could make anyone their client with full sharing | fixed (b8aa46b7): signed metadata. Coach payments aren't on in production |
+| S.3 | medium | Followers, following, posts and comments readable with no sign-in, ignoring "on the web" | fixed (d51b8aad) |
+| S.4 | medium | A blocked person could still repost, re-invite as a coach, or rejoin by link | fixed (2b21255f) |
+| S.5 | medium | A client could accept an invite past an open paid offer; a back-dated message could trigger a "coach is quiet" refund | fixed (ff20be2b): message times are the server's |
+| S.6 | medium | No request size limits, no length caps, images decoded before their size was checked | fixed (13a7fe8d) |
+| S.7 | medium | Crash-report limit keyed on a header the sender chooses | fixed (45493868) |
+| S.8 | low | No password minimum on the server; no limit on forgot/reset password | fixed (8788e9ea): 8 characters, 5 resets per 10 minutes |
+| S.9 | medium | A muted or removed group member can leave and rejoin; every member sees the invite code | open: needs a ban row that survives leaving |
+| S.10 | medium | A Free account gets every Pro sync route by sending any `X-Logit-Device` header | open: the free backup needs a server-issued device id |
+| S.11 | medium | Deleting an account doesn't cancel its own Play or Stripe subscription; `PlanSuggestion` rows stay | open |
+| S.12 | low | A deleted plugin's id and version can be published again with other code | open |
+| S.13 | low | The admin key path still exists in code. Production has no `ADMIN_KEY` set (checked 18 Dec) | open: remove the path |
+| S.14 | kept | Reusing a rotated refresh token is refused but doesn't sign the session out: on gym Wi-Fi that's a lost reply far more often than a stolen token (and Martin's rule: sessions end only on a password reset) | kept |
