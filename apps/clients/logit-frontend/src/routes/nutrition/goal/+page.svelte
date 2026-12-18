@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bodyweightKgNow } from "@logit/core/domain/bodyweight";
   import { formatRate, weightUnitLabel } from "@logit/core/domain/units";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
@@ -23,7 +24,6 @@
     type Sex,
   } from "@logit/core/domain/nutrition";
   import { macroTargets } from "@logit/core/nutrition/targets";
-  import { smoothWeightSeries } from "@logit/core/nutrition/trend";
   import type { AlgorithmPreferencesField, NutritionAlgorithmMeta } from "@logit/core/domain/nutritionAlgorithm";
   import {
     getNutritionAlgorithmConfig,
@@ -213,9 +213,7 @@
     dailyIntake = intake;
     algorithms = config.algorithms;
 
-    const trend = smoothWeightSeries(weights);
-    currentWeightKg =
-      trend.currentKg ?? ($profile.weight != null && $profile.weightUnit === "kg" ? $profile.weight : null);
+    currentWeightKg = bodyweightKgNow(weights, $profile);
 
     if (existing) {
       goal = existing;
@@ -254,9 +252,7 @@
     ]);
     weightEntries = weights;
     dailyIntake = intake;
-    const trend = smoothWeightSeries(weights);
-    currentWeightKg =
-      trend.currentKg ?? ($profile.weight != null && $profile.weightUnit === "kg" ? $profile.weight : null);
+    currentWeightKg = bodyweightKgNow(weights, $profile);
   }
 
   let lastSyncSeen = $state<number | null>(null);

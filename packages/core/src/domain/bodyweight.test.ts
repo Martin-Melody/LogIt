@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { effectiveLoadKg, getLoadMode, looksLikeBodyweightExercise, makeBodyweightLookup } from "./bodyweight";
+import { effectiveLoadKg, getLoadMode, looksLikeBodyweightExercise, makeBodyweightLookup, bodyweightKgNow } from "./bodyweight";
 import { createSession, addExercise, addSet, getSessionVolumeKg } from "./workout";
 
 describe("looksLikeBodyweightExercise", () => {
@@ -82,5 +82,18 @@ describe("session volume with bodyweight", () => {
     expect(getSessionVolumeKg(s, { bodyweightKg: 90, exerciseTypeOf: types })).toBe(650 + 600 + 500);
     // Unknown bodyweight: assisted work counts nothing, negative BW sets nothing.
     expect(getSessionVolumeKg(s, { exerciseTypeOf: types })).toBe(500);
+  });
+});
+
+describe("bodyweightKgNow", () => {
+  it("converts a pound profile weight when nothing is logged", () => {
+    expect(bodyweightKgNow([], { weight: 180, weightUnit: "lbs" })).toBeCloseTo(81.65, 1);
+    expect(bodyweightKgNow([], { weight: 80, weightUnit: "kg" })).toBe(80);
+    expect(bodyweightKgNow([], { weight: null, weightUnit: "kg" })).toBe(null);
+  });
+
+  it("prefers the weigh-in log to the profile", () => {
+    const e = { id: "a", dateIso: "2026-10-01", weightKg: 90, updatedAtMs: 1 } as never;
+    expect(bodyweightKgNow([e], { weight: 180, weightUnit: "lbs" })).toBe(90);
   });
 });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bodyweightKgNow } from "@logit/core/domain/bodyweight";
   import { formatRate } from "@logit/core/domain/units";
   import { trainingDayOn } from "$lib/features/nutrition/trainingDay";
 import { Separator } from "$lib/components/ui/separator/index.js";
@@ -118,7 +119,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
 
   /** That day's plan and day type (canvas MP2, FX1): a past day keeps the plan it had. */
   async function loadTargets() {
-    const fallbackKg = $profile.weight != null && $profile.weightUnit === "kg" ? $profile.weight : null;
+    const fallbackKg = bodyweightKgNow([], $profile);
     const want = dateIso;
     const trainingDay = await trainingDayOn(want);
     const n = await getNutritionTargets(getNutritionDeps(), { fallbackWeightKg: fallbackKg, dateIso: want, trainingDay });

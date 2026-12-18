@@ -1,3 +1,4 @@
+import { bodyweightKgNow } from "@logit/core/domain/bodyweight";
 import type { WidgetDataNeed, WidgetInput } from "@logit/core/plugins/widgetView";
 import { gatherWidgetInputFrom } from "@logit/core/plugins/widgetInputGather";
 import { syncApi } from "@logit/core/api/syncApi";
@@ -63,7 +64,7 @@ export async function gatherWebWidgetInput(needs: readonly WidgetDataNeed[]): Pr
     },
     nutritionDeps: getOwnNutritionDeps(),
     progressionDeps: deps,
-    fallbackWeightKg: profile?.weight != null && profile.weightUnit === "kg" ? profile.weight : null,
+    fallbackWeightKg: bodyweightKgNow([], profile),
     weightUnit: profile?.weightUnit === "lbs" ? "lbs" : "kg",
     plan: () => plan,
   });
