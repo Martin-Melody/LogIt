@@ -2327,3 +2327,15 @@ The welcome back ("It's been 3 weeks, so today starts about 10% lighter") read a
 | 31.58 | After deleting the account the app drops to the welcome screen without saying it's deleted | open |
 | 31.59 | Back after three weeks: "Welcome back" and, right under it, an orange "Missed: Full Body A was Monday" | open |
 | 31.60 | "Add to your story?" after a new user's second workout | kept |
+
+### Grace (coach, web) and Noel: changing a client's package (transition T7)
+
+Pausing for a week away worked and both sides agreed (ease 6). Everything about packages was blocked (ease 1).
+
+| # | What | Status |
+|---|---|---|
+| 31.61 | With Stripe not switched on (production today), a coach can't make any package: Payments › Packages says only "Payments aren't switched on for this server yet", so there's no free or paid-directly offer, the invite's package list has only "None", and Clients › ⋯ › "Change package…" answers "Make a package in Payments first" | open |
+| 31.62 | Payments' subtitle says "Clients pay you directly through your Stripe account" to a coach who wants bank transfer; "paid elsewhere" is only under Payments › Clients › Manage | open (with 31.61) |
+| 31.63 | "Switch to paid elsewhere…" in the menu, "Mark paid" on the button; the table shows no price or package, only "Paid up to" | open (with 31.61) |
+| 31.64 | Noel joined on the web page, then had to type the coach's code again in the app (same as 31.39) | fixed with 31.39 |
+| 31.65 | My coach didn't show the pause until Noel left the screen and came back | open |
