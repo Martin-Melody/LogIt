@@ -126,7 +126,7 @@ test.describe("questions", () => {
     await page.getByRole("button", { name: "Back" }).click();
 
     await expect(page.getByRole("heading", { name: "How long have you been lifting?" })).toBeVisible();
-    await expect(page.getByText("Bigger", { exact: true })).toBeVisible();
+    await expect(page.getByText("Your goal: Bigger", { exact: true })).toBeVisible();
   });
 
   test("'Not sure?' picks 3 days", async ({ page }) => {
