@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adjustRest, getRunningRests, type WorkoutSession } from "./workout";
+import { adjustRest, getRunningRests, restForSet, type WorkoutSession } from "./workout";
 
 const session: WorkoutSession = {
   id: "s",
@@ -32,5 +32,17 @@ describe("adjustRest", () => {
     ] };
     const done = adjustRest(adjustRest(stretch, "h", -15_000, {}), "h", -15_000, {});
     expect(getRunningRests(done, {})[0]!.endsAtMs).toBeLessThan(1002);
+  });
+});
+
+describe("restForSet", () => {
+  const set = { id: "a", setType: "normal", reps: 8, weight: 1, orderIndex: 0 } as never;
+  it("group, else own, else default; 0 or missing means no rest", () => {
+    expect(restForSet(set, 45_000, { normal: 90_000 })).toBe(45_000);
+    expect(restForSet({ ...(set as object), restDurationMs: 30_000 } as never, undefined, { normal: 90_000 })).toBe(30_000);
+    expect(restForSet(set, undefined, { normal: 90_000 })).toBe(90_000);
+    expect(restForSet(set, undefined, { normal: 0 })).toBeNull();
+    expect(restForSet(set, undefined, {})).toBeNull();
+    expect(restForSet(set, 0, { normal: 0 })).toBeNull();
   });
 });

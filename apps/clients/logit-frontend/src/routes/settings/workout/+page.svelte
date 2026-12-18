@@ -27,8 +27,8 @@
   const restDefaultTypes = SET_TYPE_META.map((m) => ({ type: m.type, label: m.label }));
 
   function toggleRestDefault(type: string) {
-    const current = $profile.restDefaults[type];
-    profile.save({ restDefaults: { ...$profile.restDefaults, [type]: current !== undefined ? undefined : 90_000 } });
+    // Off is 0, not undefined: JSON drops undefined, so it would come back on after a reload or pull.
+    profile.save({ restDefaults: { ...$profile.restDefaults, [type]: $profile.restDefaults[type] ? 0 : 90_000 } });
   }
   function setRestSeconds(type: string, seconds: string) {
     const ms = Math.round(Number(seconds) * 1000);
@@ -125,7 +125,7 @@
 
   <SettingsSection id="rest-timer" title="Rest timer" note="Turn the timer on for a kind of set and choose how long it rests.">
     {#each restDefaultTypes as { type, label } (type)}
-      {@const enabled = $profile.restDefaults[type] !== undefined}
+      {@const enabled = !!$profile.restDefaults[type]}
       {@const seconds = enabled ? Math.round(($profile.restDefaults[type] ?? 90_000) / 1000) : 90}
       <div class="{settingRow} min-h-13">
         <Switch checked={enabled} label={`Auto rest timer: ${label}`} onchange={() => toggleRestDefault(type)} class="-ml-1.5 mr-0" />
