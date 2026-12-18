@@ -2,6 +2,7 @@
      remembered with the account and never asked again. -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { get } from "svelte/store";
   import { popIn } from "$lib/transitions";
   import { Button } from "$lib/components/ui/button";
   import { toast } from "$lib/components/ui/sonner/index";
@@ -17,11 +18,14 @@
   const show = $derived(shouldOfferPlanning({ planning: $planning, loggedWorkouts: logged, dismissed }));
 
   async function count() {
+    // Only counted when it could be offered: planning users never read every session for this.
+    if (get(planning) || dismissed) return;
     logged = (await getWorkoutRepo().listAllSessions()).filter((s) => s.endedAtMs).length;
   }
   onMount(() => void count().catch(() => {}));
   $effect(() => {
     void $recentSessions;
+    void $planning;
     void count().catch(() => {});
   });
 
