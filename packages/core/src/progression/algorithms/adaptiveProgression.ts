@@ -537,7 +537,7 @@ function suggest(input: ProgressionInput, bodyKg = 0): ProgressionOutput | Promi
       fatigueCalibrated: calibration.calibrated,
     },
     computed: {
-      strengthEstimateKg: Math.round(estimate.kg * 10) / 10,
+      strengthEstimateKg: Math.round(shownKg * 10) / 10,
       firstSetReps: aimReps,
       setToSetDrop: drop.drop,
       weightBeforeFatigue: topWeight,

@@ -2400,3 +2400,34 @@ To run it again: `AXE_JS=<path to axe.min.js> AXE_OUT=<file> npx playwright test
 | S.12 | low | A deleted plugin's id and version can be published again with other code | open |
 | S.13 | low | The admin key path still exists in code. Production has no `ADMIN_KEY` set (checked 18 Dec) | open: remove the path |
 | S.14 | kept | Reusing a rotated refresh token is refused but doesn't sign the session out: on gym Wi-Fi that's a lost reply far more often than a stolen token (and Martin's rule: sessions end only on a password reset) | kept |
+
+### Sinead: Android emulator, text size 1.3, airplane mode mid-workout (round 25's hard conditions, on the fixed build)
+
+Signed in, trained through a lost signal, came back from the home screen to a running workout, and the history matched what she typed. "Saved on this phone. It backs up when you're online." showed on the finish screen. Back never skipped or closed the app (ease 5–6).
+
+| # | What | Status |
+|---|---|---|
+| 31.71 | Rest bar: "Next: S…, set 3", the exercise name cut to a letter | open (polish pass) |
+| 31.72 | "How to" squeezes the exercise title; a wrapped title is cut off under the header | open (polish pass) |
+| 31.73 | Home: "Train anyway" and "Empty workout" wrap to two lines and are clipped behind the bottom bar | open (polish pass) |
+| 31.74 | The rest-alert permission box covers the workout title and Finish | open (polish pass) |
+| 31.75 | "Offline" appears a set late, and stays on Home after the signal is back until something is tapped | open |
+| 31.76 | Session page: "01:50 PM – 01:52 PM" wraps with "PM" alone on a line | open (polish pass) |
+| 31.77 | Food search: the "2 added to Lunch" bar covers a result (third tester: 31.6) | open (polish pass) |
+
+### Re-test on the fixed build (three fresh testers)
+
+| Who | What held | What didn't |
+|---|---|---|
+| Ruth and Cian (coach link with a program) | After joining on the web, signing in goes to "Ruth is your coach" and Home: no setup questions, no second plan, no code (31.39). Finish screen: "3 Sets", the plank "wasn't done, so it's left out" (31.41). Plank reads "3 × 30 s" on both sides (31.43). Payments is one clear page (31.61) | Skip or Move for the next day was still only on the card the day it's due: now "Can't make it?" on the next-day card opens them (31.40, fixed after this re-test, checked on the test phone). "Change package…" was still in Payments › Manage: hidden while payments are off |
+| Tom (powerlifter) | 197.5 at setup, on the finish screen, on the exercise page and in the meet's hints (198 / 132 / 235, total 564.5); the preview no longer names a weight the workout contradicts | The Why sheet's big tile still showed the discounted 177.5 (178.2 under "Show the numbers"): fixed after this re-test. The hints rounded to whole kilos didn't add up to the total: they now show the same half kilos. Overhead press guessed at 35 kg × 7 for a 120 kg bencher: still cautious by design, the first set's answer moves it |
+| Eoin (weighted dips) | "BW+20 kg" on the finish screen, Next time, Home, the session page, Records and the exercise page; dips and pull-ups once each in Records; typing "dip" finds Dips and the box says "added" | Typing the whole of "weighted dip" in the best-lifts search offers only a new exercise; the "added" label goes once a number is typed; Assisted Pull-Up shows "BW−20" but never the word assistance; Progress shows "Est. 1RM 117.5 kg" beside "+20 kg" without saying it includes body weight; the Sessions list counts exercises that weren't done |
+
+| # | What | Status |
+|---|---|---|
+| 31.78 | Best lifts: "weighted dip" typed in full finds nothing; the "added" label disappears after typing | open |
+| 31.79 | Assisted lifts never say "assistance" in words | open |
+| 31.80 | Progress: totals that include body weight aren't labelled; the exercise card's "Est. 1RM" is that workout's number, the page's "Strength estimate" is the lifter's now | open (labels) |
+| 31.81 | Sessions list: "7 exercises" for a workout where 2 were done | open |
+| 31.82 | Coach web: "Done · 3 of 6 sets" for a workout ended early | open (wording) |
+| 31.83 | Web join page, step 3 "Pick your training days" when the coach already set them | open |

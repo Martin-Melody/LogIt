@@ -367,6 +367,8 @@
 
   /** A day of a coach's program: moved or skipped this program week (`to` null), or put back (undefined), with Undo. */
   let movingProgramDay = $state(false);
+  // "Can't make it?" on a coach's next day: Skip and Move were only on the card the day it was due (31.40, two testers).
+  let cantMakeNext = $state(false);
   async function changeProgramDay(day: ProgramDay, to: number | null | undefined, said: string) {
     const c = coached;
     if (!c || c.absWeek == null) return;
@@ -628,6 +630,13 @@
             </div>
             {@render exerciseList(programLines(coached.next.day), Math.max(0, coached.next.day.blocks.length - SHOWN))}
           </div>
+        {/if}
+        {#if coached.next && canChangeProgramDay && coached.next.atMs <= Date.now()}
+          {#if cantMakeNext}
+            {@render dayChange(coached.next.day, "Skip this day")}
+          {:else}
+            <Button variant="outline" class="h-11 min-h-11 w-full rounded-[10px] text-sm font-medium" onclick={() => (cantMakeNext = true)}>Can't make it?</Button>
+          {/if}
         {/if}
         <div class="flex gap-2">
           {#if coached.next}

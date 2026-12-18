@@ -142,7 +142,7 @@
               {@const est = ready.estimate[k]}
               <div class="flex flex-col gap-1">
                 <Label for="meet-{k}" class="text-xs font-normal text-muted-foreground">{label}, {weightUnitLabel(unit)}</Label>
-                <Input id="meet-{k}" class="text-right tabular-nums" inputmode="decimal" placeholder={est ? String(Math.round(toDisplayWeight(est, unit))) : ""} bind:value={typed[k]} />
+                <Input id="meet-{k}" class="text-right tabular-nums" inputmode="decimal" placeholder={est ? String(Math.round(toDisplayWeight(est, unit) * 10) / 10) : ""} bind:value={typed[k]} />
               </div>
             {/each}
           </div>
