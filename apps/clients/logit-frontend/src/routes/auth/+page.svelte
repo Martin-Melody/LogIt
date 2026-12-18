@@ -243,6 +243,18 @@
           inviteRequired ? inviteCode : undefined,
         );
       }
+      // Joined a coach on the web first (their invite link), then signed in here: the coach's program is the
+      // plan, as it is after joining in the app, so no "What do you want from training?" and no second plan (31.39).
+      if (!get(onboarding).completed && !redirectTo.startsWith("/onboarding/")) {
+        const { coachApi } = await import("@logit/core/api/coachApi");
+        if ((await coachApi.listCoaches().catch(() => [])).some((r) => r.status === "active")) {
+          const [{ resetTours }, { pullAfterJoin }] = await Promise.all([import("$lib/tour/index"), import("$lib/sync/syncService")]);
+          resetTours();
+          onboarding.complete();
+          await pullAfterJoin();
+          return void (await goto("/my-coach?joined=1"));
+        }
+      }
       await goto(resolveRedirect());
     } catch (e) {
       if (e instanceof ApiError && (e.code === "invite_required" || e.code === "invite_invalid")) {

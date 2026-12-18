@@ -126,13 +126,14 @@
   const topSet = getTopSetHighlight(session);
   // Working sets, as the workout's header counts them: 22 here against "20 of 20" there (round 30, Marcus).
   // Mobility and holds too: 16 here against the header's 19 with a 3-set plank (round 30, Sam).
+  // Only the holds that were done: a plank left out still counted, "Sets 6" after 3 (31.41).
   // Weighted pushes and carries (a sled push) are sets too: 40 kg × 20 m.
   const loadedCardio = session.blocks.filter((b) => b.type === "cardio").sort((a, b) => a.orderIndex - b.orderIndex)
     .map((b) => ({ id: b.id, name: (b.data as CardioBlockData).activityName, sets: (b.data as CardioBlockData).intervals.filter(isLoadedInterval) }))
     .filter((b) => b.sets.length > 0);
   const totalSets = exercises.reduce((n, ex) => n + ex.sets.filter((x) => x.setType !== "warmup").length, 0)
     + loadedCardio.reduce((n, b) => n + b.sets.length, 0)
-    + session.blocks.reduce((n, b) => n + (b.type === "mobility" ? (b.data as MobilityBlockData).sets.length : 0), 0);
+    + session.blocks.reduce((n, b) => n + (b.type === "mobility" ? (b.data as MobilityBlockData).sets.filter((x) => x.completed || (x.durationSec ?? 0) > 0 || (x.reps ?? 0) > 0).length : 0), 0);
   // Under a minute means the sets were logged after the fact, so "0m" says nothing.
   const showDuration = durationMs >= 60_000;
 
