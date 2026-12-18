@@ -68,6 +68,8 @@ function countInPage() {
     for (const d of document.querySelectorAll('[role="dialog"], [role="alertdialog"]')) {
       // Guided tours aren't sheets the user opened, and when they show depends on timing.
       if (d.closest(".driver-popover")) continue;
+      // The More menu is navigation, not a sheet of its own to deal with (it became a labelled dialog for screen readers).
+      if (d.getAttribute("aria-label") === "More") continue;
       if (!seen.has(d)) {
         seen.add(d);
         c.sheets++;
@@ -178,11 +180,17 @@ export const test = base.extend<{ journey: Journey }>({
         // What's readable: a dialog that covers the whole screen hides the page behind it (the New food editor
         // over a list of online search results counted 300 words nobody can see).
         const words = await page.evaluate(() => {
+          // Only what a sighted person reads: screen-reader-only text and live announcer regions aren't counted.
+          const hide = document.createElement("style");
+          hide.textContent = ".sr-only, [aria-live] { display: none !important }";
+          document.head.append(hide);
+          try {
           const full = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].filter((d) => {
             const r = d.getBoundingClientRect();
             return r.width >= innerWidth && r.height >= innerHeight;
           }).pop();
           return ((full ?? document.body).innerText.match(/\S+/g) ?? []).length;
+          } finally { hide.remove(); }
         });
         if (process.env.AXE_JS) {
           // Local accessibility sweep (not in CI): axe on every journey step, results appended as JSON lines.
