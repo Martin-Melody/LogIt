@@ -77,7 +77,7 @@
     </div>
     <div data-guide="profile-training">
       {#if localData && localCards.length}
-        <ProfileCards data={localData} name={$profile.name} />
+        <ProfileCards data={localData} name={$profile.name} own />
       {:else}
         <p class="px-6 py-8 text-center text-sm text-muted-foreground">Your split, records and weight trend can show here. Pick them in Edit profile.</p>
       {/if}

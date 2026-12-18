@@ -426,7 +426,7 @@
     <ForumList filter={{ user: username }} canPost={isSelf} sorts={["new", "top"]} empty={isSelf ? "Your forum posts show here." : "No forum posts yet."} />
   {:else if view === "training"}
     {#if publicData && cards.length}
-      <ProfileCards data={publicData} name={shownName} />
+      <ProfileCards data={publicData} name={shownName} own={isSelf} />
       {#if isSelf}
         <p class="px-4 pb-6 text-[13px] leading-normal text-muted-foreground">This is what anyone who can see your profile sees, in the app and on the web. Others get new numbers when you finish a workout or log a weigh-in.</p>
       {/if}
