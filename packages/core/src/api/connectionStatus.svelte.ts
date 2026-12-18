@@ -30,6 +30,8 @@ class ConnectionStatus {
     void this.check();
     this.intervalId = setInterval(() => void this.check(), intervalMs);
     window.addEventListener("online", this.recheck);
+    // Losing signal too: "Offline" showed up to 30 s late in a workout (31.75).
+    window.addEventListener("offline", this.recheck);
     document.addEventListener("visibilitychange", this.recheck);
   }
 
@@ -38,6 +40,7 @@ class ConnectionStatus {
       clearInterval(this.intervalId);
       this.intervalId = null;
       window.removeEventListener("online", this.recheck);
+      window.removeEventListener("offline", this.recheck);
       document.removeEventListener("visibilitychange", this.recheck);
     }
   }
