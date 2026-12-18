@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Exercise } from "@logit/core/domain/exercise";
+  import { matchTypedExercise } from "@logit/core/import/matchExercises";
   import { getExerciseRepo } from "$lib/data/repoProvider";
 
   const {
@@ -29,7 +30,15 @@
 
   async function search(q: string) {
     if (!q.trim()) { results = []; return; }
-    const found = await getExerciseRepo().list({ query: q, limit: 40 });
+    let found = await getExerciseRepo().list({ query: q, limit: 40 });
+    // "Weighted dip" is the library's Dips: offer it too (the same match the pick uses afterwards).
+    const plain = q.replace(/\bweighted\b/i, "").trim();
+    if (plain && plain !== q.trim()) {
+      const more = await getExerciseRepo().list({ query: plain, limit: 40 });
+      const hit = matchTypedExercise(q.trim(), more);
+      const lift = hit && more.find((e) => e.id === hit.id);
+      if (lift && !found.some((e) => e.id === lift.id)) found = [lift, ...found];
+    }
     // The exact name first, then names that start with it: "Squat" came last, under Belt Squat (round 29).
     const t = q.trim().toLowerCase();
     const rank = (n: string) => (n.toLowerCase() === t ? 0 : n.toLowerCase().startsWith(t) ? 1 : 2);

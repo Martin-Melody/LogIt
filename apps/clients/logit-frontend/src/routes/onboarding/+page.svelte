@@ -739,7 +739,7 @@
           <li class="grid grid-cols-[minmax(0,1fr)_68px_10px_50px_36px] items-center gap-1.5 py-2.5 pl-3.5 pr-1.5 {i > 0 ? 'border-t border-border' : ''}" transition:fade={{ duration: 150 }}>
             <div class="flex min-w-0 flex-col gap-0.5">
               <label for="lift-{i}" class="truncate text-[15px] font-semibold">{lift.name}</label>
-              <span class="text-xs {max ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'}">{max ?? "Leave empty to skip"}</span>
+              <span class="text-xs {max ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'}">{max ?? "Leave empty to skip"}{#if isBwLift(lift) && lift.weight.trim()} · {unitLabel} added{/if}</span>
             </div>
             <input id="lift-{i}" type="text" inputmode="decimal" placeholder={isBwLift(lift) ? `added ${unitLabel}` : unitLabel} value={lift.weight}
               aria-label="{lift.name} {isBwLift(lift) ? "added weight" : "weight"}, {unitLabel}"
@@ -896,6 +896,7 @@
         {/each}
       </div>
       <div class="flex-1 min-h-6"></div>
+      <div class="sticky bottom-0 -mx-6 -mb-7 flex flex-col bg-background px-6 pt-2 pb-[calc(1.75rem+env(safe-area-inset-bottom))]"><!-- pinned so the primary action never sits below the fold -->
       {#if error}<p class="mb-2 text-sm text-destructive" role="alert">{error}</p>{/if}
       <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
         disabled={busy !== null} onclick={() => void startNow()}>
@@ -905,6 +906,7 @@
       <button type="button" class="min-h-11 text-sm text-muted-foreground" disabled={busy !== null} onclick={() => void startLater()}>
         I'll start later
       </button>
+      </div>
     </div>
 
   {:else if plan && firstDay}
@@ -990,6 +992,7 @@
       </div>
 
       <div class="flex-1 min-h-6"></div>
+      <div class="sticky bottom-0 -mx-6 -mb-7 flex flex-col bg-background px-6 pt-2 pb-[calc(1.75rem+env(safe-area-inset-bottom))]"><!-- pinned so the primary action never sits below the fold -->
       {#if error}<p class="mb-2 text-sm text-destructive" role="alert">{error}</p>{/if}
       {#if experienced}
         <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold disabled:opacity-60"
@@ -1004,6 +1007,7 @@
           I'll start later
         </button>
       {/if}
+      </div>
     </div>
   {/if}
 </div>
