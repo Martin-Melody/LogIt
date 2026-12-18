@@ -268,7 +268,8 @@
   }
 
   // Per-exercise breakdown — superset members folded into a bracketed group.
-  const breakdown = foldSupersets(exercises);
+  // Exercises left out (no sets after the unlogged ones were dropped) are in the "left out" line, not here.
+  const breakdown = foldSupersets(exercises.filter((ex) => ex.sets.length > 0));
 
   function isBodyweight(ex: ExerciseEntry): boolean {
     // By name too: a push-up or pull-up whose exercise has no type yet is still bodyweight work.
