@@ -139,7 +139,7 @@
                   {#if x.button}
                     <!-- Mock-up F13 (round 27): the row opens the client, the button is the quick action; "Nudged" once sent. -->
                     <div class="flex min-h-14 items-center gap-3 px-3 py-2.5">
-                      <a href={x.clientHref ?? x.href} class="min-w-0 flex-1 text-inherit no-underline"><span class="block text-[15px] font-medium">{x.title}</span><span class="block text-[13px] text-muted-foreground">{x.nudgedAtMs ? `Nudged ${new Date(x.nudgedAtMs).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : x.detail}</span></a>
+                      <a href={x.clientHref ?? x.href} class="min-w-0 flex-1 text-inherit no-underline"><span class="block text-[15px] font-medium">{x.title}</span><span class="block text-[13px] text-muted-foreground">{x.nudgedAtMs ? `Nudged ${new Date(x.nudgedAtMs).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}` : x.detail}</span></a>
                       {#if x.nudgedAtMs}<span class="flex h-9 items-center gap-1.5 px-2 text-[13px] text-muted-foreground"><Check class="size-3.5" aria-hidden="true" />Nudged</span>
                       {:else}<Button size="sm" variant="outline" class="h-9" href={x.href}>{x.button}</Button>{/if}
                     </div>

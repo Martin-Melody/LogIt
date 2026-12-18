@@ -1,3 +1,4 @@
+import { formatClock } from "../platform/clockTime";
 import { createId } from "./ids";
 import { nowMs } from "./time";
 import {
@@ -317,7 +318,7 @@ export function mealClock(meal: PlannedMeal, sessionTime: string | null, restDay
 /** A meal's time in words: "07:30", "90 min before training", "within 1 h after training". */
 export function mealTimeLabel(time: MealTime | undefined): string {
   if (!time) return "No set time";
-  if (time.kind === "clock") return time.at;
+  if (time.kind === "clock") return formatClock(time.at) || time.at;
   if (time.kind === "before-training") return `${time.minutes} min before training`;
   return time.withinMinutes % 60 === 0 ? `within ${time.withinMinutes / 60} h after training` : `within ${time.withinMinutes} min after training`;
 }

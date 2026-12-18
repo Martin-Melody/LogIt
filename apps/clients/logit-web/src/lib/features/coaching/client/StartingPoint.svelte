@@ -2,6 +2,7 @@
      At the top of Training while they're new, and from ⋯ › Starting point after that. What the
      start-up form said (what hurts, goal) is shown in their own words: nothing is matched. -->
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { formatEstimate, formatWeight } from "@logit/core/domain/units";
   import { onMount } from "svelte";
@@ -43,7 +44,7 @@
 
   const sp = $derived(startingPoint(sessions, Date.now(), { muscleOf, also: programExercises }));
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const clock = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
+  const clock = (h: number) => formatClock(new Date(2000, 0, 1, Math.floor(h), Math.round((h % 1) * 60)));
   const sinceText = $derived(sp.sinceMs ? new Date(sp.sinceMs).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : "");
   const maxSets = $derived(Math.max(1, ...sp.weeklySets.map((m) => m.sets)));
   function fromText(l: StartingLift): string {

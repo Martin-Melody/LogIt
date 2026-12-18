@@ -1,3 +1,4 @@
+import { formatClock } from "@logit/core/platform/clockTime";
 import type { WeightUnit } from "@logit/core/domain/units";
 import { formatWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
 import type { LiftChange, PlanRow } from "@logit/core/domain/sessionHistory";
@@ -29,7 +30,7 @@ export function longDayLabel(ms: number, now = Date.now()): string {
 }
 
 export function timeLabel(ms: number): string {
-  return new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  return formatClock(ms);
 }
 
 /** "58 min", "1 h 4 min". */

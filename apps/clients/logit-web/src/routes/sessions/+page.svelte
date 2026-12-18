@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { formatWeight, formatWeightChange, formatEstimate } from "@logit/core/domain/units";
   import { formatSetLoad } from "@logit/core/domain/bodyweight";
@@ -261,7 +262,7 @@
             <h2 class="text-xl font-bold">{sessionTitle(selected)}</h2>
             <p class="mt-1 text-[13px] text-muted-foreground">
               {new Date(selected.startedAtMs).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
-              · {new Date(selected.startedAtMs).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}–{new Date(selected.endedAtMs ?? selected.startedAtMs).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
+              · {formatClock(selected.startedAtMs)}–{formatClock(selected.endedAtMs ?? selected.startedAtMs)}
               {#if selected.source}· {selected.source.parentName}{/if}
             </p>
             {#if sessionEffort(selected)}

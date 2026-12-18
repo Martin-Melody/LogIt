@@ -3,6 +3,7 @@
      change saves as you go, Ctrl Z undoes, and a change saved on another device meanwhile is
      merged in (asking only when both changed the same thing). -->
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { onDestroy, onMount } from "svelte";
   import { beforeNavigate } from "$app/navigation";
@@ -252,7 +253,7 @@
   }
 
   const statusText = $derived(
-    status === "saving" || status === "pending" ? "Saving…" : status === "error" ? "Couldn't save. Trying again…" : `Saved${Date.now() - savedAt < 60_000 ? "" : ` at ${new Date(savedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}`,
+    status === "saving" || status === "pending" ? "Saving…" : status === "error" ? "Couldn't save. Trying again…" : `Saved${Date.now() - savedAt < 60_000 ? "" : ` at ${formatClock(savedAt)}`}`,
   );
 
   // ── Exercises ──

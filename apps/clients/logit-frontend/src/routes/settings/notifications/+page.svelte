@@ -2,6 +2,7 @@
      from people (kept on the server, which gathers and holds pushes), and your own training
      notifications (on this phone). -->
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import { onMount } from "svelte";
   import { BellOff, ChevronRight } from "lucide-svelte";
   import SettingsPage from "$lib/features/settings/SettingsPage.svelte";
@@ -11,7 +12,7 @@
   import { reveal } from "$lib/transitions";
   import { isNativePlatform } from "$lib/platform/isNative";
   import { askForPush, openAndroidNotificationSettings, pushPermission, type PushPermission } from "$lib/platform/push";
-  import { AUDIENCE_LABEL, changePushSettings, clock, loadPushSettings, pushSettings, quietSummary } from "$lib/features/settings/pushSettings.svelte";
+  import { AUDIENCE_LABEL, changePushSettings, loadPushSettings, pushSettings, quietSummary } from "$lib/features/settings/pushSettings.svelte";
   import { blockRemindersOn, setBlockReminders } from "$lib/features/blocks/blockReminders";
   let blockReminders = $state(blockRemindersOn());
   import { getWorkoutReminders, mondayFirst, setWorkoutReminders, type WorkoutReminders } from "$lib/features/onboarding/workoutReminders";
@@ -50,16 +51,16 @@
     void changePushSettings({ pausedUntil: new Date(Date.now() + hours * 3_600_000).toISOString() });
   }
   const pauseLabel = (h: number) => (h < 1 ? "15 minutes" : h === 1 ? "1 hour" : `${h} hours`);
-  // 24-hour, like the quiet mode times.
+  // In the phone's own clock, like the quiet mode times.
   const until = (iso: string) => {
     const d = new Date(iso);
-    return clock(d.getHours() * 60 + d.getMinutes());
+    return formatClock(d);
   };
 
   const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   function remindersSummary(r: WorkoutReminders) {
     const days = mondayFirst(r.weekdays).map((d) => DAY[d]);
-    return `${days.length > 1 ? `${days.slice(0, -1).join(", ")} and ${days.at(-1)}` : (days[0] ?? "")} at ${r.time.replace(/^0(\d)/, "$1")}`;
+    return `${days.length > 1 ? `${days.slice(0, -1).join(", ")} and ${days.at(-1)}` : (days[0] ?? "")} at ${formatClock(r.time).replace(/^0(\d)/, "$1")}`;
   }
   async function toggleReminders(on: boolean) {
     if (!reminders) return;

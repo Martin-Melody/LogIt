@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import { guideSignal } from "$lib/features/guide/signal";
   import { onSampleActivity } from "$lib/features/guide/sampleActivity";
   import { onDestroy, tick } from "svelte";
@@ -193,7 +194,7 @@
     if (d.toDateString() === y.toDateString()) return "Yesterday";
     return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
   }
-  const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = (ms: number) => formatClock(ms);
   const contextLabel = (iso: string) =>
     new Date(iso + "T12:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 

@@ -3,6 +3,7 @@
      not, with Log as planned, Swap, Change amounts and the recipe's method. They see the swap in
      place of food they said they don't eat. ⋯: the other day's plan, the grocery list. -->
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
   import { onMount } from "svelte";
@@ -125,7 +126,7 @@
 
     {#each day.meals as meal (meal.id)}
       {@const done = logged.has(meal.id) && !showOther}
-      {@const clock = mealClock(meal, sessionTime, plan.restDayClock)}
+      {@const clock = formatClock(mealClock(meal, sessionTime, plan.restDayClock) ?? "")}
       <section class="border-b border-border px-4 py-3" aria-label={meal.name}>
         <div class="flex items-baseline justify-between gap-2">
           <h2 class="text-[15px] font-semibold">{meal.name}{#if clock}<span class="ml-2 font-normal text-muted-foreground">{meal.time?.kind === "after-training" ? `by ${clock}` : clock}</span>{/if}{#if meal.time && meal.time.kind !== "clock" && training}<span class="ml-1 text-xs font-normal text-muted-foreground">· {mealTimeLabel(meal.time).replace(" training", "")}</span>{/if}</h2>

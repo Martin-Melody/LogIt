@@ -1,6 +1,7 @@
 <!-- Canvas W6: a quick look at a check-in on the phone: the answers (with last time's), a reply
      and Send and mark reviewed. The full review, with their week beside it, is on the web. -->
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import { profile } from "$lib/stores/profile.store";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -64,11 +65,11 @@
     {#if row}
       <Dialog.Header>
         <Dialog.Title>{row.name} · {row.schedule?.name ?? "Check-in"}</Dialog.Title>
-        <Dialog.Description>{new Date(row.item.submittedAtMs).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}{sessions ? ` · ${sessions}` : ""}</Dialog.Description>
+        <Dialog.Description>{new Date(row.item.submittedAtMs).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}{sessions ? ` · ${sessions}` : ""}</Dialog.Description>
       </Dialog.Header>
       {#if asked.length}
         <div class="flex flex-col gap-1 rounded-[10px] bg-muted px-3 py-2.5">
-          <span class="text-xs font-semibold text-highlight">{row.name.split(" ")[0]} also asked you, {new Date(asked[0]!.atMs).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
+          <span class="text-xs font-semibold text-highlight">{row.name.split(" ")[0]} also asked you, {formatClock(asked[0]!.atMs)}</span>
           {#each asked as m (m.id)}<span class="text-sm leading-snug">“{m.body}”</span>{/each}
           <span class="text-xs text-muted-foreground">Your reply below answers both.</span>
         </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import { onDestroy, tick } from "svelte";
@@ -348,7 +349,7 @@
     if (d.toDateString() === new Date(Date.now() - 86_400_000).toDateString()) return "Yesterday";
     return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
   }
-  const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = (ms: number) => formatClock(ms);
 </script>
 
 <div class="flex min-h-0 min-w-0 flex-1 flex-col">

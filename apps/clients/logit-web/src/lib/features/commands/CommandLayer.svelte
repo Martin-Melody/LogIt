@@ -356,7 +356,7 @@
             {#each shown.events as ev (ev.id)}
               <Command.Item value="event {ev.id} {search}" onSelect={() => go(`/groups/${ev.groupId}`)}>
                 <span class="font-medium">{ev.title}</span>
-                <span class="truncate text-xs text-muted-foreground">{new Date(ev.startsAtMs).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {ev.groupName}</span>
+                <span class="truncate text-xs text-muted-foreground">{new Date(ev.startsAtMs).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · {ev.groupName}</span>
               </Command.Item>
             {/each}
           </Command.Group>

@@ -54,7 +54,7 @@
     {#each data.events as e (e.id)}
       <div class="flex items-center gap-3 border-b border-border py-3 last:border-b-0">
         <span class="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-muted"><span class="text-[10px] uppercase text-muted-foreground">{fmt(e.startsAtMs, { weekday: "short" })}</span><span class="text-lg font-bold leading-none text-heading">{fmt(e.startsAtMs, { day: "numeric" })}</span></span>
-        <span class="flex min-w-0 flex-col"><span class="font-semibold text-heading">{e.title}</span><span class="text-sm text-muted-foreground">{[fmt(e.startsAtMs, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }), e.place, e.going ? `${e.going} going` : null].filter(Boolean).join(" · ")}</span></span>
+        <span class="flex min-w-0 flex-col"><span class="font-semibold text-heading">{e.title}</span><span class="text-sm text-muted-foreground">{[fmt(e.startsAtMs, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }), e.place, e.going ? `${e.going} going` : null].filter(Boolean).join(" · ")}</span></span>
       </div>
     {/each}
   </section>
