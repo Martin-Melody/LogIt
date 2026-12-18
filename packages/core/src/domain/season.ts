@@ -6,6 +6,10 @@
 import type { Mesocycle } from "./mesocycle";
 import { mondayOf, newMesocycle, templateWeeks } from "./mesocycle";
 import { WEEK_TYPES, type WeekType } from "./weekTypes";
+import { liftStrengthNow } from "./exerciseHistory";
+import { estimatesFrom } from "./programPlan";
+import type { StartingLift } from "./startingLift";
+import type { WorkoutSession } from "./workout";
 
 const WEEK = 7 * 86_400_000;
 const step = (kg: number) => Math.round(kg / 2.5) * 2.5;
@@ -252,6 +256,18 @@ export function bigThreeNames(names: Iterable<string>): Partial<Record<keyof Mee
   if (be) out.bench = be;
   if (dl) out.deadlift = dl;
   return out;
+}
+
+/** Squat, bench and deadlift's estimated max now (F2), each when there is one, bests typed at setup counting; the
+ * total when all three are. The meet dialog, the meet page and the season page all read it from here. */
+export function bigThreeNow(sessions: WorkoutSession[], startingLifts: readonly StartingLift[] = [], now = Date.now()): { lifts: Partial<MeetTotal>; total: number | null } {
+  const names = bigThreeNames([...estimatesFrom(sessions, now).keys(), ...startingLifts.map((l) => l.exerciseName.trim().toLowerCase())]);
+  const lifts: Partial<MeetTotal> = {};
+  for (const k of ["squat", "bench", "deadlift"] as const) {
+    const kg = names[k] ? liftStrengthNow(sessions, names[k], now, startingLifts) : null;
+    if (kg) lifts[k] = Math.round(kg * 2) / 2;
+  }
+  return { lifts, total: lifts.squat && lifts.bench && lifts.deadlift ? totalKg(lifts as MeetTotal) : null };
 }
 
 /** What a season planner plugin is given. */

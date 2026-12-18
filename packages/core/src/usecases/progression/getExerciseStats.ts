@@ -2,7 +2,7 @@ import { getExerciseHistory } from "./getExerciseHistory";
 import { estimated1RM } from "../../domain/oneRepMax";
 import { nowMs } from "../../domain/time";
 import { isBeforeLogIt } from "../../domain/startingLift";
-import { strengthEstimate } from "../../progression/algorithms/adaptiveProgression";
+import { setStrengthKg, strengthEstimate } from "../../domain/strengthEstimate";
 import type { SetEntry } from "../../domain/workout";
 import type { ProgressionDeps } from "./deps";
 
@@ -57,10 +57,13 @@ export async function getExerciseStats(
   // The typed best counts like a session: it holds for the estimate's window, then the logged sets take over.
   const estimate = history.length ? strengthEstimate([...history].reverse(), nowMs()) : null;
 
+  // The strongest working set by the shared per-set estimate, effort counted (typed best included).
+  const bestKg = Math.max(0, ...history.flatMap((h) => working(h).map(setStrengthKg)));
+
   return {
     bestSet,
     strongestSet,
-    bestEstimated1RM: strongestSet ? Math.round(estimated1RM(strongestSet.weight, strongestSet.reps) * 10) / 10 : null,
+    bestEstimated1RM: bestKg ? Math.round(bestKg * 10) / 10 : null,
     currentEstimateKg: estimate?.kg ?? null,
     totalSessions: logged.length,
     lastPerformedMs: logged.at(-1)?.performedAtMs ?? null,

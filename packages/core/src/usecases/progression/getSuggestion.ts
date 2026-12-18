@@ -2,7 +2,7 @@ import { weekSuggestedSets, type WeekType } from "../../domain/weekTypes";
 import type { ProgressionAlgorithm, ProgressionGoalInput, ProgressionInput, ProgressionOutput, PrecedingExercise, ExerciseHistoryEntry } from "../../domain/progression";
 import { liftGoalPace, sameExercise, type Goal } from "../../domain/goals";
 import { getExerciseProgressionSettings, getMuscleSetTargets, resolveAlgorithmId } from "./exerciseProgressionSettings";
-import { strengthEstimate } from "../../progression/algorithms/adaptiveProgression";
+import { setStrengthKg, strengthEstimate } from "../../domain/strengthEstimate";
 import { setTargetFor, SECONDARY_SET_WEIGHT } from "../../domain/weeklySets";
 import { weekBucket } from "../../domain/time";
 import type { Machine, MuscleGroup } from "../../domain/exercise";
@@ -15,7 +15,6 @@ import type { PlannedTargets } from "../../domain/WorkoutSplit";
 import { getExerciseHistory } from "./getExerciseHistory";
 import type { ProgressionDeps } from "./deps";
 import { startingLiftEntry, startingLiftLine, withBeforeLogIt, type StartingLift } from "../../domain/startingLift";
-import { estimated1RM } from "../../domain/oneRepMax";
 import { formatEstimate, formatRate, formatWeight, fromDisplayWeight, type WeightUnit } from "../../domain/units";
 import { knownLifts, minRelatedE1rm, relatedEstimate, solidLifts, type RelatedEstimate } from "../../domain/relatedLifts";
 
@@ -106,7 +105,7 @@ export async function getSuggestion(
     // Best lifts typed in at setup count too: a deliberate heavy set, as solid as two workouts.
     const typed = ((await deps.progressionRepo.listExerciseSettings?.().catch(() => [])) ?? [])
       .filter((r) => !r.deletedAtMs && r.startingLift && r.startingLift.weightKg > 0)
-      .map((r) => ({ name: r.exerciseName, e1rm: estimated1RM(r.startingLift!.weightKg, r.startingLift!.reps), weight: r.startingLift!.weightKg, reps: r.startingLift!.reps, atMs: r.startingLift!.enteredAtMs, sessions: 2 }));
+      .map((r) => ({ name: r.exerciseName, e1rm: setStrengthKg({ weight: r.startingLift!.weightKg, reps: r.startingLift!.reps }), weight: r.startingLift!.weightKg, reps: r.startingLift!.reps, atMs: r.startingLift!.enteredAtMs, sessions: 2 }));
     const logged = solidLifts(knownLifts(await workoutRepo.listAllSessions().catch(() => []), nowMs()));
     related = relatedEstimate(exercise.name, [...logged, ...typed.filter((t) => !logged.some((l) => l.name.toLowerCase() === t.name.toLowerCase()))]);
     if (related && related.e1rmKg < minRelatedE1rm(exercise.name)) related = null;

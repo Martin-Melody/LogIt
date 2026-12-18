@@ -18,10 +18,10 @@
   import { isEasierWeek } from "@logit/core/domain/weekTypes";
   import { workoutWeek } from "@logit/core/domain/workout";
   import { deloadProposal, type Mesocycle } from "@logit/core/domain/mesocycle";
-  import { attempts, seasonView, weeksToMeet } from "@logit/core/domain/season";
+  import { attempts, bigThreeNow, seasonView, weeksToMeet } from "@logit/core/domain/season";
   import SeasonWelcomeBack from "./SeasonWelcomeBack.svelte";
-  import { estimatesFrom } from "@logit/core/domain/programPlan";
-  import { liftTrend } from "@logit/core/domain/goals";
+  import { listStartingLifts } from "$lib/features/onboarding/startingLifts";
+  import type { StartingLift } from "@logit/core/domain/startingLift";
   import { formatWeight } from "@logit/core/domain/units";
   import { profile } from "$lib/stores/profile.store";
   import { loadReview, nextRound } from "./review";
@@ -142,12 +142,13 @@
     return weeks <= 0 ? `${what} ${new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "long" }) === new Date().toLocaleDateString(undefined, { weekday: "long" }) ? "today" : `on ${new Date(se.dateMs).toLocaleDateString(undefined, { weekday: "long" })}`}${se.aim.kind === "event" && se.aim.group ? ` · ${se.aim.group}` : ""}` : `${what} in ${weeks} ${weeks === 1 ? "week" : "weeks"}`;
   }
   const season = $derived(part === "cards" && t?.block.season ? seasonView($blocks, t.block.season.id, now) : null);
+  let starts = $state<StartingLift[]>([]);
+  void listStartingLifts().then((l) => (starts = l)).catch(() => {});
   const openers = $derived.by(() => {
     if (t?.block.season?.part !== "meet") return [];
-    const est = estimatesFrom(sessions, Date.now());
-    return [["Squat", /\bsquat\b/i], ["Bench Press", /bench press/i], ["Deadlift", /^deadlift|conventional deadlift|sumo deadlift/i]].flatMap(([label, re]) => {
-      const hit = [...est.entries()].find(([n]) => (re as RegExp).test(n) && !/split|goblet|romanian|front/i.test(n));
-      const kg = hit ? liftTrend(sessions, hit[0], Date.now())?.nowKg : undefined; // the goal chart's estimate, as on the season page
+    const nowKg = bigThreeNow(sessions, starts).lifts;
+    return ([["Squat", "squat"], ["Bench Press", "bench"], ["Deadlift", "deadlift"]] as const).flatMap(([label, k]) => {
+      const kg = nowKg[k]; // the strength estimate, as on the season page
       return kg ? [{ name: label as string, text: attempts(kg).map((kg) => formatWeight(kg, $profile.weightUnit, { withUnit: false })).join(" / ") + ` ${$profile.weightUnit}` }] : [];
     });
   });

@@ -11,7 +11,7 @@ import type {
 import type { MuscleGroup } from "../../domain/exercise";
 import { usesBodyweightLoad } from "../../domain/exercise";
 import type { Reasoning, ReasoningConfidence } from "../../domain/reasoning";
-import { BREAK_MS, ESTIMATE_SESSIONS, ESTIMATE_WINDOW_MS, MAX_REPS_FOR_ESTIMATE, repsLeft, setEstimateKg } from "../../domain/strengthEstimate";
+import { ESTIMATE_SESSIONS, ESTIMATE_WINDOW_MS, MAX_REPS_FOR_ESTIMATE, repsLeft, setEstimateKg, strengthEstimate, workingSetsOf } from "../../domain/strengthEstimate";
 import { nowMs } from "../../domain/time";
 import { shortOfStrength } from "../../domain/workout";
 import { MAX_FATIGUE_DISCOUNT, calibrateSensitivity, computeFatigueScore } from "../fatigue";
@@ -81,9 +81,6 @@ type AdaptiveState = {
 
 const DAY_MS = 86_400_000;
 
-/** After this long without training it, the estimate is taken 5% lower. */
-const LAYOFF_MS = BREAK_MS;
-const LAYOFF_FACTOR = 0.95;
 /** Day one from a typed-in best lift: about 10% under it, not every set to failure (decision D4). */
 const FIRST_SESSION_FACTOR = 0.9;
 /** The most a session's top weight goes up on the last while the estimate still rests on a typed-in lift. The algorithm has no other limit on a step (its steps follow the estimate), so this is 10% a session. */
@@ -94,12 +91,6 @@ const STALL_SESSIONS = 3;
 const BODYWEIGHT_REP_RANGE: [number, number] = [8, 20];
 const DEFAULT_SET_DROP = 1;
 const MIN_DROP_SAMPLES = 4;
-
-function workingSetsOf(entry: ExerciseHistoryEntry) {
-  return entry.sets
-    .filter((s) => (s.setType === "normal" || !s.setType) && s.reps > 0 && s.weight > 0)
-    .sort((a, b) => a.orderIndex - b.orderIndex);
-}
 
 function num(v: unknown, fallback: number): number {
   const n = Number(v);
@@ -141,46 +132,6 @@ function whenLabel(ms: number, now: number): string {
   if (days <= 0) return "today";
   if (days < 7) return `on ${d.toLocaleDateString("en-GB", { weekday: "long" })}`;
   return `on ${d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
-}
-
-export type StrengthEstimate = {
-  kg: number;
-  /** The set it came from. */
-  from: { weight: number; reps: number; performedAtMs: number; left?: number; asPlanned?: boolean };
-  sessionsConsidered: number;
-  layoff: boolean;
-};
-
-/**
- * The current strength estimate: the best Epley 1RM from the most recent few sessions
- * within six weeks of the newest one, lowered 5% after three weeks off. Null when there are
- * no loaded working sets to read. `history` is newest first.
- */
-export function strengthEstimate(history: ExerciseHistoryEntry[], now: number): StrengthEstimate | null {
-  const newest = history[0];
-  if (!newest) return null;
-  const recent = history
-    .filter((h) => h.performedAtMs >= newest.performedAtMs - ESTIMATE_WINDOW_MS)
-    .slice(0, ESTIMATE_SESSIONS);
-  let best: StrengthEstimate | null = null;
-  for (const h of recent) {
-    for (const s of workingSetsOf(h)) {
-      // "2 left" after a set means two more were there, so they count (at most 3). Without
-      // this, doing exactly the planned reps kept the estimate, and the plan, where it was.
-      // A set ticked just as planned last time, with no answer, counts as 1 left: otherwise
-      // someone who never answers repeats the same weight for good. Last time only, so a
-      // missed session isn't planned from older ones' extra rep.
-      const asPlanned = h === newest && s.rpe == null && !!s.target && s.reps === s.target.reps && s.weight >= s.target.weight;
-      const left = s.rpe != null ? repsLeft(s.rpe) : asPlanned ? 1 : 0;
-      const kg = setEstimateKg(s.weight, s.reps, left);
-      if (!best || kg > best.kg) {
-        best = { kg, from: { weight: s.weight, reps: s.reps, performedAtMs: h.performedAtMs, ...(left ? { left } : {}), ...(asPlanned ? { asPlanned } : {}) }, sessionsConsidered: recent.length, layoff: false };
-      }
-    }
-  }
-  if (!best) return null;
-  if (now - newest.performedAtMs > LAYOFF_MS) best = { ...best, kg: best.kg * LAYOFF_FACTOR, layoff: true };
-  return best;
 }
 
 /**
@@ -328,6 +279,8 @@ function suggest(input: ProgressionInput, bodyKg = 0): ProgressionOutput | Promi
   // below, a step of at most MAX_STEP_UP on last session's weight (Tom: 127.5 × 5 jumped to 160 × 3).
   const onTyped = !!measured && !!input.beforeLogIt && !fromStartingLift && measured.from.performedAtMs === input.beforeLogIt.performedAtMs;
   const estimate = measured && (fromStartingLift || onTyped) ? { ...measured, kg: measured.kg * FIRST_SESSION_FACTOR } : measured;
+  // What the lifter is shown as their estimate is the measured one: the 10% above is the plan's caution, not their strength.
+  const shownKg = measured?.kg ?? 0;
   const lastWorking = last ? workingSetsOf(last) : [];
   const setCount = plannedSets ?? Math.max(prefs.workingSets, Math.min(lastWorking.length, 6));
 
@@ -527,15 +480,15 @@ function suggest(input: ProgressionInput, bodyKg = 0): ProgressionOutput | Promi
   const early = input.history.length < 3;
   const change: ProgressionChange =
     lastTop === null || Math.abs(diff) < 0.01
-      ? { kind: "reps", text: "Same weight", detail: early ? "Planned from your last workout." : `From your strength estimate of ${fmtEstimate(estimate.kg)}.` }
+      ? { kind: "reps", text: "Same weight", detail: early ? "Planned from your last workout." : `From your strength estimate of ${fmtEstimate(shownKg)}.` }
       : diff > 0
-        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: early ? "Your last workout went well, so it goes up." : `Your strength estimate is up to ${fmtEstimate(estimate.kg)}.` }
+        ? { kind: "increase", text: `+${fmtKg(diff)}`, detail: early ? "Your last workout went well, so it goes up." : `Your strength estimate is up to ${fmtEstimate(shownKg)}.` }
         : {
             kind: "deload",
             text: `−${fmtKg(-diff)}`,
             detail: discount > 0
               ? "Lighter because the same muscles are already worked today."
-              : `Your strength estimate is ${fmtEstimate(estimate.kg)}; recent sessions were lighter.`,
+              : `Your strength estimate is ${fmtEstimate(shownKg)}; recent sessions were lighter.`,
           };
 
   const rangeText = lo === hi ? `${lo} reps` : `${lo}–${hi} reps`;
@@ -543,7 +496,7 @@ function suggest(input: ProgressionInput, bodyKg = 0): ProgressionOutput | Promi
   const shortSet = (s: (typeof lastWorking)[number]) => !!s.target && s.reps < s.target.reps;
   const lightSets = lastWorking.filter((s) => s.weight < topWeight * 0.9 && !shortSet(s) && !sets.some((x) => Math.abs(x.weight - s.weight) < 0.01));
   const summary = [
-    `Your strength estimate is ${fmtEstimate(estimate.kg)}, from ${fmtLoad(estimate.from.weight, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${estimate.from.performedAtMs === input.beforeLogIt?.performedAtMs ? "(the best lift you entered; your own sets take over as you log them)" : whenLabel(estimate.from.performedAtMs, now)}.`,
+    `Your strength estimate is ${fmtEstimate(shownKg)}, from ${fmtLoad(estimate.from.weight, { withUnit: false })} × ${estimate.from.reps}${estimate.from.asPlanned ? " as planned (counted as 1 more in the tank)" : estimate.from.left ? ` with ${estimate.from.left} left` : ""} ${estimate.from.performedAtMs === input.beforeLogIt?.performedAtMs ? "(the best lift you entered; your own sets take over as you log them)" : whenLabel(estimate.from.performedAtMs, now)}.`,
     ...(estimate.layoff ? ["It's been over three weeks since you trained this, so the estimate is taken 5% lower."] : []),
     ...(onTyped ? ["Your estimate still rests on the best lift you entered, so it's planned about 10% lighter, and up at most 10% on last time. It goes up as your own sets reach it."] : []),
     ...(fromStartingLift ? ["It's your first session from the best lift you entered, so it's planned about 10% lighter. From the next one, your own sets plan it."] : []),

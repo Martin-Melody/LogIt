@@ -4,7 +4,7 @@
 
 import type { Mesocycle } from "./mesocycle";
 import { loggedExercises } from "./loggedSets";
-import { estimated1RM } from "./oneRepMax";
+import { setStrengthKg } from "./strengthEstimate";
 import { isEasierWeek } from "./weekTypes";
 import { workoutWeek, type WorkoutSession } from "./workout";
 import { bestWorkingSet, historyPRs, type HistoryPR } from "./sessionHistory";
@@ -50,7 +50,7 @@ export function blockSoFar(b: Mesocycle, all: readonly WorkoutSession[], maxLift
     for (const ex of loggedExercises(s)) {
       const top = bestWorkingSet(ex.sets);
       if (!top || top.weight <= 0) continue;
-      hits.set(ex.exerciseName, [...(hits.get(ex.exerciseName) ?? []), { week, e: estimated1RM(top.weight, top.reps) }]);
+      hits.set(ex.exerciseName, [...(hits.get(ex.exerciseName) ?? []), { week, e: setStrengthKg(top) }]);
     }
   }
   const round = (kg: number) => Math.round(kg / 2.5) * 2.5;

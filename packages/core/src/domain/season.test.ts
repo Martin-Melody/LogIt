@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attempts, fitSeason, movePart, planSeason, resizePart, seasonFromPlugin, seasonView, weeksToMeet, withMeetTotal } from "./season";
+import { attempts, bigThreeNow, fitSeason, movePart, planSeason, resizePart, seasonFromPlugin, seasonView, weeksToMeet, withMeetTotal } from "./season";
 import { currentBlock, mondayOf } from "./mesocycle";
 
 const WEEK = 7 * 86_400_000;
@@ -179,5 +179,15 @@ describe("meet total after the fact (round 30, Tom)", () => {
   it("leaves other kinds of season alone", () => {
     const g = planSeason({ dateMs: apr17, fromMs: jan4, nowMs: jan4, aim: { kind: "date" }, name: "S", id: "d" })!;
     expect(withMeetTotal(g, "d", { squat: 1, bench: 1, deadlift: 1 }, jan4)).toEqual([]);
+  });
+});
+
+describe("the big three's estimated max now (one expected max everywhere)", () => {
+  const typed = (exerciseName: string, weightKg: number, reps: number) => ({ exerciseName, weightKg, reps, enteredAtMs: jan4 - 86_400_000 });
+  it("counts the bests typed at setup, so the meet dialog shows a total straight away", () => {
+    const now = bigThreeNow([], [typed("Squat", 180, 3), typed("Bench Press", 120, 3), typed("Deadlift", 220, 2)], jan4);
+    // The same Epley numbers the best-lifts hint and the workout's Why sheet show: 180 × 3 = 198, 120 × 3 = 132, 220 × 2 = 234.7.
+    expect(now.lifts).toEqual({ squat: 198, bench: 132, deadlift: 234.5 });
+    expect(now.total).toBe(564.5);
   });
 });

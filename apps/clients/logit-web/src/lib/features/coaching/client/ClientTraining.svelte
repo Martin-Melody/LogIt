@@ -13,6 +13,7 @@
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import { bestWorkingSet, historyPRs, sessionTitle, type HistoryPR } from "@logit/core/domain/sessionHistory";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
+  import { setStrengthKg } from "@logit/core/domain/strengthEstimate";
   import { getWebDeps } from "$lib/deps";
   import { viewingClient } from "$lib/viewingClient.svelte";
   import { sessionVolumeKg } from "$lib/features/sessionVolume";
@@ -80,7 +81,7 @@
         if (!best || best.weight <= 0) continue;
         const key = ex.exerciseName;
         const list = by.get(key) ?? [];
-        list.push({ t: s.startedAtMs, e1rm: estimated1RM(best.weight, best.reps) });
+        list.push({ t: s.startedAtMs, e1rm: setStrengthKg(best) });
         by.set(key, list);
       }
     }

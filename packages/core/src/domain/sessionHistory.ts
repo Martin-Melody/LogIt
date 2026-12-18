@@ -4,7 +4,7 @@
  * back into a split day. Pure functions over sessions; the pages load the data.
  */
 import { createId } from "./ids";
-import { estimated1RM } from "./oneRepMax";
+import { setStrengthKg } from "./strengthEstimate";
 import { CORE_EXERCISES, coreExerciseById, findExerciseByName } from "./coreExercises";
 import type { MuscleGroup } from "./exercise";
 import type { ProgramDay, ProgramStrength } from "./CoachProgram";
@@ -305,8 +305,8 @@ export function compareBest(now: BestSet, prev: BestSet | null | undefined): Pic
   else {
     // One up, one down (heavier for fewer reps): judge by the estimated max. Bodyweight
     // lifts store the added load, so compare as is.
-    const a = estimated1RM(now.weight, now.reps);
-    const b = estimated1RM(prev.weight, prev.reps);
+    const a = setStrengthKg(now);
+    const b = setStrengthKg(prev);
     kind = Math.abs(a - b) <= Math.max(Math.abs(b), 1) * 0.005 ? "same" : a > b ? "up" : "down";
   }
   return { kind, weightDelta, repsDelta };

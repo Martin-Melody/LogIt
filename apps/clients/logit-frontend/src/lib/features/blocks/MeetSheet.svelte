@@ -11,7 +11,8 @@
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { blocks, loadBlocks } from "./blocksStore";
   import { createSeason, seasonName, seasonPlan, seasonStart } from "./seasons";
-  import { bigThreeNow } from "./seasonPace";
+  import { bigThreeNow } from "@logit/core/domain/season";
+  import { listStartingLifts } from "$lib/features/onboarding/startingLifts";
   import MeetTotalFields from "./MeetTotalFields.svelte";
 
   let { open = $bindable(false) }: { open: boolean } = $props();
@@ -30,7 +31,7 @@
     void loadBlocks();
     void seasonStart().then((s) => (start = s));
     void seasonPlan().then((p) => (on = p));
-    void listRecentSessions(300).then((s) => (estimate = bigThreeNow(s))).catch(() => {});
+    void Promise.all([listRecentSessions(300), listStartingLifts()]).then(([s, typed]) => (estimate = bigThreeNow(s, typed))).catch(() => {});
   });
 
   // A season already on: open it rather than plan a second over it.
