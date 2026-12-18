@@ -1,5 +1,6 @@
 import { apiClient } from "./client";
 import { formatWeight, type WeightUnit } from "../domain/units";
+import { formatModeLoad, getLoadMode } from "../domain/bodyweight";
 
 // Friends' workouts (round 30, call H): a friend's finished workouts on their profile and in the
 // feed, as a summary (what friends see of a workout), with a cheer. Who sees them is the owner's
@@ -47,7 +48,7 @@ export function workoutLine(w: Pick<FriendWorkout, "exercises">, unit: WeightUni
       if (e.distanceM) return `${e.name} ${loadOf(e, unit)}`;
       if (i > 0) return e.name;
       const sets = e.reps ? `${e.sets} × ${e.reps}` : `${e.sets} ${e.sets === 1 ? "set" : "sets"}`;
-      return [`${e.name} ${sets}`, e.weight ? formatWeight(e.weight, unit) : ""].filter(Boolean).join(" · ");
+      return [`${e.name} ${sets}`, e.weight ? formatModeLoad(e.weight, getLoadMode(undefined, [e.weight], e.name), unit) : ""].filter(Boolean).join(" · ");
     })
     .join(", ");
 }

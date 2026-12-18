@@ -84,7 +84,7 @@
   import { getBlockDeclaration } from "$lib/plugins/blockPluginStore";
   import PluginBlockView from "$lib/features/session/blocks/plugin/PluginBlockView.svelte";
   import { Puzzle } from "lucide-svelte";
-  import { getLoadMode } from "@logit/core/domain/bodyweight";
+  import { formatSetLoad, getLoadMode } from "@logit/core/domain/bodyweight";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
   import { effortLabel } from "@logit/core/domain/effort";
 
@@ -249,7 +249,7 @@
     const text = [
       cardTitle(card, unit),
       ...(card.data.exercises ?? []).map((e) => e.top ? `${e.name}: ${e.top}` : `${e.name}: ${e.sets} ${e.sets === 1 ? "set" : "sets"}`),
-      ...(entry?.prs ?? []).map((pr) => `New record: ${pr.exerciseName} ${formatWeight(pr.weight, unit)} × ${pr.reps}`),
+      ...(entry?.prs ?? []).map((pr) => `New record: ${pr.exerciseName} ${formatSetLoad(pr, unit, undefined, pr.exerciseName)}`),
     ].join("\n");
     try {
       if (Capacitor.isNativePlatform()) {
@@ -531,7 +531,7 @@
           <div class="flex items-center gap-2.5">
             <Trophy class="h-[18px] w-[18px] shrink-0 text-highlight" />
             <div class="min-w-0">
-              <p class="text-sm font-semibold">{pr.exerciseName} {formatWeight(pr.weight, unit)} × {pr.reps}</p>
+              <p class="text-sm font-semibold">{pr.exerciseName} {formatSetLoad(pr, unit, undefined, pr.exerciseName)}</p>
               <p class="text-xs text-highlight">
                 {pr.kind === "weight" ? `Heaviest yet. Estimated 1RM ${formatWeight(Math.round(estimated1RM(pr.weight, pr.reps)), unit)}` : `Most reps at ${formatWeight(pr.weight, unit)}`}
               </p>

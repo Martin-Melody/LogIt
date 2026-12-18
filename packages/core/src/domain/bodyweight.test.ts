@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { effectiveLoadKg, getLoadMode, looksLikeBodyweightExercise, makeBodyweightLookup, bodyweightKgNow } from "./bodyweight";
+import { formatSetLoad, effectiveLoadKg, getLoadMode, looksLikeBodyweightExercise, makeBodyweightLookup, bodyweightKgNow } from "./bodyweight";
 import { createSession, addExercise, addSet, getSessionVolumeKg } from "./workout";
 
 describe("looksLikeBodyweightExercise", () => {
@@ -95,5 +95,15 @@ describe("bodyweightKgNow", () => {
   it("prefers the weigh-in log to the profile", () => {
     const e = { id: "a", dateIso: "2026-10-01", weightKg: 90, updatedAtMs: 1 } as never;
     expect(bodyweightKgNow([e], { weight: 180, weightUnit: "lbs" })).toBe(90);
+  });
+});
+
+describe("formatSetLoad", () => {
+  it("says BW for bodyweight and assisted lifts, a plain weight otherwise", () => {
+    expect(formatSetLoad({ weight: 20, reps: 7 }, "kg", undefined, "Dips")).toBe("BW+20 kg × 7");
+    expect(formatSetLoad({ weight: 0, reps: 10 }, "kg", "bodyweight")).toBe("BW × 10");
+    expect(formatSetLoad({ weight: 25, reps: 8 }, "kg", "assisted", "Assisted Pull-Up")).toBe("BW−25 kg × 8");
+    expect(formatSetLoad({ weight: 80, reps: 3 }, "kg", undefined, "Bench Press")).toBe("80 kg × 3");
+    expect(formatSetLoad({ weight: 0, reps: 12 }, "kg", undefined, "Plank")).toBe("12 reps");
   });
 });

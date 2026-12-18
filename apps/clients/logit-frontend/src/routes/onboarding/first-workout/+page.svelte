@@ -21,7 +21,7 @@
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { getSuggestion } from "@logit/core/usecases/progression/getSuggestion";
   import { getExercises } from "@logit/core/domain/workout";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatLoad } from "@logit/core/domain/units";
   import type { WorkoutSession } from "@logit/core/domain/workout";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
   import { canRemind, getWorkoutReminders, mondayFirst, reminderSentence, setWorkoutReminders } from "$lib/features/onboarding/workoutReminders";
@@ -88,9 +88,9 @@
       const rows = await Promise.all(lifts.slice(0, 2).map(async (ex) => {
         const out = await getSuggestion({ id: ex.exerciseId, name: ex.exerciseName }, deps).catch(() => null);
         const first = out?.sets.find((s) => s.setType !== "warmup");
-        if (!first || !first.weight) return null;
+        if (!first || (!first.weight && !out?.bodyweightLoad)) return null;
         const reps = Array.isArray(first.reps) ? first.reps[1] : first.reps;
-        return { name: ex.exerciseName, text: `${formatWeight(first.weight, unit)} × ${reps}` };
+        return { name: ex.exerciseName, text: `${formatLoad(first.weight, unit, !!out?.bodyweightLoad)} × ${reps}` };
       }));
       nextTime = rows.filter((r): r is { name: string; text: string } => r !== null);
     }

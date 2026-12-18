@@ -2,7 +2,7 @@
   import { fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { get } from "svelte/store";
   import { profile } from "$lib/stores/profile.store";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatSetLoad } from "@logit/core/domain/bodyweight";
   import { fade } from "svelte/transition";
   import { sheetUp } from "$lib/transitions";
   import { backDismiss, sheetDrag } from "$lib/components/sheet/sheet";
@@ -558,7 +558,7 @@
                     onclick={() => selectPr(pr)}
                   >
                     <span class="font-medium">{pr.exerciseName}</span>
-                    <span class="ml-2">{formatWeight(pr.weight, $profile.weightUnit)} × {pr.reps}</span>
+                    <span class="ml-2">{formatSetLoad(pr, $profile.weightUnit, undefined, pr.exerciseName)}</span>
                   </button>
                 </li>
               {/each}

@@ -1,7 +1,7 @@
 import { usesBodyweightLoad, type ExerciseType } from "./exercise";
 import { localDateIso, type WeightEntry } from "./nutrition";
 import { smoothWeightSeries } from "../nutrition/trend";
-import { fromDisplayWeight, type WeightUnit } from "./units";
+import { formatLoad, fromDisplayWeight, type WeightUnit } from "./units";
 
 /**
  * What a logged set weight means for the load actually moved:
@@ -33,6 +33,23 @@ export function getLoadMode(
   if (usesBodyweightLoad(exerciseType, weights)) return "bodyweight";
   if (name && looksLikeBodyweightExercise(name)) return "bodyweight";
   return "external";
+}
+
+/** A load as its mode says it: "BW+20 kg", "BW−25 kg" (assisted: the stored number is the help), "80 kg". */
+export function formatModeLoad(kg: number, mode: LoadMode, unit: WeightUnit, opts: { withUnit?: boolean; space?: boolean } = {}): string {
+  return formatLoad(mode === "assisted" ? -kg : kg, unit, mode !== "external", opts);
+}
+
+/** One set of a named exercise: "BW+20 kg × 7", "BW × 10", "80 kg × 3", "12 reps" (no weight). */
+export function formatSetLoad(
+  set: { weight: number; reps: number },
+  unit: WeightUnit,
+  exerciseType: ExerciseType | undefined,
+  name?: string,
+): string {
+  const mode = getLoadMode(exerciseType, [set.weight], name);
+  if (mode === "external" && !(set.weight > 0)) return `${set.reps} reps`;
+  return `${formatModeLoad(set.weight, mode, unit)} × ${set.reps}`;
 }
 
 /**
