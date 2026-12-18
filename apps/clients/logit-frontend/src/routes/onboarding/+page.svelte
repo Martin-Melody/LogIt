@@ -55,6 +55,9 @@
   import { pushExercise } from "$lib/sync/syncService";
   import { applyTrainingStyle, TRAINING_STYLES, type TrainingStyle } from "$lib/features/onboarding/trainingStyle";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
+  import { getLoadMode } from "@logit/core/domain/bodyweight";
+  import { matchTypedExercise } from "@logit/core/import/matchExercises";
+  import { profileBodyweightKg } from "$lib/features/bodyweight/bodyweight";
   import ImportFlow from "$lib/features/import/ImportFlow.svelte";
   import { getSplitRepo, getWorkoutRepo } from "$lib/data/repoProvider";
   import { pushDeletedSplit } from "$lib/sync/syncService";
@@ -244,15 +247,31 @@
     const reps = l.reps.trim() === "" ? 1 : Math.round(Number(l.reps));
     return weight > 0 && reps >= 1 && reps <= 30 ? { weight, reps } : null;
   }
+  const isBwLift = (l: LiftRow) => getLoadMode(undefined, [], l.name) === "bodyweight";
   function liftMax(l: LiftRow): string | null {
     const n = liftNumbers(l);
+    if (!n) return null;
+    // The number on a dip or pull-up is added weight: a max needs the whole load, so none without a body weight.
+    let weight = n.weight;
+    if (isBwLift(l)) {
+      const bw = profileBodyweightKg();
+      if (bw == null) return null;
+      weight += toDisplayWeight(bw, unit);
+    }
     // A single is the max itself, not "about" one (round 30, Ciara).
-    return n ? `${formatEstimate(fromDisplayWeight(estimated1RM(n.weight, Math.min(n.reps, 12)), unit), unit, { about: n.reps > 1 })} max` : null;
+    return `${formatEstimate(fromDisplayWeight(estimated1RM(weight, Math.min(n.reps, 12)), unit), unit, { about: n.reps > 1 })} max`;
   }
   async function addLift(sel: { name: string; exerciseId?: string }) {
     addingLift = false;
-    if (answers.lifts.some((l) => l.name.toLowerCase() === sel.name.toLowerCase())) return;
     let exerciseId = sel.exerciseId;
+    // "Weighted Dip" typed by hand is the library's Dips, not a second exercise beside it.
+    if (!exerciseId) {
+      const lib = await getExerciseRepo().list({ limit: 5000 }).catch(() => []);
+      const hit = matchTypedExercise(sel.name.trim(), lib);
+      if (hit) sel = { name: hit.name, exerciseId: hit.id };
+      exerciseId = sel.exerciseId;
+    }
+    if (answers.lifts.some((l) => l.name.toLowerCase() === sel.name.toLowerCase())) return;
     // One LogIt doesn't know becomes your own exercise now; its muscles are asked for the
     // first time it's in a workout (FinishSetupCard).
     if (!exerciseId) {
@@ -722,8 +741,8 @@
               <label for="lift-{i}" class="truncate text-[15px] font-semibold">{lift.name}</label>
               <span class="text-xs {max ? 'text-green-700 dark:text-green-400' : 'text-muted-foreground'}">{max ?? "Leave empty to skip"}</span>
             </div>
-            <input id="lift-{i}" type="text" inputmode="decimal" placeholder={unit === "lbs" ? "lb" : "kg"} value={lift.weight}
-              aria-label="{lift.name} weight, {unitLabel}"
+            <input id="lift-{i}" type="text" inputmode="decimal" placeholder={isBwLift(lift) ? `added ${unitLabel}` : unitLabel} value={lift.weight}
+              aria-label="{lift.name} {isBwLift(lift) ? "added weight" : "weight"}, {unitLabel}"
               class="h-11 min-w-0 rounded-lg border border-input bg-background px-2 text-right text-[15px] font-semibold tabular-nums"
               oninput={(e) => setLift(i, { weight: (e.currentTarget as HTMLInputElement).value })} />
             <span class="text-center text-sm text-muted-foreground" aria-hidden="true">×</span>

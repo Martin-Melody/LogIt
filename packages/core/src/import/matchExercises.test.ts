@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchExercises } from "./matchExercises";
+import { matchExercises, matchTypedExercise } from "./matchExercises";
 
 const LIB = [
   { id: "bench", name: "Bench Press" },
@@ -39,5 +39,16 @@ describe("matchExercises", () => {
     const [row, rear] = matchExercises(["Bent Over Row (Barbell)", "Bent Over Lateral Raise (Dumbbell)"], lib);
     expect(row).toMatchObject({ kind: "matched", exerciseId: "row" });
     expect(rear!.kind).toBe("unknown");
+  });
+});
+
+describe("matchTypedExercise", () => {
+  const lib = [{ id: "d", name: "Dips" }, { id: "p", name: "Pull-Up" }, { id: "s", name: "Squat" }];
+  it("finds the library lift for a typed bodyweight name", () => {
+    for (const n of ["dip", "Weighted Dip", "pull up", "Weighted Pull-Ups"]) expect(matchTypedExercise(n, lib), n).not.toBeNull();
+    expect(matchTypedExercise("Weighted Dip", lib)?.name).toBe("Dips");
+  });
+  it("leaves a lift the library lacks as new", () => {
+    expect(matchTypedExercise("Front Squat", lib)).toBeNull();
   });
 });
