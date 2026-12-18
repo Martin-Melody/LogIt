@@ -8,7 +8,8 @@
   import { ChevronRight, ScanLine } from "lucide-svelte";
   import { coachApi, SHARE_ALL, SHARE_AREAS, type CoachRelationship, type ManageCoaching, type MyCoachingRequest, type ReceivedInvite, type Sharing } from "@logit/core/api/coachApi";
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
-  import { clientPaymentNote, priceText } from "@logit/core/domain/coachPayments";
+  import { apiClient } from "@logit/core/api/client";
+  import { clientPaymentNote } from "@logit/core/domain/coachPayments";
   import { sentLine } from "@logit/core/domain/coachRequest";
   import { asksNow, checkinRows, type CheckinRow } from "@logit/core/domain/Checkin";
   import { coachHabitAsHabit } from "@logit/core/domain/CoachHabit";
@@ -35,6 +36,8 @@
 
   const { onhas }: { /** Tells the page whether there's a coach, a request or an invite (Coaching drops its tabs then). */ onhas?: (has: boolean) => void } = $props();
 
+  // Play payments policy: no payment instructions in the app, so the coach's how-to-pay text never reaches the phone.
+  const noNote = <T extends { payNote?: string } | null | undefined>(p: T): T => (p ? { ...p, payNote: undefined } : p);
   const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
   const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const nameOf = (u: { displayName?: string | null; username: string }) => u.displayName || u.username;
@@ -61,6 +64,19 @@
   let planFor = $state<CoachRelationship | null>(null);
   // A free or direct-pay package the coach suggests: answered here (a card package is answered on the web).
   let offerFor = $state<CoachRelationship | null>(null);
+  let opening = $state(false);
+  async function seeDetails() {
+    if (opening) return;
+    opening = true;
+    try {
+      // Signed in there already: the link carries a one-time hand-off (as OfferButton does for paid offers).
+      window.open(await apiClient.handoffLink(`${WEB_URL}/my-coach`), "_blank", "noopener");
+    } catch {
+      toast.error("Couldn't open the website. Check your connection.");
+    } finally {
+      opening = false;
+    }
+  }
   let confirmStop = $state<string | null>(null);
   let keepTheirs = $state(true);
 
@@ -211,7 +227,7 @@
 
   {#each coaches as c (c.relationshipId)}
     {@const name = nameOf(c.coach)}
-    {@const note = clientPaymentNote(c.payment, c.status, name)}
+    {@const note = clientPaymentNote(noNote(c.payment), c.status, name)}
     {@const problem = note && (note.tone !== "ok" || c.payment?.billing) ? note : null}
     {@const m = manage[c.relationshipId]}
     <section class="flex items-center gap-3.5 border-b border-border px-4 py-4">
@@ -361,7 +377,7 @@
   {#each coaches as c (c.relationshipId)}
     {@const name = nameOf(c.coach)}
     {@const short = firstOf(c.coach)}
-    {@const note = clientPaymentNote(c.payment, c.status, name)}
+    {@const note = clientPaymentNote(noNote(c.payment), c.status, name)}
     <section class="pb-1" aria-label="Your coaching with {name}">
       <p class={label}>Your coaching{coaches.length > 1 ? ` with ${short}` : ""}</p>
       <button type="button" class={row} onclick={() => (sharingFor = c)}>
@@ -450,6 +466,7 @@
   </BottomSheet>
 {/if}
 
+<!-- Google Play payments policy: a direct-pay package shows no price, period or how-to-pay text here; the website has them. -->
 {#if offerFor && manage[offerFor.relationshipId]?.change}
   {@const c = offerFor}
   {@const ch = manage[c.relationshipId]!.change!}
@@ -461,15 +478,12 @@
       <p class="text-[13px] text-muted-foreground">{nameOf(c.coach)} would like to move you to</p>
       <div class="flex flex-col gap-1 rounded-xl border border-border p-3.5">
         <span class="break-words text-[17px] font-semibold">{ch.packageName}</span>
-        <span class="text-[15px] font-medium tabular-nums">{priceText({ ...ch, billing: ch.billing ?? "card" })}</span>
+        {#if ch.billing === "free"}<span class="text-[15px] font-medium">Free</span>{/if}
         {#if ch.packageDescription}<span class="break-words text-[13px] text-muted-foreground">{ch.packageDescription}</span>{/if}
       </div>
       {#if direct}
-        <div class="flex flex-col gap-1 rounded-xl border border-border p-3.5">
-          <span class="text-[15px] font-semibold">You pay {coachFirst} directly</span>
-          {#if ch.payNote}<span class="break-words text-[14px]">{ch.payNote}</span>{/if}
-          <span class="text-[13px] text-muted-foreground">LogIt doesn't take the payment and holds no card. {coachFirst} marks {ch.interval === "month" ? "each month" : "it"} as paid; you'll see it here.</span>
-        </div>
+        <p class="text-[14px]">You arrange payment with {coachFirst} directly. LogIt doesn't take payment.</p>
+        <Button variant="outline" class="h-11" disabled={opening} onclick={() => void seeDetails()}>See the details</Button>
       {/if}
       <p class="text-[13px] text-muted-foreground">Until you accept, nothing changes{c.payment?.packageName ? `: you stay on ${c.payment.packageName}${c.payment.billing === "free" ? " (free)" : ""}` : ""}.</p>
     </div>
@@ -488,7 +502,7 @@
 {#if planFor && planFor.payment}
   {@const c = planFor}
   {@const pay = planFor.payment}
-  {@const note = clientPaymentNote(c.payment, c.status, nameOf(c.coach))}
+  {@const note = clientPaymentNote(noNote(c.payment), c.status, nameOf(c.coach))}
   <BottomSheet label="Your plan with {firstOf(c.coach)}" onclose={() => (planFor = null)}>
     <div class="flex flex-col gap-1.5 px-4 pb-2">
       <h2 class="text-[17px] font-semibold">Your plan with {firstOf(c.coach)}</h2>
