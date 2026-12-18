@@ -42,6 +42,8 @@
   import { overlayOpen } from "$lib/stores/overlay.store";
   import { tabHrefs, neighbourTab, tabDirection, tabSwipe } from "$lib/features/navigation/tabSwipe";
   import { launchRedirect, isAccountScreen } from "$lib/platform/launchRedirect";
+  import { announcements } from "$lib/platform/announce.svelte";
+  import { pageTitle } from "$lib/platform/pageTitle";
 
   let { children } = $props();
 
@@ -84,6 +86,11 @@
   });
 
   onMount(async () => {
+    // The drag-and-drop library's (empty) live region for reordering: name it so it isn't a mystery "alert".
+    const nameDnd = () => document.getElementById("dnd-action-aria-alert")?.setAttribute("aria-label", "Reordering");
+    const dndSeen = new MutationObserver(() => document.getElementById("dnd-action-aria-alert") && (nameDnd(), dndSeen.disconnect()));
+    nameDnd();
+    dndSeen.observe(document.body, { childList: true });
     void appInit();
     showQueuedToast();
 
@@ -139,7 +146,13 @@
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
   <link rel="icon" href={favicon} />
+  <title>{pageTitle(page.route.id)}</title>
 </svelte:head>
+
+<!-- What a screen reader can't see happen (announce() in platform/announce.svelte.ts). -->
+<div class="sr-only" aria-live="polite" aria-relevant="additions" aria-atomic="false">
+  {#each announcements.lines as line (line.id)}<p>{line.text}</p>{/each}
+</div>
 
 {#if $appInitError}
   <div class="flex h-screen w-screen flex-col items-center justify-center gap-4 px-6 text-center">
