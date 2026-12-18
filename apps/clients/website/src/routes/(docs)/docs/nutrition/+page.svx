@@ -19,6 +19,8 @@ your targets, theirs are shown. Tap a meal's name to fold it away. Drag a food b
 or onto another meal (folded ones too) if you logged it in the wrong place. Each meal's ··· menu copies
 a meal from another day, saves it as a meal to log again in one tap, or moves it to another meal.
 
+After you log food five days running, Nutrition asks once whether to put it on the bottom bar. Pick the tab it replaces (that tab moves to More) and tap **Add to the bar**, or **Not now**. Settings › Appearance › Bottom bar changes it later.
+
 Each food has a time eaten, shown next to it in the diary. It starts at the time you log it; change it
 under the meal buttons if you ate earlier (breakfast at 19:02 is fine), or tap the food later to fix it.
 Food logged to an earlier day has no time unless you add one.

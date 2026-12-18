@@ -16,6 +16,8 @@ coach can also give you programs they've written.
 
 It appears under Splits › From your coach. If your coach set it to start when you're ready, tap Start program.
 Each workout from it loads the day's sets, with loads worked out from your own lifts when your coach
-wrote them as a percentage.
+wrote them as a percentage. Days you've done show a green "Done" on the program's page.
+
+On Home, a program that runs by weekday shows the day and what's next. If a day goes by without being done, Home says **Missed** and it's still next. To change one week, use **Move to another day** or **Skip this day** (or **Skip it** on a missed day). Your plan for later weeks doesn't change, and your coach sees the day as "Skipped". Programs that run in order don't have this. You can also choose a first day when you start a program: today, next Monday or a date.
 
 <CanCant ids={["programs"]} />

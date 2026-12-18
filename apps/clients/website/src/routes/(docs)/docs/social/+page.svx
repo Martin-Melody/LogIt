@@ -34,6 +34,13 @@ its organisers and moderators see the answers. Organisers set the questions in t
 answer requests in Members. Declining tells the person the organisers didn't approve their request,
 with no reason and not who declined; they can ask again.
 
+Friends can see your finished workouts too: a **Workouts** tab on your profile, and "finished a
+workout" cards in their feed, with the lifts and heaviest sets and never your notes. They can **Cheer**
+or **Comment** (a comment is a message to you). Settings › Privacy › Workouts, story and training now
+has **Who sees your workouts**: Your followers, Everyone who can see you, or Only you. Accounts made
+before this started on Only you. New ones start on Your followers, and a private account's followers
+are only the ones you accepted. Only workouts that have backed up to the server show.
+
 <HowTo id="pro.social" />
 
 <CanCant ids={["social"]} />

@@ -82,6 +82,21 @@ Under **How the season is planned** you can pick a season planner plugin instead
 
 Home says how far away the day is; the season's page shows where you are and, for a lift goal, where the lift is heading. Easier weeks don't count against the pace: the goal's chart shades deloads and the taper, draws their sessions hollow, and leaves them out of the pace. In meet week, Home suggests openers, second and third attempts from your expected max. On the web (Pro), Plan shows the season on a timeline: drag a block's edge (or use − and +) to make it longer or shorter, or drag the Strength block to move it earlier or later; the others re-fit to the date, and the expected max moves as you drag.
 
+## Training for a meet
+
+If you compete in powerlifting, tap **Training for a meet** (in Progress › Blocks, under Goals › New goal, on
+the Splits page if you said you compete, or on the web in Plan). Give the meet day and, if you like, your total
+(squat, bench and deadlift, with "now about" under each lift from your estimates). **Set the meet** makes a
+season to that day. It follows the program you're running, yours or your coach's, or else your active
+split, and it ends in a light meet week. Choosing **I compete** when you first set up LogIt asks for the
+meet day too.
+
+After 10 days or more without a workout, **Welcome back** shows on Home and on the season page: the season
+carried on without you. **Shift my season** goes back by the weeks you missed and asks whether to **Keep
+the meet date** (the season gets shorter) or **Move everything, meet too**. Or tap **Carry on from
+week N**. The season page's menu has **Shift the season** any time, and the web's season page has
+**Shift the season** too.
+
 ## Planners
 
 A planner fills a block's weeks. LogIt's: Build and deload, Strength, Find weights first, Deload when needed,

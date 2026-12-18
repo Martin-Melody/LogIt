@@ -211,6 +211,13 @@ would. On a client's copy, weeks they've done show what they did. Blue numbers c
 progression and move as they train; ≈ with a dashed edge is an estimate further out; black ones with ✎
 are typed by you and stay.
 
+Click a cell to open a small box with **Sets**, **Reps** and the weight. Choose **Just week 3** or **Weeks 3–8**
+to say whether it's only that week or from there on; it says what that does to the weeks after. A
+week's header has a ⋯ menu (or right-click it) with **Repeat this week** (it becomes the next week,
+and the progression plans the same weight again), **Copy to week…**, and **Make it a light week** or
+**Make it a normal week**. A day can also be on two weekdays: ⋯ on the day has **Also on another
+weekday**, and each weekday keeps its own done mark.
+
 Double-click a cell, or press Enter, to type over it, like `62.5 × 7`; it stays put whatever the
 rule does. Clear gives it back to the rule. Copy, paste and Fill to the end of
 the block (up to the next week with a type) are on the cell's menu.
@@ -265,6 +272,8 @@ they'd been on it all along. Either way their logged sessions stay in their hist
 their strength estimates and records stay, so the new program plans from their real numbers. A program with a block from a plugin
 says so: without the plugin on their phone, that block shows as a note and the rest of the day
 works.
+
+On a client's Training tab, a day they chose to skip says "Skipped" rather than "Not done". Click a finished workout to see what was planned next to what they did, how it went (As planned, Set 4 short, Skipped…) and their note; **Comment** starts a message about it and **Edit next week** opens their copy.
 
 On a client's Training tab, their program is at the top: which week they're in, its rule, the
 next week with a type, this week's days and what they've done, and any swaps. Their main lifts show
