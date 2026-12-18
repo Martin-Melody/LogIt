@@ -1438,6 +1438,27 @@ namespace Logit.Api.Migrations.Postgres
                     b.ToTable("Groups");
                 });
 
+            modelBuilder.Entity("Logit.Api.Data.Entities.GroupBan", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Muted")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("Until")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("GroupId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("GroupBans");
+                });
+
             modelBuilder.Entity("Logit.Api.Data.Entities.GroupComment", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4042,6 +4063,21 @@ namespace Logit.Api.Migrations.Postgres
                         .IsRequired();
 
                     b.Navigation("Inviter");
+                });
+
+            modelBuilder.Entity("Logit.Api.Data.Entities.GroupBan", b =>
+                {
+                    b.HasOne("Logit.Api.Data.Entities.Group", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Logit.Api.Data.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Logit.Api.Data.Entities.GroupComment", b =>

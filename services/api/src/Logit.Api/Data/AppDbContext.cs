@@ -24,6 +24,7 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<Group> Groups => Set<Group>();
     public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
     public DbSet<GroupJoinRequest> GroupJoinRequests => Set<GroupJoinRequest>();
+    public DbSet<GroupBan> GroupBans => Set<GroupBan>();
     public DbSet<GroupInvite> GroupInvites => Set<GroupInvite>();
     public DbSet<GroupEvent> GroupEvents => Set<GroupEvent>();
     public DbSet<EventRsvp> EventRsvps => Set<EventRsvp>();
@@ -436,6 +437,12 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
             e.HasKey(r => new { r.GroupId, r.UserId });
             e.HasOne(r => r.Group).WithMany().HasForeignKey(r => r.GroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+        model.Entity<GroupBan>(e =>
+        {
+            e.HasKey(b => new { b.GroupId, b.UserId });
+            e.HasOne<Group>().WithMany().HasForeignKey(b => b.GroupId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<User>().WithMany().HasForeignKey(b => b.UserId).OnDelete(DeleteBehavior.Cascade);
         });
         model.Entity<GroupInvite>(e =>
         {

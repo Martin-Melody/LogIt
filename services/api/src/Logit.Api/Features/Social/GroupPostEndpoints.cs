@@ -199,7 +199,8 @@ public static partial class GroupPostEndpoints
         {
             var (g, member) = await ReaderAsync(db, gid, me);
             if (g is null) return Results.NotFound(new { error = "That group doesn't exist, or you can't post in it." });
-            if (member?.MutedUntil > now) return Results.Json(new { error = "A moderator muted you in this group for now." }, statusCode: 403);
+            if (member?.MutedUntil > now || await GroupEndpoints.IsBannedAsync(db, gid, me, now))
+                return Results.Json(new { error = "A moderator muted you in this group for now." }, statusCode: 403);
         }
         var title = Clean(req.Title, 200);
         if (title is null) return Results.BadRequest(new { error = "Give the post a title." });
@@ -336,7 +337,8 @@ public static partial class GroupPostEndpoints
         var (can, why) = CanComment(post, true);
         if (!can) return Results.Json(new { error = why }, statusCode: 403);
         var now = clock.GetUtcNow().UtcDateTime;
-        if (post.GroupId is { } gid && await db.GroupMembers.AnyAsync(m => m.GroupId == gid && m.UserId == me && m.MutedUntil > now))
+        if (post.GroupId is { } gid && (await db.GroupMembers.AnyAsync(m => m.GroupId == gid && m.UserId == me && m.MutedUntil > now)
+            || await GroupEndpoints.IsBannedAsync(db, gid, me, now)))
             return Results.Json(new { error = "A moderator muted you in this group for now." }, statusCode: 403);
         var body = Clean(req.Body, 5000);
         if (body is null) return Results.BadRequest(new { error = "Write something first." });

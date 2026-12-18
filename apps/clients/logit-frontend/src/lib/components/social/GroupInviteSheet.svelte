@@ -18,7 +18,7 @@
 
   let showQr = $state(false);
   let qr = $state<string | null>(null);
-  const link = $derived(groupLink(code));
+  const link = $derived(code ? groupLink(code) : "");
   const native = Capacitor.isNativePlatform();
   const canShare = native || (typeof navigator !== "undefined" && typeof navigator.share === "function");
   const message = $derived(`Join ${name} on LogIt: ${link}`);
@@ -56,7 +56,9 @@
 <BottomSheet label="Invite to {name}" {onclose} tall>
   <div class="flex flex-col gap-3 px-4 pb-3">
     <h2 class="text-[19px] font-semibold">Invite to {name}</h2>
-    <PeoplePicker onsend={send} skip={members} empty="People you chat with or follow show here. Or share the link below." />
+    <PeoplePicker onsend={send} skip={members} empty={code ? "People you chat with or follow show here. Or share the link below." : "People you chat with or follow show here."} />
+    <!-- The server only gives the link to organisers, moderators and members of Open groups. -->
+    {#if code}
     <div class="flex items-center gap-2.5 text-[12px] text-muted-foreground"><Separator class="flex-1" />or share the link<Separator class="flex-1" /></div>
     {#if showQr}
       <div transition:reveal class="flex flex-col items-center gap-2">
@@ -70,5 +72,8 @@
       <button type="button" class="flex h-11 items-center justify-center gap-2 rounded-lg border border-border text-sm font-medium" onclick={copy}><Copy class="size-4" />Copy</button>
     </div>
     <p class="text-[12px] leading-snug text-muted-foreground">Send puts an invite in your chat with them (in their requests if they don't follow you). Anyone with the link or QR can join.</p>
+    {:else}
+    <p class="text-[12px] leading-snug text-muted-foreground">Send puts an invite in your chat with them (in their requests if they don't follow you). Only organisers and moderators can share the link.</p>
+    {/if}
   </div>
 </BottomSheet>

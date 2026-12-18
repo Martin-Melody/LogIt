@@ -124,7 +124,8 @@ public class GroupTests : IDisposable
         (await conor.DeleteAsync($"/groups/{id}/members/conor")).EnsureSuccessStatusCode();
         Assert.Equal("Organiser", (await Get(ava, $"/groups/{id}")).GetProperty("me").GetProperty("role").GetString());
 
-        // Pinning a note tells members who want notes; Off gets nothing.
+        // Pinning a note tells members who want notes; Off gets nothing. (Ben was removed, so Ava lets him back in first.)
+        (await ava.DeleteAsync($"/groups/{id}/bans/ben")).EnsureSuccessStatusCode();
         (await ben.PostAsJsonAsync($"/groups/join/{code}", new { })).EnsureSuccessStatusCode();
         (await ava.PutAsJsonAsync($"/groups/{id}/note", new { text = "Open 7–14 on Monday" })).EnsureSuccessStatusCode();
         (await ben.PutAsJsonAsync($"/groups/{id}/me", new { notify = "Off" })).EnsureSuccessStatusCode();
