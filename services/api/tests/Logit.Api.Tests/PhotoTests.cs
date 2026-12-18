@@ -23,6 +23,13 @@ public class PhotoTests : IDisposable
         if (Directory.Exists(_folder)) Directory.Delete(_folder, true);
     }
 
+    [Fact]
+    public void A_picture_declaring_a_huge_size_is_refused_before_it_is_decoded()
+    {
+        Assert.Null(PhotoProcessing.Process(Picture(PhotoProcessing.MaxInputSide + 1, 4)));
+        Assert.NotNull(PhotoProcessing.Process(Picture(800, 600)));
+    }
+
     private static byte[] Picture(int w, int h, SKEncodedImageFormat format = SKEncodedImageFormat.Png)
     {
         using var bmp = new SKBitmap(w, h);

@@ -8,6 +8,8 @@ public static class PhotoProcessing
 {
     public const int MaxSide = 2048;
     public const int Quality = 82;
+    public const int MaxInputSide = 12_000;
+    public const long MaxInputPixels = 50_000_000;
 
     public record Result(byte[] Bytes, int Width, int Height);
 
@@ -16,6 +18,8 @@ public static class PhotoProcessing
     {
         using var codec = SKCodec.Create(new MemoryStream(input));
         if (codec is null) return null;
+        // Judged from the header, before Decode allocates: a tiny file can declare a huge picture.
+        if (Math.Max(codec.Info.Width, codec.Info.Height) > MaxInputSide || (long)codec.Info.Width * codec.Info.Height > MaxInputPixels) return null;
         using var decoded = SKBitmap.Decode(codec);
         if (decoded is null) return null;
 

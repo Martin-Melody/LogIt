@@ -325,6 +325,20 @@ if (trustForwardedHeaders) app.UseForwardedHeaders();
 // outside the exception handler so a 500's body still reaches the browser app.
 app.UseRequestLogging();
 app.UseCors();
+// Body size: 2 MB unless the route legitimately takes more. Sync keeps Kestrel's 30 MB (a push can
+// carry photos still held as data URLs); photos and voice notes have their own caps in their endpoints.
+app.Use(async (ctx, next) =>
+{
+    var path = ctx.Request.Path;
+    long limit = path.StartsWithSegments("/sync") ? 30_000_000
+        : path.StartsWithSegments("/photos") ? 16 * 1024 * 1024
+        : path.StartsWithSegments("/voice") ? 3 * 1024 * 1024
+        : 2 * 1024 * 1024;
+    if (ctx.Request.ContentLength > limit) { ctx.Response.StatusCode = StatusCodes.Status413PayloadTooLarge; return; }
+    // Kestrel enforces it for bodies with no Content-Length (chunked).
+    if (ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } f) f.MaxRequestBodySize = limit;
+    await next();
+});
 app.UseJsonExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();

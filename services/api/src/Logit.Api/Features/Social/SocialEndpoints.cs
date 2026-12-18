@@ -238,6 +238,7 @@ public static class SocialEndpoints
 
         var body = req.Body?.Trim();
         if (string.IsNullOrEmpty(body)) body = null;
+        if (body?.Length > MaxPostChars) return Results.BadRequest(new { error = $"Keep it under {MaxPostChars:N0} characters." });
 
         // You can quote your own post (adding commentary), but a plain repost of it is a no-op.
         if (target.AuthorId == userId && body is null)
@@ -331,11 +332,15 @@ public static class SocialEndpoints
         return new Page(rows.Select(p => p.ToDto(callerId, hidden)), nextCursor) { Oldest = rows.LastOrDefault()?.CreatedAt };
     }
 
+    private const int MaxPostChars = 5000, MaxCommentChars = 2000, MaxPayloadChars = 50_000;
+
     private static async Task<IResult> CreatePost(
         [FromBody] CreatePostRequest req,
         ClaimsPrincipal caller,
         AppDbContext db)
     {
+        if (req.Body?.Length > MaxPostChars || req.PayloadJson?.Length > MaxPayloadChars)
+            return Results.BadRequest(new { error = $"Keep the post under {MaxPostChars:N0} characters." });
         var post = new Post
         {
             AuthorId = caller.GetUserId(),
@@ -372,6 +377,7 @@ public static class SocialEndpoints
         if (post is null || post.DeletedAt is not null) return Results.NotFound();
         if (post.AuthorId != caller.GetUserId()) return Results.Forbid();
         if (string.IsNullOrWhiteSpace(req.Body)) return Results.BadRequest(new { error = "Body is required." });
+        if (req.Body.Length > MaxPostChars) return Results.BadRequest(new { error = $"Keep it under {MaxPostChars:N0} characters." });
 
         post.Body = req.Body.Trim();
         post.EditedAt = DateTime.UtcNow;
@@ -484,6 +490,7 @@ public static class SocialEndpoints
         if (!await db.CanSeeAsync(caller.GetUserId(), post.Author)) return Results.NotFound();
 
         if (string.IsNullOrWhiteSpace(req.Body)) return Results.BadRequest(new { error = "Comment body is required." });
+        if (req.Body.Length > MaxCommentChars) return Results.BadRequest(new { error = $"Keep it under {MaxCommentChars:N0} characters." });
 
         // A reply to a reply joins the same top-level comment (one level of threading).
         Comment? parent = null;
@@ -535,6 +542,7 @@ public static class SocialEndpoints
             return Results.NotFound();
         if (comment.AuthorId != caller.GetUserId()) return Results.Forbid();
         if (string.IsNullOrWhiteSpace(req.Body)) return Results.BadRequest(new { error = "Body is required." });
+        if (req.Body.Length > MaxCommentChars) return Results.BadRequest(new { error = $"Keep it under {MaxCommentChars:N0} characters." });
 
         comment.Body = req.Body.Trim();
         comment.EditedAt = DateTime.UtcNow;
