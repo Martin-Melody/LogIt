@@ -21,6 +21,7 @@
   import * as Card from "$lib/components/ui/card";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import WeekDaySheet from "./WeekDaySheet.svelte";
+  import { Button } from "$lib/components/ui/button";
   import StartPlanSheet from "$lib/features/plans/StartPlanSheet.svelte";
   import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
   import { groupLabel, lighterGroups, lighterTags, loadLighterTags, type LighterGroup } from "$lib/features/lighter/lighterBlocks";
@@ -405,6 +406,14 @@
     openSlot = workoutSlots([...(week?.slots ?? []), ...(nextWeek?.slots ?? [])]).find((x) => x.dateIso === dateIso && x.dayId === day.id)
       ?? { dateIso, weekday: dayOfWeek(dateIso), dayId: day.id, dayName: name(day), state: dateIso === todayIso ? "today" : "planned" };
   }
+  // "Can't make it?": the card's workout day, when its sheet has Skip / Move to offer (a weekday plan, still ahead).
+  const changeSlot = $derived.by(() => {
+    const day = shownDay;
+    if (!day || coached || showNext || split?.schedule !== "weekdays") return null;
+    const dateIso = startDay ? todayIso : card.kind === "done" || card.kind === "rest" ? card.next?.dateIso : null;
+    const slot = dateIso ? workoutSlots([...(week?.slots ?? []), ...(nextWeek?.slots ?? [])]).find((x) => x.dateIso === dateIso && x.dayId === day.id) : null;
+    return slot && (slot.state === "today" || slot.state === "planned") ? slot : null;
+  });
   const slotWeek = $derived(openSlot && nextWeek?.slots.some((x) => x.dateIso === openSlot!.dateIso) ? nextWeek : week);
   const openDay = $derived(openSlot?.dayId && split ? (split.days.find((d) => d.id === openSlot!.dayId) ?? null) : null);
   const openSessionId = $derived(
@@ -670,6 +679,9 @@
           <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => (picking = true)}>Another day</button>
         {/if}
         <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
+        {#if changeSlot}
+          <Button variant="outline" class="h-11 min-h-11 flex-1 rounded-[10px] text-sm font-medium" onclick={() => (openSlot = changeSlot)}>Can't make it?</Button>
+        {/if}
       </div>
       {@render comingUp(upcoming.slice(0, 2), "Next")}
     {:else if card.kind === "done" || card.kind === "rest"}
@@ -700,6 +712,9 @@
           <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => nextDay && void start(nextDay)}>Train anyway</button>
         {/if}
         <button type="button" class="h-11 flex-1 rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
+        {#if changeSlot}
+          <Button variant="outline" class="h-11 min-h-11 flex-1 rounded-[10px] text-sm font-medium" onclick={() => (openSlot = changeSlot)}>Can't make it?</Button>
+        {/if}
       </div>
     {:else}
       {@const myCoach = !split && authStore.isAuthenticated ? cachedCoaches()[0] : undefined}
