@@ -10,6 +10,7 @@ describe("exercise search", () => {
     const names = (q: string) => index.search(q, 20).map((e) => e.name);
     expect(names("barbell shrug")).toContain("Shrug");
     expect(names("cable front raise")).toContain("Front Raise");
+    expect(names("lying leg curl")).toContain("Leg Curl"); // round 30, Pat
     expect(names("barbell row")[0]).toBe("Barbell Row");
     expect(names("triceps").length).toBeGreaterThan(0);
     expect(names("back squat")[0]).toBe("Squat");

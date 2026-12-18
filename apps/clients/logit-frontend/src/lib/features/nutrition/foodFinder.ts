@@ -9,7 +9,7 @@ import {
 } from "@logit/core/domain/nutrition";
 import { rankByQuery, sameFoodKey } from "@logit/core/nutrition/foodSearch";
 import { getFoodDbRepo, getNutritionRepo } from "$lib/data/repoProvider";
-import { isRealServing } from "./portion";
+import { isRealServing, servingText } from "./portion";
 
 // One search over everything a person can log: their own foods and recipes (and saved
 // meals, when logging), then the food database split into plain foods and packaged
@@ -168,7 +168,7 @@ export function sizeLine(line: ParsedIngredientLine, food: FoodRef | null): Matc
       line,
       food,
       grams,
-      label: `${line.amount === 1 ? "" : `${fmt(line.amount)} × `}${serving.label}`,
+      label: `${line.amount === 1 ? "" : `${fmt(line.amount)} × `}${servingText(serving.label)}`,
       amount: line.amount,
       portionId: serving.id,
     };

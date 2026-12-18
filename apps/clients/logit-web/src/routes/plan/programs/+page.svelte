@@ -10,7 +10,6 @@
   import { BUILTIN_PROGRAMS, isBuiltinProgramId } from "@logit/core/domain/builtinPrograms";
   import { parseProgram,
     getProgramProgress,
-    startOfLocalDayMs,
     type CoachProgram,
     type ProgramBlock,
     type ProgramSet,
@@ -22,6 +21,7 @@
   import { loadExerciseIndex, type ExerciseIndex } from "$lib/features/plan/exerciseIndex";
   import { saveSplit } from "$lib/features/plan/splits";
   import PlanTabs from "$lib/features/plan/PlanTabs.svelte";
+  import StartPlanDialog from "$lib/features/plans/StartPlanDialog.svelte";
 
   // Programs: your coach's (read-only, Start like on the phone) and the built-in ones, which
   // you can copy into a split and change. Following a built-in stays on the phone: which one
@@ -130,12 +130,14 @@
     return n > 1 ? "Superset" : null;
   }
 
-  async function start() {
+  // The first day is picked (round 30 call A, board A4).
+  let startOpen = $state(false);
+  async function start(startMs: number) {
     if (!program || busy) return;
     busy = true;
     actionError = null;
     try {
-      const { startedAtMs } = await coachProgramApi.startAssigned(program.id, startOfLocalDayMs());
+      const { startedAtMs } = await coachProgramApi.startAssigned(program.id, startMs);
       coachPrograms = coachPrograms.map((p) => (p.id === program!.id ? { ...p, clientStartedAtMs: startedAtMs } : p));
     } catch (e) {
       actionError = e instanceof Error ? e.message : "Couldn't start it.";
@@ -251,7 +253,7 @@
               {:else}
                 <Button variant="outline" href="/messages">Message your coach</Button>
                 {#if progress?.status === "not-started"}
-                  <Button disabled={busy} onclick={() => void start()}>{busy ? "Starting…" : "Start this program"}</Button>
+                  <Button disabled={busy} onclick={() => (startOpen = true)}>{busy ? "Starting…" : "Start this program"}</Button>
                 {/if}
               {/if}
             </div>
@@ -262,7 +264,7 @@
           {#if !builtin}
             <p role="note" class="rounded-lg border border-primary/25 bg-primary/5 px-3 py-2.5 text-xs leading-relaxed">
               Your coach edits this program, so you can read it here but not change it.
-              {#if progress?.status === "not-started"}Starting it makes today week 1, day 1, the same as Start in the app.{/if}
+              {#if progress?.status === "not-started"}Pick its first day, today or later, the same as Start in the app.{/if}
             </p>
           {/if}
 
@@ -310,3 +312,5 @@
     </div>
   {/if}
 </div>
+
+{#if program}<StartPlanDialog bind:open={startOpen} name={program.name} onstart={(ms) => void start(ms)} />{/if}

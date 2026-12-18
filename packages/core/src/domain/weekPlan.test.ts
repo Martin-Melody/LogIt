@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildStarterPlan, starterPlanToSplit } from "./starterPlan";
-import { planWeek, weekChipLabel, weekPlanLine } from "./weekPlan";
+import { planWeek, weekPlanLine } from "./weekPlan";
 import { dayOfWeek } from "./dateIso";
 
 // Upper / Lower on Mon, Tue, Thu, Fri (canvas O8). 2026-11-16 is a Monday.
@@ -34,7 +34,7 @@ describe("this week of a weekday plan", () => {
     expect(names(p)).toEqual(["Upper A:done", "-", "-", "Lower A:today", "Upper B:planned", "Lower B:planned", "-"]);
     const late = planWeek(split, [], "2026-11-21");
     expect(late.leftOver.map((d) => d.dayName)).toEqual(["Upper B", "Lower B"]);
-    expect(weekPlanLine(late, 6)).toContain("Upper B and Lower B won't fit this week. Next week starts fresh.");
+    expect(weekPlanLine(late, 6)).toContain("Upper B and Lower B won't fit this week.");
   });
 
   it("training on a rest day counts and today's slot moves on", () => {
@@ -98,13 +98,13 @@ describe("this week of a weekday plan", () => {
 
   it("a workout before the week counts: the week carries on after it, on the plan's weekdays (decision 1)", () => {
     // Upper A on Sunday 15th: Monday is Lower A, not Upper A again; Upper A comes round last.
-    const p = planWeek(split, [did("2026-11-15", upA!.id)], "2026-11-16");
+    const p = planWeek(split, [did("2026-11-15", upA!.id)], "2026-11-16", "2026-11-15");
     expect(names(p)).toEqual(["Lower A:today", "Upper B:planned", "-", "Lower B:planned", "Upper A:planned", "-", "-"]);
     expect(p.done).toBe(0);
     expect(p.moves).toEqual([]);
   });
 
-  it("a week that wouldn't repeat the last workout starts clean", () => {
+  it("a new week starts on its own weekdays, whatever was done last (weekdays win, Martin 17 Dec)", () => {
     const p = planWeek(split, [did("2026-11-14", loA!.id)], "2026-11-16");
     expect(names(p)[0]).toBe("Upper A:today");
   });
@@ -118,13 +118,14 @@ describe("this week of a weekday plan", () => {
 });
 
 describe("Today's plan follows the moved week (canvas O8)", () => {
-  it("a missed Tuesday puts Lower A on Wednesday's card and keeps the order after it", async () => {
+  it("a missed Tuesday is asked about on Wednesday (Home's Missed box), not put on Wednesday's card", async () => {
+    // Round 30 call A: Start offers what Home's card does (the next workout on a rest day); "Do it today" starts Lower A.
     const { planSplit, splitTimeline } = await import("./splitSchedule");
     const progress = { last: null, week: { sessions: [did("2026-11-16", upA!.id)] } };
-    expect(planSplit(split, progress, "2026-11-18").startNext?.name).toBe("Lower A");
+    expect(planSplit(split, progress, "2026-11-18").startNext?.name).toBe("Upper B");
     const timeline = splitTimeline(split, progress, "2026-11-18");
     expect(timeline.slice(0, 4).map((e) => [e.dateIso, e.day?.name ?? "rest"])).toEqual([
-      ["2026-11-18", "Lower A"], ["2026-11-19", "Upper B"], ["2026-11-20", "Lower B"], ["2026-11-21", "rest"],
+      ["2026-11-18", "rest"], ["2026-11-19", "Upper B"], ["2026-11-20", "Lower B"], ["2026-11-21", "rest"],
     ]);
     // Next week is back on the plan's own days.
     expect(timeline.at(-1)).toMatchObject({ dateIso: "2026-11-24" });
@@ -133,7 +134,7 @@ describe("Today's plan follows the moved week (canvas O8)", () => {
 
   it("a workout on Sunday before the plan's first week: tomorrow is the day after it, not it again (decision 1)", async () => {
     const { planSplit } = await import("./splitSchedule");
-    const progress = { last: null, week: { sessions: [did("2026-11-15", upA!.id)] } };
+    const progress = { last: null, week: { sessions: [did("2026-11-15", upA!.id)], planStartIso: "2026-11-15" } };
     const plan = planSplit(split, progress, "2026-11-15");
     expect(plan.next).toMatchObject({ dateIso: "2026-11-16" });
     expect(plan.next!.days[0]!.name).toBe("Lower A");
@@ -144,7 +145,8 @@ describe("Today's plan follows the moved week (canvas O8)", () => {
     const progress = { last: null, week: { sessions: [did("2026-11-17", upA!.id)] } };
     const plan = planSplit(split, progress, "2026-11-17");
     expect(plan.doneToday.map((d) => d.name)).toEqual(["Upper A"]);
-    expect(plan.laterToday).toEqual([]);
+    // Monday's Upper A done on Tuesday is an extra: Tuesday's own Lower A is still today's (weekdays win).
+    expect(plan.laterToday.map((d) => d.name)).toEqual(["Lower A"]);
     expect(plan.startNext?.name).toBe("Lower A");
     expect(splitTimeline(split, progress, "2026-11-17")[0]).toMatchObject({ done: true });
   });
@@ -152,17 +154,5 @@ describe("Today's plan follows the moved week (canvas O8)", () => {
   it("without the week, each workout stays on its weekday (splits people set up themselves)", async () => {
     const { planSplit } = await import("./splitSchedule");
     expect(planSplit(split, { last: null }, "2026-11-18").startNext?.name).toBe("Upper B");
-  });
-});
-
-describe("week strip chips (bug hunt 8.3)", () => {
-  it("drops the words every day shares: Full Body A / B / C are A, B, C", () => {
-    const week = ["Full Body A", "Full Body B", "Full Body C"];
-    expect(week.map((n) => weekChipLabel(n, week))).toEqual(["A", "B", "C"]);
-  });
-  it("keeps what tells days apart when they differ", () => {
-    const week = ["Upper A", "Lower A", "Upper B"];
-    expect(week.map((n) => weekChipLabel(n, week))).toEqual(["Up A", "Lo A", "Up B"]);
-    expect(weekChipLabel("Push", ["Push", "Pull"])).toBe("Push");
   });
 });

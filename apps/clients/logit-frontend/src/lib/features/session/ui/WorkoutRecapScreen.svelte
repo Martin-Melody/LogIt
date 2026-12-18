@@ -6,13 +6,14 @@
   import { ArrowLeft, Info, Trophy, Sparkles } from "lucide-svelte";
   import { Button } from "$lib/components/ui/button";
   import type { WorkoutSession, CardioBlockData, MobilityBlockData, ExerciseEntry } from "@logit/core/domain/workout";
-  import { getExercises, getTopSetHighlight, foldSupersets, groupLabel, setTypeMeta, getExerciseVolumeKg } from "@logit/core/domain/workout";
+  import { getExercises, isLoadedInterval, getTopSetHighlight, foldSupersets, groupLabel, setTypeMeta, getExerciseVolumeKg } from "@logit/core/domain/workout";
   import type { ExerciseType } from "@logit/core/domain/exercise";
   import { getLoadMode } from "@logit/core/domain/bodyweight";
   import { loadBodyweightLookup, profileBodyweightKg } from "$lib/features/bodyweight/bodyweight";
   import { formatDuration } from "@logit/core/domain/time";
   import { toDisplayWeight, formatWeight, formatLoad, weightUnitLabel, formatEstimate } from "@logit/core/domain/units";
   import { estimated1RM } from "@logit/core/domain/oneRepMax";
+  import { getExerciseStats } from "@logit/core/usecases/progression/getExerciseStats";
   import { getSessionPRs, type SessionPR } from "@logit/core/usecases/progression/getSessionPRs";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { getExerciseRepo } from "$lib/data/repoProvider";
@@ -22,7 +23,8 @@
   import { profile } from "$lib/stores/profile.store";
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
   import Confetti from "./Confetti.svelte";
-  import { getWorkoutRepo } from "$lib/data/repoProvider";
+  import { getWorkoutRepo, getSplitRepo } from "$lib/data/repoProvider";
+  import { plannedBlockName } from "@logit/core/domain/WorkoutSplit";
   import { getSuggestion } from "@logit/core/usecases/progression/getSuggestion";
   import { lighterBlockFor } from "@logit/core/domain/trainingBlockTag";
   import { loadLighterTags } from "$lib/features/lighter/lighterBlocks";
@@ -58,33 +60,63 @@
     const repo = getWorkoutRepo();
     void repo.listRecentSessions({ limit: 1 }).then((r) => (firstWorkout = !r.some((x) => x.endedAtMs && x.id !== session.id))).catch(() => {});
     // A coach's program says what's next (on Home); the app's own plan here disagreed with it (agent round 23, T1/T4).
-    if (!session.source?.coachId) void loadNextTime(repo);
+    // Any program, own ones too: the app's 100 × 6/6/6 contradicted week 2's typed 3 × 3 @ 105 (round 30, Ciara).
+    if (session.source?.kind !== "program" && !session.source?.coachId) void loadNextTime(repo);
+    void loadEstimates(repo);
   });
 
-  async function loadNextTime(repo: WorkoutRepo) {
-    // This workout isn't saved until Done, so the planner is shown it alongside the saved ones.
+  // This workout isn't saved until Done, so the planner and the estimate are shown it alongside the saved ones.
+  function depsWithToday(repo: WorkoutRepo) {
     const done = { ...session, endedAtMs: Date.now() };
     const withToday = Object.create(repo) as WorkoutRepo;
     withToday.listAllSessions = async () => [done, ...(await repo.listAllSessions()).filter((x) => x.id !== session.id)];
     withToday.listRecentSessions = async (o) => [done, ...(await repo.listRecentSessions(o)).filter((x) => x.id !== session.id)];
-    const deps = { ...getProgressionDeps(), workoutRepo: withToday };
+    return { ...getProgressionDeps(), workoutRepo: withToday };
+  }
+
+  // "Strength estimate" is the exercise page's number (typed "Before LogIt" lift included), not a one-off sum of this set:
+  // 112.5 here and 117.5 on Progress for the same lift on the same day (round 30, Tess).
+  let estimates = $state<Record<string, number>>({});
+  let estimatesLoaded = $state(false);
+  async function loadEstimates(repo: WorkoutRepo) {
+    const deps = depsWithToday(repo);
+    const found = await Promise.all(exercises.map((ex) => getExerciseStats({ id: ex.exerciseId, name: ex.exerciseName }, deps).then((st) => [ex.exerciseName, st.currentEstimateKg] as const).catch(() => null)));
+    estimates = Object.fromEntries(found.filter((f): f is readonly [string, number] => !!f && f[1] != null));
+    estimatesLoaded = true;
+  }
+
+  async function loadNextTime(repo: WorkoutRepo) {
+    const deps = depsWithToday(repo);
     const out: { name: string; text: string; change: string | null; up: boolean }[] = [];
     // A lift on a lighter block is planned at its % next time too: say so, not a green "+12.5" (round 29).
     const tags = await loadLighterTags().catch(() => []);
-    for (const ex of exercises.slice(0, 6)) {
+    // A split day's next time is that day: a lift swapped in "just today" isn't in it (round 30, Marcus's chin-ups).
+    const src = session.source;
+    const planned = src?.kind === "split" && src.dayId
+      ? await getSplitRepo().getSplit(src.parentId).then((sp) => sp?.days.find((d) => d.id === src.dayId)?.blocks.map((b) => plannedBlockName(b).trim().toLowerCase())).catch(() => undefined)
+      : undefined;
+    const inPlan = (name: string) => !planned?.length || planned.includes(name.trim().toLowerCase());
+    for (const ex of exercises.filter((e) => inPlan(e.exerciseName)).slice(0, 6)) {
       const working = ex.sets.filter((x) => x.setType !== "warmup").length;
+      // Left out today (finished early): nothing to plan from, and getSuggestion's default 3 sets read as
+      // the plan (round 30, Jess's tricep pushdown "3 sets" on a 2-set day).
+      if (working === 0) continue;
       const s = await getSuggestion({ id: ex.exerciseId, name: ex.exerciseName }, deps, { sets: working }).catch(() => null);
       const first = s?.sets[0];
       if (!s || !first) continue;
       // Against today's heaviest working set: "+2" when it goes up, "same weight" when it doesn't (the reps can still change, 21.18).
       const today = Math.max(0, ...ex.sets.filter((x) => x.setType !== "warmup" && x.completed !== false).map((x) => x.weight));
-      const diff = first.weight - today;
-      const change = today > 0 && first.weight > 0
-        ? Math.abs(diff) < 0.01 ? "same weight" : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
+      // Against the plan's heaviest set; "same weight" only when every set is at it: beside "25, 25, 22.5" it read
+      // as wrong (round 30, 30.149).
+      const top = Math.max(...s.sets.map((x) => x.weight));
+      const diff = top - today;
+      const mixed = s.sets.some((x) => Math.abs(x.weight - top) >= 0.01);
+      const change = today > 0 && top > 0
+        ? Math.abs(diff) < 0.01 ? (mixed ? null : "same weight") : `${diff > 0 ? "+" : "−"}${formatLoad(Math.abs(diff), weightUnit, false, { withUnit: false })}`
         : null;
       const lighter = lighterBlockFor(tags, { id: ex.exerciseId, name: ex.exerciseName }, Date.now());
       const text = formatPrescription(s.sets, weightUnit, !!s.bodyweightLoad);
-      out.push(lighter
+      out.push(lighter && first.weight > 0
         ? { name: ex.exerciseName, text: `${lighter.pct}% of ${text}`, change: null, up: false }
         : { name: ex.exerciseName, text, change, up: diff > 0.01 });
     }
@@ -92,7 +124,15 @@
   }
   const exercises = getExercises(session);
   const topSet = getTopSetHighlight(session);
-  const totalSets = exercises.reduce((n, ex) => n + ex.sets.length, 0);
+  // Working sets, as the workout's header counts them: 22 here against "20 of 20" there (round 30, Marcus).
+  // Mobility and holds too: 16 here against the header's 19 with a 3-set plank (round 30, Sam).
+  // Weighted pushes and carries (a sled push) are sets too: 40 kg × 20 m.
+  const loadedCardio = session.blocks.filter((b) => b.type === "cardio").sort((a, b) => a.orderIndex - b.orderIndex)
+    .map((b) => ({ id: b.id, name: (b.data as CardioBlockData).activityName, sets: (b.data as CardioBlockData).intervals.filter(isLoadedInterval) }))
+    .filter((b) => b.sets.length > 0);
+  const totalSets = exercises.reduce((n, ex) => n + ex.sets.filter((x) => x.setType !== "warmup").length, 0)
+    + loadedCardio.reduce((n, b) => n + b.sets.length, 0)
+    + session.blocks.reduce((n, b) => n + (b.type === "mobility" ? (b.data as MobilityBlockData).sets.length : 0), 0);
   // Under a minute means the sets were logged after the fact, so "0m" says nothing.
   const showDuration = durationMs >= 60_000;
 
@@ -210,9 +250,10 @@
 
   // Only worth showing alongside the raw set once reps > 1 — at 1 rep the estimate
   // equals the weight already on screen, so a second "≈ Xkg 1RM" would be redundant.
-  function e1rmLabel(weight: number, reps: number): string | null {
-    if (reps <= 1) return null;
-    return `${formatEstimate(estimated1RM(weight, reps), weightUnit)} max`;
+  function e1rmLabel(name: string, weight: number, reps: number): string | null {
+    if (reps <= 1 || !estimatesLoaded) return null;
+    // Not "max": it read as a test Orla hadn't done (round 30, call K).
+    return `strength estimate ${formatEstimate(estimates[name] ?? estimated1RM(weight, reps), weightUnit)}`;
   }
 
   // Real PRs get a card each. Debuts are only news one at a time: on a first
@@ -241,7 +282,7 @@
   // work since the logged number is only the offset from bodyweight.
   function liftLine(name: string, weight: number, reps: number): { load: string; e1rm: string | null } {
     const bw = isBodyweightName(name);
-    return { load: formatLoad(weight, weightUnit, bw), e1rm: bw ? null : e1rmLabel(weight, reps) };
+    return { load: formatLoad(weight, weightUnit, bw), e1rm: bw ? null : e1rmLabel(name, weight, reps) };
   }
   function exerciseVolume(ex: ExerciseEntry): number {
     return Math.round(toDisplayWeight(exerciseVolumeKg(ex), weightUnit));
@@ -381,7 +422,7 @@
     </div>
 
     <!-- Per-exercise breakdown -->
-    {#if breakdown.length > 0}
+    {#if breakdown.length > 0 || loadedCardio.length > 0}
       {#snippet exerciseRow(ex: ExerciseEntry)}
         <div class="px-3 py-2">
           <div class="flex items-baseline justify-between gap-2">
@@ -422,6 +463,17 @@
             {:else}
               {@render exerciseRow(group.exercise)}
             {/if}
+          {/each}
+          {#each loadedCardio as b (b.id)}
+            <div class="px-3 py-2">
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="text-sm font-medium truncate">{b.name}</span>
+                <span class="text-xs text-muted-foreground tabular-nums shrink-0">{b.sets.length} set{b.sets.length === 1 ? "" : "s"}</span>
+              </div>
+              <div class="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
+                {#each b.sets as iv (iv.id)}<span>{formatWeight(iv.weightKg!, weightUnit)} × {iv.distanceM ? formatDistance(iv.distanceM) : formatDuration(iv.durationMs ?? 0)}</span>{/each}
+              </div>
+            </div>
           {/each}
         </div>
       </div>

@@ -272,6 +272,17 @@
           {/each}
         </Command.Group>
       {/if}
+      {#if commands.page.length}
+        <!-- What the page open now can do (round 30: the plan table's week tools). -->
+        <Command.Group heading="On this page">
+          {#each commands.page as a (a.id)}
+            <Command.Item value={a.label} disabled={!!a.disabled} onSelect={() => runAction(a)}>
+              <span class="flex-1">{a.label}</span>
+              {#if a.disabled}<Command.Shortcut class="tracking-normal">{a.disabled}</Command.Shortcut>{/if}
+            </Command.Item>
+          {/each}
+        </Command.Group>
+      {/if}
       {#if ws === "coaching"}
         <Command.Group heading="Do">
           <Command.Item value="New program" onSelect={() => go("/coaching/programs?new=1")}><PlusIcon class="text-muted-foreground" />New program</Command.Item>

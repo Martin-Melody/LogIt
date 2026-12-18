@@ -229,7 +229,8 @@
   }
 
   function recentDetail(r: RecentFood): string {
-    return [r.servingLabel ?? `${Math.round(r.grams)} g`, leftOutLabel(r.leftOut), `${fmtNum(r.computed.kcal)} kcal`, `P ${Math.round(r.computed.proteinG)}`].filter(Boolean).join(" · ");
+    // A quick add has no weight (grams 0): say so, as the diary does, rather than "0 g".
+    return [r.servingLabel ?? (r.grams > 0 ? `${Math.round(r.grams)} g` : "Quick add"), leftOutLabel(r.leftOut), `${fmtNum(r.computed.kcal)} kcal`, `P ${Math.round(r.computed.proteinG)}`].filter(Boolean).join(" · ");
   }
 
   async function openRecent(r: RecentFood) {
@@ -290,6 +291,11 @@
       ? [["recent", "Recent"], ["favourites", "Favourites"], ["mine", "My foods"], ["meals", "Meals"]]
       : [["recent", "Recent"], ["favourites", "Favourites"], ["mine", "My foods"]],
   );
+  // Whole foods live only in the bundled database (the phone app); online search has packaged products only, so
+  // without it (web) that filter could never find anything.
+  const filters: [FoodFilter, string][] = getFoodDbRepo().isOfflineAvailable()
+    ? [["all", "All"], ["mine", "Mine"], ["generic", "Whole foods"], ["packaged", "Packaged"]]
+    : [["all", "All"], ["mine", "Mine"], ["packaged", "Packaged"]];
   const myFoundList = $derived<FoundFood[]>([
     ...(mode !== "ingredient" ? mine.recipes.map(recipeFound) : []),
     ...mine.custom.map((c): FoundFood => ({ food: c.food, kind: "custom" })),
@@ -448,7 +454,7 @@
     </div>
   {:else}
     <div class="flex gap-1.5 overflow-x-auto px-3 pt-2.5 pb-1" role="group" aria-label="Show">
-      {#each [["all", "All"], ["mine", "Mine"], ["generic", "Whole foods"], ["packaged", "Packaged"]] as [id, label] (id)}
+      {#each filters as [id, label] (id)}
         <button type="button" class={chip(filter === id)} aria-pressed={filter === id} onclick={() => setFilter(id as FoodFilter)}>{label}</button>
       {/each}
     </div>

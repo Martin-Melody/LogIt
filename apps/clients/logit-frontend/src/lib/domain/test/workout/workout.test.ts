@@ -155,8 +155,8 @@ describe("workout domain", () => {
     s = addExercise(s, { exerciseName: "Bench" });
     const id = getExercises(s)[0].id;
     s = addSet(s, id, { weight: 100, reps: 5 }); // 500
-    s = addSet(s, id, { weight: 60, reps: 10, setType: "warmup" }); // 600, not a working set
-    expect(getSessionVolumeKg(s)).toBe(1100);
+    s = addSet(s, id, { weight: 60, reps: 10, setType: "warmup" }); // not a working set: not in the volume either (round 30, call L)
+    expect(getSessionVolumeKg(s)).toBe(500);
     expect(getSessionSetCount(s)).toBe(1);
   });
 

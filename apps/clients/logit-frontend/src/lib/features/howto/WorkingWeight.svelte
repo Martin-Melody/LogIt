@@ -5,7 +5,7 @@
   const STEPS = [
     "Start light, lighter than you think.",
     "Do the reps. Ask: how many more could I have done?",
-    "4 or more? Go up a step and try again.",
+    "3 or more? Go up a step and try again.",
     "2 more? That's your weight. Log it; LogIt plans from there.",
   ];
   const LADDER = [

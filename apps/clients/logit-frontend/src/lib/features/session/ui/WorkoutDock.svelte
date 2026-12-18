@@ -1,27 +1,27 @@
 <script lang="ts">
   import { Link2, Music, Plus, Repeat } from "lucide-svelte";
   import { get } from "svelte/store";
-  import { slide } from "svelte/transition";
+  import { untrack } from "svelte";
+  import { fade, slide } from "svelte/transition";
   import {
     adjustRest,
-    clearRest,
     getRunningRests,
     groupIntoSuperset,
+    isContinuationSet,
     nextSetAfter,
     type StrengthBlockData,
     type WorkoutSession,
   } from "@logit/core/domain/workout";
-  import { supersetAsk } from "$lib/features/session/stage";
+  import { lastTick, supersetAsk } from "$lib/features/session/stage";
   import { motionOK } from "$lib/transitions";
-  import { formatLoad } from "@logit/core/domain/units";
   import { profile } from "$lib/stores/profile.store";
   import MusicBar from "$lib/features/music/MusicBar.svelte";
 
   // The workout's bottom bar (merged design): it stands in for the nav during a workout.
-  // "Add to workout" and the music button; while a rest runs, the rest takes Add's place
-  // with a big clock, the set that's next, and −15 / +15 / Skip under them (canvas "Rest bar"
-  // B, 24 Nov: easy to read from the bench); the music button moves into the clock row. A
-  // track playing shows the now-playing bar above it.
+  // "Add to workout" and the music button. Once a rest runs, a small Add stays beside the rest panel
+  // ("Next: Incline Dumbbell Press, set 2", the clock, −15 / +15); at 0:00 it reads "Rest done" and stays until
+  // the next tick, so nothing swaps under the thumb (round 30 board G1: a "+15" meant for the rest opened Add).
+  // A track playing shows the now-playing bar above it.
   const {
     session,
     disabled = false,
@@ -50,25 +50,40 @@
     const id = setInterval(() => (now = Date.now()), 250);
     return () => clearInterval(id);
   });
+  // The rest that ran out, kept as "Rest done" until the next tick. One cleared before its end (a tick, an
+  // untick) just goes.
+  let ranOut = $state<string | null>(null);
+  let seen: { setId: string; endsAtMs: number } | null = null;
+  $effect(() => {
+    const r = rest;
+    untrack(() => {
+      if (r) { seen = { setId: r.setId, endsAtMs: r.endsAtMs }; ranOut = null; return; }
+      if (seen && Date.now() >= seen.endsAtMs - 1_000) ranOut = seen.setId;
+      seen = null;
+    });
+  });
+  $effect(() => {
+    void $lastTick;
+    untrack(() => (ranOut = null));
+  });
+  const restSetId = $derived(rest?.setId ?? ranOut);
   const remainingMs = $derived(rest ? Math.max(0, rest.endsAtMs - now) : 0);
+  const restDone = $derived(!!restSetId && remainingMs <= 0);
   const progress = $derived(rest ? Math.min(1, (now - rest.startedAtMs) / Math.max(1, rest.endsAtMs - rest.startedAtMs)) : 0);
   const clock = $derived.by(() => {
     const total = Math.ceil(remainingMs / 1000);
     return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
   });
 
-  /** "Then 90.5 × 8", or "Then Face Pull · 25 × 15" when the next set is another exercise (in a superset,
-   * the next one round it). */
-  const nextLine = $derived.by(() => {
-    if (!session || !rest) return null;
-    const next = nextSetAfter(session, rest.setId);
-    if (!next) return null;
-    const { set } = next;
-    const d = next.block.data as StrengthBlockData;
-    const kg = set.weight || set.target?.weight || 0;
-    const reps = set.reps || set.target?.reps || 0;
-    const load = kg > 0 ? `${formatLoad(kg, get(profile).weightUnit, false)} × ${reps}` : `× ${reps}`;
-    return d.sets.some((s) => s.id === rest.setId) ? load : `${d.exerciseName} · ${load}`;
+  /** "Next: Incline Dumbbell Press, set 2" (in a superset, the next exercise round it). */
+  const next = $derived.by(() => {
+    if (!session || !restSetId) return null;
+    const n = nextSetAfter(session, restSetId);
+    if (!n) return null;
+    const d = n.block.data as StrengthBlockData;
+    const working = [...d.sets].sort((a, b) => a.orderIndex - b.orderIndex).filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType));
+    const i = working.findIndex((x) => x.id === n.set.id);
+    return { name: d.exerciseName, set: i === -1 ? null : i + 1 };
   });
 
   // The superset card (canvas JnSiTTmdeKiEdWX7eUb6uj): while the rest of the set that raised it runs.
@@ -94,13 +109,8 @@
     if (!r) return;
     void onMutate((s) => adjustRest(s, r.setId, deltaMs, get(profile).restDefaults), { auto: true });
   }
-  function skip() {
-    const r = rest;
-    if (!r) return;
-    void onMutate((s) => clearRest(s, r.setId, r.startedAtMs), { auto: true });
-  }
 
-  const restBtn = "flex h-11 items-center justify-center rounded-md border border-input bg-background text-[15px] font-medium tabular-nums transition-colors hover:bg-muted";
+  const restBtn = "flex h-11 items-center justify-center rounded-md border border-input bg-background text-[15px] font-medium tabular-nums transition-colors hover:bg-muted disabled:opacity-50";
 </script>
 
 <div class="flex flex-col gap-2 border-t border-border bg-background px-3 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
@@ -126,39 +136,37 @@
       </div>
     </div>
   {/if}
-  <div class="flex gap-2">
-    {#if rest}
-      <div class="relative flex min-w-0 flex-1 flex-col gap-2.5 overflow-hidden rounded-xl border border-border bg-muted/60 px-3 pt-3 pb-3.5"
-        role="timer" aria-live="off" aria-label="Rest timer, {clock} left">
-        <div class="flex items-center gap-3.5">
-          <span class="text-[34px] leading-9 font-bold tracking-tight tabular-nums">{clock}</span>
-          <span class="flex min-w-0 flex-1 flex-col text-[13px] leading-[18px] text-muted-foreground">
-            {nextLine ? "Rest, then" : "Rest"}
-            {#if nextLine}<span class="line-clamp-2 text-base font-semibold text-info">{nextLine}</span>{/if}
-          </span>
-          {#if musicAvailable}{@render musicButton("size-11 bg-background")}{/if}
-        </div>
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" class={restBtn} aria-label="15 seconds less" onclick={() => nudge(-15_000)}>−15</button>
-          <button type="button" class={restBtn} aria-label="15 seconds more" onclick={() => nudge(15_000)}>+15</button>
-          <button type="button" class={restBtn} onclick={skip}>Skip</button>
-        </div>
+  <div class="flex items-stretch gap-2">
+    {#if restSetId}
+      <div class="relative flex h-[52px] min-w-0 flex-1 items-center gap-2 overflow-hidden rounded-[10px] bg-muted pl-3.5 pr-1"
+        role="timer" aria-live="off" aria-label={restDone ? "Rest done" : `Rest timer, ${clock} left`} transition:fade={{ duration: motionOK() ? 150 : 0 }}>
+        <span class="flex min-w-0 flex-1 flex-col">
+          {#if next}
+            <span class="flex min-w-0 text-xs text-muted-foreground"><span class="shrink-0">Next:&nbsp;</span><span class="truncate">{next.name}</span>{#if next.set}<span class="shrink-0">, set {next.set}</span>{/if}</span>
+          {/if}
+          <span class="text-lg leading-6 font-semibold tabular-nums">{restDone ? "Rest done" : clock}</span>
+        </span>
+        <button type="button" class="{restBtn} w-[52px] shrink-0" aria-label="15 seconds less" disabled={restDone} onclick={() => nudge(-15_000)}>−15</button>
+        <button type="button" class="{restBtn} w-[52px] shrink-0" aria-label="15 seconds more" disabled={restDone} onclick={() => nudge(15_000)}>+15</button>
         <span class="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-foreground/10" aria-hidden="true">
-          <span class="block h-full bg-foreground transition-[width] duration-200 motion-reduce:transition-none" style="width: {progress * 100}%"></span>
+          <span class="block h-full bg-foreground transition-[width] duration-200 motion-reduce:transition-none" style="width: {(restDone ? 1 : progress) * 100}%"></span>
         </span>
       </div>
-    {:else}
-      <button
-        type="button"
-        class="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-muted text-[15px] font-medium transition-colors hover:bg-muted/80 disabled:opacity-50"
-        {disabled}
-        onclick={onAdd}
-        data-testid="add-to-workout"
-      >
-        <Plus class="size-5" /> Add to workout
-      </button>
-      {#if musicAvailable}{@render musicButton("size-12 bg-muted")}{/if}
     {/if}
+    <!-- One button: small beside the rest, full width without it. -->
+    <button
+      type="button"
+      class="flex shrink-0 items-center justify-center rounded-[10px] font-medium transition-[width,background-color] disabled:opacity-50 {restSetId
+        ? 'h-[52px] w-16 flex-col gap-0 border border-input bg-background text-xs hover:bg-muted'
+        : 'h-12 flex-1 gap-2 bg-muted text-[15px] hover:bg-muted/80'}"
+      {disabled}
+      onclick={onAdd}
+      aria-label="Add to workout"
+      data-testid="add-to-workout"
+    >
+      <Plus class="size-5" />{restSetId ? "Add" : "Add to workout"}
+    </button>
+    {#if musicAvailable}{@render musicButton(restSetId ? "size-[52px] bg-background" : "size-12 bg-muted")}{/if}
   </div>
 </div>
 

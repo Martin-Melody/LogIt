@@ -104,6 +104,8 @@
         </div>
       </div>
     {/snippet}
+    <span class="pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Workouts</span>
+    {@render pair("Who sees your workouts", "On your profile and in your followers' feed: the lifts and heaviest sets, never your notes. On a private account, only followers you accepted.", settings.showWorkouts ?? "Followers", [["Followers", "Followers"], ["Everyone", "Everyone"], ["OnlyMe", "Only you"]], (v) => set({ showWorkouts: v as SocialSettings["showWorkouts"] }))}
     <span class="pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Messages</span>
     {@render pair("People who follow you", "People you follow always reach your chats.", settings.dmFromFollowers, [["Chats", "Straight to chats"], ["Requests", "Message requests"]], (v) => set({ dmFromFollowers: v as SocialSettings["dmFromFollowers"] }))}
     {@render pair("Everyone else", "Group members you don't follow count as everyone else.", settings.dmFromOthers, [["Requests", "Message requests"], ["Off", "Don't receive"]], (v) => set({ dmFromOthers: v as SocialSettings["dmFromOthers"] }))}

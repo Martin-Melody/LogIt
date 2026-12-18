@@ -214,7 +214,8 @@ export async function gatherWidgetInputFrom(
         const tags = ((await deps.trainingBlockTagRepo?.listAll?.().catch(() => [])) ?? []).filter((t) => t.loadPct);
         const lighter = <T extends { exerciseName: string; target: string; exerciseId?: string }>(r: T): T => {
           const pick = lighterBlockFor(tags, { id: r.exerciseId, name: r.exerciseName }, Date.now());
-          return pick ? { ...r, target: `${pick.pct}% of ${r.target}` } : r;
+          // Only of a weight: "70% of 3 sets × 8–12 reps" meant nothing (round 30, Jess).
+          return pick && /\d\s*(kg|lb)/.test(r.target) ? { ...r, target: `${pick.pct}% of ${r.target}` } : r;
         };
         const coached = await src.coachTargets?.().catch(() => null);
         if (coached?.rows.length) {

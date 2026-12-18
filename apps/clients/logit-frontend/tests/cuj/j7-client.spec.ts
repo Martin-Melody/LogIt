@@ -28,6 +28,9 @@ test("J7 client: coach's code to week 1", async ({ journey }) => {
   await expect(page.getByText("Strength block 1").first()).toBeVisible();
   await expect(page.getByText("From Pat Coach · 1 week")).toBeVisible();
   await tap(page.getByRole("button", { name: "Start the program" }));
+  // Its first day (round 30 call A): today.
+  await tap(page.getByRole("radio", { name: "Today" }));
+  await tap(page.getByRole("button", { name: "Start today" }));
   await step("program started");
 
   // Monday: the coach's Lower day, with the coach's numbers and words.

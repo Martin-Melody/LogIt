@@ -16,7 +16,7 @@
   import RichText from "@logit/ui/RichText.svelte";
   import { coachApi, type Sharing, type TakeInfo } from "@logit/core/api/coachApi";
   import { firstName } from "@logit/core/domain/coachRequest";
-  import { refreshCoaches } from "$lib/features/coaching/coachCache.svelte";
+  import { pullAfterJoin } from "$lib/sync/syncService";
 
   let { open, offerId, onclose }: { open: boolean; offerId: string; onclose: () => void } = $props();
 
@@ -53,7 +53,7 @@
     try {
       await coachApi.takeOffer(offerId, sharing, agreed);
       // Home names the coach from this list: "Pat is putting your program together".
-      await refreshCoaches().catch(() => false);
+      await pullAfterJoin();
       onclose();
       toast.success(`You're coached by ${c} now.`);
       await goto("/my-coach?joined=1");

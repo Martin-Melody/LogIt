@@ -5,6 +5,7 @@ import { listRecentSessions } from "$lib/usecases/listRecentSessions";
 import { getSplit } from "$lib/usecases/Splits/getSplit";
 import { loadBlocks } from "./blocksStore";
 import { getSetsSettings, isMainLift } from "./trainingPrefs";
+import { listStartingLifts } from "$lib/features/onboarding/startingLifts";
 import { blockRecords, nextBlockSets, placeSetChanges, whatWorked, type MusclesOf, type NextSetsRow, type WorkedRow } from "@logit/core/domain/blockReview";
 import { runAgain, type Mesocycle } from "@logit/core/domain/mesocycle";
 import type { MuscleGroup } from "@logit/core/domain/exercise";
@@ -32,10 +33,11 @@ export async function loadReview(id: string): Promise<BlockReview | null> {
   const blocks = await loadBlocks();
   const block = blocks.find((b) => b.id === id);
   if (!block) return null;
-  const [sessions, musclesOf, split] = await Promise.all([
+  const [sessions, musclesOf, split, before] = await Promise.all([
     listRecentSessions(800).catch(() => [] as WorkoutSession[]),
     loadMusclesOf(),
     block.plan.kind === "split" ? getSplit(block.plan.splitId).catch(() => null) : Promise.resolve(null),
+    listStartingLifts(),
   ]);
   const earlier = blocks.filter((b) => b.id !== block.id && b.startedAtMs && block.startedAtMs && b.startedAtMs < block.startedAtMs).sort((a, b) => (b.startedAtMs ?? 0) - (a.startedAtMs ?? 0));
   const prev = earlier[0] ?? null;
@@ -43,7 +45,7 @@ export async function loadReview(id: string): Promise<BlockReview | null> {
   const settings = getSetsSettings();
   const mainMuscles = new Set(worked.filter((r) => r.lift && isMainLift(r.lift)).map((r) => r.muscle));
   const next = nextBlockSets(worked, { maxChange: settings.maxChange, keep: (m) => settings.keepMainLifts && mainMuscles.has(m) });
-  return { block, prev, split, sessions, worked, next, records: blockRecords(block, sessions), musclesOf };
+  return { block, prev, split, sessions, worked, next, records: blockRecords(block, sessions, before), musclesOf };
 }
 
 /** The next round, carrying next block's sets (B43 "Use these sets", or automatically: B56). */

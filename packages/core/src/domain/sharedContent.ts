@@ -5,7 +5,7 @@ import { formatWeight, formatWeightChange, type WeightUnit } from "./units";
 import { createId } from "./ids";
 import { nowMs } from "./time";
 import type { Exercise, ExerciseType, Machine, MuscleGroup } from "./exercise";
-import type { CardioActivity } from "./cardioActivity";
+import { cardioMeasureOf, type CardioActivity } from "./cardioActivity";
 import type { MobilityDrill } from "./mobilityDrill";
 import type { LibraryItem } from "./library";
 import type { Habit, HabitCadence, HabitTone } from "./habit";
@@ -162,7 +162,7 @@ export function libraryItemFromShared(p: SharedLibraryItem): LibraryItem {
     return {
       kind: "cardio",
       item: {
-        id: createId("cardio"), name: p.name, measures: p.measures === "time" ? "time" : "time-distance",
+        id: createId("cardio"), name: p.name, measures: cardioMeasureOf(p.measures),
         cues: p.cues ?? [], notes: p.notes ?? null, isCore: false, createdAtMs: now, updatedAtMs: now,
       },
     };

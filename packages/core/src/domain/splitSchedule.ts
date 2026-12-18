@@ -1,27 +1,117 @@
 import { createId } from "./ids";
 import { addDays, dayOfWeek, weekStartIso } from "./dateIso";
 import { touchSplit, type PlannedBlock, type PlannedGroup, type SplitDay, type WorkoutSplit } from "./WorkoutSplit";
-import { dayIdsDoneOn, planWeek } from "./weekPlan";
+import { dayIdsDoneOn, planNextWeek, planWeek, slotEntries, weekdayInWeek, type WeekPlan, type WeekSlot } from "./weekPlan";
+export { weekdayInWeek };
 
 /**
- * Which of a weekday split's workouts fall on a date. With `progress.week`, this week's
- * missed workouts have moved forward; otherwise (and from next week) each is on its weekday.
+ * Which of a weekday split's workouts fall on a date. With `progress.week`, this week and next are Home's
+ * (homeWeek: missed workouts asked about, not moved onto today), so Start, the widgets and the split's page
+ * offer what Home's card does. Without it, and after next week, each is on its weekday.
  */
 function daysOnDate(split: WorkoutSplit, scheduled: SplitDay[], progress: SplitProgress, todayIso: string) {
-  // This week's plan. Next week's too when nothing is left this week (a workout on Sunday): its Monday carries
-  // on from that workout (decision 1). Otherwise later days are on their own weekdays.
-  const week = progress.week ? planWeek(split, progress.week.sessions, todayIso, progress.week.planStartIso) : null;
+  const hw = progress.week ? homeWeek(split, progress.week.sessions, todayIso, progress.week.planStartIso) : null;
   const thisMonday = weekStartIso(todayIso);
   const nextMonday = addDays(thisMonday, 7);
-  const nothingLeft = !!week && !week.slots.some((x) => x.state === "today" || x.state === "planned");
-  const nextWeek = progress.week && nothingLeft ? planWeek(split, progress.week.sessions, nextMonday, progress.week.planStartIso) : null;
-  const weekOf = (iso: string) => (weekStartIso(iso) === thisMonday ? week : weekStartIso(iso) === nextMonday ? nextWeek : null);
+  const weekOf = (iso: string) => (weekStartIso(iso) === thisMonday ? hw?.week : weekStartIso(iso) === nextMonday ? hw?.nextWeek : null);
   return (iso: string): SplitDay[] => {
     const slot = weekOf(iso)?.slots.find((s) => s.dateIso === iso);
-    if (!slot) return scheduled.filter((d) => d.weekday === dayOfWeek(iso));
-    if (slot.state === "done") return iso === todayIso ? scheduled.filter((d) => d.id === slot.dayId) : [];
-    const day = slot.dayId ? scheduled.find((d) => d.id === slot.dayId) : undefined;
-    return day ? [day] : [];
+    if (!slot) return scheduled.filter((d) => weekdayInWeek(d, weekStartIso(iso)) === dayOfWeek(iso));
+    const entries = slotEntries(slot);
+    // What's still to do on the date; today all done, the ones done.
+    const ids = (entries.some((e) => e.state !== "done") ? entries.filter((e) => e.state !== "done") : iso === todayIso ? entries : []).map((e) => e.dayId);
+    return ids.map((id) => scheduled.find((d) => d.id === id)).filter((d): d is SplitDay => !!d);
+  };
+}
+
+/**
+ * Move a day to another weekday (or skip it: `to` null) in one week only (round 30 call A: "Move to…",
+ * "Skip this day", "Skip it"). Moves from weeks gone by are dropped. A move onto its own weekday is kept:
+ * in a week that carries on the day isn't shown on its own weekday, so that's a real move.
+ */
+export function moveDayInWeek(split: WorkoutSplit, dayId: string, mondayIso: string, to: number | null, own = false): WorkoutSplit {
+  return touchSplit({
+    ...split,
+    days: split.days.map((d) => {
+      if (d.id !== dayId) return d;
+      const kept = (d.weekMoves ?? []).filter((m) => m.week !== mondayIso && m.week >= addDays(mondayIso, -7));
+      // shortcut: one entry a week, so moving a day whose weekday changed "from next week" forgets the weekday
+      // it kept (only shows if that week also carries on); keep both entries if that ever matters.
+      return { ...d, weekMoves: [...kept, { week: mondayIso, to, ...(own ? { own } : {}) }] };
+    }),
+  });
+}
+
+/**
+ * Home's two weeks on a weekday split (round 30 call A, Nina): the one answer to "what's on which date" this
+ * week and next. The week strip (both weeks), the Missed box, the Today card's today / Next / Then and the day
+ * sheet all read this, so they can't disagree.
+ *
+ * A workout missed this week is asked about, oldest first ("Do it today" / "Skip it"). Until it's answered it
+ * is left out, as if skipped: today is what today would be without it (never another missed workout moved
+ * onto today), and next week is as it will be once the rest of this week is done. The split's order still
+ * moves on: a missed workout that's skipped opens next week (decision 1).
+ */
+export type HomeWeek = {
+  /** The split as Home reads it: this week's unanswered missed workouts skipped. */
+  split: WorkoutSplit;
+  /** Missed this week and not done or skipped yet, oldest first: Home asks about the first. */
+  missed: WeekSlot[];
+  week: WeekPlan;
+  nextWeek: WeekPlan;
+  /** Today and the next workout, read off the two weeks. */
+  plan: SplitPlan;
+  /** The workouts after today in both weeks, in date order: the card's Next and Then rows. */
+  upcoming: TimelineEntry[];
+  /** "N of this": the workouts this week holds as now planned (done, still due, missed and not answered yet). */
+  of: number;
+};
+
+export function homeWeek(
+  split: WorkoutSplit,
+  sessions: NonNullable<SplitProgress["week"]>["sessions"],
+  todayIso: string,
+  planStartIso?: string,
+): HomeWeek {
+  const monday = weekStartIso(todayIso);
+  const missed: WeekSlot[] = [];
+  let shown = split;
+  let week = planWeek(shown, sessions, todayIso, planStartIso);
+  // A workout from a day gone by was missed: ask about it, and see what the week is without it (then the next
+  // one). Usually it has moved onto today; with today trained it would push tomorrow's along instead.
+  const movedOntoToday = () => {
+    const t = (dayOfWeek(todayIso) + 6) % 7;
+    for (const slot of week.slots) {
+      if (slot.dateIso < todayIso) continue;
+      const e = slotEntries(slot).find((x) => x.state !== "done" && x.movedFromWeekday !== undefined && (x.movedFromWeekday + 6) % 7 < t);
+      // As a slot of its own (one workout): what the Missed box and the strip read.
+      if (e) return { dateIso: slot.dateIso, weekday: slot.weekday, ...e };
+    }
+    return undefined;
+  };
+  for (let m = movedOntoToday(); m?.dayId && missed.length < 7; m = movedOntoToday()) {
+    missed.push(m);
+    shown = moveDayInWeek(shown, m.dayId, monday, null);
+    week = planWeek(shown, sessions, todayIso, planStartIso);
+  }
+  const nextWeek = planNextWeek(shown, sessions, todayIso, planStartIso);
+  const byId = new Map(split.days.map((d) => [d.id, d]));
+  const upcoming: TimelineEntry[] = [...week.slots, ...nextWeek.slots]
+    .filter((x) => x.dateIso > todayIso)
+    .flatMap((x) => slotEntries(x)
+      .filter((e) => e.state !== "done" && e.dayId && byId.has(e.dayId))
+      .map((e) => ({ dateIso: x.dateIso, day: byId.get(e.dayId!)!, done: false })));
+  const today = week.slots.find((x) => x.dateIso === todayIso);
+  const doneIds = dayIdsDoneOn(sessions, todayIso);
+  const doneToday = sortedDays(split).filter((d) => doneIds.includes(d.id));
+  const laterToday = (today ? slotEntries(today) : []).filter((e) => e.state === "today" && e.dayId && byId.has(e.dayId)).map((e) => byId.get(e.dayId!)!);
+  const first = upcoming[0];
+  const next = first ? { dateIso: first.dateIso, days: upcoming.filter((e) => e.dateIso === first.dateIso).map((e) => e.day!) } : null;
+  return {
+    split: shown, missed, week, nextWeek, upcoming,
+    of: week.done + week.slots.flatMap(slotEntries).filter((e) => e.state !== "done").length + missed.length,
+    // Today done with something that isn't one of the split's days (an empty workout) is a rest day here.
+    plan: { doneToday, laterToday, restToday: !laterToday.length && !doneToday.length, next, startNext: laterToday[0] ?? next?.days[0] ?? null },
   };
 }
 
@@ -161,7 +251,8 @@ function planWeekdays(split: WorkoutSplit, progress: SplitProgress, todayIso: st
   const onDate = daysOnDate(split, scheduled, progress, todayIso);
 
   const today = onDate(todayIso);
-  const laterToday = openToday(today, doneToday, done);
+  // With the week known, its slots already say what is still today's (a missed one done today is an extra).
+  const laterToday = progress.week ? today.filter((d) => !done.has(d.id)) : openToday(today, doneToday, done);
   let next: SplitPlan["next"] = null;
   for (let i = 1; i <= 7 && !next; i++) {
     const iso = addDays(todayIso, i);
@@ -205,11 +296,22 @@ export function duplicateDay(split: WorkoutSplit, dayId: string): { split: Worko
     name: src.name ? `${src.name} (copy)` : undefined,
     blocks,
     ...(groups ? { groups } : {}),
-    // A copy is its own calendar day.
+    // A copy is its own calendar day: in order, and by weekday the next free weekday after it, else
+    // none to pick (not two workouts on one weekday by surprise, round 30 Rory).
     sameDayAsPrevious: undefined,
+    weekMoves: undefined,
+    weekday: src.weekday == null ? undefined : freeWeekdayAfter(days, src.weekday),
   };
   const next = withOrder([...days.slice(0, idx + 1), copy, ...days.slice(idx + 1)]);
   return { split: touchSplit({ ...split, days: next }), copy: next[idx + 1]! };
+}
+
+function freeWeekdayAfter(days: SplitDay[], weekday: number): number | undefined {
+  for (let i = 1; i < 7; i++) {
+    const wd = (weekday + i) % 7;
+    if (!days.some((d) => !d.rest && d.weekday === wd)) return wd;
+  }
+  return undefined;
 }
 
 /** A copy of a whole split under a new name: new ids for it and everything in it. */
@@ -250,11 +352,19 @@ export function setScheduleMode(split: WorkoutSplit, mode: WorkoutSplit["schedul
   return touchSplit({ ...split, schedule: mode === "weekdays" ? "weekdays" : undefined });
 }
 
-export function setDayWeekday(split: WorkoutSplit, dayId: string, weekday: number | null): WorkoutSplit {
-  return touchSplit({
+/**
+ * A day's weekday. With `fromNextWeekOf` (today), the change starts next week (call A, board A3): this
+ * week the day stays where it was (a day new to the week is skipped this week).
+ */
+export function setDayWeekday(split: WorkoutSplit, dayId: string, weekday: number | null, fromNextWeekOf?: string): WorkoutSplit {
+  const day = split.days.find((d) => d.id === dayId);
+  const monday = fromNextWeekOf ? weekStartIso(fromNextWeekOf) : null;
+  const keep = monday && day && !day.weekMoves?.some((m) => m.week === monday) ? (day.weekday ?? null) : undefined;
+  const next = touchSplit({
     ...split,
     days: split.days.map((d) => (d.id === dayId ? { ...d, weekday: weekday ?? undefined } : d)),
   });
+  return monday && keep !== undefined ? moveDayInWeek(next, dayId, monday, keep, true) : next;
 }
 
 export function setSameDayAsPrevious(split: WorkoutSplit, dayId: string, on: boolean): WorkoutSplit {

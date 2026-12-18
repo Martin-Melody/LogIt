@@ -22,7 +22,7 @@ highlighted. On a tablet or computer the list stays on the left and the page ope
 ## Home screen and bottom bar
 
 Choose what the home screen shows, and in what order, with the Customise home button (the sliders) at
-the top of Home. Settings › Appearance › Customise navigation decides which pages sit in the bottom bar; the rest are
+the top of Home. Settings › Appearance › Bottom bar decides which pages sit in the bottom bar; the rest are
 under More.
 
 ## Music during a workout

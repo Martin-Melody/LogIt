@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { back } from "$lib/navigation";
   import { MoreHorizontal } from "lucide-svelte";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import BackButton from "$lib/components/navigation/BackButton.svelte";
@@ -12,7 +13,7 @@
 
 <div class="flex flex-col min-h-full">
   <PageHeader>
-    <BackButton onclick={() => history.back()} />
+    <BackButton onclick={() => back("/social")} />
     <h1 class="page-title">@{username}</h1>
     <Button variant="ghost" size="icon" aria-label="Share, report or block" onclick={() => (menuOpen = true)}>
       <MoreHorizontal class="h-5 w-5" />

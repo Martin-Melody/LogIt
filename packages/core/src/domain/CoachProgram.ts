@@ -4,7 +4,7 @@ import { formatWeight, type WeightUnit } from "./units";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { weekTypeOf, weekTypeLabel } from "./weekTypes";
 import { copyData } from "./copyData";
-import type { MobilityMetric, SetType } from "./workout";
+import type { MobilityMetric, SetType, WorkoutSession } from "./workout";
 import type { BlockValue } from "./blockPlugin";
 import type { SharedRecipe } from "./progressionRecipe";
 import { createId } from "./ids";
@@ -49,6 +49,9 @@ export type CoachProgram = {
    * client's own copy, from the server's StartedAtMs column; the coach never authors it.
    * Only read when startMode is "manual". */
   clientStartedAtMs?: number;
+  /** The client's own moves and skips of this program's days, one week each (programWeekMoves.ts). Like
+   * `clientStartedAtMs` it lives outside the coach's data, so a coach edit doesn't wipe it. */
+  clientWeekMoves?: import("./programWeekMoves").ProgramWeekMove[];
   /** On a client's copy: the library program it was assigned from. Lets the coach push a
    * library edit to the copies (see updateCopyFromTemplate). */
   sourceProgramId?: string;
@@ -94,6 +97,9 @@ export type ProgramWeek = {
   lighter?: boolean;
   /** Its type (Phase 6.4): Deload, Test, the coach's own… Absent = normal. */
   type?: import("./weekTypes").WeekType;
+  /** A repeat of the week before it ("Repeat this week", round 30): the progression holds, so it plans what that
+   * week did, and the weeks after carry on from there. */
+  again?: boolean;
   days: ProgramDay[];
 };
 
@@ -103,6 +109,10 @@ export type ProgramDay = {
   name?: string;
   /** Optional 0 (Sun)–6 (Sat) scheduling hint. */
   weekday?: number;
+  /** The same day on another weekday too (round 30: Day A on Mon and Thu): the id of the day it repeats. Its
+   * exercises and numbers are that day's, copied in by the builder (programBuilder mirrorTwins), so the two share
+   * one progression; to any app it's just another day with its own weekday. */
+  sameAs?: string;
   /** In order: a rest day, which takes a calendar day and has nothing to start. */
   rest?: boolean;
   /** In order: done on the same calendar day as the day before it (a second workout). */
@@ -154,7 +164,9 @@ export type GroupDraft = {
   clock?: GroupClock | null;
   /** In order. A member with a block id is changed; one without is added; members missing from
    * the list leave the group and stand alone. */
-  members: { blockId?: string; exerciseName: string; exerciseId?: string; reps?: number; durationSec?: number }[];
+  members: { blockId?: string; exerciseName: string; exerciseId?: string; reps?: number; durationSec?: number;
+    /** kg each round (round 30: the box took reps or a time but not weights); absent keeps what it has. */
+    weight?: number }[];
 };
 
 /** The block a phase runs each lift with. Find your weights made before 6.10 named none: it
@@ -459,7 +471,7 @@ export function copyProgramForClient(
   start: { mode: "manual" } | { mode: "fixed-date"; startDateMs: number },
 ): CoachProgram {
   const now = nowMs();
-  const { startDateMs: _d, clientStartedAtMs: _c, libraryBase: _b, sourceProgramId: _s, coachId: _k, ...rest } = template;
+  const { startDateMs: _d, clientStartedAtMs: _c, clientWeekMoves: _w, libraryBase: _b, sourceProgramId: _s, coachId: _k, ...rest } = template;
   const copy: CoachProgram = {
     ...rest,
     id: createId("cprog"),
@@ -476,7 +488,7 @@ export function copyProgramForClient(
 /** A program of your own made from another (Duplicate, start from one): new ids, no link. */
 export function duplicateProgram(source: CoachProgram, name = source.name): CoachProgram {
   const now = nowMs();
-  const { startDateMs: _d, clientStartedAtMs: _c, libraryBase: _b, sourceProgramId: _s, coachId: _k, ...rest } = source;
+  const { startDateMs: _d, clientStartedAtMs: _c, clientWeekMoves: _w, libraryBase: _b, sourceProgramId: _s, coachId: _k, ...rest } = source;
   return { ...rest, name, startMode: "manual", id: createId("cprog"), archived: false, weeks: source.weeks.map(cloneWeek), createdAtMs: now, updatedAtMs: now };
 }
 
@@ -770,6 +782,24 @@ export function getCurrentWeek(
 }
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * The program's days done, as "week:dayId" keys: finished workouts started from this program, in the
+ * program week they were started in (round 30, Sam: the phone's program page never ticked a day). A
+ * program that repeats counts only the time round it's on now.
+ */
+export function programDaysDone(program: CoachProgram, sessions: readonly WorkoutSession[], atMs: number = nowMs()): Set<string> {
+  const done = new Set<string>();
+  const start = getProgramStartMs(program);
+  if (start == null) return done;
+  const roundNow = weekAt(program, Math.floor((atMs - start) / WEEK_MS) + 1)?.round;
+  for (const s of sessions) {
+    if (s.endedAtMs == null || s.source?.kind !== "program" || s.source.parentId !== program.id) continue;
+    const at = weekAt(program, Math.floor((s.startedAtMs - start) / WEEK_MS) + 1);
+    if (at && (roundNow == null || at.round === roundNow)) done.add(`${at.week}:${s.source.dayId}`);
+  }
+  return done;
+}
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
@@ -1137,7 +1167,9 @@ export function replaceFromWeek(program: CoachProgram, weekId: string, dayId: st
     const start = old.weeks?.from ?? 1, end = old.weeks?.to ?? total;
     if (from <= start || from > end) return day;
     const { alternatives: _a, ...base } = old;
-    const fresh: ProgramStrength = { ...base, id: newId, ...next, weeks: { from, to: end }, sets: old.sets.map((s) => ({ ...s, id: `${s.id}_${newId.slice(-4)}` })) };
+    // The same sets and reps but no weight: another lift's kilos (80 kg back squat → front squat) aren't its
+    // numbers; it starts from the client's own estimate, as the dialog says (round 30, Rory).
+    const fresh: ProgramStrength = { ...base, id: newId, ...next, weeks: { from, to: end }, sets: old.sets.map(({ weight: _w, ...s }) => ({ ...s, id: `${s.id}_${newId.slice(-4)}` })) };
     ordered.splice(at, 1, { ...old, weeks: { from: start, to: from - 1 } }, fresh);
     return { ...day, blocks: ordered.map((b, i) => ({ ...b, orderIndex: i })) };
   });
@@ -1217,9 +1249,10 @@ export function applyGroupDraft(program: CoachProgram, weekId: string, dayId: st
         const sets = Array.from({ length: rounds }, (_, i): ProgramSet => {
           const prev = cur.sets.filter((s) => s.setType !== "warmup")[i] ?? like;
           const base: ProgramSet = { ...(prev ?? { setType: "normal" }), id: prev && cur.sets.filter((s) => s.setType !== "warmup")[i] ? prev.id : newId(), orderIndex: warm.length + i, setType: prev?.setType === "warmup" ? "normal" : (prev?.setType ?? "normal") } as ProgramSet;
-          if (m.durationSec != null) return { ...base, durationSec: m.durationSec, reps: undefined, repsMin: undefined, repsMax: undefined };
-          if (m.reps != null) return { ...base, reps: m.reps, repsMin: undefined, repsMax: undefined };
-          return base;
+          const loaded = m.weight != null ? { ...base, weight: m.weight, percent1RM: undefined } : base;
+          if (m.durationSec != null) return { ...loaded, durationSec: m.durationSec, reps: undefined, repsMin: undefined, repsMax: undefined };
+          if (m.reps != null) return { ...loaded, reps: m.reps, repsMin: undefined, repsMax: undefined };
+          return loaded;
         });
         return { ...cur, supersetGroup: groupId, ...(m.durationSec != null ? { measure: "time" as const } : {}), sets: [...warm, ...sets] };
       }
@@ -1229,7 +1262,7 @@ export function applyGroupDraft(program: CoachProgram, weekId: string, dayId: st
       const id = newId();
       if (m.durationSec != null) return { type: "mobility", id, orderIndex: 0, supersetGroup: groupId, drillName: m.exerciseName, sets: rounds, targetSec: m.durationSec, metric: "hold", minAppVersion: V2_BLOCKS_APP_VERSION } as ProgramBlock;
       return { type: "strength", id, orderIndex: 0, supersetGroup: groupId, exerciseName: m.exerciseName, ...(m.exerciseId ? { exerciseId: m.exerciseId } : {}),
-        sets: Array.from({ length: rounds }, (_, i) => ({ id: newId(), orderIndex: i, setType: "normal" as const, reps: m.reps ?? 10 })) } as ProgramBlock;
+        sets: Array.from({ length: rounds }, (_, i) => ({ id: newId(), orderIndex: i, setType: "normal" as const, reps: m.reps ?? 10, ...(m.weight != null ? { weight: m.weight } : {}) })) } as ProgramBlock;
     });
     // The group sits where its first member was (or at the end, for a new one).
     const firstAt = ordered.findIndex((b) => b.supersetGroup === groupId || keep.has(b.id));
@@ -1535,7 +1568,7 @@ export const UPDATE_LINE = "Update LogIt to see this part";
  * kept for "From LogIt: …". The original stays as it was. */
 export function copyToMyPrograms(source: CoachProgram, origin: NonNullable<CoachProgram["origin"]>): CoachProgram {
   const now = nowMs();
-  const { sourceProgramId: _s, startDateMs: _d, clientStartedAtMs: _c, coachId: _k, libraryBase: _b, ...rest } = upgradeProgram(source);
+  const { sourceProgramId: _s, startDateMs: _d, clientStartedAtMs: _c, clientWeekMoves: _w, coachId: _k, libraryBase: _b, ...rest } = upgradeProgram(source);
   return { ...rest, id: createId("cprog"), origin, archived: false, startMode: "manual", weeks: source.weeks.map(cloneWeek), createdAtMs: now, updatedAtMs: now };
 }
 

@@ -8,6 +8,7 @@ import { estimated1RM } from "./oneRepMax";
 import { isEasierWeek } from "./weekTypes";
 import { workoutWeek, type WorkoutSession } from "./workout";
 import { bestWorkingSet, historyPRs, type HistoryPR } from "./sessionHistory";
+import type { StartingLift } from "./startingLift";
 import type { MuscleGroup } from "./exercise";
 import type { WorkoutSplit } from "./WorkoutSplit";
 import { plannedSetCount } from "./WorkoutSplit";
@@ -23,13 +24,15 @@ export type BlockSoFar = {
   sessions: number;
 };
 
-/** The block's workouts: saved with its week (blockId), or, for older ones, done on its split in its dates. */
+/** The block's workouts: saved with its week (blockId), or, for older ones, done on its split (or program) in its dates. */
 export function blockSessions(b: Mesocycle, sessions: readonly WorkoutSession[]): WorkoutSession[] {
   if (!b.startedAtMs) return [];
   const end = b.endedAtMs ?? b.startedAtMs + b.weeks.length * WEEK;
   return sessions.filter((s) => s.endedAtMs != null && (workoutWeek(s)?.blockId === b.id
     || (!workoutWeek(s)?.blockId && s.startedAtMs >= b.startedAtMs! && s.startedAtMs < end
-      && (b.plan.kind === "none" || (b.plan.kind === "split" && s.source?.kind === "split" && s.source.parentId === b.plan.splitId)))));
+      && (b.plan.kind === "none" || (b.plan.kind === "split" && s.source?.kind === "split" && s.source.parentId === b.plan.splitId)
+        // A season on a program (F2): that program's workouts (30.102 counted none).
+        || (b.plan.kind === "program" && s.source?.kind === "program" && s.source.parentId === b.plan.programId)))));
 }
 
 const weekOf = (b: Mesocycle, s: WorkoutSession) => workoutWeek(s)?.blockId === b.id ? workoutWeek(s)!.number : Math.floor((s.startedAtMs - b.startedAtMs!) / WEEK) + 1;
@@ -90,9 +93,9 @@ export function blockHeadline(so: BlockSoFar): { name: string; changeKg: number 
 export type MusclesOf = (exerciseName: string) => MuscleGroup[] | undefined;
 
 /** Records set during the block: heaviest yet, or most reps at the heaviest weight yet. */
-export function blockRecords(b: Mesocycle, all: readonly WorkoutSession[]): HistoryPR[] {
+export function blockRecords(b: Mesocycle, all: readonly WorkoutSession[], before: readonly StartingLift[] = []): HistoryPR[] {
   const ids = new Set(blockSessions(b, all).map((s) => s.id));
-  const prs = historyPRs(all);
+  const prs = historyPRs(all, before);
   return [...prs.entries()].filter(([id]) => ids.has(id)).flatMap(([, p]) => p).filter((p) => p.kind === "weight");
 }
 

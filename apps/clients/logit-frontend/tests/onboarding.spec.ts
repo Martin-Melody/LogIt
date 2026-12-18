@@ -191,6 +191,19 @@ test.describe("your plan", () => {
     expect((await onboardingState(page))?.completed).toBe(true);
   });
 
+  test("back from the first workout goes home, not to the welcome screen, and keeps the workout (round 30, Dev)", async ({ page }) => {
+    await seedAnswers(page, 4, answers);
+    await goToOnboarding(page);
+    await page.getByRole("button", { name: "Start Upper A now" }).click();
+    await page.waitForURL(/\/session\/current/, { timeout: 10_000 });
+
+    await page.goBack();
+
+    await page.waitForURL(atHome, { timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Get started" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Continue workout" })).toBeVisible();
+  });
+
   test("'I'll start later' saves the plan and goes home", async ({ page }) => {
     await seedAnswers(page, 4, answers);
     await goToOnboarding(page);

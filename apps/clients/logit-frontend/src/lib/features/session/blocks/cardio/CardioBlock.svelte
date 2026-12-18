@@ -17,6 +17,12 @@
   import { coachFor } from "$lib/features/coaching/coachCache.svelte";
   import { currentSession } from "$lib/stores/currentSession.store";
   import { distanceInputValue, formatDistance, parseDistance, parseDuration } from "./cardioInput";
+  import { findBuiltinCardio, type CardioActivity, type CardioMeasure } from "@logit/core/domain/cardioActivity";
+  import { lastCardioIntervals } from "@logit/core/domain/exerciseHistory";
+  import { formatWeight, fromDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { reveal } from "$lib/transitions";
+  import { loadLibrary } from "$lib/data/library/library";
+  import { getWorkoutRepo } from "$lib/data/repoProvider";
 
   const {
     blockId,
@@ -266,6 +272,58 @@
   const totalDuration = $derived(
     sortedIntervals.reduce((sum, iv) => sum + (iv.durationMs ?? 0), 0)
   );
+  // ── Weight and distance (round 30, Dev: a sled push is kg and metres, not minutes and km) ──
+  // The library says how the activity is logged; a block that already has a weight stays weighted.
+  let measure = $state<CardioMeasure | null>(null);
+  // A derived name, so editing a set doesn't reload the library or the history.
+  const nameKey = $derived(data.activityName.trim().toLowerCase());
+  $effect(() => {
+    const name = nameKey;
+    void loadLibrary("cardio")
+      .then((entries) => (entries.find((e) => e.item.name.toLowerCase() === name)?.item as CardioActivity | undefined)?.measures ?? null)
+      .catch(() => null)
+      .then((m) => (measure = m ?? findBuiltinCardio(name)?.measures ?? null));
+  });
+  const weighted = $derived(measure === "weight-distance" || data.intervals.some((iv) => iv.weightKg != null));
+  const wUnit = get(profile).weightUnit;
+  let last = $state<CardioInterval[]>([]);
+  $effect(() => {
+    if (!weighted) return;
+    const name = nameKey;
+    void getWorkoutRepo().listAllSessions().then((all) => (last = lastCardioIntervals(all, name, get(currentSession)?.id))).catch(() => {});
+  });
+  const filled = (iv: CardioInterval | undefined) => !!iv && (iv.distanceM ?? 0) > 0;
+  /** What a set is planned at: the last done set above it, else last time's same set. */
+  function planFor(i: number): CardioInterval | undefined {
+    const above = sortedIntervals.slice(0, i).findLast(filled);
+    return above ?? last[i] ?? last.at(-1);
+  }
+  const loadText = (iv: CardioInterval | undefined) =>
+    !iv || !filled(iv) ? "" : `${iv.weightKg != null ? `${formatWeight(iv.weightKg, wUnit, { withUnit: false })} × ` : ""}${iv.distanceM} m`;
+  /** The folded row of a weighted block: "40 kg × 20 m · 50 kg × 20 m", the load with the distance. */
+  const loadedSummary = $derived(
+    sortedIntervals.filter((iv) => filled(iv) && (iv.weightKg ?? 0) > 0).map((iv) => `${formatWeight(iv.weightKg!, wUnit)} × ${formatDistance(iv.distanceM, unit)}`).join(" · "),
+  );
+  function weightValue(kg: number | null | undefined): string {
+    return kg == null ? "" : formatWeight(kg, wUnit, { withUnit: false });
+  }
+  async function tick(iv: CardioInterval, i: number) {
+    const plan = planFor(i);
+    const distanceM = iv.distanceM ?? plan?.distanceM ?? null;
+    if (!distanceM) return;
+    await updateInterval(iv.id, { distanceM, weightKg: iv.weightKg ?? plan?.weightKg ?? null });
+  }
+  // A set's ⋯: its time (optional) and remove.
+  let setMenu = $state<CardioInterval | null>(null);
+  let timeShown = $state<string[]>([]);
+  // The sheet closes (setMenu = null) before a row acts, so each row keeps its own set.
+  function setMenuFor(iv: CardioInterval): ActionItem[] {
+    return [
+      { icon: Timer, label: "Time", value: iv.durationMs ? formatDuration(iv.durationMs) : "Add", onSelect: () => { timeShown = [...timeShown, iv.id]; } },
+      { icon: Trash2, label: "Remove this set", destructive: true, onSelect: () => void removeInterval(iv.id) },
+    ];
+  }
+
   let menuOpen = $state(false);
   const progress = $derived(blockProgress({ id: blockId, type: "cardio", orderIndex: 0, data }));
   const menuItems = $derived<ActionItem[]>([
@@ -320,7 +378,7 @@
       <button type="button" class="flex-1 min-w-0 h-11 pl-1 pr-2 text-left" onclick={startEdit} disabled={saving} aria-label="{data.activityName} — rename">
         <span class="block truncate font-semibold {stage === 'current' ? 'text-[17px]' : 'text-[15px]'}">{data.activityName}</span>
         {#if data.planned && !collapsed}<span class="block truncate text-xs font-normal text-info tabular-nums">Planned: {data.planned}</span>{/if}
-        {#if collapsed}<span class="block truncate text-xs font-normal text-muted-foreground tabular-nums">Cardio{totalDuration > 0 ? ` · ${formatDuration(totalDuration)}` : ""}{totalDistance > 0 ? ` · ${formatDistance(totalDistance, unit)}` : ""}</span>{/if}
+        {#if collapsed}<span class="block truncate text-xs font-normal text-muted-foreground tabular-nums">{#if loadedSummary}{loadedSummary}{:else}Cardio{totalDuration > 0 ? ` · ${formatDuration(totalDuration)}` : ""}{totalDistance > 0 ? ` · ${formatDistance(totalDistance, unit)}` : ""}{/if}</span>{/if}
       </button>
     {/if}
 
@@ -366,7 +424,80 @@
 </div>
 
 <!-- Intervals -->
-{#if !collapsed}
+{#if !collapsed && weighted}
+  {#if sortedIntervals.length > 0}
+    <div class="grid grid-cols-[2rem_minmax(0,1fr)_4.75rem_3.25rem_2.75rem_2.25rem] gap-1.5 px-3 pb-1 pt-2 text-xs text-muted-foreground">
+      <span class="text-center">#</span>
+      <span>Last</span>
+      <span class="text-center">{weightUnitLabel(wUnit)}</span>
+      <span class="text-center">m</span>
+      <span></span>
+      <span></span>
+    </div>
+    {@const liveIntervals = liveIvOrder(sortedIntervals)}
+    <div bind:this={ivListEl}>
+      {#each liveIntervals as iv, i (iv.id)}
+        {@const plan = filled(iv) ? undefined : planFor(i)}
+        {@const done = filled(iv)}
+        <div class="grid grid-cols-[2rem_minmax(0,1fr)_4.75rem_3.25rem_2.75rem_2.25rem] items-center gap-1.5 px-3 py-0.5 transition-colors {done ? 'bg-muted/40' : ''} {ivDragId === iv.id ? 'opacity-50' : ''}">
+          <!-- The set number is the drag handle, as on a lift. -->
+          <button type="button" class="flex h-11 items-center justify-center rounded-md text-xs tabular-nums text-muted-foreground cursor-grab active:cursor-grabbing touch-none"
+            style="touch-action: none" use:ivGripAction={iv.id} aria-label="Set {i + 1}, drag to reorder" tabindex="-1" disabled={saving}>{i + 1}</button>
+          <span class="truncate text-xs text-muted-foreground tabular-nums">{loadText(last[i])}</span>
+          <input
+            class="h-10 w-full rounded-md border border-border bg-background px-2 text-center text-[15px] font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-ring placeholder:font-medium placeholder:text-info"
+            type="text" inputmode="decimal" aria-label="Set {i + 1} {weightUnitLabel(wUnit)}"
+            placeholder={weightValue(plan?.weightKg)} value={weightValue(iv.weightKg)} disabled={saving}
+            onfocus={(e) => (e.currentTarget as HTMLInputElement).select()}
+            onchange={(e) => {
+              const n = Number((e.currentTarget as HTMLInputElement).value.replace(",", "."));
+              void updateInterval(iv.id, { weightKg: Number.isFinite(n) && n > 0 ? fromDisplayWeight(n, wUnit) : null });
+            }}
+          />
+          <input
+            class="h-10 w-full rounded-md border border-border bg-background px-1 text-center text-[15px] font-semibold tabular-nums focus:outline-none focus:ring-1 focus:ring-ring placeholder:font-medium placeholder:text-info"
+            type="text" inputmode="numeric" aria-label="Set {i + 1} metres"
+            placeholder={plan?.distanceM ? String(plan.distanceM) : ""} value={iv.distanceM ? String(iv.distanceM) : ""} disabled={saving}
+            onfocus={(e) => (e.currentTarget as HTMLInputElement).select()}
+            onchange={(e) => {
+              const n = Math.round(Number((e.currentTarget as HTMLInputElement).value.replace(",", ".")));
+              void updateInterval(iv.id, { distanceM: Number.isFinite(n) && n > 0 ? n : null });
+            }}
+          />
+          <button type="button" class="flex h-11 w-11 items-center justify-center justify-self-center" disabled={saving || done || !(iv.distanceM || plan?.distanceM)}
+            onclick={() => void tick(iv, i)} aria-label={done ? `Set ${i + 1} done` : `Mark set ${i + 1} done`}>
+            <span class="flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors {done ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground'}">
+              {#if done}<Check class="h-3 w-3" />{/if}
+            </span>
+          </button>
+          <button type="button" class="flex h-11 w-9 items-center justify-center justify-self-center rounded-md text-muted-foreground hover:text-foreground"
+            disabled={saving} aria-label="Set {i + 1} options" onclick={() => (setMenu = iv)}>
+            <MoreHorizontal class="h-4 w-4" />
+          </button>
+        </div>
+        {#if iv.durationMs || timeShown.includes(iv.id)}
+          <label class="flex items-center gap-2 px-3 pb-1 pl-12 text-xs text-muted-foreground" transition:reveal>
+            Time
+            <input class="h-9 w-20 rounded-md border border-border bg-background px-2 text-center text-sm font-semibold tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              type="text" inputmode="numeric" placeholder="min" aria-label="Set {i + 1} time" value={durationInputValue(iv.durationMs)} disabled={saving}
+              onchange={(e) => {
+                const input = e.currentTarget as HTMLInputElement;
+                const ms = parseDuration(input.value);
+                input.value = durationInputValue(ms);
+                void updateInterval(iv.id, { durationMs: ms });
+              }} />
+          </label>
+        {/if}
+      {/each}
+    </div>
+  {/if}
+  <ActionSheet open={!!setMenu} onOpenChange={(v) => { if (!v) setMenu = null; }} title="Set {setMenu ? sortedIntervals.findIndex((x) => x.id === setMenu!.id) + 1 : ''}" subtitle={data.activityName} items={setMenu ? setMenuFor(setMenu) : []} />
+  <div class="flex flex-wrap gap-2 px-3 pt-2 pb-3">
+    <button type="button" class={addButton} disabled={saving} onclick={addInterval}>
+      <Plus class="h-3.5 w-3.5" /> Add a set
+    </button>
+  </div>
+{:else if !collapsed}
   {#if sortedIntervals.length > 0}
     <!-- Column headers -->
     <div class="grid grid-cols-[2.25rem_1.25rem_1fr_1fr_2.75rem] gap-1.5 px-3 py-1 text-xs text-muted-foreground border-b border-border">

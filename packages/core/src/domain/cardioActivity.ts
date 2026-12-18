@@ -4,9 +4,15 @@ import { CORE_VIDEOS } from "./coreVideos";
 /**
  * What a cardio activity is logged with. Every cardio interval can hold a time and a
  * distance; this only says whether distance is worth asking for (no one measures a jump
- * rope session in metres).
+ * rope session in metres). "weight-distance" is a loaded push or carry (sled, yoke): kg and
+ * metres like a lift with metres for reps, time optional (round 30, Dev).
  */
-export type CardioMeasure = "time" | "time-distance";
+export type CardioMeasure = "time" | "time-distance" | "weight-distance";
+
+/** A stored or shared measure, read safely (older apps only know the first two). */
+export function cardioMeasureOf(v: unknown): CardioMeasure {
+  return v === "time" || v === "weight-distance" ? v : "time-distance";
+}
 
 export type CardioActivity = {
   id: string;
@@ -60,8 +66,10 @@ export const BUILTIN_CARDIO: CardioActivity[] = [
     ["Log each set of lengths as an interval", "Note the stroke"]),
   act("cardio:jump-rope", "Jump Rope", "time",
     ["Small jumps on the balls of the feet", "Turn the rope with the wrists"]),
-  act("cardio:sled-push", "Sled Push", "time-distance",
-    ["Arms locked or bent, low body angle", "Drive with the legs, short powerful steps", "Note the load"]),
+  act("cardio:sled-push", "Sled Push", "weight-distance",
+    ["Arms locked or bent, low body angle", "Drive with the legs, short powerful steps"]),
+  act("cardio:yoke-carry", "Yoke Carry", "weight-distance",
+    ["Brace before it leaves the floor", "Short, quick steps, eyes ahead"]),
   act("cardio:battle-ropes", "Battle Ropes", "time",
     ["Athletic stance, slight squat", "Keep the waves going to the anchor"]),
   act("cardio:boxing", "Boxing / Bag Work", "time",

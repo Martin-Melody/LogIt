@@ -2,8 +2,10 @@ import { get } from "svelte/store";
 import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
 import { profile } from "$lib/stores/profile.store";
 import { getExerciseRepo, getNutritionRepo } from "$lib/data/repoProvider";
-import { pushWeightEntry } from "$lib/sync/syncService";
-import { createWeightEntry, localDateIso, type WeightEntry } from "@logit/core/domain/nutrition";
+import { pushNutritionGoal, pushWeightEntry } from "$lib/sync/syncService";
+import { createWeightEntry, localDateIso, type NutritionGoal, type WeightEntry } from "@logit/core/domain/nutrition";
+import { withGoalWeight } from "@logit/core/nutrition/goalWeight";
+import { smoothWeightSeries } from "@logit/core/nutrition/trend";
 import { getLoadMode, makeBodyweightLookup, type BodyweightLookup } from "@logit/core/domain/bodyweight";
 import type { ExerciseType } from "@logit/core/domain/exercise";
 import { getSessionVolumeKg, type WorkoutSession } from "@logit/core/domain/workout";
@@ -125,4 +127,18 @@ export function dismissBodyweightPrompt(): void {
   try {
     setAccountItem(DISMISSED_KEY, String(Date.now()));
   } catch {}
+}
+
+/** Today's weight: the trend, else the last weigh-in, else the profile's. */
+export function currentBodyweightKg(entries: WeightEntry[]): number | null {
+  return smoothWeightSeries(entries).currentKg ?? latestWeight(entries)?.weightKg ?? profileBodyweightKg();
+}
+
+/** Sets the goal weight on the nutrition goal (null clears it), making one if there's none (round 30, call D). */
+export async function saveGoalWeight(targetKg: number | null, opts: { currentKg: number | null; byIso?: string | null }): Promise<NutritionGoal> {
+  const repo = getNutritionRepo();
+  const next = withGoalWeight(await repo.getGoal().catch(() => null), targetKg, { ...opts, todayIso: localDateIso() });
+  await repo.saveGoal(next);
+  pushNutritionGoal(next);
+  return next;
 }

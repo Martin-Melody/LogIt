@@ -165,7 +165,7 @@
     const o = portionOptions(p.food.servings, { rawUnits }).find((x) => x.id === start.portionId);
     const grams = portionToGrams(start.amount, o);
     await log(
-      [loggedItemFromFood(p.food, meal, grams, portionLabel(start.amount, o, grams), start)],
+      [loggedItemFromFood(p.food, meal, grams, portionLabel(start.amount, o, rawUnits ? grams : null), start)],
       [p.food.id],
       meal,
     );

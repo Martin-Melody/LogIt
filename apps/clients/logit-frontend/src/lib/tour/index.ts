@@ -10,7 +10,10 @@ import { CHAPTERS } from "@logit/core/guide/walkthroughs";
 import type { Chapter } from "@logit/core/guide/types";
 import { guideApi } from "@logit/core/api/guideApi";
 import { markDone } from "@logit/core/guide/progress";
+import { onActiveOwnerChange } from "$lib/data/activeOwner";
+import { currentSession } from "$lib/stores/currentSession.store";
 import { apiClient } from "@logit/core/api/client";
+import { overlayOpen } from "$lib/stores/overlay.store";
 
 type DriverInstance = ReturnType<typeof createDriver>;
 let currentDriver: DriverInstance | null = null;
@@ -19,6 +22,19 @@ export function destroyActiveTour() {
   if (currentDriver?.isActive()) currentDriver.destroy();
   currentDriver = null;
 }
+
+// A tour never sits over something the lifter opened: a sheet or dialog, or another screen, ends it
+// (the bubble swallowed the first tap on Add exercise, round 30, Ciara).
+// The account journeys run as the phone app without a DOM observer, so it's checked for.
+if (browser && typeof MutationObserver !== "undefined") {
+  overlayOpen.subscribe((open) => open && destroyActiveTour());
+  // A screen change or a dialog appearing changes the DOM, so one observer covers both.
+  new MutationObserver(() => {
+    if (!currentDriver?.isActive()) return;
+    if (location.pathname !== tourPath || document.querySelector('[role="dialog"]:not(.driver-popover), [role="alertdialog"], [role="menu"]')) destroyActiveTour();
+  }).observe(document.documentElement, { childList: true, subtree: true });
+}
+let tourPath = "";
 
 const STORAGE_KEY = "logit:tours:v2";
 const LEGACY_KEY = "logit:tours:v1";
@@ -48,6 +64,9 @@ function load(): TourState {
 
 const _store = writable<TourState>(load());
 export const tourState = { subscribe: _store.subscribe };
+// Read again once the active account is known (and when it changes): read at import, before it was,
+// the phone found nothing seen and Home's tour came back on every start (round 30, Jess).
+if (browser) onActiveOwnerChange(() => _store.set(load()));
 
 function save(next: TourState) {
   _store.set(next);
@@ -97,6 +116,8 @@ export function autoTour(id: string, openedAt?: number) {
   if (!replay && !SELF_STARTING.has(id)) return;
   if (!replay) {
     if (openedAt !== undefined && lastTapAt > openedAt) return;
+    // Not over a workout that's running: Home's tour opened mid-workout after Back (round 30, Kev).
+    if (get(currentSession)) return;
     if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
   }
   if (replay) sessionStorage.removeItem(REPLAY_KEY);
@@ -143,6 +164,7 @@ export function startChapter(id: string, force = false) {
       opts.driver.destroy();
     },
   });
+  tourPath = location.pathname;
   currentDriver.drive();
 }
 

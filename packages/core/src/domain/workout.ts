@@ -225,7 +225,13 @@ export type CardioInterval = {
   durationMs: number | null;
   distanceM: number | null;
   note: string | null;
+  /** The load, stored kg, for a weighted push or carry (CardioMeasure "weight-distance"). */
+  weightKg?: number | null;
 };
+
+/** A weighted push or carry that was done (Sled Push 40 kg × 20 m): an interval with a load and a distance or time. */
+export const isLoadedInterval = (iv: CardioInterval): boolean =>
+  (iv.weightKg ?? 0) > 0 && ((iv.distanceM ?? 0) > 0 || (iv.durationMs ?? 0) > 0);
 
 export type CardioBlockData = {
   activityName: string;
@@ -681,6 +687,8 @@ function replanSet(set: SetEntry, reps: number, weight: number, why: ReplanReaso
  * where 42.5 × 8 was planned turns the next 42.5 × 6 into 45 × 6); when the heavier weight rounds
  * back to the same one, the reps go up instead, by up to 2. The first re-plan keeps the
  * original in `target.planned`.
+ * `bodyKg`: for weights on top of bodyweight, the bodyweight the plan counted in, so the maths runs on the
+ * whole load (BW+25 × 9 where × 5 was planned moves BW+10 × 5 up; Martin, 2026-12-18).
  */
 export function replanAfterSet(
   session: WorkoutSession,
@@ -688,8 +696,26 @@ export function replanAfterSet(
   setId: string,
   /** The nearest loadable weight, and the next loadable one below a weight. */
   loads: { round: (kg: number) => number; down: (kg: number) => number },
+  bodyKg = 0,
 ): WorkoutSession {
+  if (!bodyKg) return updateStrengthBlock(session, exerciseEntryId, (data) => replanSets(data, setId, loads));
+  const by = (kg: number) => <T extends { weight: number }>(x: T): T => ({ ...x, weight: Math.round((x.weight + kg) * 1000) / 1000 });
+  const shift = (data: StrengthBlockData, kg: number): StrengthBlockData => ({
+    ...data,
+    sets: data.sets.map((x) => {
+      const t = x.target;
+      return { ...by(kg)(x), ...(t ? { target: { ...by(kg)(t), ...(t.planned ? { planned: by(kg)(t.planned) } : {}), ...(t.replanned ? { replanned: by(kg)(t.replanned) } : {}) } } : {}) };
+    }),
+  });
   return updateStrengthBlock(session, exerciseEntryId, (data) => {
+    const whole = shift(data, bodyKg);
+    const out = replanSets(whole, setId, { round: (kg) => loads.round(kg - bodyKg) + bodyKg, down: (kg) => loads.down(kg - bodyKg) + bodyKg });
+    return out === whole ? data : shift(out, -bodyKg);
+  });
+}
+
+function replanSets(data: StrengthBlockData, setId: string, loads: { round: (kg: number) => number; down: (kg: number) => number }): StrengthBlockData {
+  {
     const sorted = [...data.sets].sort((a, b) => a.orderIndex - b.orderIndex);
     const done = sorted.find((x) => x.id === setId);
     const t = done?.target;
@@ -728,14 +754,16 @@ export function replanAfterSet(
         weight = current.weight;
         reps = Math.max(1, Math.round(repsAtLoad(current.reps, current.weight * ratio, current.weight) ?? current.reps));
         if (over) reps = Math.min(reps, current.reps + SHORT_SET_REPS);
-        else if (reps < current.reps - SHORT_SET_REPS) [weight, reps] = [loads.down(current.weight), current.reps];
+        // A step lighter at the planned reps, unless that step is more than a fifth of it: a 5 kg dumbbell's is half,
+        // so it keeps its weight with the fewer reps, as the planner does (round 30, 30.149: a raise's last set 5 → 2.5).
+        else if (reps < current.reps - SHORT_SET_REPS && loads.down(current.weight) >= current.weight * 0.8 - 1e-9) [weight, reps] = [loads.down(current.weight), current.reps];
       }
       if (weight === current.weight && reps === current.reps) continue;
       next.set(set.id, replanSet(set, reps, weight, over ? "over" : "short"));
     }
     if (next.size === 0) return base;
     return { ...base, sets: base.sets.map((x) => next.get(x.id) ?? x) };
-  });
+  }
 }
 
 /**
@@ -760,11 +788,12 @@ export function stepUpAfterEasySet(session: WorkoutSession, exerciseEntryId: str
 }
 
 /** How many reps under its aim a logged set fell, counted at the planned weight so a set
- * done heavier or lighter is judged fairly; null without a loaded plan. Negative = over. */
-export function shortBy(set: SetEntry): number | null {
+ * done heavier or lighter is judged fairly; null without a loaded plan. Negative = over.
+ * `bodyKg`: the bodyweight under a weight that's on top of bodyweight. */
+export function shortBy(set: SetEntry, bodyKg = 0): number | null {
   const t = set.target;
-  if (!t || !(t.weight > 0) || !(set.reps > 0)) return null;
-  const atPlan = repsAtLoad(set.reps, set.weight, t.weight);
+  if (!t || !(t.weight + bodyKg > 0) || !(set.reps > 0)) return null;
+  const atPlan = repsAtLoad(set.reps, set.weight + bodyKg, t.weight + bodyKg);
   return atPlan === null ? null : t.reps - atPlan;
 }
 
@@ -956,7 +985,9 @@ export function getExerciseVolumeKg(
 ): number {
   const mode = getLoadMode(opts.exerciseType, ex.sets.map((s) => s.weight), ex.exerciseName);
   let vol = 0;
-  for (const set of ex.sets) vol += getSetVolumeKg(set, mode, opts.bodyweightKg);
+  // Working sets only, as the set counts are: 22 sets and a volume with the warm-ups against the workout's
+  // "20 of 20" (round 30, call L; the analytics already counted working sets).
+  for (const set of ex.sets) if (set.setType !== "warmup") vol += getSetVolumeKg(set, mode, opts.bodyweightKg);
   return vol;
 }
 
@@ -1943,7 +1974,8 @@ export function adjustRest(
       const set = data.sets.find((s) => s.id === setId && typeof s.restStartedAtMs === "number");
       if (!set) return block;
       changed = true;
-      const restDurationMs = Math.max(0, mobilityRestMs(set, data) + deltaMs);
+      // 1 ms, not 0: a mobility rest of 0 means "use the block's rest" (mobilityRestMs), which would restart it.
+      const restDurationMs = Math.max(1, mobilityRestMs(set, data) + deltaMs);
       return { ...block, data: { ...data, sets: data.sets.map((s) => (s.id === setId ? { ...s, restDurationMs } : s)) } };
     }
     return block;

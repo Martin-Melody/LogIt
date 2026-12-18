@@ -52,7 +52,8 @@ const ALIASES: Record<string, string> = {
   "lat pull down": "lat pulldown", "skull crusher": "skullcrusher", "skull crushers": "skullcrusher", "facepull": "face pull",
 };
 
-const EQUIPMENT = new Set(["barbell", "dumbbell", "dumbbells", "db", "bb", "cable", "machine", "smith", "kettlebell", "kb", "band", "ez", "bar", "bodyweight"]);
+// Position words too: "lying leg curl" found nothing next to Leg Curl (round 30, Pat).
+const EQUIPMENT = new Set(["barbell", "dumbbell", "dumbbells", "db", "bb", "cable", "machine", "smith", "kettlebell", "kb", "band", "ez", "bar", "bodyweight", "lying", "seated", "standing"]);
 
 export async function loadExerciseIndex(sessions: WorkoutSession[]): Promise<ExerciseIndex> {
   const byKey = new Map<string, ExerciseInfo>();

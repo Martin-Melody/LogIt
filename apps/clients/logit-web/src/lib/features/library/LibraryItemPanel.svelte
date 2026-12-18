@@ -166,9 +166,10 @@
       {:else if entry.kind === "cardio"}
         <div>
           <span class={label}>Measured by</span>
-          <div class="inline-grid grid-cols-2 gap-[3px] rounded-[9px] bg-muted p-[3px]">
-            <button type="button" class={segBtn(measures === "time-distance")} aria-pressed={measures === "time-distance"} onclick={() => (measures = "time-distance")}>Time and distance</button>
+          <div class="inline-grid grid-cols-3 gap-[3px] rounded-[9px] bg-muted p-[3px]">
+            <button type="button" class={segBtn(measures === "time-distance")} aria-pressed={measures === "time-distance"} onclick={() => (measures = "time-distance")}>Time, distance</button>
             <button type="button" class={segBtn(measures === "time")} aria-pressed={measures === "time"} onclick={() => (measures = "time")}>Time</button>
+            <button type="button" class={segBtn(measures === "weight-distance")} aria-pressed={measures === "weight-distance"} onclick={() => (measures = "weight-distance")}>Weight, distance</button>
           </div>
         </div>
       {:else}
@@ -179,7 +180,7 @@
         </div>
         <div>
           <span class={label}>Measured by</span>
-          <div class="inline-grid grid-cols-2 gap-[3px] rounded-[9px] bg-muted p-[3px]">
+          <div class="inline-grid grid-cols-3 gap-[3px] rounded-[9px] bg-muted p-[3px]">
             <button type="button" class={segBtn(metric === "hold")} aria-pressed={metric === "hold"} onclick={() => (metric = "hold")}>Hold</button>
             <button type="button" class={segBtn(metric === "reps")} aria-pressed={metric === "reps"} onclick={() => (metric = "reps")}>Reps</button>
           </div>

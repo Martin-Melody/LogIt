@@ -12,7 +12,8 @@
   import { page } from "$app/state";
   import * as Alert from "$lib/components/ui/alert";
   import { Skeleton } from "$lib/components/ui/skeleton";
-  import { getWebDeps } from "$lib/deps";
+  import { getWebDeps, loadStartingLifts } from "$lib/deps";
+  import type { StartingLift } from "@logit/core/domain/startingLift";
   import { viewingClient } from "$lib/viewingClient.svelte";
   import {
     blockDisplayName,
@@ -47,6 +48,7 @@
   // the right. Read-only: workouts are logged on the phone.
 
   let sessions = $state<WorkoutSession[]>([]);
+  let before = $state<StartingLift[]>([]);
   let blockTags = $state<Map<string, TrainingBlockTag>>(new Map());
   /** "90% today · planned 70 kg", or "70% · Left shoulder · planned 85 kg", for a done exercise planned lighter. */
   function lighterLine(b: WorkoutSession["blocks"][number]): string | null {
@@ -70,7 +72,8 @@
     loading = true;
     error = null;
     try {
-      const all = await getWebDeps(clientId ?? undefined).workoutRepo.listAllSessions();
+      const [all, typed] = await Promise.all([getWebDeps(clientId ?? undefined).workoutRepo.listAllSessions(), loadStartingLifts(clientId ?? undefined)]);
+      before = typed;
       sessions = all.filter((s) => s.endedAtMs != null).sort((a, b) => b.startedAtMs - a.startedAtMs);
       // Your blocks (B50): sessions grouped by block and week, each with its week.
       void loadBlocks(clientId ?? undefined).then((b) => (myBlocks = b), () => {});
@@ -91,7 +94,7 @@
   });
 
   const comparisons = $derived<Map<string, SessionComparison>>(compareSessions(sessions));
-  const prs = $derived<Map<string, HistoryPR[]>>(historyPRs(sessions));
+  const prs = $derived<Map<string, HistoryPR[]>>(historyPRs(sessions, before));
   const filtered = $derived(query.trim() ? sessions.filter((s) => sessionMatches(s, query).length > 0 || sessionTitle(s).toLowerCase().includes(query.trim().toLowerCase())) : sessions);
 
   const todayIso = localDateIso(new Date());

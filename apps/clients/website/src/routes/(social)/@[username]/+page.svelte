@@ -51,6 +51,13 @@
     <!-- Canvas P1: what a coach offers, and Ask to be coached (on the web app, where the ask happens). -->
     <CoachingSection section={p.coaching} name={p.displayName} class="rounded-2xl border border-border p-4"
       askHref={linkAsk.href} askLabel={linkAsk.label} />
+  {:else if data.link?.state === "active"}
+    <!-- A coach's invite link before they've filled in their coaching section: the link still has to lead
+         somewhere (round 30, Sam opened Pat's link and found only Follow). -->
+    <div class="flex flex-col gap-3 rounded-2xl border border-border p-4">
+      <p class="text-[15px]"><b class="font-semibold">{p.displayName}</b> sent you a link to be coached on LogIt.</p>
+      <a href={linkAsk.href} class="rounded-lg bg-primary px-4 py-3 text-center font-semibold text-primary-foreground hover:bg-primary/90">{linkAsk.label ?? "Ask to be coached"}</a>
+    </div>
   {/if}
   <!-- Design canvas PR5: the same Training cards as the app. Both tabs are in the page for search engines. -->
   {#if hasCards}

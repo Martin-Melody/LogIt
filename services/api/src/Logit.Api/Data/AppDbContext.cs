@@ -37,6 +37,7 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
     public DbSet<DmReaction> DmReactions => Set<DmReaction>();
     public DbSet<Story> Stories => Set<Story>();
     public DbSet<StoryView> StoryViews => Set<StoryView>();
+    public DbSet<WorkoutCheer> WorkoutCheers => Set<WorkoutCheer>();
     public DbSet<CloseFriend> CloseFriends => Set<CloseFriend>();
     public DbSet<StoryHide> StoryHides => Set<StoryHide>();
     public DbSet<Photo> Photos => Set<Photo>();
@@ -344,6 +345,7 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
              .OnDelete(DeleteBehavior.Cascade);
             e.HasOne(n => n.Group).WithMany().HasForeignKey(n => n.GroupId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(n => n.Event).WithMany().HasForeignKey(n => n.EventId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(n => n.Session).WithMany().HasForeignKey(n => n.SessionId).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<DmThread>(e =>
@@ -495,6 +497,13 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
             e.HasOne(v => v.Story).WithMany().HasForeignKey(v => v.StoryId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(v => v.Viewer).WithMany().HasForeignKey(v => v.ViewerId).OnDelete(DeleteBehavior.Cascade);
         });
+        model.Entity<WorkoutCheer>(e =>
+        {
+            e.HasKey(c => new { c.SessionId, c.UserId });
+            e.HasIndex(c => c.UserId);
+            e.HasOne(c => c.Session).WithMany().HasForeignKey(c => c.SessionId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
         model.Entity<CloseFriend>(e =>
         {
             e.HasKey(c => new { c.OwnerId, c.FriendId });
@@ -580,6 +589,8 @@ public class AppDbContext(DbContextOptions options) : DbContext(options)
             e.HasIndex(l => l.CoachId);
             e.Property(l => l.Code).HasMaxLength(16);
             e.Property(l => l.Name).HasMaxLength(CoachInviteLinkLimits.MaxNameChars);
+            e.Property(l => l.ProgramId).HasMaxLength(64);
+            e.Property(l => l.ProgramStart).HasMaxLength(8);
             e.HasOne(l => l.Coach)
              .WithMany()
              .HasForeignKey(l => l.CoachId)

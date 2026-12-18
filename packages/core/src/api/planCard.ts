@@ -78,7 +78,7 @@ export function planCardModel(
       badge: null,
       source: null,
       text: opts.canBuyHere
-        ? "Everything on this phone is free, backup included. Pro adds sync between phones and the web dashboard."
+        ? "Everything on this phone is free, backup included."
         : "The app itself is free, and a free account backs up one phone. Pro adds sync between phones and the web dashboard. Plans are bought in the LogIt Android app.",
       primary: opts.canBuyHere ? { action: "plans", label: "See plans" } : null,
       secondary: null,

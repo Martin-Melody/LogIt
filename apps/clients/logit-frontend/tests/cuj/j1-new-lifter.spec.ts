@@ -59,7 +59,7 @@ for (const unit of ["kg", "lb"] as const) {
     await page.getByRole("group", { name: /how many more could you have done/ }).waitFor();
     await page.waitForTimeout(450); // the question ignores taps in its first 400 ms
     await tap(page.getByRole("group", { name: /how many more could you have done/ }).getByRole("button").filter({ hasText: /^3\+$/ }));
-    await expect(page.getByText("You had 3 or more left, so sets 2 and 3 go up.")).toBeVisible();
+    await expect(page.getByText("Set 1 had 3 or more left, so sets 2 and 3 go up.")).toBeVisible();
     await expect(page.getByRole("textbox", { name: `Set 2 weight (${lb ? "lb" : "kg"})` })).toHaveAttribute("placeholder", lb ? "55" : "25");
     await step("easy set moves the next up");
     await doWorkout(journey, {
@@ -79,7 +79,7 @@ for (const unit of ["kg", "lb"] as const) {
       await expect(page.getByRole("heading", { name: "Full Body A, done" })).toBeVisible();
       await step("when will you train");
       await tap(page.getByRole("button", { name: "That's my plan" }));
-      await tap(page.getByRole("dialog", { name: "Don't lose today's progress" }).getByRole("button", { name: "Not now" }));
+      await tap(page.getByRole("dialog", { name: "Keep today's progress on any phone" }).getByRole("button", { name: "Not now" }));
     }
     await expect(page).toHaveURL(/\/$/);
     // Tomorrow is the next workout in the plan, not the one just done (decision 1).
@@ -136,8 +136,9 @@ for (const unit of ["kg", "lb"] as const) {
     await page.goto("/");
     await expect(page.getByText("This week · 0 of 3")).toBeVisible();
     await expect(page.getByText("1-week streak").first()).toBeVisible();
-    // Friday was Full Body A, so the new week starts with B.
-    await expect(page.getByRole("heading", { name: "Full Body B", exact: true }).first()).toBeVisible();
+    // Weekdays win (Martin, 17 Dec): from the second week each workout is on its own weekday, so Monday is A
+    // again though Friday was A (week one carried on from the workout done before it, decision 1).
+    await expect(page.getByRole("heading", { name: "Full Body A", exact: true }).first()).toBeVisible();
     await noKg(page);
     await step("next monday");
   });

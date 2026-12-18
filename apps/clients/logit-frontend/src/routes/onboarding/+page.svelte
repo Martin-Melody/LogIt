@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { toast } from "svelte-sonner";
   import { repRangesFromHistory } from "@logit/core/import/repRangesFromHistory";
   import { getProgressionDeps } from "$lib/usecases/progressionDeps";
   import { saveExerciseProgressionSettings } from "@logit/core/usecases/progression/exerciseProgressionSettings";
@@ -10,8 +11,9 @@
   // started" to a workout. The answers build a plan (core domain/starterPlan.ts) that is
   // saved as an ordinary split on a weekday schedule, with each exercise's rep range set
   // from the goal and the days a week as the weekly target.
-  import { goto } from "$app/navigation";
+  import { afterNavigate, goto } from "$app/navigation";
   import { onMount } from "svelte";
+  import { get } from "svelte/store";
   import { fade } from "svelte/transition";
   import { ArrowLeft, Plus, X } from "lucide-svelte";
   import * as Select from "$lib/components/ui/select";
@@ -39,6 +41,11 @@
   import { setMovesMissed } from "$lib/features/onboarding/weekSessions";
   import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
   import { createSplit } from "@logit/core/domain/WorkoutSplit";
+  import { chip } from "$lib/components/ui/choice";
+  import { DateField } from "$lib/components/ui/date-field";
+  import { createSeason, seasonName } from "$lib/features/blocks/seasons";
+  import { newOwnPlan } from "$lib/features/plans/ownPlans";
+  import { weeksToMeet } from "@logit/core/domain/season";
   import { sourceFromSplitDay } from "@logit/core/domain/sessionHistory";
   import { planSplitDay } from "$lib/usecases/startSessionFromSplitDay";
   import ExerciseSearchInput from "$lib/components/ExerciseSearchInput.svelte";
@@ -86,6 +93,10 @@
     style: TrainingStyle;
     /** B32 "Train in blocks?": null until asked; Skip is "no". */
     blocks?: "deload" | "when-needed" | "no" | null;
+    /** I compete (F1): how they train, on which weekdays (0 Sun–6 Sat), and a meet day if there's one. */
+    trainAs?: "powerlifting" | "upperlower" | "own";
+    weekdays?: number[];
+    meetIso?: string | null;
   };
   type LiftRow = { exerciseId?: string; name: string; weight: string; reps: string };
   const DEFAULT_LIFTS: LiftRow[] = ["Squat", "Bench Press", "Deadlift", "Overhead Press"].map((name) => ({ name, weight: "", reps: "" }));
@@ -118,11 +129,22 @@
   // your history (E2), whose found split can replace days and plan. An old saved step past the
   // end (the name step of the previous onboarding) starts again from the goal.
   const experienced = $derived(answers.experience === "2plus" || answers.experience === "compete");
+  // I compete (F1): the days step asks how they train, which weekdays, and a meet; a meet makes a season to it,
+  // so "Train in blocks?" (10) isn't asked.
+  const competes = $derived(answers.experience === "compete" && !answers.historySplitId);
+  const meetSet = $derived(competes && !!answers.meetIso && answers.trainAs !== "own");
   // Under 2 years may have a history to bring too (steps 5, 6, 8, 9); Train your way (7) is for
   // the experienced, and for anyone who kept the split found in their history (it's where
   // they start from).
   const bringsHistory = $derived(experienced || answers.experience === "under2");
   const choosesStyle = $derived(experienced || !!answers.historySplitId);
+  // Someone already set up who comes back here with Back (from their first workout) goes home: "Get started"
+  // again started over (round 30, Dev). Arriving on purpose (an invite or a group link, to sign in) stays.
+  // From the workout counts too: Back right after it opened is redrawn by the root layout as a plain navigation (21.89).
+  afterNavigate(({ type, from }) => {
+    const back = type === "popstate" || !!from?.url.pathname.startsWith("/session");
+    if (back && get(onboarding).completed && !coachingReady) void goto("/", { replaceState: true });
+  });
   onMount(() => {
     const broken = step > 10 || (step === 10 && !experienced) || (step >= 2 && !answers.goal) || (step >= 3 && !answers.experience)
       || (step === 4 && !answers.days) || (step === 7 && !answers.days && !answers.historySplitId)
@@ -135,18 +157,19 @@
   /** Where Back goes: the path taken, not the step number. */
   function prevStep(s: number): number {
     if (s === 3) return bringsHistory ? (answers.imported ? 9 : answers.fresh ? 5 : 6) : 2;
-    if (s === 7) return experienced ? 10 : answers.historySplitId ? 9 : 4;
+    if (s === 7) return experienced ? (meetSet ? 4 : 10) : answers.historySplitId ? 9 : 4;
     if (s === 10) return answers.historySplitId ? 9 : 4;
     return ({ 1: 0, 2: 1, 4: 3, 5: 2, 6: 5, 8: 5, 9: 5 } as Record<number, number>)[s] ?? 0;
   }
   /** [this step, of how many] for the progress bar. */
   const progress = $derived.by((): [number, number] => {
-    if (!bringsHistory) return [step, 4];
+    // Out of 6 until the experience answer picks the path, so the bar never goes backwards (round 30).
+    if (!bringsHistory) return [step, answers.experience ? 4 : 6];
     const order = answers.imported
       ? answers.historySplitId ? [1, 2, 5, 8, 9, 7] : [1, 2, 5, 8, 9, 3, 4]
       : answers.fresh ? [1, 2, 5, 3, 4] : [1, 2, 5, 6, 3, 4];
     if (choosesStyle && !order.includes(7)) order.push(7);
-    if (experienced) order.splice(order.indexOf(7), 0, 10);
+    if (experienced && !meetSet) order.splice(order.indexOf(7), 0, 10);
     return [order.indexOf(step) + 1, order.length];
   });
 
@@ -191,7 +214,7 @@
   const plan = $derived(
     answers.goal && answers.experience && answers.days
       ? buildStarterPlan(
-          { goal: answers.goal, experience: answers.experience, days: answers.days, equipment: answers.equipment, minutes: answers.minutes },
+          { goal: answers.goal, experience: answers.experience, days: answers.days, equipment: answers.equipment, minutes: answers.minutes, ...(answers.weekdays?.length ? { weekdays: answers.weekdays } : {}) },
           answers.kind ?? planKindFor(answers.days),
         )
       : null,
@@ -223,7 +246,8 @@
   }
   function liftMax(l: LiftRow): string | null {
     const n = liftNumbers(l);
-    return n ? `${formatEstimate(fromDisplayWeight(estimated1RM(n.weight, Math.min(n.reps, 12)), unit), unit)} max` : null;
+    // A single is the max itself, not "about" one (round 30, Ciara).
+    return n ? `${formatEstimate(fromDisplayWeight(estimated1RM(n.weight, Math.min(n.reps, 12)), unit), unit, { about: n.reps > 1 })} max` : null;
   }
   async function addLift(sel: { name: string; exerciseId?: string }) {
     addingLift = false;
@@ -253,7 +277,7 @@
     go(3);
   }
   function pickDays(days: DaysPerWeek) {
-    save({ days, kind: null });
+    save({ days, kind: null, weekdays: undefined });
     go(4);
   }
 
@@ -354,10 +378,63 @@
     }
     if (!plan) throw new Error("No plan yet");
     const split = await saveStarterPlan(plan, answers.goal ?? undefined);
-    await startBlockFromAnswer(split.id);
+    if (meetSet) await startMeetSeason({ kind: "split", splitId: split.id });
+    else await startBlockFromAnswer(split.id);
     resetTours();
     onboarding.complete();
     return split;
+  }
+
+  /** F1: a season to the meet day (F2), on the plan just made. */
+  async function startMeetSeason(plan: { kind: "split"; splitId: string } | { kind: "program"; programId: string }) {
+    if (!answers.meetIso) return;
+    const dateMs = Date.parse(`${answers.meetIso}T12:00:00`);
+    await createSeason({ kind: "meet" }, dateMs, seasonName({ kind: "meet" }, dateMs), null, plan).catch(() => null);
+  }
+
+  // ── How do you want to train? (F1, I compete) ──
+  const WEEK_CHIPS = [1, 2, 3, 4, 5, 6, 0];
+  let addingMeet = $state(!!answers.meetIso);
+  let meetIso = $state<string | undefined>(answers.meetIso ?? undefined);
+  $effect(() => { const v = meetIso ?? null; if (v !== (answers.meetIso ?? null)) save({ meetIso: v }); });
+  const pickedDays = $derived(answers.weekdays ?? [1, 3, 5]);
+  const meetWeeks = $derived(answers.meetIso ? weeksToMeet(Date.now(), Date.parse(`${answers.meetIso}T12:00:00`)) : null);
+  function toggleDay(wd: number) {
+    const has = pickedDays.includes(wd);
+    save({ weekdays: has ? pickedDays.filter((d) => d !== wd) : [...pickedDays, wd] });
+  }
+  /** The plan's day row (30.13): tap a day to train on it or not, on every path. The plan keeps its days in
+   * turn on the days picked. */
+  function togglePlanDay(wd: number) {
+    if (!plan) return;
+    const now = plan.days.map((d) => d.weekday).filter((d): d is number => d !== undefined);
+    const next = now.includes(wd) ? now.filter((d) => d !== wd) : [...now, wd];
+    if (next.length < 2) return void toast("A plan needs at least two days");
+    save({ weekdays: next, days: Math.max(2, Math.min(5, next.length)) as DaysPerWeek });
+  }
+  async function continueTraining() {
+    const n = pickedDays.length;
+    const days = Math.max(2, Math.min(5, n)) as DaysPerWeek;
+    const how = answers.trainAs ?? "powerlifting";
+    if (how !== "own") {
+      save({ trainAs: how, weekdays: pickedDays, days, kind: how === "powerlifting" ? "powerlifting" : "upperlower4" });
+      return go(4);
+    }
+    // My own program: an empty program on those days, to type in or import (never an empty split to fill, 30.12).
+    busy = "own";
+    error = null;
+    try {
+      if (answers.goal) setTrainingGoal(answers.goal);
+      const own = await newOwnPlan("My program", pickedDays);
+      goalsStore.setWeeklyTarget(n);
+      if (answers.meetIso) await startMeetSeason({ kind: "program", programId: own.id });
+      resetTours();
+      onboarding.complete();
+      await goto(`/programs/own/${own.id}`);
+    } catch (e) {
+      error = e instanceof Error ? e.message : "Couldn't make the program. Try again.";
+      busy = null;
+    }
   }
 
   /** B32: "Yes" runs the plan as a block from this week (four weeks, an easier fifth); "When I need it" has no set
@@ -374,6 +451,11 @@
   async function startNow() {
     busy = "start";
     error = null;
+    // A workout already going is never replaced by a new one: that lost Dev's squats (round 30).
+    if (get(currentSession)) {
+      await goto("/session/current");
+      return;
+    }
     try {
       if (choosesStyle) await applyTrainingStyle(answers.style);
       if (choosesStyle && answers.style === "own") {
@@ -526,6 +608,57 @@
       </div>
     </div>
 
+  {:else if step === 3 && competes}
+    <!-- F1: a competitor picks how they train (round 30, Ciara got Upper / Lower with curls), the days, and a meet. -->
+    <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
+      {@render header()}
+      <h2 class="text-2xl font-bold leading-tight mb-1.5">How do you want to train?</h2>
+      <p class="text-sm text-muted-foreground mb-5">You said you compete in powerlifting.</p>
+      <div class="flex flex-col gap-2" role="radiogroup" aria-label="How do you want to train?">
+        {#each [["powerlifting", "Powerlifting", `Squat, bench and deadlift each 2× a week, a few accessories.${answers.fresh ? "" : " Weights from your best lifts."}`], ["upperlower", "Upper / Lower", "General strength and size."], ["own", "My own program", "You follow a coach's sheet or your own. Type it in or import it after this."]] as [id, title, blurb] (id)}
+          {@const on = (answers.trainAs ?? "powerlifting") === id}
+          <button type="button" role="radio" aria-checked={on}
+            class="flex flex-col gap-0.5 min-h-[60px] rounded-xl px-4 py-3 text-left transition-colors {on ? 'border-2 border-primary bg-muted/50' : 'border border-border'}"
+            onclick={() => save({ trainAs: id as "powerlifting" | "upperlower" | "own" })}>
+            <span class="flex items-center justify-between gap-2"><span class="text-base font-semibold">{title}</span>{#if id === "powerlifting"}<span class="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">Suggested</span>{/if}</span>
+            <span class="text-sm text-muted-foreground">{blurb}</span>
+          </button>
+        {/each}
+      </div>
+      <div class="mt-5 flex flex-col gap-2">
+        <span class="text-sm font-medium" id="which-days">Which days?</span>
+        <div class="flex flex-wrap gap-1.5" role="group" aria-labelledby="which-days">
+          {#each WEEK_CHIPS as wd (wd)}
+            <button type="button" class="{chip(pickedDays.includes(wd))} min-w-11" aria-pressed={pickedDays.includes(wd)} aria-label={WEEKDAY_NAMES[wd]} onclick={() => toggleDay(wd)}>{WEEKDAY_NAMES[wd]!.slice(0, 3)}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="mt-5 flex flex-col gap-2">
+        {#if addingMeet}
+          <div class="flex flex-col gap-1.5" transition:fade={{ duration: 150 }}>
+            <span class="text-sm font-medium">Meet day</span>
+            <div class="flex items-center gap-2">
+              <DateField bind:value={meetIso} minIso={new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10)} aria-label="Meet day" class="h-11 flex-1" />
+              <button type="button" class="flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-border text-muted-foreground" aria-label="No meet" onclick={() => { addingMeet = false; meetIso = undefined; }}><X class="h-4 w-4" /></button>
+            </div>
+            <span class="text-[13px] text-muted-foreground">{meetWeeks ? `${meetWeeks} weeks away. A season to it: build, peak and a light meet week.` : "Your season ends on it: build, peak and a light meet week."}</span>
+          </div>
+        {:else}
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-sm">Got a meet coming up?</span>
+            <button type="button" class="h-10 shrink-0 rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (addingMeet = true)}>Add the date</button>
+          </div>
+        {/if}
+      </div>
+      <div class="flex-1 min-h-6"></div>
+      {#if error}<p class="mb-2 text-sm text-destructive" role="alert">{error}</p>{/if}
+      <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+        disabled={!pickedDays.length || busy !== null} onclick={() => void continueTraining()}>
+        {#if busy === "own"}<Spinner class="h-4 w-4" />{/if}
+        Continue
+      </button>
+    </div>
+
   {:else if step === 3}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
@@ -606,7 +739,7 @@
       </ul>
       {#if addingLift}
         <div class="mt-2.5" transition:fade={{ duration: 150 }}>
-          <ExerciseSearchInput placeholder="e.g. Front Squat" onConfirm={(sel) => void addLift(sel)} />
+          <ExerciseSearchInput clearOnConfirm placeholder="e.g. Front Squat" onConfirm={(sel) => void addLift(sel)} />
         </div>
       {:else}
         <button type="button" class="mt-2.5 flex h-12 items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-muted-foreground/50 text-sm font-medium"
@@ -786,20 +919,23 @@
         <ul class="grid grid-cols-7 gap-1 text-center" aria-label="Training days">
           {#each WEEK as wd, i (wd)}
             {@const day = plan.days.find((d) => d.weekday === wd)}
-            <li class="flex flex-col gap-1 text-[11px] text-muted-foreground" aria-label="{WEEKDAY_NAMES[wd]}: {day ? day.name : 'rest'}">
-              <span aria-hidden="true">{WEEK_LETTERS[wd]}</span>
-              <span aria-hidden="true" class="h-7 rounded-md flex items-center justify-center text-[11px] font-semibold {day ? (i % 2 ? 'bg-primary/80 text-primary-foreground' : 'bg-primary text-primary-foreground') : 'bg-muted'}">
-                {#if day && !building}{day.short}{/if}
-              </span>
+            <li>
+              <button type="button" class="flex min-h-11 w-full flex-col gap-1 text-[11px] text-muted-foreground" aria-pressed={!!day} aria-label="{WEEKDAY_NAMES[wd]}: {day ? day.name : 'rest'}" disabled={building} onclick={() => togglePlanDay(wd)}>
+                <span aria-hidden="true">{WEEK_LETTERS[wd]}</span>
+                <span aria-hidden="true" class="h-7 w-full rounded-md flex items-center justify-center text-[11px] font-semibold transition-colors motion-reduce:transition-none {day ? (i % 2 ? 'bg-primary/80 text-primary-foreground' : 'bg-primary text-primary-foreground') : 'bg-muted'}">
+                  {#if day && !building}{day.short}{/if}
+                </span>
+              </button>
             </li>
           {/each}
         </ul>
+        <p class="text-[13px] text-muted-foreground">Tap a day to change which days you train.</p>
         {#if showOtherPlans}
           <ul class="flex flex-col border-t border-border pt-2">
             {#each otherPlanKinds(plan.kind) as other (other.kind)}
               <li>
                 <button type="button" class="flex w-full min-h-11 items-center justify-between text-left text-sm"
-                  onclick={() => { save({ kind: other.kind }); showOtherPlans = false; }}>
+                  onclick={() => { save({ kind: other.kind, ...(competes ? {} : { weekdays: undefined }) }); showOtherPlans = false; }}>
                   <span class="font-medium">{other.name}</span>
                   <span class="text-muted-foreground">{other.daysPerWeek} days</span>
                 </button>
@@ -817,6 +953,10 @@
       <div class="mt-4 flex flex-col gap-2 rounded-xl bg-muted p-4">
         <!-- The length is the chip above; a second "about 40 min" for the same thing read as a contradiction (21.16). -->
         <p class="text-sm font-semibold">First up: {firstDay.name}</p>
+        {#if firstDay.weekday !== undefined && firstDay.weekday !== new Date().getDay()}
+          <!-- Call A (round 30, Dev: Wednesday shows B on the row but "First up: A"): say why. -->
+          <p class="-mt-1 text-[13px] text-muted-foreground">Usually {WEEKDAY_NAMES[firstDay.weekday]}. Your first workout is the first day, whenever you start; the days after keep their order.</p>
+        {/if}
         <ul class="flex flex-col gap-1.5 text-sm">
           {#each firstDay.exercises as ex, i (ex.name)}
             {#if building}
@@ -834,7 +974,7 @@
       {#if error}<p class="mb-2 text-sm text-destructive" role="alert">{error}</p>{/if}
       {#if experienced}
         <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold disabled:opacity-60"
-          disabled={building} onclick={() => go(10)}>Continue</button>
+          disabled={building} onclick={() => go(meetSet ? 7 : 10)}>Continue</button>
       {:else}
         <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
           disabled={busy !== null || building} onclick={() => void startNow()}>

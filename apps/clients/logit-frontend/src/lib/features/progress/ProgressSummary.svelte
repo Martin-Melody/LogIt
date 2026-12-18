@@ -7,6 +7,7 @@
   import * as Tabs from "$lib/components/ui/tabs";
   import { Button } from "$lib/components/ui/button";
   import { ChevronLeft, ChevronRight } from "lucide-svelte";
+  import WeightTile from "$lib/features/bodyweight/WeightTile.svelte";
   import WidgetViewRenderer from "$lib/features/widgets/render/WidgetViewRenderer.svelte";
   import { cardPeriod, coachCard, type CardCheckin, type CoachCardInput } from "@logit/core/domain/coachCards";
   import { coachHabitAsHabit } from "@logit/core/domain/CoachHabit";
@@ -85,10 +86,19 @@
   });
   const key = $derived.by(() => { const d = new Date(period.fromMs); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
   const sentNote = $derived(kind === "month" ? (reports.filter((r) => r.report.month === key).at(-1) ?? null) : null);
-  const views = $derived(base ? (["training", "body", "food", "habits"] as const).map((id) => coachCard(id, { ...base!, now: Date.now(), period, diaryDays: days, weightUnit: $profile.weightUnit })) : []);
+  // Weight is the tile on top (call D), so the Body card keeps measurements and photos only here, and goes
+  // when it has neither.
+  const views = $derived(base
+    ? (["training", "body", "food", "habits"] as const)
+        .map((id) => ({ id, view: coachCard(id, { ...base!, ...(id === "body" ? { weights: [] } : {}), now: Date.now(), period, diaryDays: days, weightUnit: $profile.weightUnit }) }))
+        .filter((x) => !(x.id === "body" && x.view.empty))
+        .map((x) => x.view)
+    : []);
 </script>
 
 <div class="flex flex-col gap-3">
+  <!-- Call D (round 30): weight has a home on Progress, not only under Nutrition. -->
+  <WeightTile />
   <div class="flex items-center gap-1">
     <Tabs.Root value={kind} onValueChange={(v) => { kind = v as typeof kind; monthsBack = 0; }} class="flex-1">
       <Tabs.List class="w-full">

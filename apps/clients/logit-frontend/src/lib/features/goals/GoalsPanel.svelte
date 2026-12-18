@@ -60,7 +60,7 @@
         <Target class="h-6 w-6 text-muted-foreground/60" />
         <p class="text-sm font-medium">No goals yet</p>
         <p class="max-w-64 text-xs text-muted-foreground">
-          Set one, like bench 100 kg or 20 pull-ups, and see when you'll get there at the pace you're going.
+          Set one, like bench {unit === "lbs" ? "225 lb" : "100 kg"} or 20 pull-ups, and see when you'll get there at the pace you're going.
         </p>
         <Button size="sm" href="/progress/goals/new" class="mt-2">Set a goal</Button>
       </Card.Content>

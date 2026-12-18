@@ -7,7 +7,8 @@
   import { Button } from "$lib/components/ui/button";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import { toast } from "$lib/components/ui/sonner";
-  import { getWebDeps } from "$lib/deps";
+  import { getWebDeps, loadStartingLifts } from "$lib/deps";
+  import type { StartingLift } from "@logit/core/domain/startingLift";
   import { loadSplits } from "$lib/features/plan/splits";
   import { loadExerciseIndex } from "$lib/features/plan/exerciseIndex";
   import { weightUnit } from "$lib/weightUnit.svelte";
@@ -24,12 +25,14 @@
   let all = $state<Mesocycle[]>([]);
   let split = $state<WorkoutSplit | null>(null);
   let sessions = $state<WorkoutSession[]>([]);
+  let before = $state<StartingLift[]>([]);
   let worked = $state<WorkedRow[]>([]);
   let next = $state<NextSetsRow[]>([]);
   let musclesOf: (n: string) => MuscleGroup[] | undefined = () => undefined;
 
   onMount(async () => {
-    const [b, s, sp] = await Promise.all([loadBlocks().catch(() => []), getWebDeps().workoutRepo.listAllSessions().catch(() => []), loadSplits().catch(() => [])]);
+    const [b, s, sp, typed] = await Promise.all([loadBlocks().catch(() => []), getWebDeps().workoutRepo.listAllSessions().catch(() => []), loadSplits().catch(() => []), loadStartingLifts()]);
+    before = typed;
     all = b; sessions = s.filter((x) => x.endedAtMs != null);
     block = b.find((x) => x.id === page.params.id) ?? null;
     if (block?.plan.kind === "split") { const id = block.plan.splitId; split = sp.find((x) => x.id === id) ?? null; }
@@ -44,7 +47,7 @@
   });
 
   const so = $derived(block ? blockSoFar(block, sessions, 6) : null);
-  const records = $derived(block ? blockRecords(block, sessions) : []);
+  const records = $derived(block ? blockRecords(block, sessions, before) : []);
   const unit = $derived(weightUnit());
   const kg = (n: number | null) => (n == null ? "–" : n > 0 ? `+${formatWeight(n, unit)}` : n < 0 ? `−${formatWeight(-n, unit)}` : "same");
   const cap = (m: string) => m[0]!.toUpperCase() + m.slice(1);

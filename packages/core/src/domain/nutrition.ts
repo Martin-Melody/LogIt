@@ -948,6 +948,8 @@ export type GoalType = "lose" | "maintain" | "gain";
 
 export type NutritionGoal = {
   sex: Sex;
+  /** Made from a goal weight alone (round 30, call D): `sex` is only the default, nobody picked it yet. */
+  sexUnset?: true;
   birthDateIso?: string;
   heightCm?: number;
   activityLevel: ActivityLevel;
@@ -955,6 +957,8 @@ export type NutritionGoal = {
   /** Desired rate of change in kg/week, always positive; direction comes from goalType. */
   targetRateKgPerWeek: number;
   targetWeightKg?: number;
+  /** The day the goal weight was asked for by, only when the person gave one (round 30, Tom: blank means no date). */
+  targetDateIso?: string;
   /** Protein target in grams per kg of bodyweight. */
   proteinGPerKg: number;
   /** Fat as a fraction of total calories (0–1); carbs take the remainder. */

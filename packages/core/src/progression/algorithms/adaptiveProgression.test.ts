@@ -144,6 +144,37 @@ describe("LogIt Adaptive", () => {
     expect(out.sets.some((s) => s.weight !== out.sets[0]!.weight)).toBe(true);
   });
 
+  it("a set planned lighter from a weight off the step grid lands on the grid (round 30, Dev's 5.5 kg curl)", async () => {
+    // 8 kg dumbbells, reps falling 10, 7, 4: the drop is learned before the shares are.
+    const history = [1, 3].map((d) => entry(d, [[8, 10], [8, 7], [8, 4]]));
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history, plannedTargets: { sets: 3 }, incrementOverride: 2.5 }));
+    for (const s of out.sets) if (s.weight !== out.sets[0]!.weight) expect(s.weight % 2.5).toBe(0);
+  });
+
+  it("a set capped after falling short lands on the grid too (round 30, Dev: 8 × 8, 8 × 6 planned 5.5 kg)", async () => {
+    const done = entry(6, [[8, 8], [8, 6]]);
+    done.sets = done.sets.map((x, i) => ({ ...x, rpe: i ? 10 : 8, target: { weight: 8, reps: 8 } }));
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history: [done], plannedTargets: { sets: 2 }, incrementOverride: 2.5 }));
+    for (const s of out.sets) expect(s.weight % 2.5).toBe(s.weight === out.sets[0]!.weight ? s.weight % 2.5 : 0);
+    expect(out.sets[1]!.weight).not.toBe(5.5);
+  });
+
+  it("a later set at the same weight never asks more reps than a capped set before it (round 30, Dev: 45 × 7, 5, 7)", async () => {
+    const done = entry(2, [[45, 6], [45, 4], [42.5, 5]]);
+    done.sets = done.sets.map((x) => ({ ...x, target: { weight: 45, reps: 6 } }));
+    const out = await adaptiveProgression.suggest(input({ history: [done, entry(4, [[40, 5], [45, 5], [45, 4]])], plannedTargets: { sets: 3 } }));
+    for (let i = 1; i < out.sets.length; i++) {
+      if (out.sets[i]!.weight === out.sets[i - 1]!.weight) expect(out.sets[i]!.reps as number).toBeLessThanOrEqual(out.sets[i - 1]!.reps as number);
+    }
+  });
+
+  it("a small dumbbell isn't halved for a set that fell short: same weight, fewer reps (round 30, 5 kg raise → 2.5)", async () => {
+    const done = entry(6, [[5, 8], [5, 6]]);
+    done.sets = done.sets.map((x, i) => ({ ...x, rpe: i ? 10 : 8, target: { weight: 5, reps: 8 } }));
+    const out = await adaptiveProgression.suggest(input({ exercise: CURL, history: [done], plannedTargets: { sets: 2 }, incrementOverride: 2.5 }));
+    expect(out.sets.every((s) => s.weight >= 4)).toBe(true);
+  });
+
   it("plans later sets from the strength each usually keeps, not a set number of reps (Martin's curls, 2026-12-10)", async () => {
     // His sessions before 10 Dec: set 3 at 17.5 kg never made more than 8, at 15 kg it made 9.
     const history = [
@@ -331,6 +362,45 @@ describe("LogIt Adaptive", () => {
     );
     expect(out.reasoning?.summary?.[0]).toMatch(/simple way/);
     expect((out.nextState as { linear?: unknown }).linear).toBeDefined();
+  });
+});
+
+describe("LogIt Adaptive — weight on top of bodyweight is planned from the whole load", () => {
+  const DIPS = { name: "Dips", primaryMuscles: ["chest", "triceps"], secondaryMuscles: ["shoulders"], exerciseType: "bodyweight" } as ProgressionInput["exercise"];
+  // Martin's dips, 4–14 Dec 2026, newest first. The simple way planned BW+25 × 5, BW+10 × 5, BW+5 × 6, 7, 7; he did 9.
+  const history = (bodyweightKg?: number) => [
+    entry(4, [[22.5, 8], [7.5, 8], [5, 5], [5, 6], [5, 6]], { bodyweightKg }),
+    entry(7, [[22.5, 7], [7.5, 7], [5, 6], [0, 5]], { bodyweightKg }),
+    entry(11, [[20, 8], [5, 9], [5, 5], [-5, 7]], { bodyweightKg }),
+    entry(14, [[17.5, 8], [5, 7], [5, 4], [-10, 8]], { bodyweightKg }),
+  ];
+
+  it("aims the first set at what the estimate carries, and no later set asks more reps than the first", async () => {
+    const out = await adaptiveProgression.suggest(input({ exercise: DIPS, history: history(89.4) }));
+    expect(out.bodyweightLoad).toBe(true);
+    expect(out.bodyKg).toBe(90);
+    expect(out.sets[0]).toMatchObject({ weight: 22.5, reps: 8 });
+    const reps = out.sets.map((s) => s.reps as number), weights = out.sets.map((s) => s.weight);
+    for (let i = 1; i < reps.length; i++) {
+      expect(reps[i]).toBeLessThanOrEqual(reps[0]!);
+      expect(weights[i]).toBeLessThanOrEqual(weights[i - 1]!);
+    }
+    // Said as the lifter reads it, never "112.5 kg".
+    expect(out.reasoning?.summary?.join(" ")).toContain("from BW+22.5 × 8");
+    expect(out.reasoning?.summary?.join(" ")).not.toContain("112.5");
+  });
+
+  it("a set far past its aim moves the next plan up", async () => {
+    const after = [entry(0, [[25, 9], [10, 5], [5, 5], [5, 5], [0, 6]], { bodyweightKg: 90 }), ...history(89.4)];
+    const out = await adaptiveProgression.suggest(input({ exercise: DIPS, history: after }));
+    expect(out.sets[0]!.weight).toBeGreaterThan(25);
+  });
+
+  it("stays the simple way without a bodyweight, or with nothing ever added", async () => {
+    const unknown = await adaptiveProgression.suggest(input({ exercise: DIPS, history: history() }));
+    expect(unknown.reasoning?.summary?.[0]).toMatch(/simple way/);
+    const pullUps = await adaptiveProgression.suggest(input({ exercise: DIPS, history: [entry(3, [[0, 8], [0, 7]], { bodyweightKg: 90 })] }));
+    expect(pullUps.reasoning?.summary?.[0]).toMatch(/simple way/);
   });
 });
 

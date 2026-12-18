@@ -7,20 +7,23 @@
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
   import { back } from "$lib/navigation";
-  import { Dumbbell, Activity, Info } from "lucide-svelte";
+  import { Dumbbell, Activity, Info, Check } from "lucide-svelte";
 
   import { Button } from "$lib/components/ui/button";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { setsLine } from "$lib/features/session/planFormat";
   import { profile } from "$lib/stores/profile.store";
   import { Badge } from "$lib/components/ui/badge";
+  import { popIn } from "$lib/transitions";
 
   import type { CoachProgram, ProgramDay, ProgramStrength } from "@logit/core/domain/CoachProgram";
-  import { dayForWeek, getCurrentWeek, getProgramProgress, strengthSummary, supersetLabels } from "@logit/core/domain/CoachProgram";
+  import { dayForWeek, getCurrentWeek, getProgramProgress, programDaysDone, strengthSummary, supersetLabels } from "@logit/core/domain/CoachProgram";
   import { weekSets, weekTypeOf, type WeekType } from "@logit/core/domain/weekTypes";
   import { stretchesOf, stretchTitle, stretchWhatText } from "@logit/core/domain/stretches";
   import { startAssignedProgram } from "$lib/usecases/coach/startAssignedProgram";
-  import { getCoachProgramRepo } from "$lib/data/repoProvider";
+  import StartPlanSheet from "$lib/features/plans/StartPlanSheet.svelte";
+  import { activeSplit } from "$lib/stores/activeSplit.store";
+  import { getCoachProgramRepo, getWorkoutRepo } from "$lib/data/repoProvider";
   import { pullAndMergeCoachPrograms } from "$lib/sync/syncService";
   import { currentSession } from "$lib/stores/currentSession.store";
   import CoachPluginCard from "$lib/features/coaching/CoachPluginCard.svelte";
@@ -41,12 +44,14 @@
     return new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   }
 
-  async function startProgram() {
+  // The first day is picked (call A, board A4): today, next Monday or a date.
+  let picking = $state(false);
+  async function startProgram(startMs: number) {
     if (ui.starting) return;
     ui.starting = true;
     ui.error = null;
     try {
-      program = await startAssignedProgram(programId);
+      program = await startAssignedProgram(programId, startMs);
       openWeekId = currentWeek?.id ?? openWeekId;
     } catch (e) {
       ui.error = e instanceof Error ? e.message : "Couldn't start the program";
@@ -86,18 +91,21 @@
 
   /** "3 × 5" / "3 × 8-10" / "" — a compact prescription summary for a strength block, with the week's
    * own change to the set count (a deload's half: round 29 listed 3 × 5 under "Half the sets"). */
+  // The shared summary (a hold says "3 × 0:30", not "3 × 1": round 30, Sam's plank), with this week's set count.
   function setSummary(block: ProgramStrength, week?: { type?: WeekType; lighter?: boolean }): string {
-    const first = block.sets[0];
-    if (!first) return "";
-    const reps =
-      first.reps != null
-        ? String(first.reps)
-        : first.repsMin != null
-          ? `${first.repsMin}-${first.repsMax ?? ""}`
-          : "—";
-    const count = week ? weekSets(weekTypeOf(week), block.sets.length) : block.sets.length;
-    return `${count} × ${reps}`;
+    const work = block.sets.filter((x) => x.setType !== "warmup");
+    if (!work.length) return "";
+    const base = strengthSummary(block);
+    const count = week ? weekSets(weekTypeOf(week), work.length) : work.length;
+    return base.replace(/^\d+(?= ×| sets?)/, String(count)).replace(/^1 sets$/, "1 set");
   }
+
+  // Days done, ticked like the coach's web shows them (round 30, Sam's Day A never said done).
+  let daysDone = $state<Set<string>>(new Set());
+  $effect(() => {
+    const p = program;
+    if (p) void getWorkoutRepo().listAllSessions().then((all) => (daysDone = programDaysDone(p, all))).catch(() => {});
+  });
 
   async function load(quiet = false) {
     if (!quiet) ui.loading = true;
@@ -186,13 +194,13 @@
           {:else if progress.status === "finished"}
             Finished
           {:else if canStart}
-            Not started. Starting makes today week 1, day 1.
+            Not started. Pick its first day: today or a later date.
           {:else}
             Your coach hasn't set a start date yet.
           {/if}
         </p>
         {#if canStart}
-          <Button size="sm" class="shrink-0" disabled={ui.starting} onclick={() => void startProgram()}>
+          <Button size="sm" class="shrink-0" disabled={ui.starting} onclick={() => (picking = true)}>
             Start program
           </Button>
         {/if}
@@ -229,7 +237,7 @@
                 <li class="flex items-center gap-3 px-3 py-2.5">
                   <button type="button" class="min-w-0 flex-1 text-left" aria-label="Look at {dayLabel(day, i)}"
                     onclick={() => (preview = { day, label: dayLabel(day, i), canStart: canStart && day.blocks.length > 0 })}>
-                    <p class="text-sm font-medium">{dayLabel(day, i)}</p>
+                    <p class="flex items-center gap-1.5 text-sm font-medium">{dayLabel(day, i)}{#if daysDone.has(`${w.weekNumber}:${day.id}`)}<span class="inline-flex items-center gap-0.5 text-xs font-medium text-success" in:popIn><Check class="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />Done</span>{/if}</p>
                     <div class="mt-1 flex flex-col gap-0.5">
                       {#each sortByOrder(day.blocks) as block (block.id)}
                         <p class="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -298,3 +306,9 @@
     {/if}
   </Dialog.Content>
 </Dialog.Root>
+
+{#if program}
+  {@const w1 = [...program.weeks].sort((a, b) => a.weekNumber - b.weekNumber)[0]}
+  <StartPlanSheet open={picking} onOpenChange={(v) => (picking = v)} name={program.name} weekdays={(w1?.days ?? []).filter((d) => !d.rest && d.weekday != null).map((d) => d.weekday!)}
+    keepsSplit={!!$activeSplit} onstart={(ms) => void startProgram(ms)} />
+{/if}

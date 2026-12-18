@@ -9,7 +9,7 @@
   import { onMount } from "svelte";
   import { ArrowLeft, ScanLine } from "lucide-svelte";
   import { ApiError } from "@logit/core/api/client";
-  import { coachApi, SHARE_ALL, type InviteLinkInfo, type Sharing } from "@logit/core/api/coachApi";
+  import { coachApi, SHARE_ALL, type InviteLinkInfo, type MyCoachingRequest, type Sharing } from "@logit/core/api/coachApi";
   import { authStore } from "$lib/api/authStore.svelte";
   import { onboarding } from "$lib/stores/onboarding.store";
   import { get } from "svelte/store";
@@ -19,6 +19,8 @@
   import SharingList from "$lib/components/coaching/SharingList.svelte";
   import { codeFromInvite } from "$lib/features/onboarding/coachCode";
   import AskSheet from "$lib/components/coaching/AskSheet.svelte";
+  import { linkProgramStartMs } from "@logit/core/domain/coachRequest";
+  import { pullAfterJoin } from "$lib/sync/syncService";
 
   const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
   const HERE = "/onboarding/coach";
@@ -34,10 +36,21 @@
 
   const coachName = $derived(info ? info.coach.displayName || info.coach.username : "");
   const paid = $derived(!!info?.package);
+  // Round 30, B2: a link that makes them a client at once (no questions, spot or waiting list).
+  const joins = $derived(!!info?.joinStraightAway && info.state === "active" && (info.relationship === "none" || info.relationship === "requested" || info.relationship === "invited"));
+  const programLine = $derived.by(() => {
+    const p = info?.program;
+    if (!p) return "";
+    const at = linkProgramStartMs(p.start, p.startsOn, Date.now());
+    return ` ${p.name}${p.weeks ? ` · ${p.weeks} ${p.weeks === 1 ? "week" : "weeks"}` : ""}, week 1 ${at <= Date.now() ? "starts the day you join" : `starts ${new Date(at).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}`}.`;
+  });
 
+  // Already asked a coach (on the website, from their link): show that, not a code to find (round 30, Sam).
+  let pending = $state<MyCoachingRequest | null>(null);
   onMount(() => {
     const params = new URLSearchParams(location.search);
     const fromLink = params.get("code");
+    if (!fromLink && authStore.isAuthenticated) void coachApi.listMyRequests().then((r) => (pending = r[0] ?? null)).catch(() => {});
     if (fromLink) {
       code = fromLink.toUpperCase();
       void lookup();
@@ -92,17 +105,19 @@
 
   async function connect() {
     if (!info || sending) return;
-    if (info.relationship === "none") {
+    if (info.relationship === "none" && !joins) {
       asking = true;
       return;
     }
     sending = true;
     error = null;
     try {
-      if (info.relationship === "invited" && info.relationshipId) await coachApi.acceptInvite(info.relationshipId, sharing);
+      if (joins) await coachApi.requestCoaching(code.trim(), sharing);
+      else if (info.relationship === "invited" && info.relationshipId) await coachApi.acceptInvite(info.relationshipId, sharing);
       else if (info.relationship === "paused") await coachApi.requestCoaching(code.trim(), sharing);
       resetTours();
       onboarding.complete();
+      await pullAfterJoin();
       // Canvas C2: say where everything from the coach lives.
       await goto("/my-coach?joined=1");
     } catch (e) {
@@ -131,6 +146,19 @@
         I have an account
       </button>
     </div>
+  {:else if pending && !code}
+    {@const name = pending.coach.displayName || pending.coach.username}
+    <div class="flex flex-col gap-2 rounded-xl bg-muted p-3.5">
+      <span class="flex items-center gap-2.5">
+        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-muted-foreground/15 font-bold">{name.slice(0, 1).toUpperCase()}</span>
+        <span class="flex flex-col"><span class="text-[15px] font-semibold">{name}</span><span class="text-[13px] text-muted-foreground">@{pending.coach.username}</span></span>
+      </span>
+      <span class="text-[13px] text-muted-foreground">You've asked {name} to coach you. Their reply, and then their program, come here.</span>
+    </div>
+    <div class="flex-1 min-h-6"></div>
+    <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold"
+      onclick={() => { resetTours(); onboarding.complete(); void goto(`/messages/request/${pending!.relationshipId}?name=${encodeURIComponent(name)}`); }}>Open the conversation</button>
+    <button type="button" class="mt-2 h-12 rounded-[10px] border border-border text-[15px] font-medium" onclick={() => (pending = null)}>A different coach</button>
   {:else}
     <div class="flex flex-col gap-1.5">
       <label for="coach-code" class="text-sm font-medium">Coach's code</label>
@@ -160,6 +188,8 @@
           <span class="text-[13px] text-muted-foreground">That's your own code.</span>
         {:else if info.relationship === "active"}
           <span class="text-[13px] text-muted-foreground">{coachName} is already your coach.</span>
+        {:else if joins}
+          <span class="text-[13px] text-muted-foreground">You're {coachName}'s client as soon as you join: no questions, no waiting.{programLine}</span>
         {:else if info.relationship === "requested"}
           <span class="text-[13px] text-muted-foreground">Your request is with {coachName}.</span>
         {:else if paid}
@@ -171,9 +201,9 @@
         {:else}
           <span class="text-[13px] text-muted-foreground">{coachName} will see what you switch on below. Change it any time in My coach.</span>
         {/if}
-        {#if info.otherCoach && info.relationship !== "active"}<span class="text-xs text-muted-foreground">You're coached by {info.otherCoach}</span>{/if}
+        {#if info.otherCoach && info.relationship !== "active"}<span class="text-xs text-muted-foreground">{joins ? `Joining ends coaching with ${info.otherCoach}.` : `You're coached by ${info.otherCoach}`}</span>{/if}
       </div>
-      {#if !info.isSelf && !paid && (info.relationship === "invited" || info.relationship === "paused") && (info.state === "active" || info.relationship === "invited")}
+      {#if !info.isSelf && !paid && (joins || ((info.relationship === "invited" || info.relationship === "paused") && (info.state === "active" || info.relationship === "invited")))}
         <p class="mt-4 mb-1 text-[13px] font-semibold">What {coachName} can see</p>
         <SharingList {sharing} disabled={sending} onchange={(s) => (sharing = s)} />
       {/if}
@@ -184,7 +214,7 @@
     {#if info && paid && !info.isSelf && info.relationship !== "active"}
       <a href="{WEB_URL}/c/{encodeURIComponent(code.trim())}" target="_blank" rel="noopener"
         class="flex h-[52px] items-center justify-center rounded-[10px] bg-primary text-base font-semibold text-primary-foreground">Pay on the web</a>
-    {:else if info && info.relationship === "requested" && info.relationshipId}
+    {:else if info && info.relationship === "requested" && info.relationshipId && !joins}
       <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold"
         onclick={() => { resetTours(); onboarding.complete(); void goto(`/messages/request/${info!.relationshipId}?name=${encodeURIComponent(coachName)}`); }}>Open the conversation</button>
     {:else if info && info.relationship === "active"}
@@ -194,7 +224,7 @@
       <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold flex items-center justify-center gap-2 disabled:opacity-50"
         disabled={!info || info.isSelf || sending || (info.state !== "active" && info.relationship !== "invited")} onclick={() => void connect()}>
         {#if sending}<Spinner class="h-4 w-4" />{/if}
-        {info && !info.isSelf ? (info.relationship === "invited" ? `Accept ${coachName} as my coach` : info.relationship === "none" ? `Ask ${coachName} to coach you` : `Connect with ${coachName}`) : "Connect"}
+        {info && !info.isSelf ? (joins ? `Join ${coachName}` : info.relationship === "invited" ? `Accept ${coachName} as my coach` : info.relationship === "none" ? `Ask ${coachName} to coach you` : `Connect with ${coachName}`) : "Connect"}
       </button>
     {/if}
     {#if info}

@@ -25,8 +25,10 @@ import {
   setProgramStart,
   startOfLocalDayMs,
   toDateInputValue,
+  programDaysDone,
   type CoachProgram,
 } from "./CoachProgram";
+import { createSession, type WorkoutSession } from "./workout";
 
 const DAY = 24 * 60 * 60 * 1000;
 const START = Date.UTC(2026, 10, 16); // a Monday
@@ -257,5 +259,29 @@ describe("day and block edits", () => {
     let p = day3();
     p = updateDay(p, p.weeks[0].id, p.weeks[0].days[0].id, { name: "Push", weekday: 1 });
     expect(p.weeks[0].days[0]).toMatchObject({ name: "Push", weekday: 1 });
+  });
+});
+
+describe("programDaysDone (round 30, Sam: ticks on the phone's program page)", () => {
+  const session = (over: Partial<WorkoutSession> & { dayId: string; at: number; programId?: string }): WorkoutSession => ({
+    ...createSession(over.at),
+    endedAtMs: over.at + 3_600_000,
+    source: { kind: "program", parentId: over.programId ?? "", parentName: "Block", dayId: over.dayId, dayName: "A" },
+    ...over,
+  });
+
+  it("ticks a finished workout's day in the week it was started, not a draft or another program's", () => {
+    const p = threeWeekProgram({ clientStartedAtMs: START });
+    const done = programDaysDone(p, [
+      session({ programId: p.id, dayId: "a", at: START + DAY }),
+      session({ programId: p.id, dayId: "b", at: START + 8 * DAY }),
+      { ...session({ programId: p.id, dayId: "c", at: START + 9 * DAY }), endedAtMs: undefined },
+      session({ programId: "other", dayId: "d", at: START + 2 * DAY }),
+    ], START + 10 * DAY);
+    expect([...done].sort()).toEqual(["1:a", "2:b"]);
+  });
+
+  it("a program that hasn't started has nothing done", () => {
+    expect(programDaysDone(threeWeekProgram(), [], START).size).toBe(0);
   });
 });

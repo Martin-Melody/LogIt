@@ -122,7 +122,8 @@ export async function gatherWidgetInput(needs: WidgetDataNeed[]): Promise<Widget
       if (!coached) return null;
       const sessions = await getWorkoutRepo().listAllSessions();
       const name = coachFor(coached.program.coachId)?.name;
-      return { from: name ? `${name}'s program` : "your coach's program", rows: programNextTargets(coached.program, sessions, Date.now(), 4, get(profile).weightUnit) };
+      // Their own plan isn't a coach's (round 30, Ciara: "from your coach's program" with no coach).
+      return { from: coached.own ? "your plan" : name ? `${name}'s program` : "your coach's program", rows: programNextTargets(coached.program, sessions, Date.now(), 4, get(profile).weightUnit) };
     },
     fallbackWeightKg: p.weight != null && p.weightUnit === "kg" ? p.weight : null,
     weightUnit: (p.weightUnit as "kg" | "lbs") ?? "kg",

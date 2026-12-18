@@ -7,13 +7,13 @@
   import { fade, slide } from "svelte/transition";
   import { ArrowDown, ArrowUp, ChevronRight, Ellipsis, Minus, Plus } from "lucide-svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
-  import { segment, segmentTrack } from "$lib/components/ui/choice";
+  import { menuRow, segment, segmentTrack } from "$lib/components/ui/choice";
   import LighterBlockSheet from "$lib/features/lighter/LighterBlockSheet.svelte";
   import { toast } from "$lib/components/ui/sonner/index";
   import { sheetUp } from "$lib/transitions";
   import { backDismiss, sheetDrag } from "$lib/components/sheet/sheet";
   import { openOverlay, closeOverlay } from "$lib/stores/overlay.store";
-  import type { WeekSlot } from "@logit/core/domain/weekPlan";
+  import { slotEntries, type WeekPlan, type WeekSlot } from "@logit/core/domain/weekPlan";
   import {
     addPlannedStrength, orderPlannedBlocks, removePlannedBlock, sortPlannedBlocks, updateSplitDay,
     plannedBlockName, type PlannedBlock, type SplitDay, type WorkoutSplit,
@@ -38,7 +38,7 @@
   import WhySheet from "$lib/features/session/ui/WhySheet.svelte";
   import ExerciseDetailSheet from "$lib/features/exercise/components/ExerciseDetailSheet.svelte";
 
-  const { slot, day, dayName, sessionId, isToday, onStart, onClose }: {
+  const { slot, day, dayName, sessionId, isToday, onStart, onClose, week = null, todayIso = "", nextWeek = false, onMove, onOther }: {
     slot: WeekSlot | null;
     /** The plan's day on that date (planned or today), if any: the split's own, without this workout's changes. */
     day: SplitDay | null;
@@ -48,7 +48,26 @@
     isToday: boolean;
     onStart: (day: SplitDay) => void;
     onClose: () => void;
+    /** The week the slot is in, on a plan by weekday: "Move to another day" and "Skip this day" (call A, board A2). */
+    week?: WeekPlan | null;
+    todayIso?: string;
+    /** Show another of the date's workouts (a plan with two on one weekday). */
+    onOther?: (slot: WeekSlot) => void;
+    /** The slot is in next week. */
+    nextWeek?: boolean;
+    /** Move a day to a weekday that week only; null skips it that week. Called before onClose (the slot is still set). */
+    onMove?: (dayId: string, to: number | null, said: string) => void;
   } = $props();
+
+  // Move or skip, that week only (call A, board A2): only days still ahead, onto a free day still ahead.
+  const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const canChange = $derived(!!week && !!onMove && !!slot?.dayId && (slot.state === "today" || slot.state === "planned"));
+  const freeDays = $derived(week && slot ? week.slots.filter((x) => x.dateIso >= todayIso && x.state === "rest" && x.dateIso !== slot.dateIso) : []);
+  const skippedHere = $derived(slot?.state === "rest" && slot.dateIso >= todayIso ? (week?.skipped?.find((x) => x.weekday === slot.weekday) ?? null) : null);
+  let moving = $state(false);
+  $effect(() => { void slot; moving = false; });
+  const dayShort = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { day: "numeric" });
 
   $effect(() => {
     if (!slot) return;
@@ -59,18 +78,23 @@
   const when = $derived(
     slot ? new Date(`${slot.dateIso}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" }) : "",
   );
-  const stateWord = $derived(slot?.state === "done" ? "done" : slot?.state === "rest" ? "rest" : isToday ? "today" : "planned");
+  const stateWord = $derived(slot?.state === "done" ? "done" : slot?.state === "rest" ? (skippedHere ? "skipped" : "rest") : isToday ? "today" : nextWeek ? "next week" : "planned");
   const planned = $derived(!!day && !!slot && slot.state !== "done" && slot.state !== "rest");
   const unit = $derived($profile.weightUnit);
 
   // This workout's changes, and the day with them made.
-  const changes = $derived(day ? ($dayChanges[day.id] ?? changesFor(day.id)) : []);
+  // Loaded into the store in an effect: changesFor writes the store, which a $derived may not (state_unsafe_mutation
+  // stopped the sheet opening for a day not looked at yet, e.g. next week's).
+  $effect(() => { if (day) changesFor(day.id); });
+  const changes = $derived(day ? ($dayChanges[day.id] ?? []) : []);
   const shown = $derived(day ? applyDayChanges(day, changes) : null);
 
   type Item = {
     block: PlannedBlock;
     sets: { n: number; last: string; plan: string; was?: string }[];
     suggestion: ProgressionOutput | null;
+    /** The line under the name: why these numbers. */
+    why: string | null;
     bodyweight: boolean;
     lastTime: string;
   };
@@ -113,7 +137,10 @@
         const load = t.weight || bodyweight ? `${formatLoad(t.weight ?? 0, unit, bodyweight)} × ` : "× ";
         return { n: j + 1, last: last[j] ?? "", plan: t.reps ? `${load}${formatTargetReps(t)}` : "", ...(w.lighter ? { was: formatLoad(w.lighter.fromKg, unit, bodyweight) } : {}) };
       });
-      return { block, sets, suggestion, bodyweight, lastTime: last.length ? `Last time ${last.join(" · ")}` : "" };
+      // Planned lighter for a while: say that, not the app's "went well, so it goes up" (round 30, Jess at 70%).
+      const light = working.find((x) => x.lighter)?.lighter;
+      const why = light ? `${light.pct}% while it's lighter` : (suggestion?.change?.detail ?? null);
+      return { block, sets, suggestion, why, bodyweight, lastTime: last.length ? `Last time ${last.join(" · ")}` : "" };
     });
   }
 
@@ -264,7 +291,24 @@
       {/if}
     </div>
 
-    {#if slot.state === "rest"}
+    {#if onOther && slot.others?.length}
+      {@const all = slotEntries(slot)}
+      <div class="flex flex-col gap-1.5">
+        <span class="text-xs text-muted-foreground">Also this day</span>
+        {#each all.slice(1) as e (e.dayId)}
+          <button type="button" class="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border px-3 text-left text-sm font-medium"
+            onclick={() => onOther({ dateIso: slot.dateIso, weekday: slot.weekday, ...e, others: all.filter((x) => x !== e) })}>
+            <span class="min-w-0 truncate">{e.dayName ?? "Workout"}</span>
+            <span class="shrink-0 text-[13px] font-normal text-muted-foreground">{e.state === "done" ? "Done" : "To do"}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    {#if slot.state === "rest" && skippedHere}
+      <p class="text-sm text-muted-foreground">{skippedHere.dayName} is skipped this week. Next week it's back on {LONG[skippedHere.weekday]}.</p>
+      <button type="button" class="h-11 rounded-lg border border-border text-sm font-medium" onclick={() => { const s = skippedHere!; onMove?.(s.dayId, s.weekday, `${s.dayName} is back on ${LONG[s.weekday]}`); onClose(); }}>Put it back</button>
+    {:else if slot.state === "rest"}
       <p class="text-sm text-muted-foreground">Nothing planned. Rest is part of the plan.</p>
     {:else if slot.state === "done"}
       <p class="text-sm text-muted-foreground">Done that day.</p>
@@ -276,7 +320,7 @@
       {#if day}
         <div class="flex flex-col gap-2 rounded-[14px] border border-border bg-background/40 p-3">
           <div class="flex items-baseline justify-between gap-2">
-            <span class="text-[15px] font-medium">Today's effort</span>
+            <span class="text-[15px] font-medium">{isToday ? "Today's effort" : "Effort that day"}</span>
             <span class="text-[13px] text-muted-foreground">{effort < 100 ? `${effort}% of planned weights` : "As planned"}</span>
           </div>
           <div class={segmentTrack} role="radiogroup" aria-label="Today's effort">
@@ -302,7 +346,7 @@
             <div class="flex items-center justify-between gap-2">
               <div class="flex min-w-0 flex-col">
                 <span class="truncate text-base font-semibold">{plannedBlockName(item.block)}</span>
-                {#if item.suggestion?.change?.detail}<span class="line-clamp-2 text-xs text-muted-foreground">{item.suggestion.change.detail}</span>{/if}
+                {#if item.why}<span class="line-clamp-2 text-xs text-muted-foreground">{item.why}</span>{/if}
               </div>
               {#if item.block.type === "strength"}
                 <div class="flex shrink-0 gap-1.5">
@@ -345,11 +389,33 @@
           </button>
         {/if}
       </div>
+      {#if nextWeek && day}
+        <p class="text-xs text-muted-foreground">Weights are a guess until the workouts before it are done.</p>
+      {/if}
+      {#if canChange && day}
+        <div class="flex flex-col">
+          <button type="button" class={menuRow} aria-expanded={moving} disabled={!freeDays.length} onclick={() => (moving = !moving)}>
+            <span class="flex-1 font-medium">Move to another day</span>
+            <span class="text-[13px] text-muted-foreground">{freeDays.length ? `${nextWeek ? "next" : "this"} week only` : "no free day left"}</span>
+          </button>
+          {#if moving}
+            <div class="grid grid-cols-4 gap-1.5 pb-2" role="group" aria-label="Move {dayName ?? 'it'} to" transition:slide={{ duration: 160 }}>
+              {#each freeDays as f (f.dateIso)}
+                <button type="button" class="h-11 rounded-[10px] border border-border text-[13px] font-medium" onclick={() => { onMove?.(day.id, f.weekday, `${dayName ?? "It"} moved to ${LONG[f.weekday]}`); onClose(); }}>{SHORT[f.weekday]} {dayShort(f.dateIso)}</button>
+              {/each}
+            </div>
+          {/if}
+          <button type="button" class="{menuRow} border-b" onclick={() => { onMove?.(day.id, null, `${dayName ?? "It"} skipped ${nextWeek ? "next" : "this"} week`); onClose(); }}>
+            <span class="flex-1 font-medium">Skip this day</span>
+            <span class="text-[13px] text-muted-foreground">the week keeps its shape</span>
+          </button>
+        </div>
+      {/if}
       {#if day}
         <div class="grid grid-cols-2 gap-2">
           <button type="button" class="h-12 rounded-xl border border-border text-sm font-medium" onclick={onClose}>Close</button>
           <button type="button" class="h-12 rounded-xl bg-primary text-sm font-semibold text-primary-foreground" onclick={() => { const d = day; onClose(); onStart(d); }}>
-            {isToday ? `Start ${dayName ?? "it"}` : "Do it today instead"}
+            {isToday ? `Start ${dayName ?? "it"}` : "Start it now"}
           </button>
         </div>
       {/if}

@@ -20,6 +20,10 @@
     type GoalView,
   } from "$lib/features/goals/goalProgress";
   import { goalFormat, goalStatusText, deadlineText, fmtDate } from "$lib/features/goals/goalText";
+  import GoalWeightSheet from "$lib/features/bodyweight/GoalWeightSheet.svelte";
+  import { currentBodyweightKg } from "$lib/features/bodyweight/bodyweight";
+  import { getNutritionRepo } from "$lib/data/repoProvider";
+  import type { NutritionGoal } from "@logit/core/domain/nutrition";
   import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
   import { easierSpans, easierSpansText } from "@logit/core/domain/mesocycle";
   import { expectedOnDay, seasonIds, seasonView, trainingWeeksLeft } from "@logit/core/domain/season";
@@ -52,6 +56,19 @@
       loaded = true;
     }).catch(() => (loaded = true));
   });
+
+  // The goal weight sheet in place, as on the weight page (round 30, call D).
+  let weightSheet = $state<{ goal: NutritionGoal | null; currentKg: number | null } | null>(null);
+  async function openWeightSheet() {
+    const repo = getNutritionRepo();
+    const [g, entries] = await Promise.all([repo.getGoal().catch(() => null), repo.listWeightEntries().catch(() => [])]);
+    weightSheet = { goal: g, currentKg: currentBodyweightKg(entries.filter((e) => !e.deletedAtMs)) };
+  }
+  async function weightGoalSaved(g: NutritionGoal) {
+    weightSheet = null;
+    if (g.targetWeightKg == null) return back("/progress");
+    view = keepShown(`logit:shown:goal:bodyweight:${unit}`, await loadBodyweightGoalView());
+  }
 
   const f = $derived(view ? goalFormat(view, unit) : null);
   const p = $derived(view?.projection ?? null);
@@ -182,7 +199,7 @@
       <!-- Weigh in from here, where the goal is (call 8: Marcus looked here and on Profile, and found it under Nutrition). -->
       <div class="flex gap-2">
         <Button class="flex-1" href="/nutrition/weight">Log today's weight</Button>
-        <Button variant="outline" class="flex-1" href="/nutrition/goal">Change target</Button>
+        <Button variant="outline" class="flex-1" onclick={() => void openWeightSheet()}>Change goal</Button>
       </div>
     {:else if goal}
       <div class="flex gap-2">
@@ -200,3 +217,7 @@
     {/if}
   {/if}
 </div>
+
+{#if weightSheet}
+  <GoalWeightSheet goal={weightSheet.goal} currentKg={weightSheet.currentKg} {unit} onclose={() => (weightSheet = null)} onsaved={(g) => void weightGoalSaved(g)} />
+{/if}

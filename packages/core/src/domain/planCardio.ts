@@ -2,13 +2,15 @@
 // strength cell: commas separate what the client logs.
 //
 // Cardio, the pieces:   5km · 30:00 · 8x500m /3:30 (rest after each) · 6x1:00 /2:00 · 3000m, 2500m, 2000m /5:00
-// How hard, after @:    @2:05/500m · @5:00/km · @zone2 · @hr140-150 · @rpe6
+// How hard, after @:    @2:05/500m · @5:00/km · @zone2 · @hr140-150 · @rpe6 · easy / steady / hard (with or without the @)
 // Mobility (drills):    2x10/side · 0:30-2:00/side · 1x15 · 5min (the whole drill)
 
 import { readCell } from "./planCell";
 
 export type CardioPiece = { distanceM?: number; durationSec?: number; restSec?: number };
-export type CardioTarget = { pace?: { sec: number; perM: number }; zone?: number; hr?: [number, number]; rpe?: number };
+export type CardioTarget = { pace?: { sec: number; perM: number }; zone?: number; hr?: [number, number]; rpe?: number;
+  /** In a word, for cardio nobody measures ("20 min easy" on the bike; round 30, Pat). */
+  feel?: "easy" | "steady" | "hard" };
 export type CardioCell = { pieces: CardioPiece[]; target?: CardioTarget };
 export type DrillCell = { sets: number; perSide?: boolean; reps?: number; repsMax?: number; holdSec?: number; holdMaxSec?: number; minutes?: number };
 type Read<T> = { ok: true; cell: T } | { ok: false; error: string };
@@ -33,9 +35,12 @@ const clock = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)}:${Strin
 export function readCardioCell(text: string): Read<CardioCell> {
   const t = text.trim().toLowerCase().replace(/[×*]/g, "x").replace(/\s+/g, " ");
   if (t === "" || /^[-–—]$/.test(t)) return { ok: true, cell: { pieces: [] } };
-  const at = t.indexOf("@");
-  const body = at < 0 ? t : t.slice(0, at).trim();
-  const how = at < 0 ? "" : t.slice(at + 1).trim();
+  // "20 min easy" is "20 min @easy": the word needs no @.
+  const word = /(?:\s|@)\s*(easy|steady|hard)$/.exec(t);
+  const worded = word ? t.slice(0, word.index).trim() : t;
+  const at = worded.indexOf("@");
+  const body = at < 0 ? worded : worded.slice(0, at).trim();
+  const how = at < 0 ? "" : worded.slice(at + 1).trim();
   const pieces: CardioPiece[] = [];
   for (const raw of body.split(",")) {
     const part = raw.trim();
@@ -61,15 +66,17 @@ export function readCardioCell(text: string): Read<CardioCell> {
   // Rest after the last piece is the end of the session, not a rest.
   if (pieces.length) delete pieces[pieces.length - 1]!.restSec;
   let target: CardioTarget | undefined;
+  if (word) target = { feel: word[1] as CardioTarget["feel"] };
   if (how) {
-    target = {};
-    for (const b of how.split(/\s+(?=zone|hr|rpe|\d)/)) {
+    target ??= {};
+    for (const b of how.split(/\s+(?=zone|hr|rpe|easy|steady|hard|\d)/)) {
       let m: RegExpExecArray | null;
       if ((m = /^(\d{1,2}):(\d{2})\s*\/\s*(500\s*m?|km|1000\s*m|mi)$/.exec(b))) target.pace = { sec: Number(m[1]) * 60 + Number(m[2]), perM: m[3]!.startsWith("500") ? 500 : m[3] === "mi" ? 1609 : 1000 };
       else if ((m = /^zone\s*([1-5])$/.exec(b))) target.zone = Number(m[1]);
       else if ((m = /^hr\s*(\d{2,3})(?:\s*-\s*(\d{2,3}))?$/.exec(b))) target.hr = [Number(m[1]), Number(m[2] ?? m[1])];
       else if ((m = /^rpe\s*(\d{1,2})$/.exec(b)) && Number(m[1]) >= 1 && Number(m[1]) <= 10) target.rpe = Number(m[1]);
-      else return { ok: false, error: `Can't read "@${b}". Try @2:05/500m, @5:00/km, @zone2, @hr140-150 or @rpe7.` };
+      else if (b === "easy" || b === "steady" || b === "hard") target.feel = b;
+      else return { ok: false, error: `Can't read "@${b}". Try @2:05/500m, @5:00/km, @zone2, @hr140-150, @rpe7 or easy.` };
     }
   }
   return { ok: true, cell: { pieces, ...(target ? { target } : {}) } };
@@ -96,7 +103,7 @@ export function cardioText(c: CardioCell): string {
   if (!c.pieces.length) return "—";
   const text = runs(c.pieces).map((r) => `${r.n > 1 ? `${r.n}x` : ""}${amountText(r.piece)}${r.piece.restSec != null ? ` /${clock(r.piece.restSec)}` : ""}`).join(", ");
   const t = c.target;
-  const how = t ? [t.pace ? paceText(t.pace) : null, t.zone ? `zone${t.zone}` : null, t.hr ? `hr${t.hr[0]}${t.hr[1] !== t.hr[0] ? `-${t.hr[1]}` : ""}` : null, t.rpe ? `rpe${t.rpe}` : null].filter(Boolean).join(" ") : "";
+  const how = t ? [t.pace ? paceText(t.pace) : null, t.zone ? `zone${t.zone}` : null, t.hr ? `hr${t.hr[0]}${t.hr[1] !== t.hr[0] ? `-${t.hr[1]}` : ""}` : null, t.rpe ? `rpe${t.rpe}` : null, t.feel ?? null].filter(Boolean).join(" ") : "";
   return how ? `${text} @${how}` : text;
 }
 
@@ -115,7 +122,7 @@ export function cardioWords(c: CardioCell): string[] {
     else if (rests.some(Boolean)) line += `, rest ${c.pieces.slice(0, -1).map((p) => clock(p.restSec ?? 0)).join(", ")}`;
   }
   const t = c.target;
-  const how = t ? [t.pace ? `@ ${clock(t.pace.sec)} /${t.pace.perM === 500 ? "500 m" : t.pace.perM === 1609 ? "mile" : "km"}` : null, t.zone ? `zone ${t.zone}` : null, t.hr ? `heart rate ${t.hr[0]}${t.hr[1] !== t.hr[0] ? `-${t.hr[1]}` : ""}` : null, t.rpe ? `RPE ${t.rpe}` : null].filter(Boolean).join(", ") : "";
+  const how = t ? [t.pace ? `@ ${clock(t.pace.sec)} /${t.pace.perM === 500 ? "500 m" : t.pace.perM === 1609 ? "mile" : "km"}` : null, t.zone ? `zone ${t.zone}` : null, t.hr ? `heart rate ${t.hr[0]}${t.hr[1] !== t.hr[0] ? `-${t.hr[1]}` : ""}` : null, t.rpe ? `RPE ${t.rpe}` : null, t.feel ?? null].filter(Boolean).join(", ") : "";
   return how ? [line, how] : [line];
 }
 

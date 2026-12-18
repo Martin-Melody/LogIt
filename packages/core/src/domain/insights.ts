@@ -231,14 +231,16 @@ export function balanceAnswer(rows: MuscleBalanceRow[], opts: { anyTagged: boole
   const low = rows.filter((r) => r.low);
   const rest = rows.filter((r) => !r.low);
   const fmt = (n: number) => String(Math.round(n));
+  // "About 1" when the ends round the same: "Between 1 and 1" read oddly (round 30, Ciara).
+  const range = () => { const lo = fmt(rows[rows.length - 1]!.setsPerWeek), hi = fmt(rows[0]!.setsPerWeek); return lo === hi ? `About ${lo}` : `Between ${lo} and ${hi}`; };
   let text: string;
   let detail: string;
   if (low.length === 0 && rows[0]!.setsPerWeek < 10) {
     text = "Every muscle gets under 10 sets a week";
-    detail = `Between ${fmt(rows[rows.length - 1]!.setsPerWeek)} and ${fmt(rows[0]!.setsPerWeek)} working sets a week per muscle. 10 to 20 is a common range for growth.`;
+    detail = `${range()} working sets a week per muscle. 10 to 20 is a common range for growth.`;
   } else if (low.length === 0) {
     text = "No muscle is far behind";
-    detail = `Between ${fmt(rows[rows.length - 1]!.setsPerWeek)} and ${fmt(rows[0]!.setsPerWeek)} working sets a week per muscle.`;
+    detail = `${range()} working sets a week per muscle.`;
   } else {
     const names = low.map((r, i) => (i === 0 ? r.label : r.muscleGroup));
     text = low.length <= 2 ? `${listWords(names)} get${low.length === 1 ? "s" : ""} far less than the rest` : "Several muscles get far less than the rest";
@@ -475,11 +477,13 @@ export function goalsAnswer(views: GoalView[], nowMs: number): InsightAnswer {
     return answer("goals", { state: "ready", answer: "All your goals are done", detail: "Time to set the next one.", mini: { kind: "rows", rows } });
   }
   const lead = dated[0];
-  const text = lead ? `${lead.title} around ${aroundDate(lead.projection.eta!.likelyMs, nowMs)}` : "Not on pace for any goal yet";
+  // Nothing stalled, just too new: say that, not "not on pace", which read as failing (round 30, Ciara).
+  const stalled = open.some((v) => v.projection.status === "stalled");
+  const text = lead ? `${lead.title} around ${aroundDate(lead.projection.eta!.likelyMs, nowMs)}` : stalled ? "Not on pace for any goal yet" : "Too early to tell";
   return answer("goals", {
     state: "ready",
     answer: text,
-    detail: lead ? "From your pace lately." : "Your goals are stalled or need more sessions logged.",
+    detail: lead ? "From your pace lately." : stalled ? "Your goals are stalled or need more sessions logged." : "A few more sessions and this works out when you'll get there.",
     mini: { kind: "rows", rows: rows.filter((r) => !lead || r.label !== lead.title).slice(0, 3) },
   });
 }

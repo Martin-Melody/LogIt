@@ -81,7 +81,8 @@
       </p>
     </div>
     {#if tab === "packages"}
-      <Button onclick={() => (newPackage = true)}>New package</Button>
+      <!-- Not while payments are off on this server: there's nowhere for it to open (round 30, Pat). -->
+      {#if data?.configured}<Button onclick={() => (newPackage = true)}>New package</Button>{/if}
     {:else if data?.account.connected}
       <Button variant="outline" href="https://dashboard.stripe.com/" target="_blank" rel="noopener">Open Stripe dashboard ↗</Button>
     {/if}

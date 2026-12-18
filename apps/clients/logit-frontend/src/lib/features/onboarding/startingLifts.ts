@@ -1,7 +1,8 @@
 // Best lifts typed in during onboarding ("Your best lifts", design canvas E1m). Kept on the
 // exercise's progression settings row, so they sync; the planner reads one as the exercise's
 // history until it's first logged (core domain/startingLift.ts).
-import { getExerciseRepo } from "$lib/data/repoProvider";
+import { getExerciseRepo, getProgressionRepo } from "$lib/data/repoProvider";
+import { startingLiftsFrom, type StartingLift } from "@logit/core/domain/startingLift";
 import { getProgressionDeps } from "$lib/usecases/progressionDeps";
 import { pushExerciseSetting } from "$lib/sync/syncService";
 import { getExerciseProgressionSettings, saveExerciseProgressionSettings } from "@logit/core/usecases/progression/exerciseProgressionSettings";
@@ -26,4 +27,9 @@ export async function saveStartingLift(ex: ExerciseRef, lift: { weightKg: number
 
 export async function hasStartingLift(ex: ExerciseRef): Promise<boolean> {
   return !!(await getExerciseProgressionSettings(await withId(ex), getProgressionDeps()))?.startingLift;
+}
+
+/** Every best lift typed in at setup: records start from these (round 30, call C). */
+export async function listStartingLifts(): Promise<StartingLift[]> {
+  return startingLiftsFrom((await getProgressionRepo().listExerciseSettings?.().catch(() => [])) ?? []);
 }

@@ -18,7 +18,7 @@
   import { sendMessage } from "$lib/usecases/messages/sendMessage";
   import { carriedWeight } from "./carryWeight";
   import { openAllSignal } from "$lib/features/session/openAll";
-  import { effortOpenIn, firstAskFor, foldFor, supersetAsk } from "$lib/features/session/stage";
+  import { effortOpenIn, firstAskFor, foldFor, lastTick, supersetAsk } from "$lib/features/session/stage";
   import FinishSetupCard from "$lib/features/exercise/FinishSetupCard.svelte";
   import { needsSetup } from "@logit/core/domain/exerciseGuess";
   import { hasStartingLift } from "$lib/features/onboarding/startingLifts";
@@ -97,6 +97,7 @@
   import SwipeRevealRow from "$lib/features/session/ui/SwipeRevealRow.svelte";
   import SetOptionsSheet from "$lib/features/session/ui/SetOptionsSheet.svelte";
   import EffortPrompt from "$lib/features/session/ui/EffortPrompt.svelte";
+  import { holdInPlace } from "$lib/features/session/ui/holdInPlace";
   import ActionSheet, { type ActionItem } from "$lib/components/ActionSheet.svelte";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
   import RestPickerSheet from "$lib/features/session/ui/RestPickerSheet.svelte";
@@ -238,7 +239,9 @@
   // The coach set this lift's weights: their numbers win, no first-time help (decision 3, Martin 2026-11-30).
   // A coach's workout says so on the session itself, before their program has loaded; their numbers can be the
   // plan or already in the boxes.
-  const fromCoach = $derived(!!$currentSession?.source?.coachId);
+  // A program's numbers, a coach's or their own: not the app's to re-plan or "beat" (round 30, Ciara's own
+  // program said "Beat these reps and your plan goes up" in its deload week).
+  const fromCoach = $derived(!!$currentSession?.source?.coachId || $currentSession?.source?.kind === "program");
   // The coach's numbers as a plan, whenever it arrives (typing never changes a plan).
   const coachPlanWeights = $derived(fromCoach && data.sets.some((s) => s.setType !== "warmup" && (s.target?.weight ?? 0) > 0));
   // The coach's numbers already in the boxes: looked at once, when the exercise first shows. Looked at again
@@ -253,7 +256,7 @@
   const coachWeights = $derived(coachPlanWeights || (boxWeightsAtStart ?? boxWeightsNow));
   // In a coach's program the card asks for the coach's reps, not the app's default range (8 when they said 5).
   const coachReps = $derived(
-    $currentSession?.source?.coachId ? (data.sets.find((s) => s.setType !== "warmup" && (s.target?.reps ?? 0) > 0)?.target?.reps ?? null) : null,
+    fromCoach ? (data.sets.find((s) => s.setType !== "warmup" && (s.target?.reps ?? 0) > 0)?.target?.reps ?? null) : null,
   );
   // A planned range ("8–12") for the header: the boxes show the number a tick logs.
   const repRange = $derived.by(() => {
@@ -300,9 +303,12 @@
     }
     // The coach's numbers: say whose, not the app's own "Why 60 × 6?" next to their 45 × 8 (round 29).
     if (base && coachWeights) {
-      const who = $currentSession?.source?.coachId ? coachFor($currentSession.source.coachId)?.name : undefined;
+      const coachId = $currentSession?.source?.coachId;
+      const who = coachId ? coachFor(coachId)?.name : undefined;
       return { ...base, progressGoal: undefined, reasoning: undefined, label: undefined,
-        change: { kind: "repeat" as const, text: who ? `${who}'s plan` : "Your coach's plan", detail: `${who ?? "Your coach"} set these numbers for this week.` } };
+        change: coachId
+          ? { kind: "repeat" as const, text: who ? `${who}'s plan` : "Your coach's plan", detail: `${who ?? "Your coach"} set these numbers for this week.` }
+          : { kind: "repeat" as const, text: "Your plan", detail: "Your plan's numbers for this week." } };
     }
     const ch = base?.change;
     if (!base || !ch || !["increase", "reps", "deload"].includes(ch.kind)) return base;
@@ -334,11 +340,11 @@
   }
 
   /** A set 2+ reps short of its aim re-plans the untouched sets after it lighter, 2+ over
-   * heavier. Weights on top of bodyweight aren't a load the 1RM maths can scale, so those are left. */
+   * heavier. Weights on top of bodyweight count the bodyweight their plan did; without one they're left. */
   function withSetReplan(s: WorkoutSession, setId: string): WorkoutSession {
     // A set planned lighter on purpose (Today's effort) isn't a sign the plan was off.
-    if (bodyweight || data.sets.find((x) => x.id === setId)?.lighter) return s;
-    return replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit));
+    if ((bodyweight && !suggestion?.bodyKg) || data.sets.find((x) => x.id === setId)?.lighter) return s;
+    return replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit), suggestion?.bodyKg);
   }
 
   // The exercises before this one: when they change (dragged, one removed), an exercise not
@@ -363,7 +369,7 @@
     // A coach's numbers aren't the app's to re-plan: Goblet Squat 3 × 10 became 22.5 × 5 when the exercise
     // before it was removed (agent round 23, T5).
     if (fromCoach) return;
-    if (bodyweight || working.length === 0 || !working.every(isUntouchedPlannedSet) || working.some((x) => x.lighter)) return;
+    if ((bodyweight && !suggestion?.bodyKg) || working.length === 0 || !working.every(isUntouchedPlannedSet) || working.some((x) => x.lighter)) return;
     await loadSuggestion(data.exerciseName, data.exerciseId);
     if (!suggestion || suggestion.sets.length === 0) return;
     const plan = suggestionToPlan(suggestion, exerciseData?.defaultMachineId);
@@ -392,8 +398,8 @@
       text = `Kept your plan for ${sets}.`;
     } else if (why === "short") {
       const first = working.indexOf(affected[0]!);
-      const shortIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x) ?? 0) >= 1.99);
-      const by = shortIdx >= 0 ? Math.round(shortBy(working[shortIdx]!)!) : null;
+      const shortIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x, suggestion?.bodyKg) ?? 0) >= 1.99);
+      const by = shortIdx >= 0 ? Math.round(shortBy(working[shortIdx]!, suggestion?.bodyKg)!) : null;
       // A short re-plan only ever comes down; "lighter/heavier" compared with the first plan could say "heavier" (A3).
       // Lighter when a weight comes down; when only the reps do, say that ("same weight, fewer reps" read as
       // "lighter" to Ciara).
@@ -409,8 +415,8 @@
     } else if (why === "over") {
       // Up from the plan it had just before, which may still be under the first plan.
       const first = working.indexOf(affected[0]!);
-      const overIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x) ?? 0) <= -1.99);
-      const by = overIdx >= 0 ? Math.round(-shortBy(working[overIdx]!)!) : null;
+      const overIdx = working.slice(0, first).findLastIndex((x) => x.completed && (shortBy(x, suggestion?.bodyKg) ?? 0) <= -1.99);
+      const by = overIdx >= 0 ? Math.round(-shortBy(working[overIdx]!, suggestion?.bodyKg)!) : null;
       const verb = nums.length === 1 ? "goes up" : "go up";
       // Done heavier than planned for the same reps: say that, not "beat its aim by 4 reps" (agent round 23, Ciara).
       const overSet = overIdx >= 0 ? working[overIdx]! : null;
@@ -419,7 +425,10 @@
         : heavier ? `Set ${overIdx + 1} was heavier than planned, so ${sets} ${verb}.`
         : `Set ${overIdx + 1} beat its aim by ${by} reps, so ${sets} ${verb}.`;
     } else if (why === "easy") {
-      text = `You had 3 or more left, so ${sets} ${nums.length === 1 ? "goes" : "go"} up.`;
+      // Which set: after a later "2 left", "You had 3 or more left" read as wrong (round 30, Dev and Marcus).
+      const first = working.indexOf(affected[0]!);
+      const easyIdx = working.slice(0, first).findLastIndex((x) => x.completed && x.rpe != null && 10 - x.rpe >= 3);
+      text = `${easyIdx >= 0 ? `Set ${easyIdx + 1} had` : "You had"} 3 or more left, so ${sets} ${nums.length === 1 ? "goes" : "go"} up.`;
     } else {
       text = `Re-planned ${dir ? `${dir} ` : ""}for its new place in the workout.`;
     }
@@ -443,7 +452,12 @@
     if (!effortSetId) untrack(() => { if (get(effortOpenIn) === blockId) effortOpenIn.set(null); });
   });
   onDestroy(() => { if (get(effortOpenIn) === blockId) effortOpenIn.set(null); });
-  let effortTimer: ReturnType<typeof setTimeout> | null = null;
+  // Answered or not, the question stays until the next tick anywhere in the workout, which folds it into the
+  // row's tag (round 30, call E): going on its own moved the sets under the thumb.
+  $effect(() => {
+    const t = $lastTick;
+    untrack(() => { if (t && effortSetId && effortSetId !== t.setId) effortSetId = null; });
+  });
   let focusSetId = $state<string | null>(null);
 
   // Weights relative to bodyweight (0 = BW, −25 = assisted): shown as BW / BW−25.
@@ -773,7 +787,7 @@
       const set = (next.blocks.find((b) => b.id === blockId)?.data as StrengthBlockData | undefined)?.sets.find((x) => x.id === setId);
       // A ticked set fixed back to near its aim puts the sets it made lighter back (round 27, J2). Still short:
       // left as it is, since re-planning again would make them lighter twice.
-      return set?.completed && Math.abs(shortBy(set) ?? 0) < 1.99 ? withSetReplan(next, setId) : next;
+      return set?.completed && Math.abs(shortBy(set, suggestion?.bodyKg) ?? 0) < 1.99 ? withSetReplan(next, setId) : next;
     });
   }
 
@@ -788,7 +802,18 @@
     // movement (e.g. −25 = bodyweight minus 25 kg on the assisted dip machine).
     const safe = Number.isFinite(weight) ? weight : 0;
     // The weight came from the machine on the card now, so the set is on it (machine-rebase plans read this).
-    await onMutate((s: WorkoutSession) => withFirstSetFix(updateSet(s, blockId, setId, { weight: safe, ...onMachineNow() }), setId));
+    await onMutate((s: WorkoutSession) => {
+      let out = withFirstSetFix(updateSet(s, blockId, setId, { weight: safe, ...onMachineNow() }), setId);
+      // A program lift with no weight of its own (the app doesn't plan it): the weight typed goes to the sets
+      // after it that have none yet. 130 in set 1 left sets 2–3 on last time's grey 140 (round 30, Ciara).
+      const at = data.sets.find((x) => x.id === setId);
+      if (fromCoach && safe > 0 && at && at.setType !== "warmup") {
+        for (const x of data.sets) {
+          if (x.orderIndex > at.orderIndex && !x.completed && x.setType !== "warmup" && !x.weight && !(x.target?.weight ?? 0)) out = updateSet(out, blockId, x.id, { weight: safe });
+        }
+      }
+      return out;
+    });
     if (!bodyweight) warnIfTypo(setId, safe);
   }
 
@@ -844,7 +869,7 @@
     await onMutate((s: WorkoutSession) => updateSet(s, blockId, setId, patch));
   }
 
-  /** "How many more could you have done?" after a tick (S-D), until answered, the next set, or the rest ends.
+  /** "How many more could you have done?" after a tick (S-D, round 30 E1), until the next tick anywhere.
    * Once per exercise, after its last set (decision 7); every set the first time on a lift, where the answer
    * moves the next set (decision 2). A set short of its aim already re-plans without asking. */
   // This exercise's own setting, read ahead so the question shows with the tick (the block folds after its last set).
@@ -855,7 +880,6 @@
     void getExerciseProgressionSettings(ex, getProgressionDeps()).then((r) => (ownAsk = r?.askEffort)).catch(() => {});
   });
   function askEffort(set: SetEntry) {
-    if (effortTimer) clearTimeout(effortTimer);
     effortSetId = null;
     // A lighter set's answer would say nothing about the plan (its sets don't count, domain/lighter.ts).
     if (set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null || set.lighter) return;
@@ -863,7 +887,24 @@
     if (!asksEffort({ setting: get(profile).askEffort, exercise: ownAsk, firstTime: firstTimeFlow, lastSet })) return;
     effortSetId = set.id;
     effortOpenIn.set(blockId);
-    effortTimer = setTimeout(() => { if (effortSetId === set.id) effortSetId = null; }, restFor(set) ?? 90_000);
+  }
+
+  /** A done set whose answer can be given or changed: the tag, or a tap on the set number, opens the question. */
+  function canRate(set: SetEntry): boolean {
+    return !!set.completed && set.setType !== "warmup" && !isContinuationSet(set.setType) && !set.lighter;
+  }
+  function toggleEffort(set: SetEntry) {
+    if (effortSetId === set.id) { effortSetId = null; return; }
+    optionsSetId = null;
+    effortSetId = set.id;
+    effortOpenIn.set(blockId);
+  }
+
+  function onEffortAnswer(set: SetEntry, rpe: number) {
+    void answerEffort(set, rpe);
+    // A done exercise folds once answered (it was waiting for this); otherwise the question stays, answer
+    // shown, so nothing below moves under the thumb.
+    if (stage === "done" && get(profile).blocksCollapsedByDefault) effortSetId = null;
   }
 
   async function triggerHaptic() {
@@ -888,9 +929,11 @@
   }
 
   async function answerEffort(set: SetEntry, rpe: number) {
+    // A changed answer moves the next sets only when it newly says "3+" (an easy set stepped them up once).
+    const was = data.sets.find((x) => x.id === set.id)?.rpe;
     await onMutate((s: WorkoutSession) => {
       const rated = updateSet(s, blockId, set.id, { rpe });
-      if (!firstTimeFlow || bodyweight) return rated;
+      if (!firstTimeFlow || bodyweight || (was != null && (was <= 7) === (rpe <= 7))) return rated;
       // A coach's sets with no weight have no plan to step: the card promised "the next set goes up" and the
       // boxes stayed empty (agent round 23, T4). The empty sets after it take the next weight, or this one.
       if (fromCoach && set.weight > 0) {
@@ -947,7 +990,13 @@
       b.type === "strength" ? (b.data as StrengthBlockData).sets.every((x) => x.completed || x.id === setId) : b.type === "note");
     const startsRest = groupRestMs !== 0 && effectiveRest !== undefined && !lastOfAll;
     // Before the save: ticking the last set makes the exercise "done", and it stays open for this.
-    if (!wasCompleted) askEffort(set);
+    if (!wasCompleted) {
+      // The question opening under this set (and the last one folding) moves what's above, not the next set.
+      const end = document.querySelector(`[data-set-extras="${CSS.escape(setId)}"]`);
+      if (end) holdInPlace(end);
+      lastTick.set({ setId });
+      askEffort(set);
+    }
     // Done in another exercise's rest, before this tick ends that rest: offer to superset them. Any tick
     // closes an open offer.
     if (!wasCompleted) {
@@ -966,8 +1015,9 @@
         restStartedAtMs: !wasCompleted && startsRest ? Date.now() : null,
       });
       const planned = wasCompleted ? next : withSetReplan(withFirstSetPlan(next, setId), setId);
-      // One rest at a time: a new rest replaces the previous set's.
-      return !wasCompleted && startsRest ? clearOtherRests(planned, setId) : planned;
+      // One rest at a time: a new rest replaces the previous set's, and a tick with no rest (a superset's first
+      // exercise) ends it too: the bar went on saying "then Bench Press" with Row next (round 30, 30.148).
+      return !wasCompleted ? clearOtherRests(planned, setId) : planned;
     });
 
     // The rest service (restTimerService.ts) sees restStartedAtMs change and schedules or
@@ -1575,12 +1625,15 @@
           onRepsChange={(r) => handleRepsChange(roundSet.id, r)}
           onWeightChange={(w) => handleWeightChange(roundSet.id, w)}
           onComplete={() => handleComplete(roundSet.id)}
+          onEffort={canRate(roundSet) ? () => toggleEffort(roundSet) : undefined}
+          effortOpen={effortSetId === roundSet.id}
         />
       </SwipeRevealRow>
       {@render setExtras(roundSet, roundNum || null)}
     {/if}
   {:else if data.sets.length > 0}
-    {#if exercise && needsSetup(exercise)}
+    <!-- After its sets, not in the middle of them: it popped up mid-workout (round 30, Dev; call L). -->
+    {#if exercise && needsSetup(exercise) && data.sets.every((x) => x.completed || x.setType === "warmup")}
       {#key exercise.id}
         <FinishSetupCard {exercise} onsaved={(updated) => (exercise = updated)} onmerged={(into) => (exercise = into)} />
       {/key}
@@ -1637,6 +1690,8 @@
               onRepsChange={(r) => handleRepsChange(lead.id, r)}
               onWeightChange={(w) => handleWeightChange(lead.id, w)}
               onComplete={() => handleComplete(lead.id)}
+              onEffort={canRate(lead) ? () => toggleEffort(lead) : undefined}
+              effortOpen={effortSetId === lead.id}
             />
           </SwipeRevealRow>
           {@render setExtras(lead, group.leadNum)}
@@ -1770,11 +1825,13 @@
 {/if}
 
 {#snippet setExtras(set: SetEntry, num: number | null)}
-  {#if effortSetId === set.id && optionsSetId !== set.id}
-    <div transition:reveal>
-      <EffortPrompt setNumber={num} onAnswer={(rpe) => { effortSetId = null; void answerEffort(set, rpe); }} />
-    </div>
-  {/if}
+  <div data-set-extras={set.id}>
+    {#if effortSetId === set.id && optionsSetId !== set.id}
+      <div transition:reveal>
+        <EffortPrompt setNumber={num} value={set.rpe ?? null} onAnswer={(rpe) => onEffortAnswer(set, rpe)} />
+      </div>
+    {/if}
+  </div>
 {/snippet}
 
 <Dialog.Root open={weightHelpOpen} onOpenChange={(v) => (weightHelpOpen = v)}>
@@ -1805,7 +1862,7 @@
   {#snippet today()}
     {#if cardSuggestion && cardSuggestion.sets.length}
       <div class="flex flex-col gap-1 rounded-xl bg-info/10 px-3.5 py-3 text-sm text-info">
-        <span>Today: {cardSuggestion.label ?? `${cardSuggestion.sets.length} sets`}</span>
+        <span>Today: {cardSuggestion.label ?? `${workingSetCount || cardSuggestion.sets.length} ${(workingSetCount || cardSuggestion.sets.length) === 1 ? "set" : "sets"}`}</span>
         {#if cardSuggestion.change?.detail}<span class="text-[13px]">{cardSuggestion.change.detail}</span>{/if}
       </div>
     {/if}

@@ -103,7 +103,7 @@
 
 <div class="flex flex-col min-h-full">
   <PageHeader>
-    <BackButton onclick={() => history.back()} />
+    <BackButton onclick={() => back("/social")} />
     <h1 class="page-title">Post</h1>
   </PageHeader>
 
@@ -120,7 +120,7 @@
     </div>
   {:else if post}
     <div class="border-b border-border">
-      <PostCard {post} href={false} onchange={(next) => { if (!next) history.back(); else post = next; }} />
+      <PostCard {post} href={false} onchange={(next) => { if (!next) back("/social"); else post = next; }} />
     </div>
 
     <!-- Comments -->

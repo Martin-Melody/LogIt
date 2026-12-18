@@ -29,6 +29,15 @@
     else void billing.openSubscriptions(billing.status?.subscription?.productId);
   }
 
+  // "What Pro adds" (round 30, Ciara: nothing said it), in the upgrade page's words. Studio has it all already.
+  const tier = $derived(authStore.user?.tier ?? "Free");
+  const PRO_ADDS = [
+    "Phone, tablet and computer in sync",
+    "The web dashboard at app.getlogit.app",
+    "Every lift's trend, from your logged sets",
+    "Plan your week on a big screen: move days, swap exercises",
+  ];
+
   const badgeClass = {
     success: "text-success bg-success/12",
     neutral: "text-primary bg-primary/12",
@@ -48,6 +57,18 @@
     {#if model.source}<span class="text-xs text-muted-foreground">{model.source}</span>{/if}
   </div>
   <p class="text-[13px] leading-normal text-muted-foreground">{model.text}</p>
+
+  {#if !selfHosted && tier !== "Studio"}
+    <div class="flex flex-col gap-1.5 border-t border-border pt-3">
+      <p class="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">What Pro adds</p>
+      <ul class="flex flex-col gap-1 text-[13px]">
+        {#each PRO_ADDS as line (line)}<li>{line}</li>{/each}
+      </ul>
+      <p class="text-xs leading-normal text-muted-foreground">
+        {tier === "Pro" ? "If Pro ends, you keep everything you logged and this phone keeps working; Free still backs up one phone." : "Free includes Social, getting coached, and backup of one phone."}
+      </p>
+    </div>
+  {/if}
 
   {#if selfHosted && billing.foreignPurchases.length > 0}
     <p class="text-[13px] leading-normal text-warning">

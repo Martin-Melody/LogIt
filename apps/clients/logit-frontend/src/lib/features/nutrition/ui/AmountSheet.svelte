@@ -19,6 +19,7 @@
   import { MEAL_LABELS, fmtNum } from "./meals";
   import MealTimeRow from "./MealTimeRow.svelte";
   import {
+    amountOnSwitch,
     defaultPortion,
     fmtAmount,
     portionLabel,
@@ -112,7 +113,8 @@
       return active.id === "g" ? "grams" : `${active.id} · ${fmtNum(grams)} g`;
     }
     const name = active.label.replace(/\s*\([^)]*\)\s*$/, "");
-    return `${name} · ${fmtNum(grams)} g`;
+    // No real weight (a recipe never weighed): its 100 g a serving is notional.
+    return rawUnits ? `${name} · ${fmtNum(grams)} g` : name;
   });
 
   function setAmount(n: number) {
@@ -129,11 +131,10 @@
   function pick(id: string) {
     if (id === portionId) return;
     const o = options.find((x) => x.id === id);
+    // Read before portionId changes: `grams` is derived from it.
+    const before = grams;
     portionId = id;
-    if (!o) return;
-    if (o.grams !== null) setAmount(1);
-    else if (o.id === "g" || o.id === "ml") setAmount(grams > 0 ? Math.round(grams) : 100);
-    else setAmount(1);
+    if (o) setAmount(amountOnSwitch(o, before));
   }
 
   function confirm() {
@@ -144,7 +145,7 @@
     }
     onconfirm({
       grams,
-      label: portionLabel(amount, active, grams),
+      label: portionLabel(amount, active, rawUnits ? grams : null),
       amount,
       portionId,
       meal,

@@ -22,6 +22,12 @@ describe("cardio cells (canvas row TF)", () => {
     expect(cardioWords(cardio("10km @zone2 hr130-145"))).toEqual(["10 km", "zone 2, heart rate 130-145"]);
     expect(cardioWords(cardio("30:00 @rpe6"))).toEqual(["30 min", "RPE 6"]);
     expect(cardioWords(cardio("6x1:00 /2:00"))).toEqual(["6 × 1:00, 2:00 rest after each"]);
+    // In a word, with or without the @ (30.34: "20 min easy" for the bike was refused).
+    expect(cardio("20 min easy")).toEqual({ pieces: [{ durationSec: 1200 }], target: { feel: "easy" } });
+    expect(cardioWords(cardio("20 min easy"))).toEqual(["20 min", "easy"]);
+    expect(cardioText(cardio("20 min easy"))).toBe("20:00 @easy");
+    expect(cardio(cardioText(cardio("5km @zone2 steady"))).target).toEqual({ zone: 2, feel: "steady" });
+    expect(cardio("30:00 @hard").target).toEqual({ feel: "hard" });
     expect(readCardioCell("8x500 /3:30").ok).toBe(false);
     expect(cardio("—").pieces).toEqual([]);
   });

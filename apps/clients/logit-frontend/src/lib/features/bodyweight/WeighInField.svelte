@@ -31,6 +31,11 @@
       placeholder="0.0"
       aria-label="Weight in {weightUnitLabel(unit)}"
       bind:value
+      onfocus={(e) => {
+        // A guess is replaced by typing, not edited: the caret landed mid-number and "198.4" became "197.88." (round 30, Marcus).
+        const el = e.currentTarget;
+        if (planned) requestAnimationFrame(() => el.select());
+      }}
       onkeydown={(e) => { if (e.key === "Enter") onenter?.(); }}
     />
     <span class="text-[15px] text-muted-foreground">{weightUnitLabel(unit)}</span>

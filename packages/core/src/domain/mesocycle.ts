@@ -119,6 +119,10 @@ const WEEK = 7 * DAY;
 /** A block waits on its own after this long without a workout (B8). */
 export const BREAK_DAYS = 10;
 
+/** Weeks for `days` since the last finished workout, to the nearest week and at least 1: the one count the
+ * Welcome back card, the "starts lighter" line and the Shift sheet's default all use, so 26 days is "4 weeks" in all three. */
+export const weeksAway = (days: number): number => Math.max(1, Math.round(days / 7));
+
 /** Local Monday 00:00 of the week `ms` falls in. */
 export function mondayOf(ms: number): number {
   const d = new Date(ms);

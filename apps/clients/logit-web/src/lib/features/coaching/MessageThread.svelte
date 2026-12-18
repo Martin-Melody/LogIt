@@ -130,6 +130,8 @@
       if (photo) staged.drop();
       guideSignal("message.sent");
       onSent?.(body || "Sent a photo", at);
+      // A reply takes them off Today's list, so the sidebar counts again (30.137: the badge kept 1).
+      void coachBadges.refresh(undefined, true);
       await refresh(true);
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't send";
@@ -146,6 +148,7 @@
       const at = Date.now();
       await messagesApi.send({ relationshipId, messageId: createId("msg"), body: "", createdAtMs: at, voiceId: voice.id, voicePeaks: voice.peaks });
       onSent?.("Voice message", at);
+      void coachBadges.refresh(undefined, true);
       await refresh(true);
     } catch (e) {
       error = e instanceof Error ? e.message : "Couldn't send the voice message";

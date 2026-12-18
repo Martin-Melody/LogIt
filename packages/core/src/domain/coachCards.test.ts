@@ -35,9 +35,9 @@ describe("Overview cards (canvas K3, W4, W11)", () => {
       sessions: [session(monday - 3 * DAY, [["Squat", 77.5, 6]]), session(monday + DAY, [["Squat", 80, 6]]), session(monday + 2 * DAY, [["Bench", 45, 5]])],
     }));
     const s = stats(v);
-    expect(s[0]).toEqual(["Sessions", "2 of 3"]);
+    expect(s[0]).toEqual(["Sessions", "2 of 4"]);
     expect(s[1]![0]).toBe("Squat estimate");
-    expect(s.at(-1)).toEqual(["Records", "1"]);
+    expect(s.at(-1)).toEqual(["New records", "1"]);
   });
   it("food: days logged, averages against targets, days within 10%", () => {
     const day = (kcal: number, proteinG: number) => ({ dateIso: "x", items: [{ computed: { kcal, proteinG, carbsG: 0, fatG: 0 } }] }) as never;
@@ -51,6 +51,12 @@ describe("Overview cards (canvas K3, W4, W11)", () => {
   it("habits count done days in the period", () => {
     const v = coachCard("habits", input({ sharing: { ...share, checkins: false }, habits: [{ id: "h", name: "8,000 steps", cadence: { kind: "daily" } } as never], habitEntries: [{ habitId: "h", dateIso: "2026-11-23", done: true }, { habitId: "h", dateIso: "2026-11-24", done: true }] as never }));
     expect((v.body[0] as WidgetListNode).items[0]).toEqual({ label: "8,000 steps", trailing: "2 of 5 days" });
+  });
+  it("no check-in this week says when the last one was (round 30)", () => {
+    const sunday = cardPeriod("week", now).fromMs - DAY / 2;
+    const c = { id: "x", clientId: "c", reviewed: true, schedule: null, submission: { id: "x", scheduleId: "s", periodIndex: 0, periodStartMs: 0, createdAtMs: 0, updatedAtMs: 0, submittedAtMs: sunday, asked: [], answers: [] } } as never;
+    const v = coachCard("habits", input({ checkins: [c] }));
+    expect((v.body[0] as WidgetListNode).items.at(-1)).toEqual({ label: "Check-ins", trailing: "0 · last one Sun 22 Nov" });
   });
   it("flags a Yes to a health question", () => {
     const c = { id: "x", clientId: "c", reviewed: false, schedule: null, submission: { id: "x", scheduleId: "s", periodIndex: 0, periodStartMs: 0, createdAtMs: 0, updatedAtMs: 0, submittedAtMs: 1,

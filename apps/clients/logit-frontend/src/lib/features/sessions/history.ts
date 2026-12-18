@@ -1,6 +1,6 @@
 import { writable, get } from "svelte/store";
-import type { WorkoutSession, StrengthBlockData, MobilityBlockData } from "@logit/core/domain/workout";
-import { mobilitySetGroups } from "@logit/core/domain/workout";
+import type { WorkoutSession, StrengthBlockData, MobilityBlockData, CardioBlockData } from "@logit/core/domain/workout";
+import { isLoadedInterval, mobilitySetGroups } from "@logit/core/domain/workout";
 import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 import type { MuscleGroup } from "@logit/core/domain/exercise";
 import {
@@ -16,6 +16,8 @@ import { getExerciseRepo, getWorkoutRepo } from "$lib/data/repoProvider";
 import { listSplits } from "$lib/usecases/Splits/listSplits";
 import { loadVolumeContext, sessionVolumeKg, type VolumeContext } from "$lib/features/bodyweight/bodyweight";
 import { trainedDayIso } from "$lib/features/goals/streak";
+import { listStartingLifts } from "$lib/features/onboarding/startingLifts";
+import type { StartingLift } from "@logit/core/domain/startingLift";
 
 /** One workout as the Sessions pages show it. */
 export type HistoryEntry = {
@@ -28,7 +30,7 @@ export type HistoryEntry = {
   comparison: SessionComparison | undefined;
   prs: HistoryPR[];
   volumeKg: number;
-  /** Logged strength sets plus drill rounds done. */
+  /** Logged strength sets, weighted pushes and carries, and drill rounds done. */
   setCount: number;
   /** Exercises, drills and activities. */
   itemCount: number;
@@ -50,6 +52,7 @@ function loggedSetCount(s: WorkoutSession): number {
   let n = 0;
   for (const b of s.blocks) {
     if (b.type === "strength") n += (b.data as StrengthBlockData).sets.filter((x) => x.reps > 0 || x.completed).length;
+    else if (b.type === "cardio") n += (b.data as CardioBlockData).intervals.filter(isLoadedInterval).length;
     else if (b.type === "mobility") {
       n += mobilitySetGroups(b.data as MobilityBlockData).filter((g) =>
         g.kind === "single"
@@ -66,9 +69,10 @@ export function buildHistory(
   splits: WorkoutSplit[],
   musclesOf: MusclesOf,
   volumeCtx: VolumeContext | null,
+  before: StartingLift[] = [],
 ): History {
   const comparisons = compareSessions(sessions);
-  const prs = historyPRs(sessions);
+  const prs = historyPRs(sessions, before);
   const entries: HistoryEntry[] = sessions.map((session) => {
     const inferred = session.source ? null : inferSplitDay(session, splits);
     const autoTitle = sessionTitle({ ...session, name: null }, { musclesOf, inferredDayName: inferred?.dayName });
@@ -104,13 +108,14 @@ async function loadMusclesOf(): Promise<MusclesOf> {
 }
 
 async function loadHistory(): Promise<History> {
-  const [sessions, splits, musclesOf, volumeCtx] = await Promise.all([
+  const [sessions, splits, musclesOf, volumeCtx, before] = await Promise.all([
     getWorkoutRepo().listAllSessions(),
     listSplits().catch(() => [] as WorkoutSplit[]),
     loadMusclesOf(),
     loadVolumeContext().catch(() => null),
+    listStartingLifts(),
   ]);
-  return buildHistory(sessions, splits, musclesOf, volumeCtx);
+  return buildHistory(sessions, splits, musclesOf, volumeCtx, before);
 }
 
 /**

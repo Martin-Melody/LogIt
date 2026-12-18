@@ -1,19 +1,21 @@
 // A workout or record shared into a chat (friends overhaul, design canvas M2). The same payload
 // formats as a post's WorkoutSession / PersonalRecord attachment, plus the day's name and when,
 // so "Lower A · last Tuesday" can be shown. A snapshot: editing the workout later doesn't change it.
-import { getExercises, type WorkoutSession } from "./workout";
+import { type CardioBlockData, type StrengthBlockData, type WorkoutSession } from "./workout";
+import { formatDuration } from "./time";
+import { formatWeight, fromDisplayWeight, type WeightUnit } from "./units";
 
 export type CardType = "WorkoutSession" | "PersonalRecord";
-export type WorkoutCard = { name?: string | null; atMs?: number; duration?: number; exercises?: { name: string; sets: number }[] };
+export type WorkoutCard = { name?: string | null; atMs?: number; duration?: number; exercises?: { name: string; sets: number; top?: string }[] };
 export type RecordCard = { exerciseName: string; weight?: number; unit?: string; reps?: number; atMs?: number };
 export type Card = { type: "WorkoutSession"; data: WorkoutCard } | { type: "PersonalRecord"; data: RecordCard };
 
-export function workoutCard(s: WorkoutSession): string {
+export function workoutCard(s: WorkoutSession, unit: WeightUnit = "kg"): string {
   return JSON.stringify({
     name: s.name ?? s.source?.dayName ?? null,
     atMs: s.endedAtMs ?? s.startedAtMs,
     duration: s.endedAtMs ? s.endedAtMs - s.startedAtMs : 0,
-    exercises: getExercises(s).map((ex) => ({ name: ex.exerciseName, sets: ex.sets.length })),
+    exercises: workoutPostBlocks(s, unit),
   } satisfies WorkoutCard);
 }
 
@@ -34,11 +36,16 @@ export function readCard(type: string | null | undefined, json: string | null | 
   return null;
 }
 
+/** "Bench Press (3)", or "Sled Push 40 kg × 20 m" when the card carries what was done. */
+export const cardExerciseText = (e: { name: string; sets: number; top?: string }): string => (e.top ? `${e.name} ${e.top}` : `${e.name} (${e.sets})`);
+
 /** "Squat 107.5 kg × 3" / "Push A · 52 min · 5 exercises". */
-export function cardTitle(card: Card): string {
+/** In the reader's unit, rounded: the kg as stored read "Squat 113.39809249993702 kg × 6" to an lb lifter (round 30, Marcus). */
+export function cardTitle(card: Card, viewerUnit: WeightUnit = "kg"): string {
   if (card.type === "PersonalRecord") {
     const { exerciseName, weight, unit, reps } = card.data;
-    return [exerciseName, weight ? `${weight} ${unit ?? "kg"}${reps ? ` × ${reps}` : ""}` : reps ? `${reps} reps` : ""].filter(Boolean).join(" ");
+    const kg = (unit === "lbs" || unit === "lb") && weight ? fromDisplayWeight(weight, "lbs") : (weight ?? 0);
+    return [exerciseName, weight ? `${formatWeight(kg, viewerUnit)}${reps ? ` × ${reps}` : ""}` : reps ? `${reps} reps` : ""].filter(Boolean).join(" ");
   }
   const { name, duration, exercises } = card.data;
   const n = exercises?.length ?? 0;
@@ -104,4 +111,27 @@ export function readStoryPhoto(json: string | null | undefined): { url: string; 
   } catch {
     return null;
   }
+}
+
+/** The lifts and cardio blocks of a workout as a post carries them: name, sets, and the top set
+ * ("3 × 5 · 60 kg", "40 kg × 20 m"). Cardio counts too, so a sled push is not dropped. */
+export function workoutPostBlocks(s: WorkoutSession, unit: WeightUnit): { name: string; sets: number; top?: string }[] {
+  const out: { name: string; sets: number; top?: string }[] = [];
+  for (const b of [...s.blocks].sort((x, y) => x.orderIndex - y.orderIndex)) {
+    if (b.type === "strength") {
+      const d = b.data as StrengthBlockData;
+      const done = d.sets.filter((x) => x.completed && x.setType !== "warmup");
+      const t = done[0];
+      out.push({ name: d.exerciseName, sets: d.sets.length, ...(t ? { top: `${done.length} × ${t.reps}${t.weight > 0 ? ` · ${formatWeight(t.weight, unit)}` : ""}` } : {}) });
+    } else if (b.type === "cardio") {
+      const d = b.data as CardioBlockData;
+      const iv = d.intervals.find((i) => i.distanceM || i.durationMs);
+      const dist = (m: number) => (m >= 1000 ? `${Math.round(m / 10) / 100} km` : `${Math.round(m)} m`);
+      const top = !iv ? undefined
+        : iv.distanceM ? `${iv.weightKg ? `${formatWeight(iv.weightKg, unit)} × ` : ""}${dist(iv.distanceM)}`
+        : formatDuration(iv.durationMs!);
+      out.push({ name: d.activityName, sets: d.intervals.length, ...(top ? { top } : {}) });
+    }
+  }
+  return out;
 }

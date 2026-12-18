@@ -12,7 +12,7 @@ import { lightenProgramDay, lighterKg } from "./lighter";
 import { blockPctAt, combineLighter, lighterBlockFor, tagCovers, type TrainingBlockTag } from "./trainingBlockTag";
 import { weekReps, weekSets, weekTypeLabel, weekTypeOf, weekTypeText, weekWeight } from "./weekTypes";
 import { formatWeight, type WeightUnit } from "./units";
-import type { StrengthBlockData, WorkoutSession } from "./workout";
+import type { CardioBlockData, MobilityBlockData, StrengthBlockData, WorkoutSession } from "./workout";
 import { loggedExercises } from "./loggedSets";
 import { bestWorkingSet } from "./sessionHistory";
 
@@ -73,6 +73,18 @@ export function nextWorkout(program: CoachProgram, sessions: WorkoutSession[], t
   const weekWhy = wt ? `${weekTypeLabel(wt)}: ${weekTypeText(wt).replace(/^./, (c) => c.toLowerCase())}` : "";
 
   const rows: NextWorkoutRow[] = session.blocks.flatMap((b) => {
+    // Cardio too: the bike was missing from Day B's card (round 30, Pat).
+    if (b.type === "cardio") {
+      const c = b.data as CardioBlockData;
+      return [{ name: c.activityName, plan: c.planned || "–", why: wt ? weekWhy : "As planned" }];
+    }
+    // Holds and drills too: a timed plank becomes a mobility block in the workout and was missing (round 30, Pat).
+    if (b.type === "mobility") {
+      const m = b.data as MobilityBlockData;
+      const first = m.sets[0];
+      const each = m.metric === "hold" ? (first?.targetSec ? `${first.targetSec} s` : "") : first?.targetSec ? `${first.targetSec}` : "";
+      return [{ name: m.drillName, plan: m.sets.length ? `${m.sets.length} × ${each || "?"}` : "–", why: wt ? weekWhy : "As planned" }];
+    }
     if (b.type !== "strength") return [];
     const d = b.data as StrengthBlockData;
     const light = d.sets.find((s) => s.lighter)?.lighter;
@@ -118,5 +130,13 @@ export function nextWorkout(program: CoachProgram, sessions: WorkoutSession[], t
     });
     if (out.length) weeks.push({ name: b.exerciseName, cells: out });
   }
-  return { today, day: today.next.day, atMs, weekNumber, weekType: wt ? weekTypeLabel(wt) : null, rows, weeks };
+  // A day set on a weekday is that weekday's next date, not "now": Day B (Wednesday) read "Tue, 22 Dec" (round 30, Pat).
+  const wd = today.next.day.weekday;
+  let shownAt = atMs;
+  if (wd != null && program.schedule !== "in-order") {
+    const d = new Date(Math.max(atMs, nowMs));
+    while (d.getDay() !== wd) d.setDate(d.getDate() + 1);
+    shownAt = d.getTime();
+  }
+  return { today, day: today.next.day, atMs: shownAt, weekNumber, weekType: wt ? weekTypeLabel(wt) : null, rows, weeks };
 }

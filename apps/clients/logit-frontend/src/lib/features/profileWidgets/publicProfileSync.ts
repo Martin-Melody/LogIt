@@ -41,12 +41,13 @@ function writePending(p: Pending): void {
   setAccountItem(PENDING_KEY, JSON.stringify(p));
 }
 
-/** The cards' numbers as others see them; also what your own Training tab shows. */
-export async function buildPublicProfileData(): Promise<PublicProfileData> {
+/** The cards' numbers as others see them (logged sets only). `own`: your own Training tab, where the best lifts you
+ * typed at setup count as records too (round 30, call C). */
+export async function buildPublicProfileData(opts: { own?: boolean } = {}): Promise<PublicProfileData> {
   const p = get(profile);
   const [split, records, weightTrend, streak, badges, blockNow] = await Promise.all([
     activeSplit.load(),
-    getPersonalRecords(10),
+    getPersonalRecords(10, { withBeforeLogIt: !!opts.own }),
     computeWeightTrend(),
     computeStreak(),
     computeBadges(),
@@ -66,7 +67,7 @@ export async function buildPublicProfileData(): Promise<PublicProfileData> {
           })),
         }
       : null,
-    personalRecords: records.map((r) => ({ exerciseName: r.exerciseName, weight: r.weight, reps: r.reps })),
+    personalRecords: records.map((r) => ({ exerciseName: r.exerciseName, weight: r.weight, reps: r.reps, ...(r.beforeLogIt ? { beforeLogIt: true } : {}) })),
     // `dataUrl` is the field's old name: on the server it holds a /photos/ address.
     progressPhoto: p.progressPhotoDataUrl ? { dataUrl: p.progressPhotoDataUrl, updatedAtMs: Date.now() } : null,
     weightTrend,

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { weightUnit } from "$lib/weightUnit.svelte";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatEstimate, formatWeight } from "@logit/core/domain/units";
+  import { Badge } from "$lib/components/ui/badge";
   import { curveNatural } from "d3-shape";
   import { scaleUtc } from "d3-scale";
   import { AreaChart } from "layerchart";
@@ -240,6 +241,7 @@
         </Card.Content>
       </Card.Root>
 
+      {#snippet beforeTag()}<Badge variant="outline">Before LogIt</Badge>{/snippet}
       <!-- Stats -->
       <Card.Root>
         <Card.Header class="pb-2">
@@ -248,13 +250,29 @@
         <Card.Content class="pt-0 pb-3 flex flex-col gap-2">
           <div class="flex items-center justify-between text-sm">
             <span class="text-muted-foreground">Best set</span>
-            <span class="tabular-nums">{stats?.strongestSet ? `${formatWeight(stats.strongestSet.weight, weightUnit())} × ${stats.strongestSet.reps}` : "—"}</span>
+            <span class="flex items-center gap-1.5 tabular-nums">{stats?.strongestSet ? `${formatWeight(stats.strongestSet.weight, weightUnit())} × ${stats.strongestSet.reps}` : "—"}{#if stats?.strongestSetBeforeLogIt}{@render beforeTag()}{/if}</span>
           </div>
           {#if stats?.bestSet && (stats.bestSet.weight !== stats.strongestSet?.weight || stats.bestSet.reps !== stats.strongestSet?.reps)}
             <div class="flex items-center justify-between text-sm">
               <span class="text-muted-foreground">Heaviest</span>
-              <span class="tabular-nums">{formatWeight(stats.bestSet.weight, weightUnit())} × {stats.bestSet.reps}</span>
+              <span class="flex items-center gap-1.5 tabular-nums">{formatWeight(stats.bestSet.weight, weightUnit())} × {stats.bestSet.reps}{#if stats.bestSetBeforeLogIt}{@render beforeTag()}{/if}</span>
             </div>
+          {/if}
+          {#if stats?.strongestSetBeforeLogIt && stats.strongestInLogIt}
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-muted-foreground">Best set in LogIt</span>
+              <span class="tabular-nums">{formatWeight(stats.strongestInLogIt.weight, weightUnit())} × {stats.strongestInLogIt.reps} <span class="text-muted-foreground">· {formatDate(stats.strongestInLogIt.performedAtMs)}</span></span>
+            </div>
+          {/if}
+          {#if stats?.currentEstimateKg}
+            <div class="flex items-center justify-between text-sm">
+              <span class="text-muted-foreground">Strength estimate</span>
+              <span class="tabular-nums">{formatEstimate(stats.currentEstimateKg, weightUnit())}</span>
+            </div>
+          {/if}
+          {#if stats?.beforeLogIt}
+            <!-- Call C (round 30): a best lift typed in at setup counts for records, the estimate and goals. -->
+            <p class="text-xs text-muted-foreground">You told us {formatWeight(stats.beforeLogIt.weight, weightUnit())} × {stats.beforeLogIt.reps} when you joined.{#if stats.estimateBeforeLogIt}{" "}The estimate is from it until your sets here take over.{/if}{" "}You can change it in the app, on this exercise.</p>
           {/if}
           <div class="flex items-center justify-between text-sm">
             <span class="text-muted-foreground">Sessions</span>

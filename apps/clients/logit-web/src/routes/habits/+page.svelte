@@ -28,6 +28,7 @@
   import { loadHabits, setHabitDay, type HabitsData } from "$lib/features/habitsGoals/habitsData";
   import GoalChart from "$lib/features/habitsGoals/GoalChart.svelte";
   import GoalDialog from "$lib/features/habitsGoals/GoalDialog.svelte";
+  import MeetDialog from "$lib/features/blocks/MeetDialog.svelte";
   import HabitDialog from "$lib/features/habitsGoals/HabitDialog.svelte";
 
   // Goals, the weekly workout target and habits, editable here. Ticking habits happens on
@@ -48,6 +49,7 @@
   let selectedGoalId = $state<string | null>(null);
 
   let goalDialog = $state(false);
+  let meetOpen = $state(false);
   let editingGoal = $state<Goal | null>(null);
   let habitDialog = $state(false);
   let editingHabit = $state<Habit | null>(null);
@@ -237,6 +239,7 @@
     <div class="flex gap-2">
       <Button variant="outline" data-guide="habits-new-goal" disabled={!index} onclick={() => { editingGoal = null; goalDialog = true; }}>+ New goal</Button>
       <Button variant="outline" onclick={() => { editingHabit = null; habitDialog = true; }}>+ New habit</Button>
+      <Button variant="outline" onclick={() => (meetOpen = true)}>Training for a meet</Button>
     </div>
   </header>
 
@@ -438,6 +441,7 @@
 </div>
 
 {#if index}
+  <MeetDialog bind:open={meetOpen} />
   <GoalDialog bind:open={goalDialog} goal={editingGoal} {index} {sessions} {unit} onSaved={() => { void loadGoals(); guideSignal("goal.saved"); }} />
 {/if}
 <HabitDialog bind:open={habitDialog} habit={editingHabit} onSaved={() => void reloadHabits()} />

@@ -534,6 +534,9 @@ namespace Logit.Api.Migrations.Postgres
                     b.Property<DateTime?>("ExpiresAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<bool>("JoinStraightAway")
+                        .HasColumnType("boolean");
+
                     b.Property<int?>("MaxUses")
                         .HasColumnType("integer");
 
@@ -547,6 +550,17 @@ namespace Logit.Api.Migrations.Postgres
 
                     b.Property<bool>("PayAndStart")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("ProgramId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("ProgramStart")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateTime?>("ProgramStartsOn")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("timestamp with time zone");
@@ -914,6 +928,9 @@ namespace Logit.Api.Migrations.Postgres
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<string>("ClientWeekMovesJson")
+                        .HasColumnType("text");
 
                     b.Property<Guid>("CoachId")
                         .HasColumnType("uuid");
@@ -1907,6 +1924,9 @@ namespace Logit.Api.Migrations.Postgres
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("SessionId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Type")
                         .HasColumnType("integer");
 
@@ -1922,6 +1942,8 @@ namespace Logit.Api.Migrations.Postgres
                     b.HasIndex("GroupId");
 
                     b.HasIndex("PushedAt");
+
+                    b.HasIndex("SessionId");
 
                     b.HasIndex("UserId", "CreatedAt");
 
@@ -3426,6 +3448,9 @@ namespace Logit.Api.Migrations.Postgres
                     b.Property<bool>("ShowTraining")
                         .HasColumnType("boolean");
 
+                    b.Property<int>("ShowWorkouts")
+                        .HasColumnType("integer");
+
                     b.Property<string>("StripeCustomerId")
                         .HasColumnType("text");
 
@@ -3491,6 +3516,24 @@ namespace Logit.Api.Migrations.Postgres
                     b.HasIndex("OwnerId");
 
                     b.ToTable("VoiceNotes");
+                });
+
+            modelBuilder.Entity("Logit.Api.Data.Entities.WorkoutCheer", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("SessionId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("WorkoutCheers");
                 });
 
             modelBuilder.Entity("Logit.Api.Data.Entities.BillingSubscription", b =>
@@ -4186,6 +4229,11 @@ namespace Logit.Api.Migrations.Postgres
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("Logit.Api.Data.Entities.SyncedWorkoutSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Logit.Api.Data.Entities.User", "User")
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -4197,6 +4245,8 @@ namespace Logit.Api.Migrations.Postgres
                     b.Navigation("Event");
 
                     b.Navigation("Group");
+
+                    b.Navigation("Session");
 
                     b.Navigation("User");
                 });
@@ -4587,6 +4637,25 @@ namespace Logit.Api.Migrations.Postgres
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("Logit.Api.Data.Entities.WorkoutCheer", b =>
+                {
+                    b.HasOne("Logit.Api.Data.Entities.SyncedWorkoutSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Logit.Api.Data.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Session");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Logit.Api.Data.Entities.CoachClientRelationship", b =>

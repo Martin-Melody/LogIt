@@ -12,9 +12,13 @@
 
   const path = $derived.by(() => {
     if (values.length < 2) return null;
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const span = max - min || 1;
+    // At least 10% of the value top to bottom, centred: a 0.08 kg wobble (30.83 → 30.75) drew as a steep fall
+    // and read as "getting weaker" (round 30, Dev).
+    const lo = Math.min(...values), hi = Math.max(...values);
+    const minSpan = Math.max(Math.abs(hi), Math.abs(lo)) * 0.1 || 1;
+    const pad = Math.max(0, minSpan - (hi - lo)) / 2;
+    const min = lo - pad;
+    const span = hi - lo + 2 * pad || 1;
     const stepX = width / (values.length - 1);
     return values
       .map((v: number, i: number) => {

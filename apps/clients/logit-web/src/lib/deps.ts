@@ -1,8 +1,11 @@
 import { createRemoteWorkoutRepo } from "@logit/core/data/remote/remoteWorkoutRepo";
+import { startingLiftsFrom, type StartingLift } from "@logit/core/domain/startingLift";
 import { createRemoteSplitRepo } from "@logit/core/data/remote/remoteSplitRepo";
 import { createRemoteCoachProgramRepo } from "@logit/core/data/remote/remoteCoachProgramRepo";
 import { createRemoteCheckinRepo, fetchClientCheckinSubmissions } from "@logit/core/data/remote/remoteCheckinRepo";
 import { createRemoteExerciseRepo } from "@logit/core/data/remote/remoteExerciseRepo";
+import type { ExerciseRepo } from "@logit/core/data/exercise/exerciseRepo";
+import { canonicalExerciseId, coreExerciseById, findExerciseByName, CORE_EXERCISES } from "@logit/core/domain/coreExercises";
 import { createRemoteProgressionRepo } from "@logit/core/data/remote/remoteProgressionRepo";
 import { createRemoteNutritionRepo } from "@logit/core/data/remote/remoteNutritionRepo";
 import { createSyncedNutritionRepo } from "@logit/core/data/remote/syncedNutritionRepo";
@@ -40,17 +43,41 @@ const stubTrainingBlockTagRepo: TrainingBlockTagRepo = {
  * uses the exact same analytics usecases this way, no new analytics logic needed. Not
  * cached: these are cheap closures with no setup cost, and caching would risk serving a
  * previous client's repos after switching. */
+
+/** The synced exercise repo only has the lifter's own exercises; fall back to the built-in
+ * library so a core exercise's muscles are known too (as on the phone). Here for every web screen: the exercise page
+ * said "Exercise not found." for Squat (round 30, Ciara). */
+function withCoreExercises(repo: ExerciseRepo): ExerciseRepo {
+  return new Proxy(repo, {
+    get(t, key, receiver) {
+      if (key === "getById") {
+        return async (id: string) => (await t.getById(id)) ?? coreExerciseById(canonicalExerciseId(id)) ?? null;
+      }
+      if (key === "getByName") {
+        return async (name: string) => (await t.getByName(name)) ?? findExerciseByName(CORE_EXERCISES, name) ?? null;
+      }
+      const v = Reflect.get(t, key, receiver);
+      return typeof v === "function" ? v.bind(t) : v;
+    },
+  });
+}
+
 export function getWebDeps(clientId?: string): ProgressionDeps {
   return {
     workoutRepo: createRemoteWorkoutRepo(clientId),
-    progressionRepo: createRemoteProgressionRepo(),
-    exerciseRepo: createRemoteExerciseRepo(clientId),
+    progressionRepo: createRemoteProgressionRepo(clientId),
+    exerciseRepo: withCoreExercises(createRemoteExerciseRepo(clientId)),
     algorithmRegistry: createLocalAlgorithmRegistry(),
     analyticsRegistry: createLocalAnalyticsRegistry(),
     mobilityAlgorithmRegistry: createLocalMobilityAlgorithmRegistry(),
     trainingBlockTagRepo: stubTrainingBlockTagRepo,
     muscleGroupInsightAlgorithmRegistry: createLocalMuscleGroupInsightAlgorithmRegistry(),
   };
+}
+
+/** Your best lifts typed in at setup (a client's aren't shared): records start from these (round 30, call C). */
+export async function loadStartingLifts(clientId?: string): Promise<StartingLift[]> {
+  return startingLiftsFrom((await getWebDeps(clientId).progressionRepo.listExerciseSettings?.().catch(() => [])) ?? []);
 }
 
 export function getWebSplitRepo(clientId?: string) {

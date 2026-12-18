@@ -48,7 +48,8 @@ test("J8 coach reviews a check-in and changes the program", async ({ journey }) 
   await tap(page.getByRole("link", { name: "Edit their copy" }).first());
   await step("their copy");
   // The plan table: week 1's squat cell, typed with the new weight; the other weeks follow it.
-  await tap(page.getByRole("button", { name: /^Squat, week 1:/ }));
+  // Enter types into the cell itself (a click opens its Sets / Reps / kg box).
+  await page.getByRole("button", { name: /^Squat, week 1:/ }).press("Enter");
   await page.getByRole("textbox", { name: "Squat, week 1" }).fill("3x5 @57.5");
   await page.getByRole("textbox", { name: "Squat, week 1" }).press("Enter");
   await tap(page.getByRole("button", { name: "Show" }));

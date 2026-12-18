@@ -40,6 +40,7 @@ import { isNativePlatform } from "$lib/platform/isNative";
 import { sessionChangedAtMs, type WorkoutSession } from "@logit/core/domain/workout";
 import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
 import { parseProgram, type CoachProgram } from "@logit/core/domain/CoachProgram";
+import { movesFromJson, type ProgramWeekMove } from "@logit/core/domain/programWeekMoves";
 import { coachApi } from "@logit/core/api/coachApi";
 import type { CoachNutritionPlan } from "@logit/core/domain/CoachNutritionPlan";
 import type { CheckinSchedule, CheckinSubmission } from "@logit/core/domain/Checkin";
@@ -668,12 +669,16 @@ export async function pullAndMergeCoachPrograms(): Promise<boolean> {
         // A newer start alone (from the client's other device) also counts as a change.
         const coachChanged = !existing || program.updatedAtMs > existing.updatedAtMs;
         const startChanged = existing?.clientStartedAtMs !== clientStartedAtMs;
+        // Their moves and skips too (also outside the coach's data): the server's list is the truth (the
+        // outbox is flushed before a pull, so a queued change has gone up by now).
+        const clientWeekMoves = movesFromJson(entry.weekMovesJson);
+        const movesChanged = JSON.stringify(existing?.clientWeekMoves ?? []) !== JSON.stringify(clientWeekMoves);
         // Whose program it is (for their swap rule) also lives outside the coach's data.
         const coachId = entry.coachId ?? existing?.coachId;
         const coachIdChanged = existing?.coachId !== coachId;
-        if (!coachChanged && !startChanged && !coachIdChanged) continue;
+        if (!coachChanged && !startChanged && !coachIdChanged && !movesChanged) continue;
         const base = coachChanged ? program : existing!;
-        await repo.upsertFromRemote({ ...base, clientStartedAtMs: clientStartedAtMs ?? undefined, coachId: coachId ?? undefined });
+        await repo.upsertFromRemote({ ...base, clientStartedAtMs: clientStartedAtMs ?? undefined, clientWeekMoves: clientWeekMoves.length ? clientWeekMoves : undefined, coachId: coachId ?? undefined });
       } catch (e) { syncWarn("pullAndMergeCoachPrograms", e); }
     }
 
@@ -685,6 +690,11 @@ export async function pullAndMergeCoachPrograms(): Promise<boolean> {
     syncWarn("pullAndMergeCoachPrograms", e);
     return false;
   }
+}
+
+/** Just got a coach: pull who they are and the program they sent, so Home and My coach show week 1 at once. */
+export async function pullAfterJoin(): Promise<void> {
+  await Promise.all([refreshCoaches().catch(() => false), pullAndMergeCoachPrograms().catch(() => false)]);
 }
 
 /** Send the client's Start for an assigned program, queueing it if offline. The server keeps
@@ -700,6 +710,12 @@ export function pushProgramStart(programId: string, startedAtMs: number): void {
       if (program) await repo.upsertFromRemote({ ...program, clientStartedAtMs: res.startedAtMs });
     })
     .catch(() => enqueue({ type: "programStart", dto: { programId, startedAtMs } }));
+}
+
+/** Send the client's moves and skips of an assigned program's days (the whole list), queueing it if offline. */
+export function pushProgramMoves(programId: string, moves: ProgramWeekMove[]): void {
+  if (!apiClient.isAuthenticated()) return;
+  coachProgramApi.setMoves(programId, moves).catch(() => enqueue({ type: "programMoves", dto: { programId, moves } }));
 }
 
 /** Pull the nutrition plan(s) a coach has assigned into the local read-only mirror. */

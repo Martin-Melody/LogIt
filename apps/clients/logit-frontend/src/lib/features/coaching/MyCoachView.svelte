@@ -16,6 +16,8 @@
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { addDays } from "@logit/core/domain/dateIso";
   import type { ProgramToday } from "@logit/core/domain/programToday";
+  import { getProgramProgress, getProgramStartMs } from "@logit/core/domain/CoachProgram";
+  import { get } from "svelte/store";
   import { Button } from "$lib/components/ui/button";
   import Switch from "$lib/components/ui/switch/Switch.svelte";
   import { toast } from "$lib/components/ui/sonner/index";
@@ -26,7 +28,7 @@
   import { cachedReviews, refreshCoaches } from "./coachCache.svelte";
   import { coachedToday } from "./coachedToday";
   import { keepProgramAsPlan } from "./keepProgram";
-  import { pullAndMergeCoachPrograms } from "$lib/sync/syncService";
+  import { pullAfterJoin, pullAndMergeCoachPrograms } from "$lib/sync/syncService";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
   import { getAssignedHabitRepo, getCheckinRepo, getHabitRepo } from "$lib/data/repoProvider";
   import { isNativePlatform } from "$lib/platform/isNative";
@@ -48,6 +50,8 @@
   let due = $state<CheckinRow[]>([]);
   let replied = $state<CheckinRow | null>(null);
   let program = $state<ProgramToday | null>(null);
+  /** Round 30 (30.94): no program running yet: the one waiting to start, or none sent. */
+  let upcoming = $state<{ id: string; name: string; startsAtMs: number | null } | null>(null);
   let habits = $state<{ name: string; line: string }[]>([]);
 
   // Sheets: accepting an invite (C1), what the coach can see, your plan.
@@ -96,6 +100,8 @@
     due = rows.current.filter((r) => asksNow(r));
     replied = [...rows.current, ...rows.earlier].filter((r) => r.review?.reply).sort((a, b) => b.review!.reviewedAtMs - a.review!.reviewedAtMs)[0] ?? null;
     program = p;
+    const waitingFor = p ? null : get(assignedPrograms).find((x) => !x.archived && ["not-started", "scheduled"].includes(getProgramProgress(x).status));
+    upcoming = waitingFor ? { id: waitingFor.id, name: waitingFor.name, startsAtMs: getProgramStartMs(waitingFor) } : null;
     habits = assigned.filter((h) => !h.archived).map((h) => {
       const w = weekSquares(coachHabitAsHabit(h), entries, today);
       return { name: h.name, line: `${w.done} of ${w.target} this week` };
@@ -122,7 +128,7 @@
     busyId = inv.relationshipId;
     try {
       await coachApi.acceptInvite(inv.relationshipId, acceptSharing);
-      await refreshCoaches().catch(() => false);
+      await pullAfterJoin();
       accepting = null;
       // C2: tell them about My coach.
       await goto("/my-coach?joined=1");
@@ -280,6 +286,21 @@
           </span>
           <ChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
         </button>
+      </section>
+    {:else}
+      <section class="border-b border-border pb-1">
+        <p class={label}>Your program</p>
+        {#if upcoming}
+          <button type="button" class={row} onclick={() => void goto(`/programs/${upcoming!.id}`)}>
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-[15px] font-medium">{upcoming.name}</span>
+              <span class="block truncate text-[13px] text-muted-foreground">{upcoming.startsAtMs ? `Week 1 starts ${new Date(upcoming.startsAtMs).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}` : "Start it from Today when you're ready"}</span>
+            </span>
+            <ChevronRight class="size-5 text-muted-foreground" aria-hidden="true" />
+          </button>
+        {:else}
+          <p class="px-4 py-3 text-[13px] text-muted-foreground">Waiting for {first} to send your program. It comes here and on Home.</p>
+        {/if}
       </section>
     {/if}
 

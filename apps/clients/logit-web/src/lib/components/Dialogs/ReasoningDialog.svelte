@@ -19,7 +19,7 @@
       class: "text-info border-info/40 bg-info/10",
     },
     high: {
-      label: "Based on plenty of sessions",
+      label: "Sure about this",
       class: "text-success border-success/40 bg-success/10",
     },
   };
@@ -61,6 +61,8 @@
     </Dialog.Header>
 
     <div class="flex flex-col gap-3 text-sm">
+      <!-- As the phone's: no badge on a fact like "new" (round 30). -->
+      {#if reasoning.verdict !== "new" && reasoning.verdict !== "detraining"}
       <span
         class="inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-xs font-medium {CONFIDENCE_META[
           reasoning.confidence
@@ -68,6 +70,7 @@
       >
         {CONFIDENCE_META[reasoning.confidence].label}
       </span>
+      {/if}
 
       {#if summary.length > 0}
         <ul class="flex flex-col gap-1.5 text-sm leading-snug">

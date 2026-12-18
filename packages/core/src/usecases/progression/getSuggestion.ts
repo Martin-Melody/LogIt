@@ -14,7 +14,7 @@ import { nowMs } from "../../domain/time";
 import type { PlannedTargets } from "../../domain/WorkoutSplit";
 import { getExerciseHistory } from "./getExerciseHistory";
 import type { ProgressionDeps } from "./deps";
-import { startingLiftEntry, startingLiftLine, type StartingLift } from "../../domain/startingLift";
+import { startingLiftEntry, startingLiftLine, withBeforeLogIt, type StartingLift } from "../../domain/startingLift";
 import { estimated1RM } from "../../domain/oneRepMax";
 import { formatEstimate, formatRate, formatWeight, fromDisplayWeight, type WeightUnit } from "../../domain/units";
 import { knownLifts, minRelatedE1rm, relatedEstimate, solidLifts, type RelatedEstimate } from "../../domain/relatedLifts";
@@ -223,7 +223,14 @@ export async function getSuggestion(
   }
 
   const goal = await goalFor(exercise, fullHistory, exerciseSettings?.behindPace ?? "show", deps);
-  const estimate = strengthEstimate(history, nowMs());
+  // Logged since: the typed best still counts for the estimate for as long as the exercise page's estimate
+  // holds it (the same window), so the plan isn't lighter than the estimate shown. Not across a break.
+  const typed = exerciseSettings?.startingLift;
+  const typedEntry = fullHistory.length > 0 && typed && typed.weightKg > 0 && typed.reps > 0
+    ? startingLiftEntry({ ...typed, exerciseId: exercise.id, exerciseName: exercise.name })
+    : null;
+  const beforeLogIt = typedEntry && sinceBreak([...history, typedEntry]).includes(typedEntry) ? typedEntry : undefined;
+  const estimate = strengthEstimate(withBeforeLogIt(history, beforeLogIt), nowMs());
   const [muscleWeek, food] = await Promise.all([
     muscleWeekFor(exerciseWithMuscles.primaryMuscles[0], deps),
     deps.loadFood?.().catch(() => null) ?? Promise.resolve(null),
@@ -244,6 +251,7 @@ export async function getSuggestion(
     stateSavedAtMs: saved?.algorithmId === config.algorithmId ? saved.updatedAtMs : undefined,
     repRange: exerciseSettings?.repRange,
     goal,
+    beforeLogIt,
     strengthEstimate: estimate
       ? { kg: Math.round(estimate.kg * 10) / 10, fromWeightKg: estimate.from.weight, fromReps: estimate.from.reps, performedAtMs: estimate.from.performedAtMs }
       : undefined,

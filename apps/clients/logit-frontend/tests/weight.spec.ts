@@ -65,6 +65,7 @@ test("a two-decimal weigh-in is logged as typed, then changed from Today", async
   await expect(page.getByLabel("Weight in kg")).toHaveCount(0);
   expect((await live(page)).find((e) => e.dateIso === daysAgo(0))?.weightKg).toBe(82.35);
 
+  await page.waitForTimeout(650); // taps in the first moment after Log are ignored (a second tap on Log's spot)
   await page.getByRole("button", { name: "Change" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Up 0.1 kg" }).click();

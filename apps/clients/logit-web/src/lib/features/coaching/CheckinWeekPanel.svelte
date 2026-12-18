@@ -94,7 +94,8 @@
 <aside aria-label="{first}'s week" class="flex flex-col gap-2 rounded-[10px] border border-border bg-card px-4 py-3.5 text-[13px]">
   <h2 class="text-sm font-semibold">{first}'s week</h2>
   <!-- Which 7 days (round 27 F24: "3 of 3" here, "1 this week" on the overview, "2" on Clients, all right, all different). -->
-  <p class="-mt-1.5 text-xs text-muted-foreground">{new Date(fromMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })} – {new Date(untilMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}, up to the check-in</p>
+  <!-- The seven days, first to last (round 30: "20 Dec – 27 Dec" read as eight beside "Week of 21 Dec"). -->
+  <p class="-mt-1.5 text-xs text-muted-foreground">{new Date(fromMs + 86_400_000).toLocaleDateString(undefined, { day: "numeric", month: "short" })} – {new Date(untilMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}, up to the check-in</p>
   {#if !week}
     <Skeleton class="h-40" />
   {:else}

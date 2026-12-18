@@ -154,7 +154,8 @@
       disabled={saving}
       aria-label="{exerciseName} — open details"
     >
-      <span class="block truncate font-semibold {current ? 'text-[17px]' : 'text-[15px]'}">{exerciseName}</span>
+      <!-- Two lines, not cut off: "Bench Pre…" beside How to with large text (round 30, call I). -->
+      <span class="block line-clamp-2 break-words leading-snug font-semibold {current ? 'text-[17px]' : 'text-[15px]'}">{exerciseName}</span>
       {#if folded && summary}
         <span class="block truncate text-xs font-normal tabular-nums {allDone ? 'text-muted-foreground' : 'text-info'}">{summary}{#if allDone && nextTime} · next time <span class="text-success">{nextTime}</span>{/if}</span>
       {:else if lastTime && !roundView}<span class="block truncate text-xs font-normal text-muted-foreground">{lastTime}</span>{/if}

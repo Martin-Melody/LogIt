@@ -4,6 +4,7 @@
 // built week. Saved as you go, with undo, and changes from another device merged in.
 
 import { createId } from "./ids";
+import { otherCell, setCellSets, tableCell, typeCell, typeOtherCell } from "./planTable";
 import type { WeekType } from "./weekTypes";
 import { libraryBaseOf, touchCoachProgram, updateCopyFromTemplate, type CoachProgram, type ProgramBlock, type ProgramDay, type ProgramSet, type ProgramWeek } from "./CoachProgram";
 
@@ -128,7 +129,7 @@ const pick = (s: ProgramSet): ProgramSet => ({ ...s });
  */
 export function applyTemplate(program: CoachProgram, template: ProgramWeek): CoachProgram {
   const weeks = byWeek(program.weeks);
-  return touchCoachProgram({
+  return mirrorTwins({
     ...program,
     weeks: weeks.map((w, i) => {
       if (i === 0) {
@@ -138,6 +139,144 @@ export function applyTemplate(program: CoachProgram, template: ProgramWeek): Coa
       return { ...w, days: template.days.map((td) => mergeDay(td, w.days.find((d) => d.id === td.id))) };
     }),
   });
+}
+
+// ── One day on several weekdays (round 30, Pat: Day A on Mon and Fri) ──
+
+/** A twin's copy of a block: the same numbers under its own ids, so no two days share an id. */
+function twinBlock(b: ProgramBlock, twinId: string): ProgramBlock {
+  const tag = (id: string) => `${id}_${twinId.slice(-6)}`;
+  if (b.type === "strength") return { ...b, id: tag(b.id), sets: b.sets.map((s) => ({ ...s, id: tag(s.id) })) };
+  if (b.type === "circuit") return { ...b, id: tag(b.id), members: b.members.map((m) => ({ ...m, id: tag(m.id) })) };
+  return { ...b, id: tag(b.id) };
+}
+
+/** Every week's twins (days with `sameAs`) made copies of the day they repeat that week; a twin whose day is gone
+ * goes with it. */
+export function mirrorTwins(program: CoachProgram): CoachProgram {
+  if (!program.weeks.some((w) => w.days.some((d) => d.sameAs))) return touchCoachProgram(program);
+  return touchCoachProgram({
+    ...program,
+    weeks: program.weeks.map((w) => ({
+      ...w,
+      days: w.days.flatMap((d) => {
+        if (!d.sameAs) return [d];
+        const src = w.days.find((x) => x.id === d.sameAs && !x.sameAs);
+        if (!src) return [];
+        const { name: _n, groups: _g, rest: _r, ...own } = d;
+        return [{ ...own, ...(src.name ? { name: src.name } : {}), ...(src.groups ? { groups: src.groups } : {}), blocks: src.blocks.map((b) => twinBlock(b, d.id)) }];
+      }),
+    })),
+  });
+}
+
+/** The day's other weekdays (its twins). */
+export function twinsOf(program: CoachProgram, dayId: string): ProgramDay[] {
+  return byOrder(templateOf(program).days).filter((d) => d.sameAs === dayId);
+}
+
+const mondayFirst = (wd: number) => (wd + 6) % 7;
+/** The days in week order: a day with a weekday goes before the first day on a later weekday. */
+function placeByWeekday(days: ProgramDay[], day: ProgramDay): ProgramDay[] {
+  const rest = byOrder(days).filter((d) => d.id !== day.id);
+  const at = day.weekday == null ? -1 : rest.findIndex((d) => d.weekday != null && mondayFirst(d.weekday) > mondayFirst(day.weekday!));
+  rest.splice(at < 0 ? rest.length : at, 0, day);
+  return rest.map((d, i) => ({ ...d, orderIndex: i }));
+}
+
+/** The same day on another weekday as well (Mon + Thu), sharing its exercises and progression. */
+export function addTwin(program: CoachProgram, dayId: string, weekday: number, id = createId("pday")): CoachProgram {
+  return editTemplate(program, (w) => {
+    if (!w.days.some((d) => d.id === dayId)) return w;
+    return { ...w, days: placeByWeekday(w.days, { id, orderIndex: w.days.length, weekday, sameAs: dayId, blocks: [] }) };
+  });
+}
+
+/** A day's (or a twin's) weekday changed: it moves to its place in the week, so the phone's "next" stays in order. */
+export function setDayWeekday(program: CoachProgram, dayId: string, weekday: number | null): CoachProgram {
+  return editTemplate(program, (w) => {
+    const d = w.days.find((x) => x.id === dayId);
+    if (!d) return w;
+    const { weekday: _w, ...rest } = d;
+    const next = weekday == null ? rest : { ...rest, weekday };
+    // A program with days not on weekdays keeps the coach's order.
+    const ordered = w.days.every((x) => x.id === dayId || x.weekday != null) && weekday != null;
+    return { ...w, days: ordered ? placeByWeekday(w.days, next) : w.days.map((x) => (x.id === dayId ? next : x)) };
+  });
+}
+
+/** The first weekday after `from` (Monday-first, wrapping) that no day is on; null when all seven are taken. */
+export function freeWeekday(program: CoachProgram, from: number | null | undefined): number | null {
+  const taken = new Set(templateOf(program).days.map((d) => d.weekday).filter((x): x is number => x != null));
+  const start = from == null ? 0 : mondayFirst(from) + 1;
+  for (let i = 0; i < 7; i++) {
+    const wd = (start + i) % 7 === 6 ? 0 : ((start + i) % 7) + 1;
+    if (!taken.has(wd)) return wd;
+  }
+  return null;
+}
+
+// ── Week tools (round 30: a week header's ⋯) ──
+
+/** Weeks r after week `n` was repeated: later weeks move back one, and a range that took in week n takes in its copy. */
+function shiftRange(r: { from: number; to: number }, n: number): { from: number; to: number } {
+  return { from: r.from > n ? r.from + 1 : r.from, to: r.to >= n ? r.to + 1 : r.to };
+}
+function shiftBlock(b: ProgramBlock, n: number): ProgramBlock {
+  let out = b.weeks ? { ...b, weeks: shiftRange(b.weeks, n) } : b;
+  if (out.type === "strength" && out.byWeeks) out = { ...out, byWeeks: out.byWeeks.map((e) => ({ ...e, weeks: shiftRange(e.weeks, n) })) };
+  if ((out.type === "cardio" || out.type === "mobility") && out.weekly) {
+    const weekly = (out.weekly as { week: number }[]).flatMap((e) => (e.week === n ? [e, { ...e, week: n + 1 }] : [{ ...e, week: e.week > n ? e.week + 1 : e.week }]));
+    out = { ...out, weekly } as ProgramBlock;
+  }
+  return out;
+}
+
+/**
+ * Week `n` again straight after it ("Repeat this week", round 30: week 1 again after Christmas): its copy is week
+ * n + 1 and every later week moves back one, numbers, weeks an exercise runs in and phases with them. A client
+ * already in a later week of their copy carries on from the same place in the calendar, now one week behind.
+ */
+export function repeatWeek(program: CoachProgram, n: number): CoachProgram {
+  const weeks = byWeek(program.weeks);
+  const src = weeks.find((w) => w.weekNumber === n);
+  if (!src) return program;
+  const shiftDay = (d: ProgramDay): ProgramDay => ({ ...d, blocks: d.blocks.map((b) => shiftBlock(b, n)) });
+  // The copy plans what week n did: the progression holds for it (a Linear row would otherwise add its step, and
+  // "week 1 again" would come out heavier). It still counts as training, unlike a deload.
+  const copy: ProgramWeek = { ...src, id: createId("pweek"), weekNumber: n + 1, again: true };
+  const next = [...weeks.filter((w) => w.weekNumber <= n), copy, ...weeks.filter((w) => w.weekNumber > n).map((w) => ({ ...w, weekNumber: w.weekNumber + 1 }))]
+    .map((w) => ({ ...w, days: w.days.map(shiftDay) }));
+  return touchCoachProgram({
+    ...program,
+    lengthWeeks: next.length,
+    weeks: next,
+    ...(program.phases ? { phases: program.phases.map((p) => ({ ...p, weeks: shiftRange(p.weeks, n) })) } : {}),
+  });
+}
+
+/** Week `from`'s numbers into week `to` ("Copy to week…"): every exercise's cell as typed there, kept as week
+ * `to`'s own (week 1's become the base the others follow). The week's type stays. */
+export function copyWeekTo(program: CoachProgram, from: number, to: number): CoachProgram {
+  if (from === to) return program;
+  let p = program;
+  for (const d of templateOf(program).days) {
+    if (d.sameAs) continue;
+    for (const b of d.blocks) {
+      if (b.type === "strength") {
+        const c = tableCell(p, b.id, from);
+        if (!c) continue;
+        if (c.none) { const r = typeCell(p, b.id, to, "—"); if (r.ok) p = r.program; continue; }
+        p = setCellSets(p, b.id, to, c.sets.map(({ pinned: _p, ...s }) => s));
+      } else if (b.type === "cardio" || b.type === "mobility") {
+        const c = otherCell(p, b.id, from);
+        if (!c) continue;
+        const r = typeOtherCell(p, b.id, to, c.none ? "—" : c.text);
+        if (r.ok) p = r.program;
+      }
+    }
+  }
+  return p;
 }
 
 function mergeDay(td: ProgramDay, old: ProgramDay | undefined): ProgramDay {

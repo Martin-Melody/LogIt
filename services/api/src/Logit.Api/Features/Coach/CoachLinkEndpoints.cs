@@ -64,8 +64,13 @@ public static class CoachLinkEndpoints
             .GroupBy(r => r.InviteLinkId!.Value).Select(g => new { g.Key, N = g.Count() }).ToListAsync())
             .ToDictionary(x => x.Key, x => x.N);
 
-    private static object LinkDto(CoachInviteLink l, (int Joined, int Waiting) use, DateTime now, int asked = 0, bool live = true) => new
+    private static object LinkDto(CoachInviteLink l, (int Joined, int Waiting) use, DateTime now, int asked = 0, bool live = true, string? programName = null) => new
     {
+        joinStraightAway = l.JoinStraightAway,
+        programId = l.ProgramId,
+        programName,
+        programStart = l.ProgramStart,
+        programStartsOn = l.ProgramStartsOn,
         asked,
         // Trying Studio: real but not live yet; only sample clients can use it (canvas V3).
         live,
@@ -83,6 +88,48 @@ public static class CoachLinkEndpoints
         packageName = l.Package?.Name,
     };
 
+    /// The names of the coach's programs on links, by ProgramId (a deleted one has none).
+    private static async Task<Dictionary<string, string>> ProgramNames(AppDbContext db, Guid coachId, IEnumerable<string?> ids)
+    {
+        var wanted = ids.OfType<string>().Distinct().ToList();
+        if (wanted.Count == 0) return [];
+        var rows = await db.CoachPrograms.AsNoTracking()
+            .Where(p => p.CoachId == coachId && p.RecipientUserId == null && p.DeletedAtMs == null && wanted.Contains(p.ProgramId))
+            .Select(p => new { p.ProgramId, p.DataJson }).ToListAsync();
+        return rows.ToDictionary(r => r.ProgramId, r => ProgramInfo(r.DataJson).Name);
+    }
+
+    private static (string Name, int Weeks) ProgramInfo(string json)
+    {
+        try
+        {
+            var p = System.Text.Json.Nodes.JsonNode.Parse(json);
+            return (p?["name"]?.GetValue<string>() ?? "Program", p?["weeks"]?.AsArray().Count ?? 0);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException) { return ("Program", 0); }
+    }
+
+    /// Null when the program and its start can go on a link, else the error to answer. An empty
+    /// ProgramId takes the program off.
+    private static async Task<IResult?> CheckProgram(AppDbContext db, Guid coachId, string? programId, string? start, DateTime? startsOn)
+    {
+        if (string.IsNullOrEmpty(programId)) return null;
+        if (!await db.CoachPrograms.AnyAsync(p => p.CoachId == coachId && p.ProgramId == programId && p.RecipientUserId == null && p.DeletedAtMs == null))
+            return Results.BadRequest(new { error = "That program isn't in your programs." });
+        if (start is not (null or "join" or "monday" or "date"))
+            return Results.BadRequest(new { error = "They start the day they join, the Monday after, or on a date." });
+        if (start == "date" && (startsOn is null || startsOn.Value.Date < DateTime.UtcNow.Date.AddDays(-1)))
+            return Results.BadRequest(new { error = "Pick a start date that isn't in the past." });
+        return null;
+    }
+
+    private static void ApplyProgram(CoachInviteLink link, string? programId, string? start, DateTime? startsOn)
+    {
+        link.ProgramId = string.IsNullOrEmpty(programId) ? null : programId;
+        link.ProgramStart = link.ProgramId is null ? null : start ?? "join";
+        link.ProgramStartsOn = link.ProgramStart == "date" ? startsOn?.Date : null;
+    }
+
     // ── Coach: manage links ──────────────────────────────────────────────────
 
     private static async Task<IResult> CreateLink(
@@ -99,6 +146,8 @@ public static class CoachLinkEndpoints
 
         if (await CoachPaymentEndpoints.CheckPackageForLink(db, caller.GetUserId(), req.PackageId, req.PayAndStart, default) is { } packageError)
             return packageError;
+        if (await CheckProgram(db, caller.GetUserId(), req.ProgramId, req.ProgramStart, req.ProgramStartsOn) is { } programError)
+            return programError;
 
         var now = DateTime.UtcNow;
         string code;
@@ -115,12 +164,15 @@ public static class CoachLinkEndpoints
             MaxUses = req.MaxUses,
             PackageId = req.PackageId,
             PayAndStart = req.PayAndStart && req.PackageId is not null,
+            JoinStraightAway = req.JoinStraightAway,
         };
+        ApplyProgram(link, req.ProgramId, req.ProgramStart, req.ProgramStartsOn);
         db.CoachInviteLinks.Add(link);
         await db.SaveChangesAsync();
         if (link.PackageId is not null) await db.Entry(link).Reference(l => l.Package).LoadAsync();
         var me = await db.Users.FindAsync(caller.GetUserId());
-        return Results.Ok(LinkDto(link, (0, 0), now, 0, CoachingAccess.CanCoach(me!, config)));
+        var names = await ProgramNames(db, link.CoachId, [link.ProgramId]);
+        return Results.Ok(LinkDto(link, (0, 0), now, 0, CoachingAccess.CanCoach(me!, config), link.ProgramId is { } pid ? names.GetValueOrDefault(pid) : null));
     }
 
     /// Change a link (canvas L1 "Edit…"), or switch it on again.
@@ -137,6 +189,11 @@ public static class CoachLinkEndpoints
             return Results.BadRequest(new { error = $"Max people must be 1 to {CoachInviteLinkLimits.MaxUses}." });
         if (await CoachPaymentEndpoints.CheckPackageForLink(db, coachId, req.PackageId, req.PayAndStart, default) is { } packageError)
             return packageError;
+        // Older apps don't send the program or Join straight away: null leaves them as they are.
+        if (req.ProgramId is not null && await CheckProgram(db, coachId, req.ProgramId, req.ProgramStart, req.ProgramStartsOn) is { } programError)
+            return programError;
+        if (req.ProgramId is not null) ApplyProgram(link, req.ProgramId, req.ProgramStart, req.ProgramStartsOn);
+        if (req.JoinStraightAway is { } join) link.JoinStraightAway = join;
         link.Name = name;
         link.ExpiresAt = req.ExpiresAt;
         link.MaxUses = req.MaxUses;
@@ -149,7 +206,9 @@ public static class CoachLinkEndpoints
         var me = await db.Users.FindAsync(coachId);
         var now = DateTime.UtcNow;
         var asked = await LinkAsked(db, [link.Id]);
-        return Results.Ok(LinkDto(link, (await LinkUse(db, [link.Id]))[link.Id], now, asked.GetValueOrDefault(link.Id), CoachingAccess.CanCoach(me!, config)));
+        var names = await ProgramNames(db, coachId, [link.ProgramId]);
+        return Results.Ok(LinkDto(link, (await LinkUse(db, [link.Id]))[link.Id], now, asked.GetValueOrDefault(link.Id), CoachingAccess.CanCoach(me!, config),
+            link.ProgramId is { } pid ? names.GetValueOrDefault(pid) : null));
     }
 
     private static async Task<IResult> GetLinks(ClaimsPrincipal caller, AppDbContext db, IConfiguration config)
@@ -165,7 +224,9 @@ public static class CoachLinkEndpoints
         var now = DateTime.UtcNow;
         var me = await db.Users.FindAsync(coachId);
         var live = CoachingAccess.CanCoach(me!, config);
-        return Results.Ok(new { links = links.Select(l => LinkDto(l, use[l.Id], now, asked.GetValueOrDefault(l.Id), live)) });
+        var names = await ProgramNames(db, coachId, links.Select(l => l.ProgramId));
+        return Results.Ok(new { links = links.Select(l => LinkDto(l, use[l.Id], now, asked.GetValueOrDefault(l.Id), live,
+            l.ProgramId is { } pid ? names.GetValueOrDefault(pid) : null)) });
     }
 
     /// Turning a link off stops new requests. Requests already waiting stay for the coach to
@@ -194,6 +255,9 @@ public static class CoachLinkEndpoints
         var package = link.PaidPackage;
         var account = package is null ? null
             : await db.CoachPaymentAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.CoachId == link.CoachId);
+        var template = link.ProgramId is null ? null : await db.CoachPrograms.AsNoTracking().FirstOrDefaultAsync(p =>
+            p.CoachId == link.CoachId && p.ProgramId == link.ProgramId && p.RecipientUserId == null && p.DeletedAtMs == null);
+        var program = template is null ? ((string Name, int Weeks)?)null : ProgramInfo(template.DataJson);
 
         return Results.Ok(new
         {
@@ -226,6 +290,9 @@ public static class CoachLinkEndpoints
             stage = existing is { Status: CoachClientStatus.Pending, RequestedByClient: true } ? existing.RequestStage ?? RequestStages.Asked : null,
             coachedSince = existing is { Status: CoachClientStatus.Active or CoachClientStatus.Paused } ? existing.UpdatedAt : (DateTime?)null,
             otherCoach = me is { } id ? await CoachIntake.OtherCoachAsync(db, id, link.CoachId) : null,
+            // Round 30, B1: a free link that coaches them at once, and the program it brings.
+            joinStraightAway = link.JoinStraightAway && package is null,
+            program = program is { } pr ? new { name = pr.Name, weeks = pr.Weeks, start = link.ProgramStart, startsOn = link.ProgramStartsOn } : null,
         });
     }
 
@@ -239,7 +306,8 @@ public static class CoachLinkEndpoints
     };
 
     private static async Task<IResult> RequestCoaching(
-        string code, [FromBody] CoachingRequestBody req, ClaimsPrincipal caller, AppDbContext db, IConfiguration config)
+        string code, [FromBody] CoachingRequestBody req, ClaimsPrincipal caller, AppDbContext db, IConfiguration config,
+        CoachPaymentService payments, CancellationToken ct)
     {
         var link = await FindLink(db, code);
         if (link is null) return Results.NotFound(new { error = "That link doesn't exist." });
@@ -263,19 +331,63 @@ public static class CoachLinkEndpoints
             return Results.Json(new { error = "This link is paid: pay to start coaching.", code = "payment_required" },
                 statusCode: StatusCodes.Status402PaymentRequired);
 
-        if (relState == "none")
+        var use = (await LinkUse(db, [link.Id]))[link.Id];
+        // A sample client can use a link that isn't live yet: that's how "Try it as Niamh" works.
+        var state = !isSample && !CoachingAccess.CanCoach(link.Coach, config) ? "notlive" : LinkState(link, use.Joined + use.Waiting, DateTime.UtcNow);
+        if (relState == "none" && state != "active")
+            return Results.Json(new { error = LinkStateMessage(state), code = state }, statusCode: StatusCodes.Status410Gone);
+
+        // "Join straight away" (round 30, B1): coached at once, no request for the coach to answer.
+        // A paid link pays first (above); a coach who's full still gets a request (their waiting list).
+        if (link.JoinStraightAway && link.PaidPackage is null && state == "active" && relState is "none" or "requested" or "invited"
+            && (isSample || !CoachIntake.IsFull(link.Coach, await CoachIntake.TakenAsync(db, link.CoachId, DateTime.UtcNow))))
         {
-            var use = (await LinkUse(db, [link.Id]))[link.Id];
-            // A sample client can use a link that isn't live yet: that's how "Try it as Niamh" works.
-            var state = !isSample && !CoachingAccess.CanCoach(link.Coach, config) ? "notlive" : LinkState(link, use.Joined + use.Waiting, DateTime.UtcNow);
-            if (state != "active")
-                return Results.Json(new { error = LinkStateMessage(state), code = state }, statusCode: StatusCodes.Status410Gone);
+            // An offer they'd pay for stays the way in: a free link doesn't skip paying for it.
+            if (existing is not null && await db.CoachOffers.AnyAsync(o => o.RelationshipId == existing.Id && o.State == OfferStates.Open && o.PackageId != null && o.HoldUntil > DateTime.UtcNow, ct))
+                return Results.Json(new { error = $"{CoachIntake.NameOf(link.Coach)} sent you an offer to pay for. Take it in your messages.", code = "payment_required" },
+                    statusCode: StatusCodes.Status402PaymentRequired);
+            return await JoinAsync(db, link, me, existing, sharing, req.TimeZone, isSample, payments, ct);
         }
 
         // New, waiting-list, already-asked and invited-by-the-coach requests all follow the same
         // rules as asking from the profile (CoachRequestEndpoints).
         var interested = req.InterestedPackageId ?? (link.PayAndStart ? null : link.PackageId);
         return await CoachRequestEndpoints.CreateOrUpdateAsync(db, link.Coach, me, req.Answers, interested, sharing, link.Id, isSample);
+    }
+
+    /// Joining through a "join straight away" link: coaching starts now, with the link's program
+    /// from its start. Like taking an offer: other coaches end (one at a time) and the coach's forms start.
+    private static async Task<IResult> JoinAsync(AppDbContext db, CoachInviteLink link, Guid me, CoachClientRelationship? rel,
+        SharingDto sharing, string? timeZone, bool isSample, CoachPaymentService payments, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        if (rel is null)
+        {
+            rel = new CoachClientRelationship { CoachId = link.CoachId, ClientId = me };
+            db.CoachClientRelationships.Add(rel);
+        }
+        rel.Status = CoachClientStatus.Active;
+        rel.RequestedByClient = true;
+        rel.InviteLinkId = link.Id;
+        rel.RequestStage = null;
+        rel.WaitingSince = null;
+        rel.ApplySharing(sharing);
+        rel.UpdatedAt = now; // "client since"
+        await db.CoachOffers.Where(o => o.RelationshipId == rel.Id && o.State == OfferStates.Open)
+            .ExecuteUpdateAsync(o => o.SetProperty(x => x.State, OfferStates.Replaced).SetProperty(x => x.ClosedAt, now), ct);
+        var client = await db.Users.FirstAsync(u => u.Id == me, ct);
+        CoachIntake.Post(db, rel, me, CoachIntake.Events.Joined,
+            $"{CoachIntake.NameOf(client)} joined through your link \"{link.Name}\". Coaching has started.", null, null, now);
+        if (!isSample)
+        {
+            db.Notifications.Add(new Notification { UserId = link.CoachId, ActorId = me, Type = NotificationType.CoachJoined, CreatedAt = now });
+            CoachAutoMessages.Queue(db, rel, link.Coach, client, CoachAutoMessages.When.Start, now);
+        }
+        await payments.SwitchCoachesAsync(me, link.CoachId, now, ct);
+        await CoachForms.StartAsync(db, rel, now, ct);
+        await CoachForms.StartLinkProgramAsync(db, rel, now, timeZone, ct);
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { relationshipId = rel.Id, status = "active", stage = (string?)null });
     }
 
     private static string LinkStateMessage(string state) => state switch
@@ -347,6 +459,7 @@ public static class CoachLinkEndpoints
         r.Status = CoachClientStatus.Active;
         r.RequestStage = null;
         r.UpdatedAt = DateTime.UtcNow;
+        await CoachForms.StartLinkProgramAsync(db, r, r.UpdatedAt);
         await db.SaveChangesAsync();
         return Results.NoContent();
     }
@@ -415,7 +528,12 @@ public static class CoachLinkEndpoints
     }
 }
 
-public record CreateLinkRequest(string? Name, int? ExpiresInDays, int? MaxUses, Guid? PackageId = null, bool PayAndStart = false);
-public record EditLinkRequest(string? Name, DateTime? ExpiresAt, int? MaxUses, Guid? PackageId, bool PayAndStart, bool On = true);
+/// ProgramStart: "join", "monday" or "date" (with ProgramStartsOn); see CoachInviteLink.
+public record CreateLinkRequest(string? Name, int? ExpiresInDays, int? MaxUses, Guid? PackageId = null, bool PayAndStart = false,
+    bool JoinStraightAway = false, string? ProgramId = null, string? ProgramStart = null, DateTime? ProgramStartsOn = null);
+/// ProgramId and JoinStraightAway: null leaves them as they are (older apps), an empty ProgramId takes the program off.
+public record EditLinkRequest(string? Name, DateTime? ExpiresAt, int? MaxUses, Guid? PackageId, bool PayAndStart, bool On = true,
+    bool? JoinStraightAway = null, string? ProgramId = null, string? ProgramStart = null, DateTime? ProgramStartsOn = null);
 /// Answers: the coach's questions (CoachIntake), keyed by question id; older apps send none.
-public record CoachingRequestBody(SharingDto? Sharing, Dictionary<string, string>? Answers = null, Guid? InterestedPackageId = null);
+/// TimeZone: the phone's IANA zone, so a program "from the day they join" starts on their day.
+public record CoachingRequestBody(SharingDto? Sharing, Dictionary<string, string>? Answers = null, Guid? InterestedPackageId = null, string? TimeZone = null);

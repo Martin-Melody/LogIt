@@ -165,7 +165,7 @@
         {#if story.lastPr}
           <p class="text-xs text-muted-foreground">
             {story.lastPr.label} {story.lastPr.kg != null ? (story.lastPr.estimate ? formatEstimate(story.lastPr.kg, $profile.weightUnit, { about: false }) : formatWeight(story.lastPr.kg, $profile.weightUnit)) : story.lastPr.value} ·
-            {new Date(story.lastPr.whenMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+            {story.lastPr.beforeLogIt ? "before LogIt" : new Date(story.lastPr.whenMs).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
           </p>
         {/if}
         {#if story.plateauNextSteps}
@@ -281,7 +281,8 @@
         </AreaChart>
       </Chart.Container>
       </div>
-      {#if bands.length}<p class="text-[11px] text-muted-foreground">Shaded: deload weeks, left out of the trend.</p>{/if}
+      <!-- Only when one is shaded: with none, the chart's own fill read as "all left out" (round 30, Marcus). -->
+      {#if bands.some((b) => b.easy.length)}<p class="text-[11px] text-muted-foreground">Shaded: deload weeks, left out of the trend.</p>{/if}
     {:else}
       <p class="text-xs text-muted-foreground text-center py-4">Not enough data to chart yet.</p>
     {/if}

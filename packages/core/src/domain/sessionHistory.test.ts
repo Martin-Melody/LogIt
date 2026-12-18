@@ -3,6 +3,7 @@ import {
   autoSessionName,
   compareBest,
   comparePlan,
+  planRowWords,
   compareSessions,
   historyPRs,
   inferSplitDay,
@@ -170,6 +171,14 @@ describe("historyPRs", () => {
     expect(prs.get(c.id)!.map((p) => p.kind)).toEqual(["reps"]);
     expect(prs.get(d.id)).toEqual([]);
   });
+
+  it("starts from the best lifts typed in at setup (round 30, call C)", () => {
+    const a = session(2, [strength("Squat", [set(112.5, 6)])]);
+    const b = session(6, [strength("Squat", [set(145, 3)], { exerciseId: "sq" })]);
+    const prs = historyPRs([a, b], [{ exerciseId: "sq", exerciseName: "squat", weightKg: 142.5, reps: 5, enteredAtMs: 0 }]);
+    expect(prs.get(a.id)).toEqual([]);
+    expect(prs.get(b.id)!.map((p) => p.kind)).toEqual(["weight"]);
+  });
 });
 
 describe("previousSameWorkout", () => {
@@ -222,6 +231,11 @@ describe("comparePlan", () => {
     expect(cmp.rows[3]!.doneName).toBe("Hack Squat");
     expect(cmp.added.map((b) => (b.data as { exerciseName: string }).exerciseName)).toEqual(["Bike"]);
     expect(cmp.followed).toBe(2);
+    // The coach's planned-and-done view (round 30) says it in a few words.
+    const kg = (w: number) => `${w} kg`;
+    expect(cmp.rows.map((r) => planRowWords(r, kg))).toEqual(["As planned", "1 set not done", "Beat the plan", "Swapped", "Skipped"]);
+    const short = comparePlan({ ...done, blocks: done.blocks.map((b, i) => (i === 0 ? log(b, [set(142.5, 5), set(142.5, 5), set(142.5, 4)]) : b)) })!;
+    expect(planRowWords(short.rows[0]!, kg)).toBe("Set 3 short");
   });
 
   it("is null without a plan", () => {

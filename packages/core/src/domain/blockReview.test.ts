@@ -46,3 +46,13 @@ describe("how the main lifts are moving (B25)", () => {
     expect(blockSoFar(blk, s).lifts[0]).toMatchObject({ startKg: 102.5, nowKg: 107.5 });
   });
 });
+
+describe("a block on a program (F2, 30.102)", () => {
+  it("counts that program's workouts, not another's", async () => {
+    const { blockSessions } = await import("./blockReview");
+    const at = Date.parse("2027-01-04T12:00:00Z");
+    const b = newMesocycle({ plan: { kind: "program", programId: "p1" }, length: 4, startAtMs: at, nowMs: at });
+    const s = (parentId: string) => ({ id: parentId, startedAtMs: at + 86_400_000, endedAtMs: at + 90_000_000, blocks: [], source: { kind: "program", parentId } }) as unknown as WorkoutSession;
+    expect(blockSessions(b, [s("p1"), s("p2")]).map((x) => x.id)).toEqual(["p1"]);
+  });
+});

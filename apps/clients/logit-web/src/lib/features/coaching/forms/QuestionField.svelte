@@ -4,6 +4,7 @@
   import { fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import type { CheckinAnswer, CheckinQuestion } from "@logit/core/domain/Checkin";
+  import { scaleEnds } from "@logit/core/domain/Checkin";
   import { Textarea } from "$lib/components/ui/textarea";
   import { Input } from "$lib/components/ui/input";
   import { Button } from "$lib/components/ui/button";
@@ -105,6 +106,8 @@
             class="{pill(answer?.number === n)} w-[38px] px-0">{n}</button>
         {/each}
       </div>
+      {@const [low, high] = scaleEnds(q)}
+      <span class="flex max-w-[436px] justify-between gap-3 text-xs text-muted-foreground"><span>{min} · {low}</span><span class="text-right">{max} · {high}</span></span>
     {:else if q.type === "boolean"}
       <div role="radiogroup" aria-labelledby="label-{q.id}" class="flex gap-1">
         {#each [{ v: true, l: "Yes" }, { v: false, l: "No" }] as o, k (o.l)}

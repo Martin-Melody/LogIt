@@ -33,6 +33,14 @@ describe("the client's next workout on the coach's web (B62)", () => {
     expect(n.rows[1]!.why).toMatch(/^of 57\.5 kg · lower back tight · to /);
   });
 
+  it("a day set on a weekday is dated that weekday, not today (round 30, Pat: Wednesday's Day B read Tuesday)", () => {
+    const wed = { ...program, weeks: program.weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, weekday: 3 })) })) } as CoachProgram;
+    const tuesday = START + 1 * DAY + 10 * 3_600_000;
+    const n = nextWorkout(wed, [], [], "kg", tuesday)!;
+    expect(new Date(n.atMs).getDay()).toBe(3);
+    expect(n.atMs).toBeGreaterThan(tuesday);
+  });
+
   it("shows every week of a lift in a lighter block, building back", () => {
     const n = nextWorkout(program, [], [back], "kg", START + 8 * DAY)!;
     expect(n.weeks).toHaveLength(1);

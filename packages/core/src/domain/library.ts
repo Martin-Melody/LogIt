@@ -1,6 +1,6 @@
 import type { Equipment, Exercise, MuscleGroup } from "./exercise";
 import { CORE_EXERCISES } from "./coreExercises";
-import { BUILTIN_CARDIO, type CardioActivity, type CardioMeasure } from "./cardioActivity";
+import { BUILTIN_CARDIO, cardioMeasureOf, type CardioActivity, type CardioMeasure } from "./cardioActivity";
 import { BUILTIN_MOBILITY_DRILLS, type MobilityArea, type MobilityDrill } from "./mobilityDrill";
 import type { MobilityMetric } from "./workout";
 import { createId } from "./ids";
@@ -90,6 +90,7 @@ export const EQUIPMENT_LABEL: Record<Equipment, string> = {
 export const CARDIO_MEASURE_LABEL: Record<CardioMeasure, string> = {
   time: "time",
   "time-distance": "time · distance",
+  "weight-distance": "weight · distance",
 };
 
 /** "From Alex", "LogIt", "Mine"… for a section header or badge. */
@@ -169,7 +170,7 @@ function normaliseCardio(r: Record<string, unknown>): CardioActivity {
   return {
     id: String(r.id),
     name: String(r.name),
-    measures: r.measures === "time" ? "time" : "time-distance",
+    measures: cardioMeasureOf(r.measures),
     cues: strings(r.cues),
     notes: typeof r.notes === "string" ? r.notes : null,
     isCore: false,

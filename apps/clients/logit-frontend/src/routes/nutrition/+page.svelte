@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatRate } from "@logit/core/domain/units";
   import { trainingDayOn } from "$lib/features/nutrition/trainingDay";
 import { Separator } from "$lib/components/ui/separator/index.js";
 import { Skeleton } from "$lib/components/ui/skeleton/index.js";
@@ -82,6 +83,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
   import BottomSheet from "$lib/features/nutrition/ui/BottomSheet.svelte";
   import QuickAddSheet from "$lib/features/nutrition/ui/QuickAddSheet.svelte";
   import WeekStrip from "$lib/features/nutrition/ui/WeekStrip.svelte";
+  import NavOfferCard from "$lib/features/nutrition/ui/NavOfferCard.svelte";
   import { MEAL_LABELS, fmtNum, macroLine } from "$lib/features/nutrition/ui/meals";
   import { chip } from "$lib/features/nutrition/ui/style";
 
@@ -478,6 +480,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
     <p class="px-4 py-6 text-sm text-muted-foreground">Loading…</p>
   {:else}
     <div class="flex flex-col gap-3 px-3">
+      <NavOfferCard />
       <!-- Summary: opens the goal -->
       <div class="rounded-2xl border border-border bg-card dark:border-transparent">
       <a href="/nutrition/goal" class="block rounded-2xl p-4 text-inherit" data-testid="day-summary">
@@ -650,7 +653,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
             {/if}
             {#if nut && Math.abs(nut.trend.weeklyRateKg) >= 0.05}
               <span class="text-xs text-muted-foreground tabular-nums">
-                {nut.trend.weeklyRateKg > 0 ? "+" : ""}{(unit === "lbs" ? nut.trend.weeklyRateKg * 2.2046 : nut.trend.weeklyRateKg).toFixed(2)} / wk
+                {formatRate(nut.trend.weeklyRateKg, unit, { signed: true })} a week
               </span>
             {/if}
           </span>

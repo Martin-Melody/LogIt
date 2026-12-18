@@ -131,7 +131,7 @@
               {/each}
             </div>
           {/if}
-          <ExerciseSearchInput placeholder="Add a lift" onConfirm={addLift} />
+          <ExerciseSearchInput clearOnConfirm placeholder="Add a lift" onConfirm={addLift} />
         </div>
       {/if}
     </div>

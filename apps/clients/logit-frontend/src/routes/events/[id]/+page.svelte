@@ -4,6 +4,7 @@
      Opened from search before you're in its group (V2): the group, and Join and go / Ask to join. -->
 <script lang="ts">
   import SeasonSetupSheet from "$lib/features/blocks/SeasonSetupSheet.svelte";
+  import { weeksToMeet } from "@logit/core/domain/season";
   import { blocks, loadBlocks } from "$lib/features/blocks/blocksStore";
   import { activeSplit } from "$lib/stores/activeSplit.store";
   let planningSeason = $state(false);
@@ -250,7 +251,7 @@
               <p class="text-[13px] text-muted-foreground">Your season for this is planned.</p>
               <button type="button" class="h-11 rounded-xl border border-border text-sm font-medium" onclick={() => goto(`/blocks/season/${sid}`)}>See your season</button>
             {:else}
-              <p class="text-[13px] text-muted-foreground">Blocks from now to {ev.title.toLowerCase().startsWith("the ") ? ev.title : `the ${ev.title.toLowerCase()}`}, ending with meet week. {Math.round((ev.startsAtMs - Date.now()) / (7 * 86_400_000))} weeks away.</p>
+              <p class="text-[13px] text-muted-foreground">Blocks from now to {ev.title.toLowerCase().startsWith("the ") ? ev.title : `the ${ev.title.toLowerCase()}`}, ending with meet week. {weeksToMeet(Date.now(), ev.startsAtMs)} weeks away.</p>
               <button type="button" class="h-11 rounded-xl bg-primary text-sm font-semibold text-primary-foreground" onclick={() => (planningSeason = true)}>Plan my season for this</button>
             {/if}
             <p class="text-xs text-muted-foreground">Your season is private; the group doesn't see it.</p>

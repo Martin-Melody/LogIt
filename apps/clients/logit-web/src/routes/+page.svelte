@@ -156,7 +156,8 @@
   </header>
 
   {#if !editing && !viewingClient.current}<ClaimAdminCard />{/if}
-  {#if !editing}<WelcomeCard walkthrough="pro" name={firstName} />{/if}
+  <!-- Not while viewing a client: "Welcome to the dashboard, Pat" on Sam's training (round 30). -->
+  {#if !editing && !viewingClient.current}<WelcomeCard walkthrough="pro" name={firstName} />{/if}
   {#if !editing && !viewingClient.current}<BigScreenCard sessions={data ? data.sessions.length : null} />{/if}
 
   {#if error}

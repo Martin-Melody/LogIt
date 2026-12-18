@@ -38,7 +38,7 @@
     if (!open) return;
     const start = weeks?.from ?? 1, end = weeks?.to ?? total;
     from = mode === "replace"
-      ? fromWeek != null && fromWeek > start && fromWeek <= end ? fromWeek : Math.min(end, Math.max(start + 1, Math.ceil((start + end) / 2) + 1))
+      ? fromWeek != null && fromWeek > start && fromWeek <= end ? fromWeek : Math.min(end, Math.max(start + 1, Math.floor((start + end) / 2) + 1))
       : start;
     to = end;
     replacement = "";

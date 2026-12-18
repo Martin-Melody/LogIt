@@ -6,6 +6,7 @@
     Heart, MessageCircle, MoreHorizontal, Loader2, Check, X,
     Link2, Flag, Ban, Pencil, Trash2, Repeat2, Quote, EyeOff,
   } from "lucide-svelte";
+  import { followStatus as followStatuses, setFollowing } from "$lib/stores/followStatus.svelte";
   import { discoverApi, socialApi, type ApiPost, type FollowStatus } from "@logit/core/api/socialApi";
   import { ApiError } from "@logit/core/api/client";
   import { authStore } from "$lib/api/authStore.svelte";
@@ -26,6 +27,7 @@
     onopencomments?: (post: ApiPost) => void;
     /** null = the post is gone (deleted or author blocked); a post = updated in place. */
     onchange?: (post: ApiPost | null) => void;
+    /** Called after a follow or request, so the feed can refresh. */
     /** Why Discover picked it ("Popular this week"). Adds "Not interested" to the menu. */
     reason?: string | null;
     /** Under "You're all caught up": prefix the reason with "Suggested". */
@@ -47,20 +49,16 @@
   // Posts from private accounts stay with the followers they accepted: no repost or quote.
   const canRepost = $derived(!p.authorIsPrivate && !p.repostOf?.authorIsPrivate && !p.repostOf?.unavailable);
 
-  let followStatus = $state<FollowStatus>("none");
+  const followStatus = $derived(followStatuses[p.authorUsername] ?? "none");
   let followBusy = $state(false);
   async function toggleFollow(e: MouseEvent) {
     e.stopPropagation();
     if (followBusy) return;
     followBusy = true;
     try {
-      if (followStatus === "none") followStatus = await socialApi.follow(p.authorUsername);
-      else {
-        await socialApi.unfollow(p.authorUsername);
-        followStatus = "none";
-      }
+      await setFollowing(p.authorUsername, followStatus === "none");
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) followStatus = "following";
+      if (err instanceof ApiError && err.status === 409) followStatuses[p.authorUsername] = "following";
       else toast.error("Couldn't do that");
     } finally {
       followBusy = false;

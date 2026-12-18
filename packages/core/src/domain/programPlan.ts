@@ -73,21 +73,34 @@ export function planExercise(program: CoachProgram, blockId: string, ctx: PlanCo
   let k = -1; // index among the normal (not lighter) weeks
   let lastWeight: number | undefined;
   let phaseId: string | null | undefined;
+  let stretch: { from: number; k: number } | undefined;
   for (const w of weeks) {
     // A new phase starts its own progression from the estimate (canvas SP5).
     const ph = phaseAt(program, w.weekNumber)?.id ?? null;
-    if (phaseId !== undefined && ph !== phaseId) { k = -1; lastWeight = undefined; }
+    if (phaseId !== undefined && ph !== phaseId) { k = -1; lastWeight = undefined; stretch = undefined; }
     phaseId = ph;
     const block = findBlock(w, blockId);
     // Not in this week (6.7): "—", and its progression counts only the weeks it runs.
     if (!block || !inWeek(block, w.weekNumber)) { out.push(null); continue; }
     // A week whose type pauses the progression (a deload) plans from where it was; the next carries on.
     const wt = weekTypeOf(w);
-    const cell = planWeek(program, w, block, ctx, wt?.progression === "pauses" ? k : ++k, lastWeight);
+    if (wt?.progression !== "pauses" && !w.again) ++k;
+    // Weeks with their own numbers (typed into the plan table, "Weeks 3–8") start from them: a Linear step counts
+    // from the first of those weeks, so the 105 typed into week 3 is 105 there and 107.5 in week 4 (round 30, Pat).
+    const own = ownWeeksOf(w, blockId);
+    if (own && own.from !== stretch?.from) stretch = { from: own.from, k };
+    else if (!own) stretch = undefined;
+    const cell = planWeek(program, w, block, ctx, k, lastWeight, stretch ? stretch.k : 0);
     if (cell.weight != null) lastWeight = cell.weight;
     out.push(cell);
   }
   return out;
+}
+
+/** The weeks this week's own numbers cover (the plan table's typed weeks), or null when it follows the row. */
+function ownWeeksOf(w: ProgramWeek, id: string): { from: number; to: number } | null {
+  for (const d of w.days) for (const b of d.blocks) if (b.id === id && b.type === "strength") return b.byWeeks?.find((x) => x.weeks.from <= w.weekNumber && w.weekNumber <= x.weeks.to)?.weeks ?? null;
+  return null;
 }
 
 function findBlock(w: ProgramWeek, id: string): ProgramStrength | null {
@@ -96,7 +109,7 @@ function findBlock(w: ProgramWeek, id: string): ProgramStrength | null {
   return null;
 }
 
-function planWeek(program: CoachProgram, week: ProgramWeek, block: ProgramStrength, ctx: PlanContext, k: number, lastWeight: number | undefined): PlanCell {
+function planWeek(program: CoachProgram, week: ProgramWeek, block: ProgramStrength, ctx: PlanContext, k: number, lastWeight: number | undefined, kFrom = 0): PlanCell {
   const sets = working(block);
   const first = sets[0];
   const count = sets.length;
@@ -124,7 +137,9 @@ function planWeek(program: CoachProgram, week: ProgramWeek, block: ProgramStreng
   }
   // A hold or a carry isn't a load a rule can add to: a plank read "1, +2.5 kg each week" (round 27, J11).
   if (block.measure === "time" || block.measure === "distance" || block.measure === "reps") return { source: "words", sets: count, words: strengthSummary(block) || "As typed" };
-  const cell = planByRule(rule, block, first, r, k, ctx, count, program.workFromPct);
+  // Linear adds its step from where the typed numbers start (their own weeks), the others from week 1.
+  const linear = rule.kind === "linear" || (rule.kind === "own" && rule.recipe?.weightFrom === "last");
+  const cell = planByRule(rule, block, first, r, linear ? k - kFrom : k, ctx, count, program.workFromPct);
   if (!wt) return cell;
   return { ...cell, sets: weekSets(wt, cell.sets), weight: weekWeight(wt, cell.weight), reps: weekReps(wt, cell.reps), ...(cell.words ? { words: `${cell.words} · ${weekTypeLabel(wt)}` } : {}) };
 }

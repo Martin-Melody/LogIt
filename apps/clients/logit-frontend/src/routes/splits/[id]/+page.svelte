@@ -28,6 +28,7 @@
   import {
     addRestDay,
     duplicateDay,
+    homeWeek,
     removeDay,
     setDayWeekday,
     setSameDayAsPrevious,
@@ -42,6 +43,12 @@
   import { reveal, popIn } from "$lib/transitions";
   import type { PlannedBlock } from "@logit/core/domain/WorkoutSplit";
   import { currentSession } from "$lib/stores/currentSession.store";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
+  import { tagClass } from "$lib/components/ui/choice";
+  import { planWeek, slotEntries, workoutSlots, type WeekPlan } from "@logit/core/domain/weekPlan";
+  import { localDateIso } from "@logit/core/domain/nutrition";
+  import { refreshWeekSessions } from "$lib/features/onboarding/weekSessions";
+  import { planStartIso } from "$lib/features/onboarding/firstWeek";
 
   let pendingStartDay = $state<SplitDay | null>(null);
   let pendingRemoveDay = $state<SplitDay | null>(null);
@@ -169,10 +176,38 @@
     await persist(setSameDayAsPrevious(split, d.id, !d.sameDayAsPrevious));
   }
 
+  // This week as Home lays it out (call A: Home and the split agree on which day is which, round 30 Tyler).
+  const todayIso = localDateIso();
+  let sessions = $state<Parameters<typeof planWeek>[1] | null>(null);
+  // Home's weeks (homeWeek): a missed workout is asked about on Home, not shown as moved here.
+  const weeksOf = (s: WorkoutSplit) => (sessions ? homeWeek(s, sessions, todayIso, planStartIso()) : null);
+  const weekOf = (s: WorkoutSplit) => weeksOf(s)?.week ?? null;
+  const thisWeek = $derived(split && split.schedule === "weekdays" && sessions && $activeSplit?.id === split.id ? weekOf(split) : null);
+  /** This week's days that aren't on their own weekday: "Pull is on Tuesday". */
+  const shifted = $derived(thisWeek && split ? workoutSlots(thisWeek.slots).filter((x) => x.dayId && x.state !== "done" && x.dateIso >= todayIso && split!.days.find((d) => d.id === x.dayId)?.weekday !== x.weekday) : []);
+
+  // A new weekday on the active split mid-week: from this week or next (call A, board A3). Not asked when
+  // both read the same for the rest of this week.
+  let ask = $state<{ day: SplitDay; weekday: number; now: WorkoutSplit; later: WorkoutSplit; from: "this" | "next" } | null>(null);
+  const restOfWeek = (w: WeekPlan | null) => (w ? w.slots.filter((x) => x.dateIso >= todayIso).map((x) => slotEntries(x).map((e) => `${e.dayId ?? ""}:${e.state}`).join("+")).join() : "");
   async function pickWeekday(d: SplitDay, weekday: number | null) {
     if (!split) return;
-    await persist(setDayWeekday(split, d.id, weekday));
+    const now = setDayWeekday(split, d.id, weekday);
+    if (weekday == null || !thisWeek) return persist(now);
+    const later = setDayWeekday(split, d.id, weekday, todayIso);
+    if (restOfWeek(weekOf(now)) === restOfWeek(weekOf(later))) return persist(now);
+    ask = { day: d, weekday, now, later, from: "this" };
   }
+  /** The coming workouts with each choice: the rest of this week, then next week's first. */
+  function preview(s: WorkoutSplit): { dateIso: string; dayId: string; name: string }[] {
+    if (!sessions) return [];
+    const rows = [...workoutSlots(weekOf(s)?.slots ?? []).filter((x) => x.dateIso >= todayIso && (x.state === "today" || x.state === "planned")),
+      ...workoutSlots(weeksOf(s)?.nextWeek.slots ?? []).filter((x) => x.state === "planned")];
+    return rows.slice(0, 4).map((x) => ({ dateIso: x.dateIso, dayId: x.dayId!, name: x.dayName ?? "" }));
+  }
+  const askRows = $derived(ask ? preview(ask.from === "this" ? ask.now : ask.later) : []);
+  const askDone = $derived(thisWeek ? thisWeek.slots.filter((x) => x.state === "done").map((x) => WEEKDAY_SHORT[x.weekday]) : []);
+  const fmtDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 
   async function setMode(mode: "rotation" | "weekdays") {
     if (!split || (split.schedule ?? "rotation") === mode) return;
@@ -192,12 +227,17 @@
     return s.schedule === "weekdays" ? sorted.filter((d) => !d.rest) : sorted;
   }
 
-  /** "Mon Upper · Tue Lower · …" with the free days, for the weekday overview. */
-  function weekOverview(days: SplitDay[]): { wd: number; names: string[] }[] {
-    return WEEK_ORDER.map((wd) => ({
-      wd,
-      names: sortDays(days).filter((d) => !d.rest && d.weekday === wd).map((d) => splitDayName({ days }, d)),
-    }));
+  /** "Mon Upper · Tue Lower · …" with the free days, for the weekday overview: this week's, as Home has it, on
+   * the active split. */
+  function weekOverview(days: SplitDay[], week: WeekPlan | null): { wd: number; names: string[] }[] {
+    return WEEK_ORDER.map((wd) => {
+      const slot = week?.slots.find((x) => x.weekday === wd);
+      const on = (slot ? slotEntries(slot) : []).map((e) => days.find((d) => d.id === e.dayId)).filter((d): d is SplitDay => !!d);
+      return {
+        wd,
+        names: week ? on.map((d) => splitDayName({ days }, d)) : sortDays(days).filter((d) => !d.rest && d.weekday === wd).map((d) => splitDayName({ days }, d)),
+      };
+    });
   }
 
   async function setActive() {
@@ -348,6 +388,7 @@
   }
 
   onMount(() => {
+    void refreshWeekSessions().then((s) => (sessions = s));
     void load().then(() => autoTour("app.split-detail"));
   });
 </script>
@@ -449,8 +490,9 @@
         Check the weekly sets per muscle for this split
       </a>
       {#if byWeekday && split.days.length > 0}
+        {#if thisWeek}<span class="pt-1 text-xs font-medium text-muted-foreground">This week</span>{/if}
         <div class="grid grid-cols-7 gap-1 pt-1">
-          {#each weekOverview(split.days) as w (w.wd)}
+          {#each weekOverview(split.days, thisWeek) as w (w.wd)}
             <div class="flex min-w-0 flex-col items-center gap-0.5 rounded-md px-0.5 py-1.5 {w.names.length ? 'bg-info/10' : 'bg-muted/60'}">
               <span class="text-[10px] font-semibold {w.names.length ? 'text-info' : 'text-muted-foreground'}">{WEEKDAY_SHORT[w.wd]}</span>
               <span class="w-full text-center text-[10px] leading-tight break-words {w.names.length ? 'text-foreground' : 'text-muted-foreground'}">
@@ -459,6 +501,9 @@
             </div>
           {/each}
         </div>
+        {#if shifted.length}
+          <p class="text-xs text-muted-foreground">This week {shifted.map((x) => `${x.dayName} is on ${WEEKDAY_LONG[x.weekday]}`).join(", ")}: the days keep their order. Each day's own weekday is on its row.</p>
+        {/if}
       {/if}
     </div>
 
@@ -649,3 +694,31 @@
     if (d) await remove(d);
   }}
 />
+
+<!-- Call A, board A3: a changed weekday on the plan Home follows starts this week or next. -->
+<Dialog.Root open={!!ask} onOpenChange={(v) => { if (!v) ask = null; }}>
+  <Dialog.Content sheet class="flex flex-col gap-3 bg-card px-4">
+    {#if ask}
+      <Dialog.Title class="pr-8 text-lg font-semibold">When should {splitDayName(split ?? { days: [] }, ask.day)} on {WEEKDAY_LONG[ask.weekday]} start?</Dialog.Title>
+      <Dialog.Description class="text-[13px]">It's {WEEKDAY_LONG[new Date(`${todayIso}T12:00:00`).getDay()]}.{askDone.length ? ` This week already has ${askDone.join(" and ")} done.` : ""}</Dialog.Description>
+      <div class={cn(segmentTrack, "w-full")} role="radiogroup" aria-label="Start">
+        <button type="button" role="radio" aria-checked={ask.from === "this"} class={segment(ask.from === "this")} onclick={() => (ask = { ...ask!, from: "this" })}>This week</button>
+        <button type="button" role="radio" aria-checked={ask.from === "next"} class={segment(ask.from === "next")} onclick={() => (ask = { ...ask!, from: "next" })}>Next week</button>
+      </div>
+      {#key ask.from}
+        <div class="flex flex-col gap-1.5 rounded-xl bg-muted px-3.5 py-3" in:reveal>
+          {#each askRows as r (`${r.dateIso}:${r.dayId}`)}
+            <div class="flex items-baseline justify-between gap-3 text-[13px]">
+              <span class="text-muted-foreground">{fmtDate(r.dateIso)}</span>
+              <span class="flex min-w-0 items-center gap-1.5">{#if r.dayId === ask.day.id && new Date(`${r.dateIso}T12:00:00`).getDay() === ask.weekday}<span class={tagClass("plan")}>New</span>{/if}<span class="truncate">{r.name}</span></span>
+            </div>
+          {:else}
+            <span class="text-[13px] text-muted-foreground">Nothing more this week.</span>
+          {/each}
+        </div>
+      {/key}
+      <button type="button" class="h-12 rounded-xl bg-primary text-base font-semibold text-primary-foreground" disabled={ui.saving}
+        onclick={() => { const next = ask!.from === "this" ? ask!.now : ask!.later; ask = null; void persist(next); }}>Save days</button>
+    {/if}
+  </Dialog.Content>
+</Dialog.Root>

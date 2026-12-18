@@ -287,7 +287,10 @@
     const switchingSides = grouped && !!otherSide && !otherSide.completed;
     const startsRest = !wasCompleted && rest > 0 && !switchingSides;
     await onMutate((s) => {
+      // Ticked as planned: the planned hold is what was done (it saved "–", round 30, Sam's plank).
+      const planned = !wasCompleted && data.metric === "hold" && !set.durationSec && set.targetSec ? { durationSec: set.targetSec } : {};
       const next = updateMobilitySet(s, blockId, set.id, {
+        ...planned,
         ...(startsRest && groupRestMs ? { restDurationMs: groupRestMs } : {}),
         completed: !wasCompleted,
         restStartedAtMs: startsRest ? Date.now() : null,
@@ -331,9 +334,13 @@
   // The folded line: "2 × 8 each side", or "2 × 30 s" for holds.
   const foldedSummary = $derived.by(() => {
     if (!groups.length) return "";
-    const first = data.sets[0];
-    const each = data.metric === "hold" ? `${first?.durationSec ?? first?.targetSec ?? 0} s` : `${first?.reps ?? 0}`;
-    return `${groups.length} × ${each}${data.perSide ? " each side" : ""}`;
+    // Each set's own value when they differ: "3 × 42 s" for 42 s, –, 30 s read wrong (round 30, Sam).
+    const val = (x: MobilitySet) => (data.metric === "hold" ? (x.durationSec ?? x.targetSec ?? 0) : (x.reps ?? 0));
+    const firsts = groups.map((g) => (g.kind === "pair" ? (g.left ?? g.right) : g.set)).filter((x): x is MobilitySet => !!x);
+    const vals = firsts.map(val);
+    const unit = data.metric === "hold" ? " s" : "";
+    const each = vals.every((v) => v === vals[0]) ? `${groups.length} × ${vals[0] ?? 0}${unit}` : vals.map((v) => `${v}${unit}`).join(", ");
+    return `${each}${data.perSide ? " each side" : ""}`;
   });
   const menuItems = $derived<ActionItem[]>([
     { icon: ArrowLeftRight, label: "Swap drill", onSelect: () => (swapOpen = true) },

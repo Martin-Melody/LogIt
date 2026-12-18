@@ -8,6 +8,7 @@
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import ProfileView from "$lib/components/social/ProfileView.svelte";
   import ProfileCards from "$lib/components/social/ProfileCards.svelte";
+  import WeightTile from "$lib/features/bodyweight/WeightTile.svelte";
   import { shownCards } from "@logit/core/domain/profileCards";
   import CreatePostSheet from "$lib/components/CreatePostSheet.svelte";
   import { Button } from "$lib/components/ui/button";
@@ -27,7 +28,7 @@
   onMount(() => {
     void autoTour("app.profile");
     if (authStore.isAuthenticated) void syncOwnProfile().then(() => refreshKey++);
-    else void buildPublicProfileData().then((d) => (localData = d)).catch(() => {});
+    else void buildPublicProfileData({ own: true }).then((d) => (localData = d)).catch(() => {});
   });
 </script>
 
@@ -62,12 +63,14 @@
     <div class="px-4 pb-3">
       <button type="button" class="h-10 w-full rounded-lg bg-muted text-sm font-semibold" data-guide="profile-edit" onclick={() => goto("/profile/edit")}>Edit profile</button>
     </div>
+    <WeightTile class="mx-4 mb-3" />
     <div class="mx-4 mb-2 flex flex-col gap-3 rounded-xl border border-border p-3.5">
       <div class="flex items-start gap-2.5">
         <Cloud class="mt-0.5 size-5 shrink-0 text-muted-foreground" />
         <div class="flex flex-col gap-0.5">
-          <p class="text-[15px] font-semibold">Share this with friends</p>
-          <p class="text-[13px] leading-normal text-muted-foreground">With a free account this page becomes your profile: people can follow you, see these cards and your posts, and it's backed up.</p>
+          <!-- Backup first: Jess wanted her workouts safe, and a card about followers nearly put her off (round 30, call K). -->
+          <p class="text-[15px] font-semibold">Back up your workouts</p>
+          <p class="text-[13px] leading-normal text-muted-foreground">A free account keeps them safe if you change phones. It also makes this page a profile friends can follow, if you want that.</p>
         </div>
       </div>
       <Button class="h-11" onclick={() => void goto("/auth?mode=register")}>Create an account</Button>

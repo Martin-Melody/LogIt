@@ -18,6 +18,9 @@ describe("exercises in some weeks (6.7)", () => {
       ["Bench", "Weeks 1–4"], ["Paused bench", "Weeks 5–6"], ["Row", "all"],
     ]);
     expect(dayForWeek(p.weeks[0]!.days[0]!, 5).blocks.map((b) => b.id)).toEqual(["pblock_new1", "row"]);
+    // Not the old lift's kilos (round 30, Rory: front squat took the back squat's 80 kg).
+    const fresh = blocks[1] as { sets: { weight?: number }[] };
+    expect(fresh.sets.every((x) => x.weight == null)).toBe(true);
   });
 
   it("plans only the weeks it runs, and its progression starts there", () => {

@@ -94,6 +94,8 @@ public class CoachPaymentService(
         }
         if (rel.Status != CoachClientStatus.Active)
         {
+            // The link's program comes with starting, not with paying again after a pause.
+            var starting = rel.Status != CoachClientStatus.Paused;
             // Paid links start coaching straight away: the client paid, so there's no Accept step.
             rel.Status = CoachClientStatus.Active;
             rel.RequestedByClient = true;
@@ -103,6 +105,7 @@ public class CoachPaymentService(
             // Canvas MS3: started straight away from a pay-and-start link, so the coach's welcome.
             if (meta.LinkId is not null && await db.Users.FindAsync([meta.CoachId], ct) is { } coachUser && await db.Users.FindAsync([meta.ClientId], ct) is { } clientUser)
                 CoachAutoMessages.Queue(db, rel, coachUser, clientUser, CoachAutoMessages.When.Start, now);
+            if (starting) await CoachForms.StartLinkProgramAsync(db, rel, now, null, ct);
         }
 
         var package = meta.PackageId is { } pid

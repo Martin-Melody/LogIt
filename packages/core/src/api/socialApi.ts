@@ -1,4 +1,5 @@
 import type { ForumPost } from "./forumApi";
+import type { FriendWorkout } from "./workoutsApi";
 import { apiClient } from "./client";
 import type { CoachingSection } from "../domain/coachProfile";
 
@@ -31,6 +32,8 @@ export interface PublicPersonalRecord {
   exerciseName: string;
   weight: number;
   reps: number;
+  /** Your own profile only: typed in at setup, not logged. Never sent to others. */
+  beforeLogIt?: boolean;
 }
 
 /** V1 is one current photo, not a gallery/timeline — no object storage exists yet. See
@@ -121,6 +124,8 @@ export interface ApiProfile {
   followedByCount?: number;
   /** A coach's Coaching section (only on GET /users/{username}; null when they show none). */
   coaching?: CoachingSection | null;
+  /** You may see their finished workouts (only on GET /users/{username}; older servers don't send it). */
+  canSeeWorkouts?: boolean;
 }
 
 export type FollowStatus = "none" | "requested" | "following";
@@ -169,6 +174,8 @@ export interface FeedPage {
   nextCursor: string | null;
   /** The feed only: forum posts from people you follow and your groups, from the same stretch of time (canvas F1). */
   forum?: ForumPost[];
+  /** The feed only: finished workouts of people you follow, from the same stretch of time (round 30, call H). */
+  workouts?: FriendWorkout[];
 }
 
 export interface ApiComment {
@@ -205,7 +212,7 @@ export type ReportReason =
   | "SexualContent" | "SelfHarm" | "Misinformation" | "Other";
 
 export type NotificationKind =
-  | "Like" | "Comment" | "Follow" | "Mention" | "Repost" | "Quote" | "FollowRequest" | "FollowAccepted" | "Reply" | "CoachInvite" | "CoachProgram" | "CoachPaymentFailed" | "Cheer" | "StoryCheer" | "GroupNote" | "GroupRequest" | "GroupApproved" | "GroupEvent" | "GroupEventChanged" | "GroupEventCancelled" | "GroupEventReminder" | "GroupReport" | "GroupPostReply" | "GroupDeclined" | "CoachMealPlan" | "CoachRequest" | "CoachJoined" | "CoachCheckin" | "CoachHabit" | "CoachOffer" | "CoachOfferEnding";
+  | "Like" | "Comment" | "Follow" | "Mention" | "Repost" | "Quote" | "FollowRequest" | "FollowAccepted" | "Reply" | "CoachInvite" | "CoachProgram" | "CoachPaymentFailed" | "Cheer" | "StoryCheer" | "WorkoutCheer" | "GroupNote" | "GroupRequest" | "GroupApproved" | "GroupEvent" | "GroupEventChanged" | "GroupEventCancelled" | "GroupEventReminder" | "GroupReport" | "GroupPostReply" | "GroupDeclined" | "CoachMealPlan" | "CoachRequest" | "CoachJoined" | "CoachCheckin" | "CoachHabit" | "CoachOffer" | "CoachOfferEnding";
 
 export interface SocialSettings {
   isPrivate: boolean;
@@ -229,6 +236,8 @@ export interface SocialSettings {
   showOnBoards: boolean;
   /** Profile and posts at getlogit.app, findable on Google; only for a public account (mock-up B4). Older servers: missing. */
   showOnWeb?: boolean;
+  /** Who sees your finished workouts, inside your account's privacy (round 30, call H). Older servers: missing. */
+  showWorkouts?: "Followers" | "Everyone" | "OnlyMe";
 }
 
 export interface FollowRequestItem {
@@ -296,6 +305,8 @@ export interface ApiNotification {
   groupPostId?: string | null;
   /** The GroupEvent… kinds: which event. */
   event?: { id: string; title: string; startsAt: string } | null;
+  /** WorkoutCheer: which workout, so the line can name it. */
+  workout?: { name: string | null; atMs: number } | null;
 }
 
 export interface NotificationPage {

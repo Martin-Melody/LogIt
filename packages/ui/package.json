@@ -17,6 +17,11 @@
       "svelte": "./src/ImageCropper.svelte",
       "default": "./src/ImageCropper.svelte"
     },
+    "./LinkCode.svelte": {
+      "types": "./src/LinkCode.svelte",
+      "svelte": "./src/LinkCode.svelte",
+      "default": "./src/LinkCode.svelte"
+    },
     "./RichText.svelte": {
       "types": "./src/RichText.svelte",
       "svelte": "./src/RichText.svelte",
@@ -26,6 +31,11 @@
       "types": "./src/CoachingSection.svelte",
       "svelte": "./src/CoachingSection.svelte",
       "default": "./src/CoachingSection.svelte"
+    },
+    "./FriendWorkout.svelte": {
+      "types": "./src/FriendWorkout.svelte",
+      "svelte": "./src/FriendWorkout.svelte",
+      "default": "./src/FriendWorkout.svelte"
     }
   },
   "files": [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getExerciseProgressStory } from "./getExerciseProgressStory";
+import { getExerciseProgressStory, recordDates } from "./getExerciseProgressStory";
 import { basicAnalytics } from "../../progression/analytics/basicAnalytics";
 import { createSession, addExercise, addSet, finishSession } from "../../domain/workout";
 import type { WorkoutSession } from "../../domain/workout";
@@ -201,7 +201,7 @@ describe("getExerciseProgressStory", () => {
       // Same raw series, naively read, falls as a straight line across the switch.
       expect(withoutFix!.status).toBe("regressing");
       expect(withFix!.status).not.toBe("regressing");
-      expect(withFix!.trendReasoning.inputs.excludedForRegimeChange).toBe(4);
+      expect(withFix!.trendReasoning.inputs.sessionsLeftOutAfterRepRangeChange).toBe(4);
     });
 
     it("excludes the in-progress trial window (not yet concluded) rather than trusting inconclusive data", async () => {
@@ -220,7 +220,7 @@ describe("getExerciseProgressStory", () => {
       };
 
       const story = await getExerciseProgressStory({ name: "Bench" }, depsWithTrial(trialState, history));
-      expect(story!.trendReasoning.inputs.excludedForRegimeChange).toBe(1);
+      expect(story!.trendReasoning.inputs.sessionsLeftOutAfterRepRangeChange).toBe(1);
       expect(story!.status).not.toBe("regressing");
     });
 
@@ -252,7 +252,7 @@ describe("getExerciseProgressStory", () => {
       };
 
       const story = await getExerciseProgressStory({ name: "Bench" }, depsWithTrial(trialState, history));
-      expect(story!.trendReasoning.inputs.excludedForRegimeChange).toBe(2);
+      expect(story!.trendReasoning.inputs.sessionsLeftOutAfterRepRangeChange).toBe(2);
       expect(story!.status).toBe("progressing");
     });
   });
@@ -381,5 +381,14 @@ describe("getExerciseProgressStory", () => {
       const story = await getExerciseProgressStory({ name: "Bench" }, depsWithLadder(undefined, history));
       expect(story!.plateauNextSteps).toBeUndefined();
     });
+  });
+});
+
+describe("recordDates from a best lift typed in at setup (round 30, call C)", () => {
+  it("doesn't call a lighter first session a record", () => {
+    const e = (t: number, weight: number, reps: number) => ({ sessionId: `s${t}`, performedAtMs: t, sets: [{ id: `x${t}`, weight, reps, completed: true, setType: "normal" as const, orderIndex: 0 }] });
+    const history = [e(1, 112.5, 6), e(2, 145, 2)];
+    expect([...recordDates(history)]).toEqual([1, 2]);
+    expect([...recordDates(history, { weightKg: 142.5, reps: 5 })]).toEqual([2]);
   });
 });

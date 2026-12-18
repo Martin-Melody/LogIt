@@ -175,7 +175,16 @@ export const test = base.extend<{ journey: Journey }>({
         // Screens slide in: wait for the motion to end so the screenshot shows what the lifter reads.
         await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), null, { timeout: 3000 }).catch(() => {});
         const totals = await snapshot();
-        const words = await page.evaluate(() => (document.body.innerText.match(/\S+/g) ?? []).length);
+        // What's readable: a dialog that covers the whole screen hides the page behind it (the New food editor
+        // over a list of online search results counted 300 words nobody can see).
+        const words = await page.evaluate(() => {
+          const full = [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].filter((d) => {
+            const r = d.getBoundingClientRect();
+            return r.width >= innerWidth && r.height >= innerHeight;
+          }).pop();
+          return ((full ?? document.body).innerText.match(/\S+/g) ?? []).length;
+        });
+        if (process.env.CUJ_DUMP) fs.writeFileSync(path.join(dir, `${String(steps.length + 1).padStart(2, "0")}-text.txt`), await page.evaluate(() => document.body.innerText));
         const file = path.join(dir, `${String(++n).padStart(2, "0")}-${slug(name)}.png`);
         await page.screenshot({ path: file });
         await info.attach(name, { path: file, contentType: "image/png" });

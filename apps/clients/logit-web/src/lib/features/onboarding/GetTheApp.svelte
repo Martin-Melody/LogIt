@@ -20,14 +20,15 @@
 <section class="flex w-full min-w-0 flex-col gap-4 rounded-2xl bg-[#0f172a] p-6 text-slate-50">
   <h2 class="text-lg font-bold">{title}</h2>
   <div class="flex flex-wrap items-center gap-[18px]">
-    <div class="size-[132px] shrink-0 rounded-[10px] bg-white p-2">
+    <!-- Not on a phone: you can't scan your own screen (round 30, Sam). -->
+    <div class="size-[132px] shrink-0 rounded-[10px] bg-white p-2 pointer-coarse:hidden">
       {#if svg}
         <div class="size-full [&>svg]:size-full" role="img" aria-label="QR code that opens LogIt on Google Play">{@html svg}</div>
       {/if}
     </div>
     <div class="flex min-w-0 flex-[1_1_180px] flex-col gap-2">
       <span class="text-sm leading-relaxed text-slate-300">
-        Scan with your phone's camera to install LogIt, then sign in as <strong class="text-slate-50">@{username}</strong>.
+        <span class="pointer-coarse:hidden">Scan with your phone's camera to install LogIt</span><span class="hidden pointer-coarse:inline">Install LogIt from Google Play</span>, then sign in as <strong class="text-slate-50">@{username}</strong>.
       </span>
       <!-- A real button, not a text link (mock-up E3; PRODUCT.md principle 5). -->
       <a href={PLAY_URL} target="_blank" rel="noopener" class="inline-flex h-9 w-fit items-center rounded-lg border border-white/25 px-3.5 text-sm font-semibold text-slate-50 no-underline hover:bg-white/10">Open Google Play</a>

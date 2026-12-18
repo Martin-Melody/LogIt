@@ -84,6 +84,8 @@ export type CoachCardInput = {
   sharing: Record<ShareArea, boolean>;
   sessions?: WorkoutSession[];
   daysPerWeek?: number | null;
+  /** Days of their program they skipped this program week (their phone's Skip), shown under Sessions for a week. */
+  skippedThisWeek?: number;
   weights?: WeightEntry[];
   diaryDays?: DiaryDay[];
   target?: { kcal: number; proteinG: number | null } | null;
@@ -167,28 +169,33 @@ function trainingCard(i: CoachCardInput): WidgetView {
   const before = done.filter((s) => s.startedAtMs < fromMs);
   const now = exerciseIndex(inPeriod).filter((h) => h.e1rm > 0);
   const prior = new Map(exerciseIndex(before).map((h) => [h.id, h]));
-  const planned = i.daysPerWeek ? Math.round((i.daysPerWeek * days) / 7) : null;
-  const stats: WidgetStat[] = [{ label: "Sessions", value: planned ? `${inPeriod.length} of ${planned}` : String(inPeriod.length) }];
+  // This week counts against the whole week's plan, as the Clients list does: pro-rated to the days gone by, a
+  // 3-day program read "1 of 1" on a Tuesday (30.137). Longer periods stay pro-rated to the days so far.
+  const planned = !i.daysPerWeek ? null : i.period.kind === "week" ? i.daysPerWeek : Math.round((i.daysPerWeek * days) / 7);
+  const stats: WidgetStat[] = [{ label: "Sessions", value: planned ? `${inPeriod.length} of ${planned}` : String(inPeriod.length), sublabel: i.period.kind === "week" && i.skippedThisWeek ? `${i.skippedThisWeek} skipped` : undefined }];
   // Estimates: the two heaviest lifts done both before and in the period.
   for (const h of now.filter((h) => prior.get(h.id)?.e1rm).sort((a, b) => b.e1rm - a.e1rm).slice(0, 2)) {
     const was = prior.get(h.id)!.e1rm;
     const u = i.weightUnit ?? "kg";
     stats.push({ label: `${h.name} estimate`, value: `${formatEstimate(was, u, { about: false, withUnit: false })} → ${formatEstimate(h.e1rm, u, { about: false })}`, sublabel: signed(shownEstimateKg(h.e1rm, u) - shownEstimateKg(was, u), u) });
   }
-  const records = now.filter((h) => { const p = prior.get(h.id); return !!p && p.e1rm > 0 && h.e1rm > p.e1rm; });
-  stats.push({ label: "Records", value: String(records.length), sublabel: records.slice(0, 3).map((r) => `${r.name.toLowerCase()} ${kg(r.weight, i.weightUnit)} × ${r.reps}`).join(", ") || undefined });
+  // Up as shown, rounded to the plate step: a sliver more counted as a record next to "30 → 30 kg ±0" (round 30, Dev).
+  const u = i.weightUnit ?? "kg";
+  const records = now.filter((h) => { const p = prior.get(h.id); return !!p && p.e1rm > 0 && shownEstimateKg(h.e1rm, u) > shownEstimateKg(p.e1rm, u); });
+  stats.push({ label: "New records", value: String(records.length), sublabel: records.slice(0, 3).map((r) => `${r.name} ${kg(r.weight, i.weightUnit)} × ${r.reps}`).join(", ") || undefined });
   return { title: "Training", body: [{ kind: "stat-grid", stats }], action: { navigate: "?tab=training" } };
 }
 
 function bodyCard(i: CoachCardInput): WidgetView {
   const { fromMs, toMs } = i.period;
   const weights = i.weights ?? [];
+  // The smoothed trend (as the weight page's "Trend"), so it's called that: "7-day average" sat next to the page's different average (round 30, Dev).
   const at = (ms: number) => smoothWeightSeries(weights.filter((w) => w.dateIso <= isoOf(ms))).currentKg;
   const start = at(fromMs - DAY), end = at(toMs);
   const stats: WidgetStat[] = [];
   const u = i.weightUnit ?? "kg";
   const bw = (x: number) => formatBodyweight(x, u);
-  if (end != null) stats.push({ label: "Weight, 7-day average", value: start != null && i.period.kind !== "week" ? `${bw(start).split(" ")[0]} → ${bw(end)}` : bw(end), sublabel: start != null ? signed(end - start, u, true) : undefined });
+  if (end != null) stats.push({ label: "Weight trend", value: start != null && i.period.kind !== "week" ? `${bw(start).split(" ")[0]} → ${bw(end)}` : bw(end), sublabel: start != null ? signed(end - start, u, true) : undefined });
   // Measurements and photos from their check-ins in the period.
   const sent = (i.sharing.checkins ? i.checkins ?? [] : []).filter((c) => c.submission.submittedAtMs && c.submission.submittedAtMs >= fromMs - 35 * DAY && c.submission.submittedAtMs < toMs).sort((a, b) => a.submission.submittedAtMs! - b.submission.submittedAtMs!);
   const series = new Map<string, number[]>();
@@ -238,7 +245,11 @@ function habitsCard(i: CoachCardInput): WidgetView {
     const sent = (i.checkins ?? []).filter((c) => c.schedule?.kind !== "startup" && c.submission.submittedAtMs! >= fromMs && c.submission.submittedAtMs! < toMs);
     const scales = sent.flatMap((c) => questionsFor(c.submission, c.schedule).filter((q) => q.type === "scale").slice(0, 1).map((q) => ({ q, n: c.submission.answers.find((a) => a.questionId === q.id)?.number })).filter((x) => x.n != null));
     const avg = scales.length ? scales.reduce((n, x) => n + x.n!, 0) / scales.length : null;
-    items.push({ label: "Check-ins", trailing: `${sent.length}${avg != null ? ` · ${scales[0]!.q.prompt.replace(/\s*\(.*\)$/, "").toLowerCase()} ${num(avg)} average` : ""}` });
+    // None in the period but one just before it (sent Sunday, read on Monday): say when, beside "Latest check-in"
+    // showing it (round 30, Pat).
+    const before = !sent.length ? (i.checkins ?? []).filter((c) => c.schedule?.kind !== "startup" && c.submission.submittedAtMs! < fromMs).sort((a, b) => b.submission.submittedAtMs! - a.submission.submittedAtMs!)[0] : undefined;
+    const last = before ? ` · last one ${new Date(before.submission.submittedAtMs!).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}` : "";
+    items.push({ label: "Check-ins", trailing: `${sent.length}${avg != null ? ` · ${scales[0]!.q.prompt.replace(/\s*\(.*\)$/, "").toLowerCase()} ${num(avg)} average` : last}` });
   }
   if (!items.length) return { title: "Habits and check-ins", body: [], empty: { text: "No habits from you yet." } };
   return { title: "Habits and check-ins", body: [{ kind: "list", items }], action: { navigate: "?tab=habits" } };

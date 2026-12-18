@@ -22,8 +22,8 @@
   <SettingsSection>
     <a href="/settings/navbar" class="{settingRow} text-inherit no-underline hover:bg-muted/40">
       <span class="flex flex-1 flex-col gap-0.5">
-        <span class="text-[15px] font-medium">Customise navigation</span>
-        <span class="text-[13px] text-muted-foreground">The tabs in the bottom bar</span>
+        <span class="text-[15px] font-medium">Bottom bar</span>
+        <span class="text-[13px] text-muted-foreground">Which tabs it shows, and what's in More</span>
       </span>
       <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
     </a>

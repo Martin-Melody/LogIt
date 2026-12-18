@@ -3,8 +3,9 @@ import type { PersonRow } from "$lib/features/admin/adminApi";
 import { toast } from "$lib/components/ui/sonner";
 import { coachCan, type RequestOffer, type RequestStage } from "@logit/core/domain/coachRequest";
 
-/** Open state of ⌘K and the shortcuts list, so the sidebar button and the keys share it. */
-export const commands = $state({ palette: false, shortcuts: false });
+/** Open state of ⌘K and the shortcuts list, so the sidebar button and the keys share it. `page`: what the page
+ * open now can do (the plan table's week tools), listed in ⌘K while it's open. */
+export const commands = $state({ palette: false, shortcuts: false, page: [] as RowAction[] });
 
 export type RowAction = {
   id: string;

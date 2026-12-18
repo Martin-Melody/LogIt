@@ -1,7 +1,7 @@
 <script lang="ts">
   import { keepShown, lastShown } from "$lib/data/lastShown";
   import { profile } from "$lib/stores/profile.store";
-  import { formatWeight } from "@logit/core/domain/units";
+  import { formatWeight, formatEstimate } from "@logit/core/domain/units";
   import PageHeader from "$lib/components/navigation/PageHeader.svelte";
   import { onMount } from "svelte";
   import { page } from "$app/state";
@@ -175,7 +175,7 @@
                      its own trigger button, and buttons can't nest. -->
                 <ReasoningDialog reasoning={ex.trendReasoning} triggerLabel="Why?" />
                 <Sparkline values={ex.spark} status={ex.status} class="shrink-0" />
-                <span class="text-sm font-semibold tabular-nums shrink-0 w-14 text-right">{ex.headline.kg != null ? formatWeight(ex.headline.kg, $profile.weightUnit, { space: false }) : ex.headline.value}</span>
+                <span class="text-sm font-semibold tabular-nums shrink-0 w-14 text-right">{ex.headline.kg != null ? (/1RM/i.test(ex.headline.label) ? formatEstimate(ex.headline.kg, $profile.weightUnit, { about: false }) : formatWeight(ex.headline.kg, $profile.weightUnit, { space: false })) : ex.headline.value}</span>
               </div>
             {/each}
           </Card.Content>

@@ -26,7 +26,9 @@ export function parseQuestionPack(raw: unknown, pluginId: string): QuestionPack 
     if (q.type === "choice" && (!Array.isArray(q.options) || q.options.length < 2 || q.options.some((o) => typeof o !== "string"))) throw new Error(`"${q.prompt}" needs two or more options.`);
     const out: PackQuestion = { prompt: q.prompt.trim(), type: q.type as CheckinQuestionType };
     if (typeof q.help === "string") out.help = q.help.slice(0, 300);
-    if (q.type === "scale") { out.scaleMin = typeof q.scaleMin === "number" ? q.scaleMin : 1; out.scaleMax = typeof q.scaleMax === "number" ? q.scaleMax : 10; }
+    if (q.type === "scale") { out.scaleMin = typeof q.scaleMin === "number" ? q.scaleMin : 1; out.scaleMax = typeof q.scaleMax === "number" ? q.scaleMax : 10;
+      if (typeof q.scaleLowLabel === "string") out.scaleLowLabel = q.scaleLowLabel.slice(0, 40);
+      if (typeof q.scaleHighLabel === "string") out.scaleHighLabel = q.scaleHighLabel.slice(0, 40); }
     if (q.type === "choice") { out.options = (q.options as string[]).slice(0, 12).map((o) => o.slice(0, 60)); out.multi = q.multi === true; }
     if (q.type === "text") out.long = q.long === true;
     if (q.required === true) out.required = true;

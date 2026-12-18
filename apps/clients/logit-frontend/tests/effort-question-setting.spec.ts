@@ -49,3 +49,41 @@ test("last set by default; Every set asks after the first set too", async ({ pag
   await firstSet(page);
   await expect(page.getByTestId("effort-prompt")).toBeVisible();
 });
+
+test("the question opens inside the ticked set, the next set stays put, and it folds into a tag you can change", async ({ page }) => {
+  // Round 30 board E1: it slid in where the next tick was and three testers answered "0" by mistake.
+  await seed(page);
+  await page.addInitScript(() => localStorage.setItem("logit:profile:v1", JSON.stringify({ askEffort: "every" })));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start Back" }).click();
+  await page.getByRole("button", { name: "Start workout" }).click();
+  await expect(page).toHaveURL(/\/session\/current/);
+  const ticks = page.getByRole("button", { name: "Mark complete" });
+  await ticks.first().click();
+  const ask = page.getByTestId("effort-prompt");
+  await expect(ask).toBeVisible();
+  const next = ticks.first();
+  const y = async () => (await next.boundingBox())!.y;
+  await page.waitForTimeout(700); // the opening has settled (and the question ignores taps in its first 400 ms)
+  // This short workout can't scroll, so the tick may move down; no answer may sit in the tick's column either way.
+  const tick = (await next.boundingBox())!;
+  const zero = (await ask.getByRole("button", { name: "Nothing left" }).boundingBox())!;
+  expect(zero.x + zero.width).toBeLessThanOrEqual(tick.x);
+  const settled = await y();
+  await ask.getByRole("button", { name: "2 left" }).click();
+  // Answered, it stays with the answer shown until the next tick: nothing moves under the thumb.
+  await expect(ask.getByRole("button", { name: "2 left" })).toHaveAttribute("aria-pressed", "true");
+  expect(Math.abs((await y()) - settled)).toBeLessThan(1);
+
+  await next.click();
+  await expect(page.getByRole("button", { name: "Set 1: 2 left. Change" })).toBeVisible();
+  await expect(ask).toHaveCount(1);
+  // The tag opens it again, answer picked, to change it.
+  await page.getByRole("button", { name: "Set 1: 2 left. Change" }).click();
+  const set1 = page.getByRole("group", { name: /^Set 1, reps left/ });
+  await expect(set1.getByRole("button", { name: "2 left" })).toHaveAttribute("aria-pressed", "true");
+  await page.waitForTimeout(450);
+  await set1.getByRole("button", { name: "1 left" }).click();
+  await page.getByRole("button", { name: "Mark complete" }).first().click();
+  await expect(page.getByRole("button", { name: "Set 1: 1 left. Change" })).toBeVisible();
+});

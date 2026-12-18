@@ -1,3 +1,4 @@
+using Logit.Api.Features.Social;
 using Logit.Api.Features.Photos;
 using System.Security.Claims;
 using Logit.Api.Data;
@@ -152,7 +153,8 @@ public static class UserEndpoints
         var dto = user.ToProfileDto(isSelf, followerCount, followingCount, isFollowing, requested, followsYou);
         // A private coach's Coaching section is for their followers, like the rest of the profile.
         var coaching = dto.CanSeeContent ? await Coach.CoachProfileEndpoints.SectionAsync(db, user, config, DateTime.UtcNow) : null;
-        return Results.Ok(dto with { PostCount = postCount, FollowedBy = followedBy, FollowedByCount = followedByCount, Coaching = coaching });
+        var seesWorkouts = caller.Identity?.IsAuthenticated == true && await db.CanSeeWorkoutsAsync(caller.GetUserId(), user);
+        return Results.Ok(dto with { PostCount = postCount, FollowedBy = followedBy, FollowedByCount = followedByCount, Coaching = coaching, CanSeeWorkouts = seesWorkouts });
     }
 }
 

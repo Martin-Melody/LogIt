@@ -331,34 +331,36 @@ describe("getSuggestion — liveInput passthrough (§7 autoregulation accommodat
   });
 });
 
+async function planTyped(algorithmId: string, sessions: unknown[] = [], enteredAtMs = Date.now(), typed = true, lift = { weightKg: 150, reps: 5 }, extra: Record<string, unknown> = {}) {
+  const { adaptiveProgression } = await import("../../progression/algorithms/adaptiveProgression");
+  const { linearProgression } = await import("../../progression/algorithms/linearProgression");
+  const { recipeAlgorithm } = await import("../../progression/algorithms/recipe");
+  const { createProgressionRecipe } = await import("../../domain/progressionRecipe");
+  const algorithms: Record<string, ProgressionAlgorithm> = {
+    "logit-adaptive": adaptiveProgression,
+    "linear-progression": linearProgression,
+    wave: recipeAlgorithm({ ...createProgressionRecipe("5/3/1 waves"), weightFrom: "wave" }),
+  };
+  return getSuggestion({ name: "Squat" }, {
+    workoutRepo: { listRecentSessions: async () => sessions, listAllSessions: async () => sessions },
+    exerciseRepo: { getById: async () => null, getByName: async () => null },
+    progressionRepo: {
+      getConfig: async () => ({ algorithmId }),
+      getExerciseState: async () => null,
+      getAlgorithmPreferences: async () => null,
+      listExerciseStates: async () => [],
+      // The best lift lives on the exercise's settings row (synced).
+      getExerciseSettings: async (key: string) => (key === "squat"
+        ? { key, exerciseName: "Squat", createdAtMs: 0, updatedAtMs: 0, ...extra, ...(typed ? { startingLift: { ...lift, enteredAtMs } } : {}) }
+        : null),
+      listExerciseSettings: async () => [],
+    },
+    algorithmRegistry: { get: async (id: string) => algorithms[id] ?? null },
+  } as unknown as ProgressionDeps);
+}
+
 describe("getSuggestion — a best lift typed in at onboarding", () => {
-  async function plan(algorithmId: string, sessions: unknown[] = []) {
-    const { adaptiveProgression } = await import("../../progression/algorithms/adaptiveProgression");
-    const { linearProgression } = await import("../../progression/algorithms/linearProgression");
-    const { recipeAlgorithm } = await import("../../progression/algorithms/recipe");
-    const { createProgressionRecipe } = await import("../../domain/progressionRecipe");
-    const algorithms: Record<string, ProgressionAlgorithm> = {
-      "logit-adaptive": adaptiveProgression,
-      "linear-progression": linearProgression,
-      wave: recipeAlgorithm({ ...createProgressionRecipe("5/3/1 waves"), weightFrom: "wave" }),
-    };
-    return getSuggestion({ name: "Squat" }, {
-      workoutRepo: { listRecentSessions: async () => sessions, listAllSessions: async () => sessions },
-      exerciseRepo: { getById: async () => null, getByName: async () => null },
-      progressionRepo: {
-        getConfig: async () => ({ algorithmId }),
-        getExerciseState: async () => null,
-        getAlgorithmPreferences: async () => null,
-        listExerciseStates: async () => [],
-        // The best lift lives on the exercise's settings row (synced).
-        getExerciseSettings: async (key: string) => (key === "squat"
-          ? { key, exerciseName: "Squat", createdAtMs: 0, updatedAtMs: 0, startingLift: { weightKg: 150, reps: 5, enteredAtMs: Date.now() } }
-          : null),
-        listExerciseSettings: async () => [],
-      },
-      algorithmRegistry: { get: async (id: string) => algorithms[id] ?? null },
-    } as unknown as ProgressionDeps);
-  }
+  const plan = planTyped;
 
   it("plans LogIt Adaptive's sets from it and says so in Why", async () => {
     const out = await plan("logit-adaptive");
@@ -383,6 +385,70 @@ describe("getSuggestion — a best lift typed in at onboarding", () => {
     const weight = out!.sets[0]!.weight;
     expect(weight).toBeGreaterThan(110);
     expect(weight).toBeLessThan(150);
+  });
+});
+
+describe("getSuggestion — the typed best lift once sessions are logged (round 30, call C follow-up)", () => {
+  const DAY = 86_400_000;
+  const now = Date.now();
+  // A lighter first session, as the cautious first plan asks: 125 × 5, three sets.
+  async function squat(daysAgo: number) {
+    const { createSession, addExercise, addSet, finishSession } = await import("../../domain/workout");
+    let s = createSession(now - daysAgo * DAY);
+    s = addExercise(s, { exerciseName: "Squat" });
+    for (let i = 0; i < 3; i++) s = addSet(s, s.blocks[0]!.id, { weight: 125, reps: 5, setType: "normal" });
+    return finishSession(s, now - daysAgo * DAY + 3_600_000);
+  }
+  const top = (out: Awaited<ReturnType<typeof getSuggestion>>) => Math.max(...out!.sets.map((x) => x.weight));
+  const plan = (sessions: unknown[], enteredDaysAgo: number, typed = true) => planTyped("logit-adaptive", sessions, now - enteredDaysAgo * DAY, typed);
+
+  it("still plans from it after the first logged session, as the estimate on the exercise page does", async () => {
+    const sessions = [await squat(2)];
+    const [withIt, without] = [await plan(sessions, 9), await plan(sessions, 9, false)];
+    expect(top(withIt)).toBeGreaterThan(top(without));
+    // Not the first-session 10% any more, and never over what they said they lift.
+    expect(top(withIt)).toBeLessThanOrEqual(150);
+    expect(withIt!.reasoning!.summary!.join(" ")).toContain("the best lift you entered");
+    // A typed lift isn't a session: "last time" is still the logged one.
+    expect(withIt!.change?.text).not.toBe("From your best lift");
+  });
+
+  it("lets it go after four logged sessions", async () => {
+    const sessions = [await squat(8), await squat(6), await squat(4), await squat(2)];
+    expect(top(await plan(sessions, 9))).toBe(top(await plan(sessions, 9, false)));
+  });
+
+  it("lets it go six weeks on", async () => {
+    const sessions = [await squat(2)];
+    expect(top(await plan(sessions, 50))).toBe(top(await plan(sessions, 50, false)));
+  });
+});
+
+describe("getSuggestion — Tom: a typed 180 x 1 squat and one logged session (round 30)", () => {
+  const DAY = 86_400_000;
+  const now = Date.now();
+  async function session(daysAgo: number, weight: number, reps: number, sets: number) {
+    const { createSession, addExercise, addSet, finishSession } = await import("../../domain/workout");
+    let s = createSession(now - daysAgo * DAY);
+    s = addExercise(s, { exerciseName: "Squat" });
+    for (let i = 0; i < sets; i++) s = addSet(s, s.blocks[0]!.id, { weight, reps, setType: "normal" });
+    return finishSession(s, now - daysAgo * DAY + 3_600_000);
+  }
+  const plan = (sessions: unknown[]) => planTyped("logit-adaptive", sessions, now - 3 * DAY, true, { weightKg: 180, reps: 1 }, { repRange: [3, 5] });
+  const top = (o: Awaited<ReturnType<typeof getSuggestion>>) => Math.max(...o!.sets.map((x) => x.weight));
+
+  it("goes from 127.5 x 5 to about 10% up (140 x 4 in a 3-5 range), not 160 x 3", async () => {
+    const out = await plan([await session(1, 127.5, 5, 2)]);
+    expect(top(out)).toBeLessThanOrEqual(140);
+    expect(top(out)).toBeGreaterThanOrEqual(127.5);
+    // Reps stay where the range puts them, not dropped to 3 by a heavier weight.
+    expect(out!.sets[0]!.reps as number).toBeGreaterThanOrEqual(3);
+    expect(out!.sets[0]!.reps as number).toBeLessThanOrEqual(5);
+  });
+
+  it("lets the cap go once his own sets reach the typed lift's level", async () => {
+    const out = await plan([await session(1, 170, 3, 2), await session(4, 160, 3, 2)]);
+    expect(top(out)).toBeGreaterThanOrEqual(170);
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attempts, fitSeason, movePart, planSeason, resizePart, seasonFromPlugin, seasonView } from "./season";
+import { attempts, fitSeason, movePart, planSeason, resizePart, seasonFromPlugin, seasonView, weeksToMeet, withMeetTotal } from "./season";
 import { currentBlock, mondayOf } from "./mesocycle";
 
 const WEEK = 7 * 86_400_000;
@@ -75,5 +75,109 @@ describe("moving a block whole (B41)", () => {
     expect(movePart(parts, "strength", 2)).toBeNull();
     expect(movePart(parts, "build", 1)).toBeNull();
     expect(movePart(parts, "peak", -1)).toBeNull();
+  });
+});
+
+describe("training for a meet (F2)", () => {
+  it("plans a season on a program, ending on the meet day", () => {
+    const blocks = planSeason({ plan: { kind: "program", programId: "p1" }, dateMs: apr17, fromMs: jan4, nowMs: jan4, aim: { kind: "meet", total: { squat: 185, bench: 125, deadlift: 220 } }, name: "Meet", id: "m" })!;
+    expect(blocks.every((b) => b.plan.kind === "program" && b.plan.programId === "p1")).toBe(true);
+    expect(blocks.at(-1)!.season!.part).toBe("meet");
+    expect(mondayOf(blocks.at(-1)!.startedAtMs!)).toBe(mondayOf(apr17));
+    // No split and no program: whatever's logged.
+    expect(planSeason({ dateMs: apr17, fromMs: jan4, nowMs: jan4, aim: { kind: "meet" }, name: "M", id: "m" })![0]!.plan).toEqual({ kind: "none" });
+  });
+  it("adds up the total, and finds the competition lifts by name", async () => {
+    const { totalKg, bigThreeNames, seasonPlannerInput } = await import("./season");
+    expect(totalKg({ squat: 185, bench: 125, deadlift: 220 })).toBe(530);
+    expect(bigThreeNames(["Front Squat", "Pause Squat", "Squat", "Close-Grip Bench Press", "Bench Press", "Romanian Deadlift", "Deadlift"])).toEqual({ squat: "Squat", bench: "Bench Press", deadlift: "Deadlift" });
+    expect(bigThreeNames(["Goblet Squat", "Bench Press"])).toEqual({ bench: "Bench Press" });
+    expect(seasonPlannerInput(12, { kind: "meet", total: { squat: 185, bench: 125, deadlift: 220 } }, jan4, apr17).aim).toEqual({ kind: "meet", totalKg: 530 });
+  });
+});
+
+describe("shifting a season after weeks off (F3)", () => {
+  // The board's season: 8 weeks Build, 3 Peak, meet week; two weeks off, so the calendar says week 7.
+  const parts = { build: 8, strength: 0, peak: 3, meet: 1 };
+  const start = mondayOf(jan4);
+  const meet = start + 11 * WEEK + 5 * 86_400_000;
+  const blocks = planSeason({ splitId: "s", dateMs: meet, fromMs: jan4, nowMs: jan4, aim: { kind: "meet" }, name: "Meet", id: "m", parts })!;
+  const at = start + 6 * WEEK + 2 * 86_400_000;
+  const v = seasonView(blocks, "m", at)!;
+
+  it("keeps the meet date: back to week 5, Build two weeks shorter, Peak and meet week as they were", async () => {
+    const { shiftSeason } = await import("./season");
+    expect(v.week).toBe(7);
+    const r = shiftSeason(v, 2, "keep", at)!;
+    expect(r.map((b) => [b.season!.part, b.weeks.length])).toEqual([["build", 6], ["peak", 3], ["meet", 1]]);
+    expect(r[0]!.startedAtMs).toBe(start + 2 * WEEK);
+    expect(r[2]!.startedAtMs).toBe(blocks[2]!.startedAtMs);
+    expect(r[2]!.season!.dateMs).toBe(meet);
+    expect(r[0]!.weeks.at(-1)?.kind).toBe("deload");
+    const after = seasonView(r, "m", at)!;
+    expect([after.week, after.of, after.weeksToGo]).toEqual([5, 10, v.weeksToGo]);
+  });
+  it("moves everything: back to week 5, the meet two weeks later", async () => {
+    const { shiftSeason } = await import("./season");
+    const r = shiftSeason(v, 2, "move", at)!;
+    expect(r.map((b) => b.weeks.length)).toEqual([8, 3, 1]);
+    expect(r[2]!.startedAtMs).toBe(mondayOf(blocks[2]!.startedAtMs! + 2 * WEEK + 86_400_000));
+    expect(r.every((b) => b.season!.dateMs === meet + 2 * WEEK)).toBe(true);
+    expect(seasonView(r, "m", at)!.week).toBe(5);
+  });
+  it("goes back into a part that was done, and leaves the parts before it alone", async () => {
+    const { shiftSeason } = await import("./season");
+    const four = planSeason({ splitId: "s", dateMs: apr17, fromMs: jan4, nowMs: jan4, aim: { kind: "date" }, name: "S", id: "se" })!; // 6, 5, 3, 1
+    const inStrength = start + 6 * WEEK + 86_400_000; // Strength's week 1
+    const sv = seasonView(four, "se", inStrength)!;
+    const r = shiftSeason(sv, 2, "move", inStrength)!;
+    expect(r.map((b) => b.season!.part)).toEqual(["build", "strength", "peak", "meet"]);
+    expect(r[0]!.startedAtMs).toBe(start + 2 * WEEK);
+    const after = seasonView([...four.filter((b) => !r.some((x) => x.id === b.id)), ...r], "se", inStrength)!;
+    expect([after.week, after.now]).toEqual([5, "build"]);
+  });
+  it("can't keep the date when there's no room, or go back past the start", async () => {
+    const { shiftSeason } = await import("./season");
+    const short = planSeason({ splitId: "s", dateMs: start + 3 * WEEK, fromMs: jan4, nowMs: jan4, aim: { kind: "meet" }, name: "M", id: "x", parts: { build: 0, strength: 1, peak: 2, meet: 1 } })!;
+    const inPeak = start + 2 * WEEK + 86_400_000;
+    expect(shiftSeason(seasonView(short, "x", inPeak)!, 1, "keep", inPeak)).toBeNull();
+    expect(shiftSeason(v, 7, "move", at)).toBeNull();
+    expect(shiftSeason(v, 0, "move", at)).toBeNull();
+  });
+  it("a resize after a shift keeps the weeks off where they were", async () => {
+    const { shiftSeason, refitSeason } = await import("./season");
+    const four = planSeason({ splitId: "s", dateMs: apr17, fromMs: jan4, nowMs: jan4, aim: { kind: "date" }, name: "S", id: "se" })!;
+    const inStrength = start + 8 * WEEK + 86_400_000; // Strength's week 3
+    const r = shiftSeason(seasonView(four, "se", inStrength)!, 2, "move", inStrength)!; // Strength from week 1 again
+    const all = [four[0]!, ...r];
+    const sv = seasonView(all, "se", inStrength)!;
+    expect(sv.week).toBe(7);
+    const re = refitSeason(sv, { build: 6, strength: 4, peak: 4, meet: 1 }, inStrength)!;
+    expect(re[1]!.startedAtMs).toBe(r[0]!.startedAtMs);
+    expect(re[0]!.startedAtMs).toBe(four[0]!.startedAtMs);
+  });
+});
+
+describe("weeks to the meet (round 30, Tom)", () => {
+  it("is Monday to Monday, the same on any day of the week and for seasonView", () => {
+    const meet = Date.parse("2027-03-13T12:00:00Z"); // Saturday
+    for (const d of ["2026-12-14", "2026-12-17", "2026-12-20"]) expect(weeksToMeet(Date.parse(`${d}T12:00:00Z`), meet)).toBe(12);
+    expect(weeksToMeet(meet + WEEK, meet)).toBe(0);
+  });
+});
+
+describe("meet total after the fact (round 30, Tom)", () => {
+  const aim = { kind: "meet" as const };
+  const blocks = planSeason({ dateMs: apr17, fromMs: jan4, nowMs: jan4, aim, name: "Meet", id: "m" })!;
+  it("puts the total on every block of a meet season, and clears it", () => {
+    const total = { squat: 200, bench: 130, deadlift: 240 };
+    const set = withMeetTotal(blocks, "m", total, jan4);
+    expect(set).toHaveLength(blocks.length);
+    expect(seasonView(set, "m", jan4)!.aim).toEqual({ kind: "meet", total });
+    expect(seasonView(withMeetTotal(set, "m", null, jan4), "m", jan4)!.aim).toEqual({ kind: "meet" });
+  });
+  it("leaves other kinds of season alone", () => {
+    const g = planSeason({ dateMs: apr17, fromMs: jan4, nowMs: jan4, aim: { kind: "date" }, name: "S", id: "d" })!;
+    expect(withMeetTotal(g, "d", { squat: 1, bench: 1, deadlift: 1 }, jan4)).toEqual([]);
   });
 });

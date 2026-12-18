@@ -149,11 +149,12 @@ export function sheetDrag(node: HTMLElement, options: DragOptions) {
 
 // ── Back closes the newest sheet first ──────────────────────────────────────────
 
-const stack: { close: () => void }[] = [];
+const stack: { close: () => void; isOpen?: () => boolean }[] = [];
 
-/** Register something back should close while it's open; returns the unregister. */
-export function onBack(close: () => void): () => void {
-  const entry = { close };
+/** Register something back should close while it's open; returns the unregister. `isOpen`, when given, is
+ * asked first: an entry whose thing has gone isn't the one back closes. */
+export function onBack(close: () => void, isOpen?: () => boolean): () => void {
+  const entry = { close, isOpen };
   stack.push(entry);
   return () => {
     const i = stack.lastIndexOf(entry);
@@ -163,7 +164,7 @@ export function onBack(close: () => void): () => void {
 
 /** Android back: closes the newest open sheet or dialog. False when none is open. */
 export function handleBack(): boolean {
-  const top = stack.at(-1);
+  const top = stack.findLast((e) => e.isOpen?.() !== false);
   if (!top) return false;
   top.close();
   return true;
@@ -172,11 +173,24 @@ export function handleBack(): boolean {
 /** Svelte action: while mounted, back closes this. */
 export function backDismiss(_node: HTMLElement, close: () => void) {
   let current = close;
-  const off = onBack(() => current());
+  const entry = { close: () => current() };
+  stack.push(entry);
+  // Escape too (a keyboard, the web build), but only for the newest: a dialog on top handles its own.
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && stack.at(-1) === entry) {
+      e.preventDefault();
+      current();
+    }
+  };
+  window.addEventListener("keydown", onKey);
   return {
     update(next: () => void) {
       current = next;
     },
-    destroy: off,
+    destroy() {
+      window.removeEventListener("keydown", onKey);
+      const i = stack.lastIndexOf(entry);
+      if (i >= 0) stack.splice(i, 1);
+    },
   };
 }

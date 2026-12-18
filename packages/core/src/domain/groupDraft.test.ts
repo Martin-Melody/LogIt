@@ -33,6 +33,21 @@ describe("one kind of group (builder round 2)", () => {
     expect((kb.data as { sets: unknown[] }).sets).toHaveLength(4);
   });
 
+  it("a superset's weights come from the box too (round 30)", () => {
+    const p0 = prog([
+      { type: "strength", id: "lc", orderIndex: 0, exerciseName: "Leg Curl", sets: sets(3, 12), supersetGroup: "g" },
+      { type: "strength", id: "le", orderIndex: 1, exerciseName: "Leg Extension", sets: sets(3, 12), supersetGroup: "g" },
+    ] as ProgramBlock[]);
+    const p = applyGroupDraft(p0, "w", "d", "g", {
+      kind: "superset", rounds: 3, progression: "each",
+      members: [{ blockId: "lc", exerciseName: "Leg Curl", reps: 12, weight: 35 }, { blockId: "le", exerciseName: "Leg Extension", reps: 12 }, { exerciseName: "Calf Raise", reps: 15, weight: 60 }],
+    }, id);
+    const w = (bid: string | undefined) => (day(p).blocks.find((b) => (bid ? b.id === bid : b.id.startsWith("id"))) as { sets: { weight?: number }[] }).sets.map((s) => s.weight);
+    expect(w("lc")).toEqual([35, 35, 35]);
+    expect(w("le")).toEqual([undefined, undefined, undefined]);
+    expect(w(undefined)).toEqual([60, 60, 60]);
+  });
+
   it("an old circuit block becomes a group of its members", () => {
     const p0 = prog([{ type: "circuit", id: "c", orderIndex: 0, rounds: 3, roundRestSec: 90, members: [{ id: "m1", exerciseName: "Couch stretch", durationSec: 40 }, { id: "m2", exerciseName: "Push-up", reps: 10 }] }] as ProgramBlock[]);
     const { program, groupId } = circuitToGroup(p0, "w", "d", "c", id);

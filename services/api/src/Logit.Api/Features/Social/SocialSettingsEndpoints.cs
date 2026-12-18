@@ -24,7 +24,7 @@ public static class SocialSettingsEndpoints
     public record SocialSettingsDto(
         bool IsPrivate, bool? ShowInDiscover, bool HideFromSuggestions, bool HidePeopleSuggestions,
         int PendingRequests, int NotInterestedCount, bool ShowTraining, CheersFrom CheersFrom,
-        DmFromFollowers DmFromFollowers, DmFromOthers DmFromOthers, bool ShowReadReceipts, bool ShowOnBoards, bool ShowOnWeb = false);
+        DmFromFollowers DmFromFollowers, DmFromOthers DmFromOthers, bool ShowReadReceipts, bool ShowOnBoards, bool ShowOnWeb = false, ShowWorkouts ShowWorkouts = ShowWorkouts.Followers);
 
     /// Every field optional: only the ones sent change. `ShowInDiscover` can't be cleared back
     /// to "not asked".
@@ -32,13 +32,13 @@ public static class SocialSettingsEndpoints
         bool? IsPrivate, bool? ShowInDiscover, bool? HideFromSuggestions, bool? HidePeopleSuggestions,
         bool? ShowTraining = null, CheersFrom? CheersFrom = null,
         DmFromFollowers? DmFromFollowers = null, DmFromOthers? DmFromOthers = null, bool? ShowReadReceipts = null, bool? ShowOnBoards = null,
-        bool? ShowOnWeb = null);
+        bool? ShowOnWeb = null, ShowWorkouts? ShowWorkouts = null);
 
     private static async Task<SocialSettingsDto> ToDtoAsync(AppDbContext db, User user) => new(
         user.IsPrivate, user.ShowInDiscover, user.HideFromSuggestions, user.HidePeopleSuggestions,
         await db.FollowRequests.CountAsync(r => r.TargetId == user.Id),
         await db.DiscoverDismissals.CountAsync(d => d.UserId == user.Id),
-        user.ShowTraining, user.CheersFrom, user.DmFromFollowers, user.DmFromOthers, user.ShowReadReceipts, user.ShowOnBoards, user.ShowOnWeb);
+        user.ShowTraining, user.CheersFrom, user.DmFromFollowers, user.DmFromOthers, user.ShowReadReceipts, user.ShowOnBoards, user.ShowOnWeb, user.ShowWorkouts);
 
     private static async Task<IResult> GetSettings(ClaimsPrincipal caller, AppDbContext db)
     {
@@ -89,6 +89,11 @@ public static class SocialSettingsEndpoints
         {
             if (!Enum.IsDefined(fromOthers)) return Results.BadRequest(new { error = "Unknown choice." });
             user.DmFromOthers = fromOthers;
+        }
+        if (req.ShowWorkouts is { } workouts)
+        {
+            if (!Enum.IsDefined(workouts)) return Results.BadRequest(new { error = "Unknown choice." });
+            user.ShowWorkouts = workouts;
         }
         if (req.ShowReadReceipts is { } receipts) user.ShowReadReceipts = receipts;
         if (req.ShowOnBoards is { } boards) user.ShowOnBoards = boards;

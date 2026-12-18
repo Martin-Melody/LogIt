@@ -105,6 +105,9 @@ public class User
     /// "Show me on boards" (canvas P1): the friends board and every group's board. Off, you still
     /// see them; nobody sees you on them. Each group can also be turned off on its own.
     public bool ShowOnBoards { get; set; } = true;
+    /// Who sees this account's finished workouts (round 30, call H; Strava's "Everyone / Followers /
+    /// Only you"), always inside the account's privacy: a private account's go to accepted followers at most.
+    public ShowWorkouts ShowWorkouts { get; set; } = ShowWorkouts.Followers;
     /// While a workout runs the phone refreshes this every few minutes; past it, not training.
     public DateTime? TrainingUntil { get; set; }
     public DateTime? TrainingSince { get; set; }
@@ -143,3 +146,6 @@ public enum UserTier { Free, Pro, Studio }
 
 /// Stored as int: add at the end. "Following" = people this account follows.
 public enum CheersFrom { Everyone, Following, Off }
+
+/// Stored as int: add at the end. Followers is 0 so every account starts there.
+public enum ShowWorkouts { Followers, Everyone, OnlyMe }

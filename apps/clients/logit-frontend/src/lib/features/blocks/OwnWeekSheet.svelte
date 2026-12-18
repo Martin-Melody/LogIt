@@ -84,7 +84,7 @@
           {/each}
         </div>
       {/if}
-      <ExerciseSearchInput placeholder="Add a lift" onConfirm={(e) => { if (!lifts.some((l) => l.name === e.name)) lifts = [...lifts, { id: e.exerciseId, name: e.name }]; }} />
+      <ExerciseSearchInput clearOnConfirm placeholder="Add a lift" onConfirm={(e) => { if (!lifts.some((l) => l.name === e.name)) lifts = [...lifts, { id: e.exerciseId, name: e.name }]; }} />
       <span class="text-[13px] text-muted-foreground">{lifts.length ? "The rest of the day stays as planned." : "No lifts picked: every lift that week."}</span>
     </div>
 

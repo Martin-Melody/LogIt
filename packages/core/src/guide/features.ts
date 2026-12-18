@@ -466,7 +466,7 @@ export const FEATURES: Feature[] = [
     plan: "Studio",
     freeWithSamples: true,
     summary: "Each client's training, food, habits and check-ins, as far as they share them.",
-    web: ["/clients", "/clients/[id]", "/roster"],
+    web: ["/clients", "/clients/[id]", "/clients/[id]/sessions/[sessionId]", "/roster"],
     phone: ["/clients", "/clients/[id]"],
     whereWeb: "Coaching › Clients",
     wherePhone: "Settings › Account › Coaching",
@@ -520,9 +520,7 @@ export const FEATURES: Feature[] = [
     freeWithSamples: true,
     summary: "Shared forms clients fill in on a schedule or once, read next to their week.",
     web: ["/coaching/checkins", "/coaching/checkins/forms/[id]", "/clients/[id]/checkins/[scheduleId]"],
-    phone: ["/clients/[id]/checkins/[scheduleId]"],
     whereWeb: "Coaching › Check-ins",
-    wherePhone: "Settings › Account › Coaching › a client",
     docs: "/docs/coaching/checkins",
     server: ["/coach/checkins", "/coach/checkins/inbox", "/coach/checkins/reviews"],
     can: [

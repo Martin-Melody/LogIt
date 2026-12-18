@@ -39,6 +39,8 @@
   import { plugins as installedPlugins, fetchSource } from "$lib/features/plugins/pluginData.svelte";
   import { cardioPlanned } from "@logit/core/domain/programDaySession";
   import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
+  import XIcon from "@lucide/svelte/icons/x";
+  import PlusIcon from "@lucide/svelte/icons/plus";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
   import { createReorder, SLIDE_MS } from "$lib/reorder.svelte";
@@ -48,7 +50,7 @@
   import * as P from "@logit/core/domain/CoachProgram";
   import WeeksDialog from "./WeeksDialog.svelte";
   import type { CoachProgram, ProgramBlock, ProgramDay, ProgramRule, ProgramSet, ProgramStrength } from "@logit/core/domain/CoachProgram";
-  import { applyTemplate, copyOwnChanges, forBuilder, libraryChanges, mergePrograms, setLength, takeTheirs, templateOf, type MergeConflict } from "@logit/core/domain/programBuilder";
+  import { addTwin, applyTemplate, editTemplate, copyOwnChanges, forBuilder, freeWeekday, libraryChanges, mergePrograms, setDayWeekday, setLength, takeTheirs, templateOf, twinsOf, type MergeConflict } from "@logit/core/domain/programBuilder";
   import { BUILTIN_MOBILITY_DRILLS } from "@logit/core/domain/mobilityDrill";
   import { BUILTIN_CARDIO } from "@logit/core/domain/cardioActivity";
   import { createId } from "@logit/core/domain/ids";
@@ -116,7 +118,8 @@
   let theirsForConflicts = $state<CoachProgram | null>(null);
 
   const t = $derived(templateOf(prog));
-  const days = $derived([...t.days].sort((a, b) => a.orderIndex - b.orderIndex));
+  // A day's other weekdays (sameAs) follow it; they're edited as the day itself.
+  const days = $derived([...t.days].filter((d) => !d.sameAs).sort((a, b) => a.orderIndex - b.orderIndex));
   let dayId = $state<string | null>(null);
   let blockId = $state<string | null>(null);
   const day = $derived(days.find((d) => d.id === dayId) ?? days[0] ?? null);
@@ -499,7 +502,9 @@
     });
   }
 
-  /** An exercise's actions on the selected day, or on any day (the plan table's rows). */
+  /** An exercise's actions on the selected day, or on any day (the plan table's rows). Actions that open a
+   * dialog select the row's day first: "Replace from week" on Friday's row edited Monday, so nothing changed
+   * (round 30, Pat). */
   function blockActions(b: ProgramBlock, i: number, on: ProgramDay | null = day): RowAction[] {
     if (!on) return [];
     const d = on.id;
@@ -517,9 +522,9 @@
         ? { id: "ungroup", label: "Take out of the superset", run: () => edit((p, w) => P.leaveSuperset(p, w, d, b.id)), separatorBefore: true }
         : { id: "superset", label: "Superset with the one above", run: () => edit((p, w) => P.supersetWithPrevious(p, w, d, b.id)), disabled: !prev || prev.type === "circuit" ? "Nothing above to pair with" : undefined, separatorBefore: true },
       ...(b.type === "circuit" ? [{ id: "edit", label: "Edit circuit…", run: () => openCircuit(b) }] : b.type === "plugin" ? [{ id: "edit", label: `Edit ${b.name}…`, run: () => openPluginBlock(b) }] : []),
-      ...(b.type === "strength" && prog.weeks.length > 1 ? [{ id: "replace-from", label: "Replace from week…", separatorBefore: true, run: () => openRange(b, "replace") }] : []),
-      ...(prog.weeks.length > 1 ? [{ id: "some-weeks", label: "Only in some weeks…", ...(b.type === "strength" ? {} : { separatorBefore: true }), run: () => openRange(b, "some") }] : []),
-      ...(editing && b.type === "strength" ? [{ id: "swap-weeks", label: `Swap for ${editingText.toLowerCase()}…`, separatorBefore: true, run: () => (swapping = b) }] : []),
+      ...(b.type === "strength" && prog.weeks.length > 1 ? [{ id: "replace-from", label: "Replace from week…", separatorBefore: true, run: () => { dayId = d; openRange(b, "replace"); } }] : []),
+      ...(prog.weeks.length > 1 ? [{ id: "some-weeks", label: "Only in some weeks…", ...(b.type === "strength" ? {} : { separatorBefore: true }), run: () => { dayId = d; openRange(b, "some"); } }] : []),
+      ...(editing && b.type === "strength" ? [{ id: "swap-weeks", label: `Swap for ${editingText.toLowerCase()}…`, separatorBefore: true, run: () => { dayId = d; swapping = b; } }] : []),
       { id: "dup", label: "Duplicate", run: () => duplicateBlock(b, on) },
       ...(editing ? [{ id: "take-out", label: `Take out of ${editingText.toLowerCase()}`, danger: true, separatorBefore: true, run: () => { const r = editing!; edit((p, w) => P.takeOutOfWeeks(p, w, d, b.id, r, createId("pblock"))); if (blockId === b.id) blockId = null; } }] : []),
       { id: "remove", label: editing ? "Remove from every week" : "Remove", danger: true, separatorBefore: !editing, run: () => { edit((p, w) => P.removeBlock(p, w, d, b.id)); if (blockId === b.id) blockId = null; } },
@@ -555,7 +560,10 @@
     return [
       { id: "up", label: "Move up", run: () => moveDay(d, -1), disabled: i === 0 ? "Already first" : undefined },
       { id: "down", label: "Move down", run: () => moveDay(d, 1), disabled: i === days.length - 1 ? "Already last" : undefined },
-      { id: "dup", label: "Duplicate day", run: () => duplicateDay(d), separatorBefore: true },
+      // Round 30 (Pat): the same day twice a week, one progression.
+      ...(prog.schedule !== "in-order" ? [{ id: "also", label: "Also on another weekday", separatorBefore: true, disabled: d.weekday == null ? "Give it a weekday first" : freeWeekday(prog, d.weekday) == null ? "Every weekday has a day" : undefined,
+        run: () => { const last = [d, ...twinsOf(prog, d.id)].map((x) => x.weekday).filter((x): x is number => x != null).at(-1); const wd = freeWeekday(prog, last); if (wd != null) edit((p) => addTwin(p, d.id, wd)); } }] : []),
+      { id: "dup", label: "Duplicate day", run: () => duplicateDay(d), separatorBefore: prog.schedule === "in-order" },
       { id: "remove", label: "Remove day", danger: true, separatorBefore: true, run: () => { edit((p, w) => P.removeDay(p, w, d.id)); if (dayId === d.id) dayId = null; }, disabled: days.length <= 1 ? "A program needs a day" : undefined },
     ];
   }
@@ -575,8 +583,11 @@
     edit((p) => {
       const w = templateOf(p);
       const copy = structuredClone($state.snapshot(d)) as ProgramDay;
+      // On a weekday nobody has yet, not the same one as the day it copies (round 30, Rory).
+      const wd = copy.weekday != null ? freeWeekday(p, copy.weekday) : null;
+      const { weekday: _w, sameAs: _s, ...plain } = copy;
       const fresh: ProgramDay = {
-        ...copy, id: nid, name: `${copy.name ?? "Day"} (copy)`, orderIndex: w.days.length,
+        ...plain, ...(wd != null ? { weekday: wd } : {}), id: nid, name: `${copy.name ?? "Day"} (copy)`, orderIndex: w.days.length,
         blocks: copy.blocks.map((b, k) => ({ ...b, id: `${b.id}_${nid.slice(-4)}`, ...(b.type === "strength" ? { sets: b.sets.map((s) => ({ ...s, id: `${s.id}_${nid.slice(-4)}` })) } : {}), orderIndex: k } as ProgramBlock)),
       };
       return { ...p, weeks: p.weeks.map((x) => (x.id === w.id ? { ...x, days: [...x.days, fresh] } : x)) };
@@ -761,12 +772,12 @@
   let groupDraft = $state<P.GroupDraft | null>(null);
   let groupIsNew = $state(false);
   /** Each member's amount per round, for the dialog: reps, a range (kept), or a time. */
-  function amountOf(b: ProgramBlock): { reps?: number; durationSec?: number } {
+  function amountOf(b: ProgramBlock): { reps?: number; durationSec?: number; weight?: number } {
     if (b.type === "mobility") return b.metric === "reps" ? { reps: b.targetSec } : { durationSec: b.targetSec ?? 30 };
     if (b.type !== "strength") return {};
     const s = b.sets.find((x) => x.setType !== "warmup") ?? b.sets[0];
     if (b.measure === "time" && s?.durationSec) return { durationSec: s.durationSec };
-    return s?.reps != null ? { reps: s.reps } : {};
+    return { ...(s?.reps != null ? { reps: s.reps } : {}), ...(s?.weight != null && s.weight > 0 ? { weight: s.weight } : {}) };
   }
   function openGroup(gid: string, isNew = false) {
     if (!day) return;
@@ -974,7 +985,7 @@
     <PlanTable program={prog} {mode} {clientId} {preview} edit={(fn) => edit((p) => fn(p))}
       onadd={(id) => { dayId = id; addTo = null; addOpen = true; }} onaddday={addDayNow}
       dayMenu={dayActions} rowMenu={(d, b, i) => blockActions(b, i, d)}
-      onweekday={(id, wd) => edit((p, w) => P.updateDay(p, w, id, { weekday: wd ?? undefined }))}
+      onweekday={(id, wd) => edit((p) => setDayWeekday(p, id, wd))}
       onrename={(id, name) => edit((p, w) => P.updateDay(p, w, id, { name: name || undefined }))}
       groupMenu={(gd, gid) => [
         { id: "settings", label: "Edit…", run: () => { dayId = gd.id; openGroup(gid); } },
@@ -992,7 +1003,7 @@
             <div {...props} class="flex items-center rounded-lg {d.id === day?.id ? 'bg-muted ring-1 ring-border' : 'hover:bg-muted/50'}">
               <button type="button" aria-current={d.id === day?.id ? "true" : undefined} onclick={() => { dayId = d.id; blockId = null; }} class="flex min-w-0 flex-1 flex-col px-3 py-2 text-left">
                 <span class="truncate text-[13px] font-semibold">{d.name ?? `Day ${i + 1}`}</span>
-                <span class="text-xs text-muted-foreground">{d.weekday != null ? `${WEEKDAYS[d.weekday]} · ` : ""}{d.blocks.length} {d.blocks.length === 1 ? "block" : "blocks"}</span>
+                <span class="text-xs text-muted-foreground">{d.weekday != null && prog.schedule !== "in-order" ? `${[d, ...twinsOf(prog, d.id)].map((x) => WEEKDAYS[x.weekday ?? 1]).join(" + ")} · ` : ""}{d.blocks.length} {d.blocks.length === 1 ? "block" : "blocks"}</span>
               </button>
               {@render more()}
             </div>
@@ -1031,6 +1042,23 @@
           <button type="button" role="radio" aria-checked={day.weekday == null} onclick={() => { const id = day.id; edit((p, w) => P.updateDay(p, w, id, { weekday: undefined })); }}
             class="h-8 rounded-full border px-3 text-xs transition-colors {day.weekday == null ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:text-foreground'}">Any day</button>
         </div>
+        <!-- The day's other weekdays, as the table shows them (round 30, board J2): the same day, one progression. -->
+        {#if prog.schedule !== "in-order" && day.weekday != null}
+          {@const twins = twinsOf(prog, day.id)}
+          {@const next = freeWeekday(prog, [day, ...twins].map((x) => x.weekday).filter((x): x is number => x != null).at(-1))}
+          <div class="flex flex-wrap items-center gap-1.5 text-[13px]">
+            {#if twins.length}<span class="text-muted-foreground">Also on</span>{/if}
+            {#each twins as tw (tw.id)}
+              <Button variant="outline" size="sm" class="h-8 gap-1 rounded-full px-3 text-xs" aria-label="Not on {WEEKDAYS[tw.weekday ?? 1]}"
+                onclick={() => edit((p) => editTemplate(p, (w) => ({ ...w, days: w.days.filter((x) => x.id !== tw.id) })))}>{WEEKDAYS[tw.weekday ?? 1]}<XIcon class="size-3.5" /></Button>
+            {/each}
+            {#if next != null}
+              <button type="button" class="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-input px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+                onclick={() => { const id = day.id; edit((p) => addTwin(p, id, next)); }}><PlusIcon class="size-3" />{twins.length ? "Day" : "Also on another weekday"}</button>
+            {/if}
+            {#if twins.length}<span class="text-xs text-muted-foreground">same day, {twins.length === 1 ? "twice" : `${twins.length + 1} times`} a week</span>{/if}
+          </div>
+        {/if}
 
         {#if prog.weeks.length > 1}
           <!-- Canvas PX1: which weeks you're editing; every change below goes to them. -->
@@ -1325,7 +1353,7 @@
         {#key block.id}
           <div class="flex flex-col gap-1.5">
             <Label for="blk-note">Note for the client</Label>
-            <Textarea id="blk-note" rows={2} value={block.note ?? ""} placeholder={block.type === "strength" ? "Pause 1 second on the chest" : "Anything they should know"} onchange={(e) => { const v = e.currentTarget.value.trim() || undefined; patchBlock(block.id, { note: v } as Partial<ProgramBlock>); }} />
+            <Textarea id="blk-note" rows={2} value={block.note ?? ""} placeholder="A cue or anything they should know" onchange={(e) => { const v = e.currentTarget.value.trim() || undefined; patchBlock(block.id, { note: v } as Partial<ProgramBlock>); }} />
           </div>
         {/key}
       
@@ -1416,11 +1444,11 @@
 <PasteSheetDialog bind:open={pasteOpen} search={(q) => (index?.search(q, 6) ?? []).map((e) => ({ name: e.name, ...(e.id ? { id: e.id } : {}) }))}
   onadd={(sheet, match) => { edit((p) => addSheet(p, sheet, match, weightUnit())); view = "table"; toast.message("Added from the sheet"); }} />
 <RulePickerDialog bind:open={picking} current={pickingFor ? (pickingFor.rule ?? null) : (prog.rule ?? null)} exercise={pickingFor?.exerciseName ?? null} onpick={pickRule} />
+<!-- Before StretchDialog: a stretch opened from the weeks list goes on top of it (round 30, Pat). -->
+<WeeksDialog bind:open={weeksOpen} program={prog} onopen={(s) => openStretch(s)} onadd={() => openStretch(null)} />
 <StretchDialog bind:open={stretchOpen} program={prog} stretch={stretchEditing} start={stretchStart} packs={phasePacks}
   onsave={(s, replacing) => edit((p) => putStretch(p, s, () => createId("phase"), replacing))}
   onremove={(s) => edit((p) => removeStretch(p, s, () => createId("phase")))} />
-
-<WeeksDialog bind:open={weeksOpen} program={prog} onopen={(s) => openStretch(s)} onadd={() => openStretch(null)} />
 
 <AddToDayDialog bind:open={addOpen} dayName={addTo && day ? `${P.groupLabel(day, addTo)} in ${day.name ?? "this day"}` : (day?.name ?? "this day")} {searchExercises} {searchActivities} {searchDrills} onadd={addPicks} range={editing ? editingText : null} onplugin={() => openPluginBlock(null)} oncreate={createAndAdd} />
 

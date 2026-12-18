@@ -29,9 +29,16 @@
 	} = $props();
 
 	let closeEl = $state<HTMLElement | null>(null);
-	const close = () => closeEl?.click();
+	// The Close button when there is one, else Escape (how bits-ui closes it).
+	const close = () => (closeEl ? closeEl.click() : ref?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
 
-	$effect(() => onBack(close));
+	// Only while it's open (the content is there): registered on mount, a closed dialog anywhere on a screen
+	// swallowed Android's back, which then did nothing at all (round 30, Jess and Orla on the workout).
+	$effect(() => {
+		if (!ref) return;
+		const el = ref;
+		return onBack(close, () => el.isConnected);
+	});
 
 	$effect(() => {
 		if (!sheet || !ref) return;

@@ -4,27 +4,29 @@
   import { X } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import { ApiError } from "@logit/core/api/client";
-  import { discoverApi, socialApi, type FollowStatus, type SuggestedPerson } from "@logit/core/api/socialApi";
+  import { followChanges, followStatus, setFollowing } from "$lib/stores/followStatus.svelte";
+  import { discoverApi, socialApi, type SuggestedPerson } from "@logit/core/api/socialApi";
+
 
   // "People you might know": a row of cards. X on a card is "not interested"; Hide closes the
   // whole row for this account (Social settings brings it back).
   let people = $state<SuggestedPerson[] | null>(null);
   let hidden = $state(false);
-  let status = $state<Record<string, FollowStatus>>({});
+  // Shared with the post cards, so one tap updates every card for that person.
+  const status = followStatus;
 
+  // Loads at first, and again when someone is followed from elsewhere (Search, a profile, a post).
   $effect(() => {
+    if (followChanges.by === "strip") return;
+    void followChanges.n;
     void discoverApi.people(10).then((r) => { people = r.people; hidden = r.hidden; }).catch(() => { people = []; });
   });
 
   async function follow(p: SuggestedPerson) {
-    const id = p.user.id;
+    const id = p.user.username;
     const before = status[id] ?? p.user.followStatus ?? "none";
     try {
-      if (before === "none") status[id] = await socialApi.follow(p.user.username);
-      else {
-        await socialApi.unfollow(p.user.username);
-        status[id] = "none";
-      }
+      await setFollowing(id, before === "none", "strip");
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) status[id] = "following";
       else toast.error("Couldn't do that");
@@ -53,7 +55,7 @@
   }
 
   function label(p: SuggestedPerson) {
-    const s = status[p.user.id] ?? p.user.followStatus ?? "none";
+    const s = status[p.user.username] ?? p.user.followStatus ?? "none";
     return s === "following" ? "Following" : s === "requested" ? "Requested" : p.user.isPrivate ? "Request" : p.user.followsYou ? "Follow back" : "Follow";
   }
 </script>

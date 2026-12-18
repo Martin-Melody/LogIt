@@ -35,6 +35,7 @@
   import { loadBlocks } from "$lib/features/blocks/blocksStore";
   import { loadReview } from "$lib/features/blocks/review";
   import { getExercises } from "@logit/core/domain/workout";
+  import { workoutPostBlocks } from "@logit/core/domain/messageCard";
   import { formatDuration, durationMs as calcDuration } from "@logit/core/domain/time";
   import type { WorkoutSplit } from "@logit/core/domain/WorkoutSplit";
   import type { ProgressionAlgorithmMeta } from "@logit/core/domain/progression";
@@ -59,7 +60,10 @@
 
   let attachmentType = $state<AttachmentType>("none");
   let showAttach = $state(false);
-  let body = $state("");
+  // The words survive a trip to Privacy settings from the note below (round 30, Liam lost his post there).
+  const DRAFT = "logit:post-draft";
+  let body = $state(typeof sessionStorage !== "undefined" ? (sessionStorage.getItem(DRAFT) ?? "") : "");
+  function keepDraft() { if (body.trim()) sessionStorage.setItem(DRAFT, body); }
   let error = $state<string | null>(null);
   let submitting = $state(false);
 
@@ -205,7 +209,6 @@
     switch (attachmentType) {
       case "workout": {
         if (!selectedSession) return undefined;
-        const exs = getExercises(selectedSession);
         const dur = selectedSession.endedAtMs
           ? calcDuration(selectedSession.startedAtMs, selectedSession.endedAtMs)
           : 0;
@@ -214,12 +217,10 @@
         const blk = w?.blockId ? (await loadBlocks()).find((b) => b.id === w.blockId) : null;
         const unit = get(profile).weightUnit;
         return JSON.stringify({
+          sessionId: selectedSession.id,
           duration: dur,
-          exercises: exs.map((ex) => {
-            const done = ex.sets.filter((x) => x.completed && x.setType !== "warmup");
-            const top = done[0];
-            return { name: ex.exerciseName, sets: ex.sets.length, ...(top ? { top: `${done.length} × ${top.reps}${top.weight > 0 ? ` · ${formatWeight(top.weight, unit)}` : ""}` } : {}) };
-          }),
+          name: selectedSession.name ?? selectedSession.source?.dayName ?? undefined,
+          exercises: workoutPostBlocks(selectedSession, unit),
           ...(w && w.kind !== undefined ? { week: { number: w.number, ...(w.of ? { of: w.of } : {}), name: w.name, ...(isEasierWeek(w) ? { easy: true } : {}), ...(blk ? { block: blockTitle(blk, selectedSession.source?.parentName) } : {}) } } : {}),
         });
       }
@@ -372,10 +373,12 @@
   // Public means public everywhere (canvas W5): your first few posts on a public account say so.
   const WEB_NOTE = "logit:public-post-notes";
   let publicNote = $state(false);
+  // Off the web: "here and on the web" was still said after turning it off (round 30, Liam).
+  let onWeb = $state(true);
   $effect(() => {
     // Only when it's opened by someone signed in: the sheet is mounted inside every workout.
     if (!open || !authStore.isAuthenticated || Number(localStorage.getItem(WEB_NOTE) ?? 0) >= 3) return;
-    socialApi.getSettings().then((s) => (publicNote = !s.isPrivate)).catch(() => {});
+    socialApi.getSettings().then((s) => { publicNote = !s.isPrivate; onWeb = s.showOnWeb !== false; }).catch(() => {});
   });
 
   async function submit() {
@@ -389,6 +392,7 @@
         await buildPayload(),
       );
       if (publicNote) localStorage.setItem(WEB_NOTE, String(Number(localStorage.getItem(WEB_NOTE) ?? 0) + 1));
+      sessionStorage.removeItem(DRAFT);
       onposted?.(post);
       onclose();
     } catch (e) {
@@ -457,7 +461,7 @@
       ></textarea>
       {#if publicNote}
         <p class="flex items-start gap-2 rounded-xl border border-border px-3 py-2 text-[12px] leading-snug text-muted-foreground">
-          <Globe class="mt-0.5 size-3.5 shrink-0" /><span>Your account is public, so anyone can see this, here and on the web. <a href="/settings/privacy" class="font-medium text-foreground underline" onclick={onclose}>Change</a></span>
+          <Globe class="mt-0.5 size-3.5 shrink-0" /><span>Your account is public, so anyone {onWeb ? "can see this, here and on the web" : "on LogIt can see this"}. <a href="/settings/privacy" class="font-medium text-foreground underline" onclick={() => { keepDraft(); onclose(); }}>Change</a></span>
         </p>
       {/if}
 

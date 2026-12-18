@@ -122,6 +122,7 @@
   // PRs the recap worked out, for the inbox once the session is saved.
   let recapPrs: SessionPR[] = [];
   let shareSession = $state<WorkoutSession | null>(null);
+  let shareSaved = false;
   let hasPreviousSession = $state(false);
   let noteOpen = $state(false);
   let effortOpen = $state(false);
@@ -141,6 +142,18 @@
   let confirmDiscard = $state(false);
   let whereOpen = $state(false);
   let noteEl = $state<HTMLTextAreaElement | null>(null);
+
+  // The app doesn't resize for the keypad (adjustNothing), so it covered the set being typed in and a tap meant
+  // for reps went on into the weight: "4010" (round 30, 30.152). Room under the sets for it, and the box in view.
+  $effect(() => {
+    const k = $keyboard;
+    if (!k.visible || !k.height) return;
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement) || !el.matches("input, textarea")) return;
+    requestAnimationFrame(() => {
+      if (el.getBoundingClientRect().bottom > window.innerHeight - k.height - 8) el.scrollIntoView({ block: "center" });
+    });
+  });
 
   function openNote() {
     noteOpen = true;
@@ -485,7 +498,7 @@
             fromWorkout: true,
             cards: [
               { label: "Record", type: "PersonalRecord", json: recordCard({ exerciseName: pr.exerciseName, weight: pr.weight, reps: pr.reps, atMs: Date.now() }) },
-              { label: "Whole workout", type: "WorkoutSession", json: workoutCard({ ...sessionSnapshot, endedAtMs: sessionSnapshot.endedAtMs ?? Date.now() }) },
+              { label: "Whole workout", type: "WorkoutSession", json: workoutCard({ ...sessionSnapshot, endedAtMs: sessionSnapshot.endedAtMs ?? Date.now() }, get(profile).weightUnit) },
             ],
           };
         } else offerInviteOnce();
@@ -522,7 +535,9 @@
             ),
           ),
         ]);
-        localInbox.add(
+        // Not after a program's workout: its next numbers are the program's, and "+7.5 kg next time" for a
+        // coach's client contradicted the coach (round 30, Sam).
+        if (sessionSnapshot.source?.kind !== "program") localInbox.add(
           seen(strength.flatMap((ex, i) => progressionNotification(ex, outputs[i]?.change, now, i) ?? [])),
         );
         void notifyGoalsReached(sessionSnapshot.startedAtMs, now);
@@ -768,7 +783,7 @@
 
 <div
   class="flex flex-col"
-  style="padding-bottom: {dockHeight + (circuitBarShown ? CIRCUIT_BAR_SPACE : 0) + 16}px"
+  style="padding-bottom: {$keyboard.visible ? $keyboard.height + 16 : dockHeight + (circuitBarShown ? CIRCUIT_BAR_SPACE : 0) + 16}px"
   onpointerdown={(e) => {
     if (!(e.target as HTMLElement).closest("input, textarea")) {
       const active = document.activeElement as HTMLElement | null;
@@ -885,8 +900,15 @@
   <CreatePostSheet
     open={shareSession !== null}
     prefillSession={shareSession}
-    onposted={() => { void confirmFinish(); }}
-    onclose={() => { shareSession = null; }}
+    onposted={() => { shareSaved = true; void confirmFinish(); }}
+    onclose={() => {
+      // "Save and share" saves even when the post isn't sent: closing it (or its privacy link) left the
+      // workout unsaved and running (round 30, Tyler).
+      const wasSharing = shareSession !== null;
+      shareSession = null;
+      if (wasSharing && !shareSaved) void confirmFinish();
+      shareSaved = false;
+    }}
   />
 
   <AddToWorkoutSheet

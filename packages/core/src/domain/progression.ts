@@ -95,6 +95,9 @@ export type ProgressionInput = {
   /** The lifter's current strength for this exercise: the best estimated 1RM from the last
    * few sessions (see LogIt Adaptive), with the set it came from. */
   strengthEstimate?: { kg: number; fromWeightKg: number; fromReps: number; performedAtMs: number };
+  /** A best lift typed in at setup that the strength estimate still holds, once the exercise has logged
+   * sessions (it is not in `history`: it counts for the estimate only, see withBeforeLogIt). */
+  beforeLogIt?: ExerciseHistoryEntry;
   /** Where this exercise's numbers come from and how sure they are (Phase 6.2): "logged" (their own
    * sets), "typed" (a best lift they entered), "related" (worked out from another lift: a guess),
    * or "none". Plugins read it to stay further from failure while it's a guess. */
@@ -186,6 +189,8 @@ export type ProgressionOutput = {
   // True when weights are relative to bodyweight: 0 = bodyweight, −25 = 25 kg of
   // assistance, +10 = 10 kg added. Shown as BW, BW−25, BW+10.
   bodyweightLoad?: boolean;
+  /** The bodyweight (kg) a plan on top of bodyweight counted in, so the workout can re-plan its sets from the whole load. */
+  bodyKg?: number;
   // Optional: how today's prescription differs from last time, in one short tag
   // (`text`, e.g. "+1 rep") plus a sentence on why (`detail`).
   change?: ProgressionChange;
@@ -476,7 +481,7 @@ export function classifyTrend(params: {
         inputs: {
           sessionsAvailable: values.length,
           minSessionsRequired: MIN_SESSIONS,
-          excludedForRegimeChange: excludedCount,
+          sessionsLeftOutAfterRepRangeChange: excludedCount,
         },
         computed: {},
         confidence: "high",
@@ -499,7 +504,7 @@ export function classifyTrend(params: {
         inputs: {
           daysSinceLastTrained,
           detrainingThresholdDays: Math.round(DETRAINING_MS / 86_400_000),
-          excludedForRegimeChange: excludedCount,
+          sessionsLeftOutAfterRepRangeChange: excludedCount,
         },
         computed: {},
         confidence: "high",
@@ -570,7 +575,7 @@ export function classifyTrend(params: {
         regressingBelowSlopePct: REGRESSING_SLOPE_THRESHOLD,
         fatigueCalibrated: fatigue.calibrated,
         fatigueCalibrationSamples: `${fatigue.freshSamples} fresh / ${fatigue.fatiguedSamples} later-in-session`,
-        excludedForRegimeChange: excludedCount,
+        sessionsLeftOutAfterRepRangeChange: excludedCount,
       },
       computed: {
         slopePctPerSession: Math.round(adjusted.slopePctPerSession * 100) / 100,

@@ -102,7 +102,7 @@ test("nutrition personal flow", async ({ page }) => {
   // ── Log a food (quick-add) ──
   const today = new Date().toISOString().slice(0, 10);
   await page.goto(`/nutrition/log?meal=lunch&date=${today}`);
-  await page.getByRole("button", { name: "Quick add" }).click();
+  await page.getByRole("button", { name: "Quick add", exact: true }).click();
   await page.getByLabel(/What was it/).fill("Chicken & rice bowl");
   await page.getByLabel("kcal", { exact: true }).fill("650");
   await page.getByLabel("Protein", { exact: true }).fill("55");
@@ -126,7 +126,7 @@ test("nutrition personal flow", async ({ page }) => {
 
   // ── Weight trend ──
   await page.goto("/nutrition/weight");
-  await expect(page.getByRole("heading", { name: "Weight" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Weight", exact: true })).toBeVisible();
   await expect(page.locator("svg[aria-label^='Bodyweight trend']")).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/06-weight-trend.png`, fullPage: true });
 

@@ -10,7 +10,8 @@
   import { Search, PenSquare, Settings2, Check, MessagesSquare } from "lucide-svelte";
   import ActionSheet from "$lib/components/ActionSheet.svelte";
   import NewPostSheet from "$lib/components/social/NewPostSheet.svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
+  import { followChanges } from "$lib/stores/followStatus.svelte";
   import CommentSheet from "$lib/components/CommentSheet.svelte";
   import PostCard from "$lib/components/social/PostCard.svelte";
   import { authStore } from "$lib/api/authStore.svelte";
@@ -18,6 +19,8 @@
   import { caughtUpIndex, withForumCards } from "@logit/core/domain/socialFeed";
   import { tagsApi, type ForumPost, type TagCount } from "@logit/core/api/forumApi";
   import ForumCard from "$lib/components/social/ForumCard.svelte";
+  import FriendWorkoutItem from "$lib/components/social/FriendWorkoutItem.svelte";
+  import type { FriendWorkout } from "@logit/core/api/workoutsApi";
   import ForumList from "$lib/components/social/ForumList.svelte";
   import PeopleStrip from "$lib/components/social/PeopleStrip.svelte";
   import FriendsRow from "$lib/components/social/FriendsRow.svelte";
@@ -31,6 +34,7 @@
   let posts = $state<ApiPost[]>([]);
   // Forum posts from people you follow and your groups, as title cards (canvas F1).
   let forumCards = $state<ForumPost[]>([]);
+  let workouts = $state<FriendWorkout[]>([]);
   // One status instead of three loading flags: the flags let a refresh and a "load more" run at
   // once, and whichever finished first cleared all three, so the next page could be fetched
   // twice or an old page appended to a freshly refreshed feed.
@@ -81,7 +85,7 @@
   const newPosts = $derived(caughtUp === null ? posts : posts.slice(0, caughtUp));
   const olderPosts = $derived(caughtUp === null ? [] : posts.slice(caughtUp));
   // The same split with forum cards slotted in by time.
-  const items = $derived(withForumCards(posts, forumCards));
+  const items = $derived(withForumCards(posts, forumCards, workouts));
   const splitMs = $derived(caughtUp !== null && caughtUp < posts.length ? Date.parse(posts[caughtUp]!.createdAt) : -Infinity);
   const newItems = $derived(items.filter((i) => i.at > splitMs));
   const olderItems = $derived(items.filter((i) => i.at <= splitMs));
@@ -190,6 +194,17 @@
     };
   }
 
+  // A feed left open goes stale: someone you follow may have set their workouts to Only me, or posted. Coming
+  // back to it after a couple of minutes reloads it (round 30: the "finished a workout" item stayed after they hid it).
+  let loadedAt = Date.now();
+  onMount(() => {
+    const back = () => {
+      if (document.visibilityState === "visible" && tab === "following" && status === "ready" && Date.now() - loadedAt > 120_000) void load("refresh");
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  });
+
   async function load(mode: "initial" | "refresh" | "more" = "initial") {
     if (!authStore.isAuthenticated) return;
     // "More" only continues a settled feed. A refresh or retry always wins: it bumps the
@@ -202,7 +217,9 @@
       if (request !== latestRequest) return;
       posts = mode === "more" ? [...posts, ...page.posts] : page.posts;
       forumCards = mode === "more" ? [...forumCards, ...(page.forum ?? [])] : (page.forum ?? []);
+      workouts = mode === "more" ? [...workouts, ...(page.workouts ?? [])] : (page.workouts ?? []);
       nextCursor = page.nextCursor;
+      loadedAt = Date.now();
       status = "ready";
     } catch {
       if (request !== latestRequest) return;
@@ -225,6 +242,14 @@
     // if a notification arrived while already elsewhere in the app (see
     // docs/bugs/social-smoke-test-findings.md #2).
     void unreadNotifications.refresh();
+  });
+
+  // Following or unfollowing anyone, from anywhere, changes this feed: reload it.
+  let seenFollows = followChanges.n;
+  $effect(() => {
+    if (followChanges.n === seenFollows) return;
+    seenFollows = followChanges.n;
+    untrack(() => { suggested = null; showOlder = false; void load("refresh"); });
   });
 
   // Infinite scroll. Re-created each time the feed settles: a new observer reports straight
@@ -323,6 +348,7 @@
           <div class="divide-y divide-border">
             {#each newItems as item (`${item.kind}:${item.post.id}`)}
               {#if item.kind === "forum"}<ForumCard post={item.post} />
+              {:else if item.kind === "workout"}<FriendWorkoutItem workout={item.post} feed />
               {:else}<PostCard post={item.post} onopencomments={(p) => (commentPost = p)} onchange={(next) => onPostChange(item.post.id, next)} />{/if}
             {/each}
           </div>
@@ -330,12 +356,12 @@
           {#if caughtUp !== null}
             <div class="flex flex-col items-center gap-1 border-t border-border px-6 pt-6 pb-3 text-center">
               <span aria-hidden="true" class="flex h-7 w-7 items-center justify-center rounded-full border-[1.5px] border-emerald-500 text-emerald-500"><Check class="h-3.5 w-3.5" /></span>
-              {#if posts.length === 0}
+              {#if items.length === 0}
                 <p class="text-sm font-semibold">Your feed is empty</p>
-                <p class="text-xs text-muted-foreground">Follow people to see their workouts and posts here. Some suggestions below.</p>
+                <p class="text-xs text-muted-foreground">Follow people to see their workouts and posts here.{suggested?.length ? " Some suggestions below." : ""}</p>
               {:else}
                 <p class="text-sm font-semibold">You're all caught up</p>
-                <p class="text-xs text-muted-foreground">{newPosts.length ? "You've seen every new post from people you follow." : "No new posts from people you follow."} Suggested posts below.</p>
+                <p class="text-xs text-muted-foreground">{newPosts.length ? "You've seen every new post from people you follow." : "No new posts from people you follow."}{suggested?.length ? " Suggested posts below." : ""}</p>
               {/if}
             </div>
             {#if posts.length === 0}<PeopleStrip />{/if}
@@ -355,6 +381,7 @@
               <div class="divide-y divide-border">
                 {#each olderItems as item (`${item.kind}:${item.post.id}`)}
                   {#if item.kind === "forum"}<ForumCard post={item.post} />
+              {:else if item.kind === "workout"}<FriendWorkoutItem workout={item.post} feed />
                   {:else}<PostCard post={item.post} onopencomments={(p) => (commentPost = p)} onchange={(next) => onPostChange(item.post.id, next)} />{/if}
                 {/each}
               </div>

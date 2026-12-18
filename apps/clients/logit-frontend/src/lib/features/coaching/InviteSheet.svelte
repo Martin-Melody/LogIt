@@ -1,7 +1,8 @@
 <!-- Invite a client (canvas Hb4rzcNx34mo6QmE5WHNTu, B1 + B3): pick one of your links, show its QR (or full
      screen, to scan in person), share or copy it, change its options, or invite by username. The links are
-     the web's (Invite links): they open your profile with Ask to be coached, made with the same options. -->
+     the web's (Invite links), all of the one form …/c/CODE: ask, join straight away or pay, as the link says. -->
 <script lang="ts">
+  import LinkCode from "@logit/ui/LinkCode.svelte";
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import QRCode from "qrcode";
@@ -23,7 +24,6 @@
   const { onclose }: { onclose: () => void } = $props();
 
   const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
-  const MARKETING_URL = import.meta.env.VITE_MARKETING_URL || "https://getlogit.app";
   const me = $derived(authStore.user);
   const coachName = $derived(me?.displayName || me?.username || "");
 
@@ -45,7 +45,7 @@
   // Links people can still use; the one picked stays listed even if it filled up.
   const shown = $derived(links.filter((l) => l.state === "active" || l.id === picked));
   const link = $derived(links.find((l) => l.id === picked) ?? null);
-  const url = $derived(link ? linkUrl(link, me?.username ?? "", { webOrigin: WEB_URL, marketingUrl: MARKETING_URL, selfHosted: apiClient.isSelfHosted() }) : null);
+  const url = $derived(link ? linkUrl(link, WEB_URL) : null);
   const shortUrl = $derived(url?.replace(/^https?:\/\//, "") ?? "");
 
   onMount(async () => {
@@ -78,7 +78,9 @@
     const fmt = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
     if (l.state === "full") return `Full · ${l.joined} joined`;
     return [
-      l.packageName ? (l.payAndStart ? `Pay and start · ${l.packageName}` : l.packageName) : "No package",
+      ...(l.payAndStart || l.joinStraightAway ? ["Joins straight away"] : []),
+      l.packageName ?? "No package",
+      ...(l.programName ? [l.programName] : []),
       l.expiresAt ? `ends ${fmt(l.expiresAt)}` : "never ends",
       l.maxUses ? `max ${l.maxUses}` : "no limit",
       `${l.joined} joined`,
@@ -177,7 +179,7 @@
           {:else}
             <div class="size-56 rounded-xl bg-muted" aria-hidden="true"></div>
           {/if}
-          <p class="select-all break-all text-center font-mono text-[13px] text-muted-foreground">{shortUrl}</p>
+          <LinkCode {url} class="items-center text-center" />
         </div>
 
         <div class="mx-4 mt-3 flex items-center gap-2.5 rounded-[10px] bg-muted px-3 py-2">

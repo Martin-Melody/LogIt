@@ -272,7 +272,8 @@
       {#if viewingClient.current && !isCoachingPath(page.url.pathname, page.url.searchParams)}
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-primary px-4 py-2 text-sm text-primary-foreground sm:px-8">
           <span>Viewing <strong>{viewingClient.current.client.displayName || viewingClient.current.client.username}</strong>'s training</span>
-          <button type="button" class="font-semibold underline underline-offset-4" onclick={() => viewingClient.set(null)}>Back to mine</button>
+          <!-- Back to their page on Clients, not your own version of this one (round 30, Pat). -->
+          <button type="button" class="font-semibold underline underline-offset-4" onclick={() => { const id = viewingClient.current!.client.id; viewingClient.set(null); void goto(`/clients/${id}?tab=training`); }}>Back to {viewingClient.current.client.displayName?.split(" ")[0] || viewingClient.current.client.username}'s page</button>
         </div>
       {/if}
       <main class="flex-1 px-4 py-6 sm:px-8 sm:py-7">

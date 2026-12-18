@@ -1,9 +1,11 @@
 import { get } from "svelte/store";
+import { Capacitor } from "@capacitor/core";
 import { toast } from "$lib/components/ui/sonner/index";
 import { goto } from "$app/navigation";
 import { currentSession } from "$lib/stores/currentSession.store";
 import { profile } from "$lib/stores/profile.store";
-import { clearRest, getRunningRests, type RunningRest, type WorkoutSession } from "@logit/core/domain/workout";
+import { clearRest, getRunningRests, nextSetAfter, type RunningRest, type StrengthBlockData, type WorkoutSession } from "@logit/core/domain/workout";
+import { formatLoad } from "@logit/core/domain/units";
 import { playSound } from "$lib/features/sound/sounds";
 
 // ── The rest timer ────────────────────────────────────────────────────────────
@@ -118,16 +120,19 @@ async function askForRestAlertsOnce(): Promise<void> {
     if (display === "prompt" || display === "prompt-with-rationale") {
       if (localStorage.getItem(NOTIFICATIONS_ASKED_KEY)) return;
       localStorage.setItem(NOTIFICATIONS_ASKED_KEY, "1");
+      // Stays until answered: at 12 seconds it had gone before a slow reader got to Allow (round 30, Jess).
       toast("Get a notification when your rest ends, even with LogIt in the background?", {
-        duration: 12_000,
+        duration: Number.POSITIVE_INFINITY,
         action: { label: "Allow", onClick: () => void LocalNotifications.requestPermissions().catch(() => {}) },
+        cancel: { label: "Not now", onClick: () => {} },
       });
       return;
     }
     if (display !== "granted" || exact || localStorage.getItem(EXACT_ALARMS_ASKED_KEY)) return;
     localStorage.setItem(EXACT_ALARMS_ASKED_KEY, "1");
     toast("With LogIt in the background, rest alerts can come late. Allow alarms so they're on time?", {
-      duration: 12_000,
+      duration: Number.POSITIVE_INFINITY,
+      cancel: { label: "Not now", onClick: () => {} },
       action: { label: "Allow", onClick: () => void LocalNotifications.changeExactNotificationSetting().catch(() => {}) },
     });
   } catch {}
@@ -192,13 +197,27 @@ async function ensureRestChannel(): Promise<void> {
   return channelReady;
 }
 
+/** "Next: Bench Press · 60 kg × 8", so the phone in a pocket says what's next (round 30, Orla; call L). */
+function nextSetText(setId: string): string | null {
+  const session = get(currentSession);
+  const next = session ? nextSetAfter(session, setId) : null;
+  if (!next) return null;
+  const d = next.block.data as StrengthBlockData;
+  const kg = next.set.weight || next.set.target?.weight || 0;
+  const reps = next.set.reps || next.set.target?.reps || 0;
+  const what = kg > 0 ? `${formatLoad(kg, get(profile).weightUnit, false)} × ${reps}` : reps > 0 ? `${reps} reps` : "";
+  return `Next: ${d.exerciseName}${what ? ` · ${what}` : ""}`;
+}
+
 /** Schedule (or move) the set's notification. The same id replaces any pending one, so
  * scheduling again after a reload doesn't stack a second alert. */
 async function scheduleOsNotification(setId: string, atMs: number) {
   if (!restAlertsOn()) return;
   try {
     const { LocalNotifications } = await import("@capacitor/local-notifications");
-    const perm = await LocalNotifications.requestPermissions();
+    // Only a check: this runs as the app goes to the background, where Android blocks the question (and
+    // showed it later, over whatever was open). The first rest asks in the foreground (askForRestAlertsOnce).
+    const perm = Capacitor.getPlatform() === "android" ? await LocalNotifications.checkPermissions() : await LocalNotifications.requestPermissions();
     if (perm.display !== "granted") return;
     await ensureRestChannel();
     // Without the exact-alarm permission the plugin opens "Alarms & reminders" settings on every
@@ -209,7 +228,7 @@ async function scheduleOsNotification(setId: string, atMs: number) {
         {
           id: notifId(setId),
           title: "Rest complete",
-          body: "Time to start your next set!",
+          body: nextSetText(setId) ?? "Time to start your next set!",
           channelId: REST_CHANNEL_ID,
           smallIcon: "ic_stat_logit",
           schedule: { at: new Date(atMs), allowWhileIdle: true },

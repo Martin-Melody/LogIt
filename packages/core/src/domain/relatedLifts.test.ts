@@ -27,6 +27,14 @@ describe("lifts not logged yet", () => {
     expect(e.e1rmKg).toBeCloseTo(estimated1RM(180, 5) * 0.7 * 0.85, 0);
   });
 
+  it("incline dumbbells follow the flat bench, not the overhead press (round 30)", () => {
+    // Marcus, 225 lb × 5 bench and 135 lb × 5 press: was 20 lb dumbbells.
+    const e = relatedEstimate("Incline Dumbbell Press", [k("Bench Press", 102.1, 5), k("Overhead Press", 61.2, 5)])!;
+    expect(e.basis.name).toBe("Bench Press");
+    expect(e.e1rmKg).toBeGreaterThan(20); // per hand
+    expect(e.e1rmKg).toBeLessThan(30);
+  });
+
   it("has nothing to say without a lift it can place", () => {
     expect(relatedEstimate("Bench press", [])).toBeNull();
     expect(relatedEstimate("Bench press", [k("Pull-up", 10, 8)])).toBeNull();

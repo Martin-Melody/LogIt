@@ -17,7 +17,8 @@
   import { localDateIso } from "@logit/core/domain/nutrition";
   import { addDays, dayOfWeek, weekStartIso } from "@logit/core/domain/dateIso";
   import { targetForWeek } from "@logit/core/domain/weeklyStreak";
-  import { planWeek, weekPlanLine, type WeekPlan, weekChipLabel } from "@logit/core/domain/weekPlan";
+  import { planWeek, weekPlanLine, type WeekPlan } from "@logit/core/domain/weekPlan";
+  import { homeWeek } from "@logit/core/domain/splitSchedule";
   import { inFirstWeek, planStartIso } from "./firstWeek";
 
   const SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -37,7 +38,8 @@
     }
     void refreshWeekSessions()
       .then((sessions) => {
-        week = planWeek(split, sessions, todayIso, planStartIso());
+        // This week as Home's card and strip show it (a missed workout is asked about there, not moved onto today).
+        week = homeWeek(split, sessions, todayIso, planStartIso()).week;
         // On Monday and Tuesday, a look back (call 7: nothing said how last week went, or that a day was missed).
         const lastSunday = addDays(weekStartIso(todayIso), -1);
         const start = planStartIso();
@@ -56,8 +58,6 @@
   // Only the workout days (and days trained on) in the first week, like the mockup; a whole week after.
   const shown = $derived(week ? (firstWeek ? week.slots.filter((s) => s.state !== "rest") : week.slots) : []);
 
-  const dayNames = $derived(shown.map((s) => s.dayName).filter((n): n is string => !!n));
-  const short = (name: string | undefined) => weekChipLabel(name, dayNames);
 
   async function startMoved() {
     const split = $activeSplit;
@@ -91,7 +91,7 @@
               aria-label="{SHORT[slot.weekday]}: {slot.state === 'rest' ? 'rest' : `${slot.dayName ?? 'workout'}, ${slot.state}`}">
               {#if slot.state === "done"}<Check class="h-3.5 w-3.5" />
               {:else if slot.state === "today" && firstWeek && !slot.movedFromWeekday}Today
-              {:else if slot.state !== "rest"}{short(slot.dayName)}{/if}
+              {/if}
             </span>
             {SHORT[slot.weekday]}
           </span>
