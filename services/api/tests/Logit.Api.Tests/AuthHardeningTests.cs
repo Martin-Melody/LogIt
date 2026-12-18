@@ -43,16 +43,4 @@ public class AuthHardeningTests
         Assert.Equal(HttpStatusCode.TooManyRequests, (await http.PostAsJsonAsync("/auth/forgot-password", new { email = "a@example.com" })).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await http.PostAsJsonAsync("/auth/reset-password", new { token = "x", newPassword = "abcdefgh" })).StatusCode);
     }
-
-    [Fact]
-    public async Task Using_a_refresh_token_twice_signs_the_whole_session_out()
-    {
-        using var api = new ApiFactory();
-        var http = api.CreateClient();
-        var first = (await (await Register(http, "robin", "Passw0rd!long")).Content.ReadFromJsonAsync<JsonElement>(ApiFactory.Json)).GetProperty("refreshToken").GetString();
-        var second = (await (await http.PostAsJsonAsync("/auth/refresh", new { refreshToken = first })).Content.ReadFromJsonAsync<JsonElement>(ApiFactory.Json)).GetProperty("refreshToken").GetString();
-
-        Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync("/auth/refresh", new { refreshToken = first })).StatusCode); // a copy of the old one
-        Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync("/auth/refresh", new { refreshToken = second })).StatusCode); // so the newest is gone too
-    }
 }

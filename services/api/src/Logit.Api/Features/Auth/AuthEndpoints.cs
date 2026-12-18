@@ -217,13 +217,9 @@ public static class AuthEndpoints
                 log.LogInformation("Refresh rejected: unknown token");
             else if (stored.RevokedAt is not null)
             {
-                // Tokens rotate on every refresh, so reuse of a revoked one means two refreshes
-                // raced on one device, or the token was copied. Either way the whole session is signed out.
-                var now = DateTime.UtcNow;
-                var chain = await db.RefreshTokens.Where(t => t.UserId == stored.UserId && t.RevokedAt == null).ToListAsync();
-                foreach (var t in chain.Where(t => t.SessionKey == stored.SessionKey)) t.RevokedAt = now;
-                await db.SaveChangesAsync();
-                log.LogWarning("Refresh rejected: token for user {UserId} was already used or revoked at {RevokedAt:o}; its session is signed out",
+                // Reuse of a revoked token is two refreshes racing on one device (a lost reply on gym Wi-Fi)
+                // far more often than a copied token: refuse this one and leave the session's newer token alone.
+                log.LogWarning("Refresh rejected: token for user {UserId} was already used or revoked at {RevokedAt:o}",
                     stored.UserId, stored.RevokedAt);
             }
             else
