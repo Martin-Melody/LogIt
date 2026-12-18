@@ -22,6 +22,10 @@ export function startingLiftsFrom(rows: readonly ExerciseProgressionSettings[]):
     .map((r) => ({ ...r.startingLift!, exerciseId: r.exerciseId, exerciseName: r.exerciseName }));
 }
 
+/** The typed best for a lift, by name. */
+export const startingLiftFor = (lifts: readonly StartingLift[], name: string): StartingLift | undefined =>
+  lifts.find((l) => l.exerciseName.trim().toLowerCase() === name.trim().toLowerCase() && l.weightKg > 0 && l.reps > 0);
+
 /** Reps the converted set leaves in the tank, for algorithms that repeat last session's sets. */
 const WORKING_SET_RIR = 3;
 

@@ -12,7 +12,8 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import MeetTotalFields from "$lib/features/blocks/MeetTotalFields.svelte";
   import SeasonWelcomeBack from "$lib/features/blocks/SeasonWelcomeBack.svelte";
-  import { bigThreeNow } from "$lib/features/blocks/seasonPace";
+  import { listStartingLifts } from "$lib/features/onboarding/startingLifts";
+  import type { StartingLift } from "@logit/core/domain/startingLift";
   import { listOwnPlans } from "$lib/features/plans/ownPlans";
   import { assignedPrograms } from "$lib/stores/assignedPrograms.store";
   import { splits } from "$lib/stores/splits.store";
@@ -25,7 +26,7 @@
   import { liftPace } from "$lib/features/blocks/seasonPace";
   import { listRecentSessions } from "$lib/usecases/listRecentSessions";
   import { blockSoFar } from "@logit/core/domain/blockReview";
-  import { PART_LABEL, seasonView, totalKg, type MeetTotal } from "@logit/core/domain/season";
+  import { PART_LABEL, bigThreeNow, seasonView, totalKg, type MeetTotal } from "@logit/core/domain/season";
   import { weekTypeLabel } from "@logit/core/domain/weekTypes";
   import type { WorkoutSession } from "@logit/core/domain/workout";
 
@@ -40,13 +41,15 @@
     void assignedPrograms.refresh().catch(() => {});
   });
 
+  let starts = $state<StartingLift[]>([]);
+  void listStartingLifts().then((l) => (starts = l)).catch(() => {});
   const now = Date.now();
   const WEEK = 7 * 86_400_000;
   const v = $derived(seasonView($blocks, props.params.id, now));
   const fmt = (ms: number) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
   const short = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   const unit = $derived($profile.weightUnit);
-  const goal = $derived(v?.aim.kind === "goal" && v.aim.exercise ? { name: v.aim.exercise, kg: v.aim.kg ?? 0, pace: liftPace(sessions, v.aim.exercise, v, now) } : null);
+  const goal = $derived(v?.aim.kind === "goal" && v.aim.exercise ? { name: v.aim.exercise, kg: v.aim.kg ?? 0, pace: liftPace(sessions, v.aim.exercise, v, now, starts) } : null);
 
   function line(p: NonNullable<typeof v>["parts"][number]): string {
     if (p.part === "meet") return `Openers and rest · from ${short(p.from)}`;
@@ -70,7 +73,7 @@
     return n ? `Follows ${n}` : "Follows your split";
   });
   // F2: the meet's total, squat + bench + deadlift, against the estimate now.
-  const three = $derived(bigThreeNow(sessions, now));
+  const three = $derived(bigThreeNow(sessions, starts, now));
   const total = $derived(v?.aim.kind === "meet" && v.aim.total ? { goal: totalKg(v.aim.total), now: three.total } : null);
   let settingTotal = $state(false);
   let typedTotal = $state<MeetTotal | null>(null);

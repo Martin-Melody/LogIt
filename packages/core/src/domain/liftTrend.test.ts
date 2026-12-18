@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { liftGoalSeries, liftTrend, projectGoal } from "./goals";
-import { exerciseHistoryFrom } from "./exerciseHistory";
+import { exerciseHistoryFrom, liftStrengthNow } from "./exerciseHistory";
 import type { WorkoutSession } from "./workout";
 
 const WEEK = 7 * 86_400_000;
@@ -12,16 +12,16 @@ describe("liftTrend", () => {
   const now = Date.UTC(2026, 11, 11);
   const sessions = Array.from({ length: 8 }, (_, i) => squat(now - (8 - i) * WEEK, 40 + i * 2.5));
 
-  it("is the 1-rep goal chart's trend, so the goal page and the season agree", () => {
+  it("is the goal chart's weekly gain and the strength estimate every plan reads, so the pages agree", () => {
     const t = liftTrend(sessions, "squat", now)!;
     const p = projectGoal(liftGoalSeries(exerciseHistoryFrom(sessions, { name: "Squat" }, { includeExcluded: true }), { weightKg: 999, reps: 1 }).points, { target: 999, nowMs: now, achieved: false, deadlineMs: null });
-    expect(t.nowKg).toBeCloseTo(p.current!, 1);
+    expect(t.nowKg).toBeCloseTo(liftStrengthNow(sessions, "Squat", now)!, 1);
     expect(t.perWeekKg).toBeCloseTo(p.ratePerWeek!, 5);
     expect(t.perWeekKg).toBeGreaterThan(2.5);
   });
 
   it("stands still under four sessions, and is null with none", () => {
-    expect(liftTrend(sessions.slice(0, 2), "Squat", now)).toEqual({ nowKg: 49.6, perWeekKg: 0 }) // 42.5 × 5;
+    expect(liftTrend(sessions.slice(0, 2), "Squat", now)).toEqual({ nowKg: 47.1, perWeekKg: 0 }); // 42.5 × 5 = 49.6, taken 5% lower after three weeks off
     expect(liftTrend([], "Squat", now)).toBeNull();
   });
 });

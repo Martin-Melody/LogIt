@@ -8,7 +8,8 @@ import type {
 } from "../../domain/progression";
 import type { MuscleGroup } from "../../domain/exercise";
 import { describeRecipe, recipeAlgorithmId, type ProgressionRecipe } from "../../domain/progressionRecipe";
-import { adaptiveProgression, isCompound, strengthEstimate } from "./adaptiveProgression";
+import { adaptiveProgression, isCompound } from "./adaptiveProgression";
+import { strengthEstimate } from "../../domain/strengthEstimate";
 import { linearProgression } from "./linearProgression";
 import { nowMs } from "../../domain/time";
 

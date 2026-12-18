@@ -54,7 +54,7 @@
   import { getExerciseRepo } from "$lib/data/repoProvider";
   import { pushExercise } from "$lib/sync/syncService";
   import { applyTrainingStyle, TRAINING_STYLES, type TrainingStyle } from "$lib/features/onboarding/trainingStyle";
-  import { estimated1RM } from "@logit/core/domain/oneRepMax";
+  import { setStrengthKg } from "@logit/core/domain/strengthEstimate";
   import ImportFlow from "$lib/features/import/ImportFlow.svelte";
   import { getSplitRepo, getWorkoutRepo } from "$lib/data/repoProvider";
   import { pushDeletedSplit } from "$lib/sync/syncService";
@@ -247,7 +247,7 @@
   function liftMax(l: LiftRow): string | null {
     const n = liftNumbers(l);
     // A single is the max itself, not "about" one (round 30, Ciara).
-    return n ? `${formatEstimate(fromDisplayWeight(estimated1RM(n.weight, Math.min(n.reps, 12)), unit), unit, { about: n.reps > 1 })} max` : null;
+    return n ? `${formatEstimate(fromDisplayWeight(setStrengthKg(n), unit), unit, { about: n.reps > 1 })} max` : null;
   }
   async function addLift(sel: { name: string; exerciseId?: string }) {
     addingLift = false;

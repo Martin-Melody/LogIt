@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { adaptiveProgression, isCompound, setToSetDrop, strengthEstimate } from "./adaptiveProgression";
+import { adaptiveProgression, isCompound, setToSetDrop } from "./adaptiveProgression";
+import { strengthEstimate } from "../../domain/strengthEstimate";
 import type { ExerciseHistoryEntry, PrecedingExercise, ProgressionInput } from "../../domain/progression";
 import type { SetEntry } from "../../domain/workout";
 import { startingLiftEntry } from "../../domain/startingLift";
@@ -61,6 +62,13 @@ describe("LogIt Adaptive", () => {
     // A logged session takes over at full strength.
     const logged = await adaptiveProgression.suggest(input({ history: [entry(1, [[100, 5], [100, 5], [100, 5]])], plannedTargets: { sets: 3, reps: 5 } }));
     expect(logged.sets[0]!.weight).toBeGreaterThanOrEqual(100);
+  });
+
+  it("the Why sheet shows the strength estimate, not the 10% lighter plan (squat 180 × 3 typed at setup)", async () => {
+    const lift = startingLiftEntry({ exerciseName: "Squat", weightKg: 180, reps: 3, enteredAtMs: NOW - DAY });
+    const out = await adaptiveProgression.suggest(input({ history: [lift], plannedTargets: { sets: 3, reps: 5 } }));
+    // 180 × 3 is 198 by Epley; the plan is 10% under that, but the number called the estimate is not.
+    expect(out.reasoning?.summary?.[0]).toMatch(/Your strength estimate is 197\.5 kg, from 180 × 3/);
   });
 
   it("doesn't ask again for sets that just fell short (Martin's incline curls, 2026-12-08)", async () => {

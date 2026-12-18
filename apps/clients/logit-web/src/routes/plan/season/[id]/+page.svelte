@@ -11,7 +11,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Skeleton } from "$lib/components/ui/skeleton";
   import { toast } from "$lib/components/ui/sonner";
-  import { getWebDeps } from "$lib/deps";
+  import { getWebDeps, loadStartingLifts } from "$lib/deps";
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { formatWeight, fromDisplayWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { Input } from "$lib/components/ui/input";
@@ -20,9 +20,10 @@
   import { estimatesFrom } from "@logit/core/domain/programPlan";
   import { liftGoalSeries, liftTrend } from "@logit/core/domain/goals";
   import { exerciseHistoryFrom } from "@logit/core/domain/exerciseHistory";
+  import type { StartingLift } from "@logit/core/domain/startingLift";
   import { templateLabel, type Mesocycle } from "@logit/core/domain/mesocycle";
   import { weekTypeLabel } from "@logit/core/domain/weekTypes";
-  import { PART_LABEL, expectedOnDay, movePart, refitSeason, resizePart, seasonView, shiftSeason, totalKg, withMeetTotal, bigThreeNames, type MeetTotal, trainingWeeksLeft, type SeasonPart } from "@logit/core/domain/season";
+  import { PART_LABEL, bigThreeNow, expectedOnDay, movePart, refitSeason, resizePart, seasonView, shiftSeason, totalKg, withMeetTotal, type MeetTotal, trainingWeeksLeft, type SeasonPart } from "@logit/core/domain/season";
   import * as Dialog from "$lib/components/ui/dialog";
   import * as RadioGroup from "$lib/components/ui/radio-group";
   import type { WorkoutSession } from "@logit/core/domain/workout";
@@ -31,13 +32,15 @@
   let loading = $state(true);
   let blocks = $state<Mesocycle[]>([]);
   let sessions = $state<WorkoutSession[]>([]);
+  let starts = $state<StartingLift[]>([]);
   let undo = $state<Mesocycle[][]>([]);
   let note = $state<string | null>(null);
   const now = Date.now();
   const id = $derived(page.params.id ?? "");
 
   onMount(async () => {
-    const [b, s] = await Promise.all([loadBlocks().catch(() => []), getWebDeps().workoutRepo.listAllSessions().catch(() => [])]);
+    const [b, s, st] = await Promise.all([loadBlocks().catch(() => []), getWebDeps().workoutRepo.listAllSessions().catch(() => []), loadStartingLifts().catch(() => [])]);
+    starts = st;
     blocks = b; sessions = s.filter((x) => x.endedAtMs != null); loading = false;
   });
 
@@ -140,11 +143,7 @@
   let typed = $state({ squat: "", bench: "", deadlift: "" });
   const kgOf = (t: string) => { const n = Number(t.replace(",", ".")); return n > 0 ? fromDisplayWeight(n, unit) : 0; };
   const typedTotal = $derived<MeetTotal | null>(kgOf(typed.squat) && kgOf(typed.bench) && kgOf(typed.deadlift) ? { squat: kgOf(typed.squat), bench: kgOf(typed.bench), deadlift: kgOf(typed.deadlift) } : null);
-  const nowTotal = $derived.by(() => {
-    const names = bigThreeNames(estimatesFrom(sessions, now).keys());
-    const kgs = LIFTS.map(([k]) => (names[k] ? liftTrend(sessions, names[k], now)?.nowKg : undefined));
-    return kgs.every(Boolean) ? Math.round(kgs.reduce((a, b) => a! + b!, 0)! * 2) / 2 : null;
-  });
+  const nowTotal = $derived(bigThreeNow(sessions, starts, now).total);
   function openTotal() {
     const t = saved?.aim.kind === "meet" ? saved.aim.total : undefined;
     typed = Object.fromEntries(LIFTS.map(([k]) => [k, t ? String(Math.round(toDisplayWeight(t[k], unit) * 10) / 10) : ""])) as typeof typed;
@@ -167,7 +166,7 @@
     if (!name) return null;
     // The goal chart's points and trend (one estimate everywhere), from 8 weeks back when the season hasn't started.
     const from = Math.min(v.parts[0]!.from, now - 8 * WEEK);
-    const trend = liftTrend(sessions, name, now);
+    const trend = liftTrend(sessions, name, now, starts);
     if (!trend) return null;
     const pts = liftGoalSeries(exerciseHistoryFrom(sessions, { name }, { includeExcluded: true }), { weightKg: Infinity, reps: 1 }).points
       .filter((p) => p.tMs >= from && p.tMs <= now).map((p) => ({ t: p.tMs, kg: p.value }));

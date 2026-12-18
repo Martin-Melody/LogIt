@@ -3,6 +3,8 @@ import { workoutWeek, type CardioBlockData, type CardioInterval, type WorkoutSes
 import { loggedExercises } from "./loggedSets";
 import { isEasierWeek } from "./weekTypes";
 import type { ExerciseHistoryEntry } from "./progression";
+import { startingLiftEntry, startingLiftFor, withBeforeLogIt, type StartingLift } from "./startingLift";
+import { strengthEstimate } from "./strengthEstimate";
 
 /** excludeSessionId: the session being logged right now. includeExcluded: also sessions marked "Exclude from
  * progression" and lighter sets (goals count a real set wherever it was done). */
@@ -39,6 +41,14 @@ export function exerciseHistoryFrom(
       } satisfies ExerciseHistoryEntry];
     })
     .sort((a, b) => a.performedAtMs - b.performedAtMs); // oldest first
+}
+
+/** How strong this lifter is on a lift now, kg: the estimate every plan is made from, with a best typed at setup
+ * standing in for a session (until real ones replace it). Null with nothing to read. */
+export function liftStrengthNow(sessions: readonly WorkoutSession[], name: string, now: number, startingLifts: readonly StartingLift[] = []): number | null {
+  const typed = startingLiftFor(startingLifts, name);
+  const history = withBeforeLogIt(exerciseHistoryFrom(sessions, { name }).reverse(), typed ? startingLiftEntry(typed) : null);
+  return strengthEstimate(history, now)?.kg ?? null;
 }
 
 /** Last time's intervals of a cardio activity (by name), in order: the "Previous" column of a weighted

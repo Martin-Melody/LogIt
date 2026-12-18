@@ -4,7 +4,7 @@
   import { profile } from "$lib/stores/profile.store";
   import { fromDisplayWeight, formatWeight, toDisplayWeight, weightUnitLabel } from "@logit/core/domain/units";
   import { totalKg, type MeetTotal } from "@logit/core/domain/season";
-  import type { bigThreeNow } from "./seasonPace";
+  import type { bigThreeNow } from "@logit/core/domain/season";
 
   let { total = $bindable(null), estimate = null, initial = null, optional = true }: { total: MeetTotal | null; estimate?: ReturnType<typeof bigThreeNow> | null; initial?: MeetTotal | null; optional?: boolean } = $props();
 

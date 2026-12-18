@@ -2,7 +2,7 @@
      segmented control. It stays, answered or not, until the next tick folds it into the row's "2 left" tag;
      a tap on the tag or the set number opens it again to change the answer. -->
 <script lang="ts">
-  import { EFFORT, effortFor } from "./effort";
+  import { EFFORT, effortFor } from "@logit/core/domain/effort";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
 
   let { setNumber = null, value = null, onAnswer }: { setNumber?: number | null; value?: number | null; onAnswer: (rpe: number) => void } = $props();

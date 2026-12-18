@@ -9,6 +9,7 @@ import {
   robustTrend,
   type Goal,
   type GoalPoint,
+  liftTrend,
 } from "./goals";
 import type { ExerciseHistoryEntry } from "./progression";
 import { STARTING_LIFT_SESSION_ID } from "./startingLift";
@@ -210,5 +211,12 @@ describe("deload weeks in a goal's series", () => {
     expect(s.achievedAtMs).toBe(T0 + 21 * DAY);
     expect(s.easierWeeksLeftOut).toBe(2);
     expect(liftGoalSeries(history.filter((e) => !e.easierWeek), { weightKg: 120, reps: 1 }).easierWeeksLeftOut).toBeUndefined();
+  });
+});
+
+describe("liftTrend's max now is the strength estimate", () => {
+  const typed = { exerciseName: "Squat", weightKg: 180, reps: 3, enteredAtMs: T0 - DAY };
+  it("is the typed best alone before any session (squat 180 × 3 = 198, not 164)", () => {
+    expect(liftTrend([], "Squat", T0, [typed])).toEqual({ nowKg: 198, perWeekKg: 0 });
   });
 });
