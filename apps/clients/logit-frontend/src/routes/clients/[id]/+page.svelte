@@ -131,6 +131,10 @@
               <span class="block text-[15px] font-medium">{d.title}{d.weekday != null ? ` · ${DAYS[d.weekday]}` : ""}</span>
               {#if d.done}
                 <span class="block truncate text-[13px] text-muted-foreground"><span class="text-success">Done {dayOf(d.done.session.startedAtMs)}</span> · {d.done.setsDone} of {d.done.setsTotal} sets · {d.done.minutes} min</span>
+              {:else if d.skipped}
+                <span class="block truncate text-[13px] text-muted-foreground">Skipped</span>
+              {:else if d.missed}
+                <span class="block truncate text-[13px] text-muted-foreground"><span class="text-warning">Not done</span> · {d.planned}</span>
               {:else}
                 <span class="block truncate text-[13px] text-muted-foreground">Planned · {d.planned}</span>
               {/if}

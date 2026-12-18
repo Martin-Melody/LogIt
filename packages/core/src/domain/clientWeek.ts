@@ -3,17 +3,22 @@
 // workout set against its plan.
 import { blockLine, dayForWeek, getProgramStartMs, type CoachProgram, type ProgramDay } from "./CoachProgram";
 import { loggedExercises } from "./loggedSets";
-import { programToday } from "./programToday";
+import { programDayDate, programToday } from "./programToday";
+import { moveOfDay, weekdayOfDay } from "./programWeekMoves";
+import { addWeeks, weekIndex } from "./time";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { type MobilityBlockData, type PlannedItem, type WorkoutSession } from "./workout";
-
-const WEEK_MS = 7 * 86_400_000;
 
 export type ClientWeekDay = {
   day: ProgramDay;
   title: string;
-  /** 0 (Sun)–6 (Sat), when the coach set one. */
+  /** 0 (Sun)–6 (Sat): the client's move if they moved it, else the coach's. */
   weekday?: number;
+  moved: boolean;
+  /** The client skipped it this week. */
+  skipped: boolean;
+  /** Its date has gone by without it done (and they didn't skip it). */
+  missed: boolean;
   done: { session: WorkoutSession; setsDone: number; setsTotal: number; minutes: number } | null;
   /** What's in it, for a day still to come: "Squat, a circuit, Bike". */
   planned: string;
@@ -37,16 +42,22 @@ export function clientWeek(program: CoachProgram, sessions: WorkoutSession[], no
   if (!today || start == null) return null;
   const week = program.weeks.find((w) => w.weekNumber === today.weekNumber);
   if (!week) return null;
-  const weekStart = start + (today.weekNumber - 1) * WEEK_MS;
-  const mine = sessions.filter((s) => s.endedAtMs != null && s.startedAtMs >= weekStart && s.source?.kind === "program" && s.source.parentId === program.id);
-  const days = [...week.days].sort((a, b) => a.orderIndex - b.orderIndex).map((d) => dayForWeek(d, week.weekNumber)).filter((d) => d.blocks.length > 0);
+  // The same week and the same "done" (any workout started from the day) as the client's Home.
+  const weekStart = today.weekStartMs ?? addWeeks(start, weekIndex(start, nowMs));
+  const mine = sessions.filter((s) => s.startedAtMs >= weekStart && s.source?.kind === "program" && s.source.parentId === program.id);
+  const days = [...week.days].sort((a, b) => a.orderIndex - b.orderIndex).map((d) => dayForWeek(d, week.weekNumber, today.absWeek)).filter((d) => d.blocks.length > 0);
   const out = days.map((day): ClientWeekDay => {
     const session = mine.filter((s) => s.source!.dayId === day.id).sort((a, b) => b.startedAtMs - a.startedAtMs)[0];
     const c = session ? setCounts(session) : null;
+    const weekday = today.absWeek != null ? weekdayOfDay(program, today.absWeek, day) : day.weekday ?? null;
+    const skipped = !session && (today.skipped ?? []).some((d) => d.id === day.id);
     return {
       day,
       title: dayTitle(day),
-      ...(day.weekday != null ? { weekday: day.weekday } : {}),
+      ...(weekday != null ? { weekday } : {}),
+      moved: today.absWeek != null && (moveOfDay(program, today.absWeek, day.id)?.to ?? null) !== null,
+      skipped,
+      missed: !session && !skipped && programDayDate(weekStart, { weekday: weekday ?? undefined }, nowMs)?.missed === true,
       done: session && c ? { session, setsDone: c.done, setsTotal: c.total, minutes: Math.max(1, Math.round(((session.endedAtMs ?? session.startedAtMs) - session.startedAtMs) / 60_000)) } : null,
       planned: [...day.blocks].sort((a, b) => a.orderIndex - b.orderIndex).map((b) => (b.type === "circuit" ? "a circuit" : blockLine(b))).join(", "),
     };

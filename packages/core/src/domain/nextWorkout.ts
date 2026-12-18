@@ -6,6 +6,7 @@
 import { getProgramStartMs, PROGRAM_BLOCKS_THIS_APP_RUNS, ruleFor, withHandoffs, dayForWeek, type CoachProgram, type ProgramDay } from "./CoachProgram";
 import { cellText, estimatesFrom, lastTimeCell, planExercise, type PlanCell } from "./programPlan";
 import { programWeekSession } from "./programDaySession";
+import { weekdayOfDay } from "./programWeekMoves";
 import { programToday, type ProgramToday } from "./programToday";
 import { activeLastingSwaps, applyLastingSwaps } from "./swaps";
 import { lightenProgramDay, lighterKg } from "./lighter";
@@ -131,7 +132,8 @@ export function nextWorkout(program: CoachProgram, sessions: WorkoutSession[], t
     if (out.length) weeks.push({ name: b.exerciseName, cells: out });
   }
   // A day set on a weekday is that weekday's next date, not "now": Day B (Wednesday) read "Tue, 22 Dec" (round 30, Pat).
-  const wd = today.next.day.weekday;
+  // The client's move of it (their Home's weekday), not the coach's.
+  const wd = today.absWeek != null ? weekdayOfDay(program, today.absWeek + (atMs > nowMs ? 1 : 0), today.next.day) : today.next.day.weekday;
   let shownAt = atMs;
   if (wd != null && program.schedule !== "in-order") {
     const d = new Date(Math.max(atMs, nowMs));

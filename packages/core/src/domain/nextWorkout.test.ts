@@ -41,6 +41,12 @@ describe("the client's next workout on the coach's web (B62)", () => {
     expect(n.atMs).toBeGreaterThan(tuesday);
   });
 
+  it("a day the client moved is dated on the day they moved it to", () => {
+    const wed = { ...program, weeks: program.weeks.map((w) => ({ ...w, days: w.days.map((d) => ({ ...d, weekday: 3 })) })), clientWeekMoves: program.weeks[0]!.days.map((d) => ({ week: 1, dayId: d.id, to: 5 })) } as CoachProgram;
+    const n = nextWorkout(wed, [], [], "kg", START + 1 * DAY + 10 * 3_600_000)!;
+    expect(new Date(n.atMs).getDay()).toBe(5);
+  });
+
   it("shows every week of a lift in a lighter block, building back", () => {
     const n = nextWorkout(program, [], [back], "kg", START + 8 * DAY)!;
     expect(n.weeks).toHaveLength(1);
