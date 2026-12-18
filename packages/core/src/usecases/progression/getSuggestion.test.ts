@@ -371,6 +371,7 @@ describe("getSuggestion — a best lift typed in at onboarding", () => {
     expect(out!.reasoning!.summary![0]).toContain("best lift you entered: 150 kg × 5");
     expect(out!.reasoning!.summary!.join(" ")).not.toContain("today");
     expect(out!.change?.text).toBe("From your best lift");
+    expect(out!.change?.detail).toBe("Your best lift was 150 kg × 5, so this first session is lighter. It goes up from what you do today.");
     expect(out!.reasoning!.inputs.startingLift).toBe("150 × 5");
   });
 
@@ -574,5 +575,56 @@ describe("getSuggestion — a week that pauses the progression", () => {
     expect(out?.change).toMatchObject({ kind: "deload", text: "Deload week" });
     const normal = await getSuggestion({ name: "Bench" }, d);
     expect(normal?.progressGoal).toBeTruthy();
+  });
+});
+
+describe("getSuggestion — one plan for a lift not logged yet (round 31)", () => {
+  // Typed bests are the setup answers; `repRange` is what the starter plan saves for the exercise.
+  async function planFor(name: string, typed: Record<string, { weightKg: number; reps: number }>, repRange?: [number, number]) {
+    const { adaptiveProgression } = await import("../../progression/algorithms/adaptiveProgression");
+    const rows = Object.entries(typed).map(([n, l]) => ({ key: n.toLowerCase(), exerciseName: n, createdAtMs: 0, updatedAtMs: 0, ...(n === name && repRange ? { repRange } : {}), startingLift: { ...l, enteredAtMs: Date.now() } }));
+    const deps = {
+      workoutRepo: { listRecentSessions: async () => [], listAllSessions: async () => [] },
+      exerciseRepo: { getById: async () => null, getByName: async () => null },
+      progressionRepo: {
+        getConfig: async () => ({ algorithmId: "logit-adaptive" }), getExerciseState: async () => null, getAlgorithmPreferences: async () => null, listExerciseStates: async () => [],
+        getExerciseSettings: async (k: string) => rows.find((r) => r.key === k) ?? (name.toLowerCase() === k ? { key: k, exerciseName: name, createdAtMs: 0, updatedAtMs: 0, ...(repRange ? { repRange } : {}) } : null),
+        listExerciseSettings: async () => rows,
+      },
+      algorithmRegistry: { get: async () => adaptiveProgression },
+    } as unknown as ProgressionDeps;
+    const session = { id: "s", blocks: [], startedAtMs: Date.now() } as never;
+    const text = (o: Awaited<ReturnType<typeof getSuggestion>>) => o!.sets.map((s) => `${s.weight}x${s.reps}`).join(" ");
+    return {
+      // The split day's plan (preview, Home, Today's plan, workout start): the day says 3 sets.
+      day: text(await getSuggestion({ name }, deps, { sets: 3 })),
+      // The workout's own re-plan.
+      inWorkout: text(await getSuggestion({ name }, deps, undefined, session)),
+      // The first-workout summary and any screen outside a workout: no day to say how many sets.
+      outside: text(await getSuggestion({ name }, deps)),
+    };
+  }
+
+  it("Tom's squat and bench read the same wherever they're planned", async () => {
+    const typed = { Squat: { weightKg: 180, reps: 3 }, "Bench Press": { weightKg: 120, reps: 3 } };
+    for (const name of Object.keys(typed)) {
+      const p = await planFor(name, typed, [3, 6]);
+      expect(p.outside).toBe(p.day);
+      expect(p.inWorkout).toBe(p.day);
+    }
+  });
+
+  it("Eoin's bench reads the same wherever it's planned", async () => {
+    const p = await planFor("Bench Press", { "Bench Press": { weightKg: 90, reps: 5 } }, [4, 8]);
+    expect(p.outside).toBe(p.day);
+    expect(p.inWorkout).toBe(p.day);
+  });
+
+  it("an overhead press guessed from a bench of 120 × 3 isn't cut a second time", async () => {
+    const p = await planFor("Overhead Press", { "Bench Press": { weightKg: 120, reps: 3 } });
+    // Bench 132 → press about 46.9 after the ratios and the 0.55 caution; the old plan was 30 × 9 (another 10% off).
+    const [w] = p.day.split(" ")[0]!.split("x").map(Number);
+    expect(w).toBeGreaterThanOrEqual(32.5);
+    expect(w).toBeLessThanOrEqual(40);
   });
 });
