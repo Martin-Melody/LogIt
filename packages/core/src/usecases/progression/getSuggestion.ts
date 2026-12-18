@@ -1,3 +1,4 @@
+import { BREAK_DAYS } from "../../domain/splitSchedule";
 import { weekSuggestedSets, type WeekType } from "../../domain/weekTypes";
 import type { ProgressionAlgorithm, ProgressionGoalInput, ProgressionInput, ProgressionOutput, PrecedingExercise, ExerciseHistoryEntry } from "../../domain/progression";
 import { liftGoalPace, sameExercise, type Goal } from "../../domain/goals";
@@ -27,7 +28,7 @@ const HISTORY_WINDOW = 20;
 /** 5 lb, the smallest jump on most lb bars and dumbbell racks. */
 const LB_STEP_KG = fromDisplayWeight(5, "lbs");
 /** Days without a lift before its next session starts lighter (call 3). */
-export const BREAK_DAYS = 14;
+export { BREAK_DAYS };
 
 /** For the first few sessions back from a break, only those count: planned from the best sets before it,
  * the session after a lighter comeback jumped straight back up (Ciara's squat: 20 kg back, then 25). */
