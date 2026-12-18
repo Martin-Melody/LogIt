@@ -2195,3 +2195,92 @@ Screenshots: this folder (A*, B*, C*, D*, W*, R1, M2).
 | G18.3 | JM Press done second instead of third: "Set 1 was 2 reps short". | Not a bug in the message. The order re-plan only changes a plan once the lift has been done first three times and later three times; JM Press has never been first, so its plan is the same anywhere. Next plan is 50 × 8, no penalty. | None. Left as is: one workout isn't enough to learn from. |
 
 Known limits (marked `shortcut:` in the code): all of bodyweight counts, so push-ups with a plate are overestimated; one bodyweight for every session in the history. Push-ups and pull-ups with nothing ever added still add reps first.
+
+## Round 31 — hard conditions, re-test of round 30, thin personas, concept audit 2 (2026-12-18, test/round-31)
+
+Agent testers on cheaper models against main 6983c407 (harness as round 30). Status column is filled in as fixes land.
+
+### Dara: new lifter, small phone (360 × 640)
+
+| # | What | Status |
+|---|---|---|
+| 31.1 | Plan preview after setup: "Start Full Body A now" is below the fold on a small screen; looked like there was no button | open |
+| 31.2 | Home next-workout card breaks a name mid-word ("Overhea d Press") | open |
+| 31.3 | First workout done on a Friday, Home says "Full Body B · Next · Monday · Moved along from Wednesday": nothing was planned for Wednesday | open |
+| 31.4 | After-workout "Next time Squat 25 kg × 9/9 · 22.5 kg × 8" after doing 8, 8, 7: unclear | open |
+| 31.5 | Food search "apple": pouches, pie and soda before a plain apple | open |
+| 31.6 | Food search "added" bar covers the last results; after-workout note field half hidden above Save | open |
+
+### Nina: a missed day, a skipped day and a moved day (re-test of round 30 call A)
+
+Missed card, Skip it, Move to another day, the moved workout on Saturday and the new week were all right and clear (ease 6–7).
+
+| # | What | Status |
+|---|---|---|
+| 31.7 | First time on a lift the weight box is empty; ticking the set only shows a toast "What weight did you use?" and doesn't take you to the box | open |
+| 31.8 | Sessions calendar and last week's list show nothing for a skipped or moved day | open (feature ask) |
+| 31.9 | "Week one · 1 of 3" quietly becomes "1 of 2" after a skip | open (wording) |
+| 31.10 | The week strip's days open a sheet with Move, but nothing hints they can be tapped | open |
+
+### Marta: phone set to Polish, English as a second language
+
+All three tasks done (ease 6, 5, 5). The app is English only; that stays until there are translations.
+
+| # | What | Status |
+|---|---|---|
+| 31.11 | Dates come out in the phone's language inside English sentences ("Then Full Body C śr., 23 gru", "grudzień 2026") | open |
+| 31.12 | A comma typed in a weight (22,5) is taken, and shown with a dot | kept: English app, English numbers |
+| 31.13 | Food results show "100.0g", "4.0g", "8 ONZ (227 g)" next to "100 g" | open |
+| 31.14 | + on a food result adds 100 g at once; no way to say how much before it's added | open |
+| 31.15 | "Next time: 27.5 kg × 4 / 4 / 4" after doing 3, 2, 3 (same as 31.4) | open |
+| 31.16 | "Moved along from Wednesday" on Home after a first workout on a Friday (second tester, same as 31.3) | open |
+| 31.17 | Hard words for a non-native reader: show you the ropes, keeps up with you, the big three, Pick up where you left off, All in, Head start, Moved along, Reps left?, Warm-up ramp, something to beat, Train anyway, macro, P / C / F, sat fat | Martin's call (wording list) |
+
+### Kev: dark mode, signal lost mid-workout (signed in, Pro)
+
+Nothing broke without signal: sets, finishing, saving, history and the numbers were all right; nothing doubled when signal came back.
+
+| # | What | Status |
+|---|---|---|
+| 31.18 | Best lift bench 70 kg × 5 typed at setup; first workout plans 57.5 kg × 5 with only "From your best lift" as the reason | open (check the start share) |
+| 31.19 | Offline: a small dot and "Offline" in the workout header only; the finish screens never say "saved on your phone" and nothing says "backed up" when signal returns; the Home dot (red/green) has no word | open |
+| 31.20 | History: "Plan 3 × 3–6 · 40 kg heavier" on a lift done for the first time (heavier than what?) | open |
+| 31.21 | Dark mode: calendar day numbers, input placeholders and small grey captions are faint (readable, low contrast) | open |
+
+### Tom: powerlifter, meet in 10 weeks (re-test of round 30 call F)
+
+Setup with best lifts and a meet date worked (ease 6); the meet page's dates and blocks were right. He gave up on finding his total (ease 2).
+
+| # | What | Status |
+|---|---|---|
+| 31.22 | One squat, three maxes: "about 197.5 kg max" at setup and on the finish screen, "Your strength estimate is 177.5 kg" in Why, "now about 164" in Set your total | open (concept audit 2, finding 2) |
+| 31.23 | Plan preview says squat "3 × 3–6", bench "3 × 3–6"; the workout gives 3 × 5 and 4 × 4 | open |
+| 31.24 | Overhead Press planned at 30 kg × 9 for someone who typed bench 120 × 3 | open |
+| 31.25 | Meet page shows no total now and none for the day until each lift is done twice, though three bests were typed | open |
+| 31.26 | "I compete" never asks body weight or class | open |
+| 31.27 | Week view is dots plus the next two workouts; no whole week with weights | open (feature ask) |
+
+### Mia and Ciara: two friends, follow, share a workout, cheer and comment (re-test of round 30 call H)
+
+Follow, follow back, the workout in Ciara's feed (name, sets × reps, weight, no notes), Cheer, Comment and the reply all worked (ease 5–6).
+
+| # | What | Status |
+|---|---|---|
+| 31.28 | Ciara's own workouts showed to followers with no acceptance step | harness artefact: test servers make new accounts public (`Social__NewAccountsPrivate=false`); a real new account is private, so "Your followers" means people she accepted |
+| 31.29 | The workouts choice is the row "Workouts, story and training now" under the heading "Who can reach you": sounds like messages | open |
+| 31.30 | Follow turns to Following with no word on what the other person can now see | open |
+| 31.31 | A cheer arrives in the bell, a comment in Messages; nothing links them | kept: comments are private messages by design (round 30, call H) |
+| 31.32 | "Save workout" and "Save and share" on the finish screen: the difference isn't said | open |
+
+### Eoin: weighted dips and pull-ups at 78 kg (re-test of the 18 Dec gym-note fix)
+
+Logging shows "BW+20" clearly; Progress counts the whole load (dips est. 1RM 121 kg, volume 1.7 t) and next time is +1 rep at the same added weight, no jump.
+
+| # | What | Status |
+|---|---|---|
+| 31.33 | Outside the log the "BW+" goes: "Next time, Dips 20 kg × 7", Home "Top: Dips 20 kg × 6", Records "Dips 20 kg × 6" | open |
+| 31.34 | Best lifts at setup: only the four barbell lifts are offered; typing "Weighted Dip" makes a second exercise beside Dips, read as a 20 kg total ("about 25 kg max"), and it shows twice in Records | open |
+| 31.35 | Bench from 90 × 5: the plan preview says 70 kg × 7, Home later says 72.5 kg × 6 (with 31.23: the preview and the plan disagree) | open |
+| 31.36 | Assisted Pull-Up: the weight box is a plain "kg"; nothing says the number is help | open |
+| 31.37 | Finish screen lists the exercises not done as "0 sets" under "What you did" | open |
+| 31.38 | Body weight is asked only when the first bodyweight lift is added, not at setup | kept: asked when it's needed |
