@@ -268,7 +268,7 @@
       bind:this={nameInput}
       aria-label="Recipe name"
       placeholder="Recipe name"
-      class="w-full bg-transparent py-1 text-[26px] font-bold tracking-tight outline-none placeholder:text-muted-foreground/60"
+      class="w-full bg-transparent py-1 text-[26px] font-bold tracking-tight outline-none placeholder:text-muted-foreground"
       value={r.name}
       oninput={(e) => changed({ ...r, name: e.currentTarget.value })}
     />
@@ -360,7 +360,7 @@
         <textarea
           rows="3"
           placeholder="Method, links, what to change next time"
-          class="w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/70"
+          class="w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground"
           value={r.notes ?? ""}
           oninput={(e) => changed({ ...r, notes: e.currentTarget.value || undefined })}
         ></textarea>
