@@ -345,9 +345,8 @@ public static class CoachLinkEndpoints
             && (isSample || !CoachIntake.IsFull(link.Coach, await CoachIntake.TakenAsync(db, link.CoachId, DateTime.UtcNow))))
         {
             // An offer they'd pay for stays the way in: a free link doesn't skip paying for it.
-            if (existing is not null && await db.CoachOffers.AnyAsync(o => o.RelationshipId == existing.Id && o.State == OfferStates.Open && o.PackageId != null && o.HoldUntil > DateTime.UtcNow, ct))
-                return Results.Json(new { error = $"{CoachIntake.NameOf(link.Coach)} sent you an offer to pay for. Take it in your messages.", code = "payment_required" },
-                    statusCode: StatusCodes.Status402PaymentRequired);
+            if (existing is not null && await CoachRequestEndpoints.HasOpenPaidOfferAsync(db, existing.Id, ct))
+                return CoachRequestEndpoints.PaymentRequired(link.Coach);
             return await JoinAsync(db, link, me, existing, sharing, req.TimeZone, isSample, payments, ct);
         }
 

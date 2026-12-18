@@ -142,7 +142,7 @@ public class CoachEndingTests
     {
         await using var w = await CoachedAsync("away");
         var asked = DateTimeOffset.UtcNow.AddDays(-8).ToUnixTimeMilliseconds();
-        await Json(await w.Client.PostAsJsonAsync("/coach/messages", new { messageId = "a1", relationshipId = w.RelId, body = "Can I move Thursday?", createdAtMs = asked }));
+        await AskedAsync(w, "a1", asked);
         Assert.Equal(JsonValueKind.Object, (await Json(await w.Client.GetAsync($"/coach/coaches/{w.RelId}/manage"))).GetProperty("quiet").ValueKind);
 
         // Away since yesterday, back in three days.
@@ -326,12 +326,28 @@ public class CoachEndingTests
         Assert.Empty((await Json(await w.Client.GetAsync("/coach/saved-replies"))).GetProperty("replies").EnumerateArray());
     }
 
+    /// A client message from the past (the API stamps messages with the server's time, so it's put in the database).
+    private static Task AskedAsync(World w, string messageId, long atMs) => w.Api.WithDbAsync(async db =>
+    {
+        db.CoachMessages.Add(new CoachMessage { MessageId = messageId, RelationshipId = w.RelId, SenderUserId = w.ClientId, Body = "Is it coming?", CreatedAtMs = atMs });
+        await db.SaveChangesAsync();
+    });
+
+    [Fact]
+    public async Task A_client_cant_back_date_a_message_to_make_the_coach_look_quiet()
+    {
+        await using var w = await CoachedAsync("backdate");
+        var old = DateTimeOffset.UtcNow.AddDays(-8).ToUnixTimeMilliseconds();
+        (await w.Client.PostAsJsonAsync("/coach/messages", new { messageId = "b1", relationshipId = w.RelId, body = "Hello?", createdAtMs = old })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.Conflict, (await w.Client.PostAsJsonAsync($"/coach/coaches/{w.RelId}/stop", new { quiet = true })).StatusCode);
+    }
+
     [Fact]
     public async Task After_a_week_with_no_reply_the_client_can_stop_with_a_refund()
     {
         await using var w = await CoachedAsync("quiet");
         var asked = DateTimeOffset.UtcNow.AddDays(-8).ToUnixTimeMilliseconds();
-        await Json(await w.Client.PostAsJsonAsync("/coach/messages", new { messageId = "q1", relationshipId = w.RelId, body = "Is the new program coming?", createdAtMs = asked }));
+        await AskedAsync(w, "q1", asked);
         // Not before it's quiet.
         await using (var fresh = await CoachedAsync("notquiet"))
             Assert.Equal(HttpStatusCode.Conflict, (await fresh.Client.PostAsJsonAsync($"/coach/coaches/{fresh.RelId}/stop", new { quiet = true })).StatusCode);
