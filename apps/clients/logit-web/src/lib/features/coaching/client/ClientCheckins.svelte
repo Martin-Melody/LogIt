@@ -3,7 +3,7 @@
      number question, so a coach who asks about sleep sees a sleep column. -->
 <script lang="ts">
   import { weightUnit } from "$lib/weightUnit.svelte";
-  import { formatBodyweight } from "@logit/core/domain/units";
+  import { formatWeighIn } from "@logit/core/domain/units";
   import { page } from "$app/state";
   import { awayExcuse } from "@logit/core/api/coachApi";
   import { coachAway } from "$lib/features/coaching/away.svelte";
@@ -107,7 +107,7 @@
     const a = s?.answers.find((x) => ids.includes(x.questionId) && x.number !== undefined);
     if (a?.number === undefined) return "–";
     const q = mine.flatMap((f) => f.questions).find((x) => x.id === a.questionId);
-    return q?.type === "weight" ? formatBodyweight(a.number, weightUnit()) : q?.type === "measurement" ? `${a.number} cm` : String(a.number);
+    return q?.type === "weight" ? formatWeighIn(a.number, weightUnit()) : q?.type === "measurement" ? `${a.number} cm` : String(a.number);
   }
 </script>
 
