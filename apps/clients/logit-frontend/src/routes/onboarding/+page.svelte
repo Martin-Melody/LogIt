@@ -22,7 +22,8 @@
   import { onBack } from "$lib/components/sheet/sheet";
 
   import { onboarding } from "$lib/stores/onboarding.store";
-  import { resetTours } from "$lib/tour/index";
+  import { resetTours, markAllToursSeen } from "$lib/tour/index";
+  import { setPlanning } from "$lib/stores/planning.store";
   import { page as appPage } from "$app/state";
   // From "Set up my coaching" with "I train too": say so, and let them go straight to their clients.
   const coachingReady = $derived(appPage.url.searchParams.get("coaching") === "ready");
@@ -30,6 +31,22 @@
     resetTours();
     onboarding.complete();
     await goto("/clients");
+  }
+  /** "Just log my workouts": no plan, no questions, nothing suggested; a notebook (Settings › Training turns planning on). */
+  let loggingOnly = $state(false);
+  async function justLog() {
+    if (loggingOnly) return;
+    loggingOnly = true;
+    try {
+      await setPlanning(false);
+      // No rest timer that starts by itself (Settings › Workout › Rest timer turns it on).
+      profile.save({ restDefaults: { ...get(profile).restDefaults, normal: 0, warmup: 0, dropset: 0, amrap: 0, failure: 0 } });
+      markAllToursSeen();
+      onboarding.complete();
+      await goto("/");
+    } finally {
+      loggingOnly = false;
+    }
   }
   import { splits } from "$lib/stores/splits.store";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -585,6 +602,13 @@
         <button type="button" class="h-12 rounded-lg bg-primary text-primary-foreground text-[15px] font-medium" onclick={() => go(1)}>
           Get started
         </button>
+        <!-- A notebook: no plan and nothing suggested. -->
+        <div class="flex flex-col gap-1.5">
+          <button type="button" class="h-12 rounded-lg border border-border text-[15px] font-medium disabled:opacity-60" disabled={loggingOnly} onclick={() => void justLog()}>
+            Just log my workouts
+          </button>
+          <p class="text-[13px] leading-snug text-muted-foreground">No plan and no suggested weights. A notebook for what you did. You can turn planning on later.</p>
+        </div>
         <button type="button" class="h-12 rounded-lg border border-border text-[15px] font-medium" onclick={() => goto("/auth?mode=login")}>
           I already have an account
         </button>
@@ -619,6 +643,7 @@
       {#if !coachingReady}<div class="mt-4 grid grid-cols-2 gap-2">
         <button type="button" class="min-h-11 rounded-[10px] bg-muted text-sm font-medium" onclick={() => goto("/onboarding/coaching")}>I coach people</button>
         <button type="button" class="min-h-11 rounded-[10px] bg-muted text-sm font-medium" onclick={() => goto("/onboarding/coach")}>I have a coach</button>
+        <button type="button" class="col-span-2 min-h-11 rounded-[10px] bg-muted text-sm font-medium disabled:opacity-60" disabled={loggingOnly} onclick={() => void justLog()}>I just want to log</button>
       </div>{/if}
     </div>
 

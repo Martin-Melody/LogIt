@@ -6,15 +6,41 @@
   import { chip } from "$lib/components/ui/choice";
   import { getTraining, setTraining } from "$lib/features/blocks/trainingPrefs";
   import { activeSplit } from "$lib/stores/activeSplit.store";
+  import Switch from "$lib/components/ui/switch/Switch.svelte";
+  import { toast } from "$lib/components/ui/sonner/index";
+  import { planning, setPlanning } from "$lib/stores/planning.store";
   import type { DaysPerWeek, PlanEquipment, TrainingGoal } from "@logit/core/domain/starterPlan";
 
   let t = $state(getTraining());
   const GOALS: [TrainingGoal, string][] = [["strength", "Strength"], ["muscle", "Muscle"], ["both", "Both"], ["fit", "Fitness"], ["leaner", "Leaner"]];
   const DAYS: DaysPerWeek[] = [2, 3, 4, 5];
+  async function togglePlanning() {
+    const on = !$planning;
+    try {
+      await setPlanning(on);
+      toast(on ? "Plan my weights is on. LogIt plans from the workouts you've logged." : "Plan my weights is off. LogIt only records what you do.");
+    } catch {
+      toast.error("Couldn't change it. Try again.");
+    }
+  }
   const EQUIP: [PlanEquipment, string][] = [["gym", "Full gym"], ["home", "Home"], ["dumbbells", "Dumbbells only"]];
 </script>
 
 <SettingsPage title="Training">
+  <SettingsSection id="plan-weights" title="Weights">
+    <label class="{settingRow} cursor-pointer">
+      <span class="flex flex-1 flex-col gap-0.5">
+        <span class="text-[15px] font-medium">Plan my weights</span>
+        <span class="text-[13px] text-muted-foreground">{$planning ? "On: LogIt suggests what to lift next." : "Off: LogIt only records what you do."}</span>
+      </span>
+      <Switch checked={$planning} label="Plan my weights" onchange={() => void togglePlanning()} />
+    </label>
+    {#if !$planning}
+      <p class="px-3 py-2.5 text-[13px] leading-snug text-muted-foreground">Turn it on and LogIt suggests what to lift next from the workouts you've already logged. You can turn it off again; nothing you logged changes.</p>
+    {/if}
+    <a href="/splits" class="{settingRow} text-[15px] font-medium">Follow a plan<span class="flex-1 text-right text-[13px] font-normal text-muted-foreground">Pick a ready-made plan or build your own</span></a>
+    <a href={$activeSplit ? `/splits/${$activeSplit.id}` : "/splits"} class="{settingRow} text-[15px] font-medium">Training days<span class="flex-1 text-right text-[13px] font-normal text-muted-foreground">{$activeSplit ? `Pick the weekdays in ${$activeSplit.name}` : "Not set"}</span></a>
+  </SettingsSection>
   <p class="px-1 text-[13px] text-muted-foreground">What you told us when you started; change it any time.</p>
   <SettingsSection id="goal" title="Goal">
     <div class="flex flex-wrap gap-2 p-3" role="radiogroup" aria-label="Goal">
@@ -25,9 +51,6 @@
     <div class="flex flex-wrap gap-2 p-3" role="radiogroup" aria-label="Days a week">
       {#each DAYS as d (d)}<button type="button" role="radio" aria-checked={t.days === d} class={chip(t.days === d, "w-12")} onclick={() => (t = setTraining({ days: d }))}>{d}</button>{/each}
     </div>
-    {#if $activeSplit}
-      <a href="/splits/{$activeSplit.id}" class="{settingRow} text-[15px] font-medium">Training days<span class="flex-1 text-right text-[13px] font-normal text-muted-foreground">Pick the weekdays in {$activeSplit.name}</span></a>
-    {/if}
   </SettingsSection>
   <SettingsSection id="time" title="Time for a workout">
     <div class={settingRow}>

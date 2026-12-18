@@ -70,6 +70,7 @@ export async function rehydrateStores(): Promise<void> {
   await splits.refresh({ limit: 20 });
   await activeSplit.load();
   await currentSession.loadDraft();
+  await (await import("$lib/stores/planning.store")).syncPlanning();
 }
 
 export async function appInit(): Promise<void> {
