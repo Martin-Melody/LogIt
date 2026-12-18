@@ -4,7 +4,7 @@
   import type { WeightUnit } from "@logit/core/domain/units";
   import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, formatLoad, weightUnitLabel } from "@logit/core/domain/units";
   import { setTypeMeta, type SetTarget } from "@logit/core/domain/workout";
-  import { effortLabel } from "./effort";
+  import { effortLabel } from "@logit/core/domain/effort";
   import { popIn } from "$lib/transitions";
   import { tagClass } from "$lib/components/ui/choice";
 

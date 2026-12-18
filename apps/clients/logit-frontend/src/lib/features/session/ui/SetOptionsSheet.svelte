@@ -2,7 +2,7 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { ChevronDown, ChevronUp, Trash2 } from "lucide-svelte";
   import { SET_TYPE_META, type SetEntry, type SetType } from "@logit/core/domain/workout";
-  import { EFFORT, effortFor } from "./effort";
+  import { EFFORT, effortFor } from "@logit/core/domain/effort";
   import { chip } from "$lib/components/ui/choice";
 
   // A set's options in the workout (design canvas S-set-options): kind of set, reps left,

@@ -6,7 +6,7 @@
   import { ChevronDown, ChevronUp } from "lucide-svelte";
   import { reveal } from "$lib/transitions";
   import { SET_TYPE_META, type SetEntry, type SetType } from "@logit/core/domain/workout";
-  import { EFFORT, effortFor } from "./effort";
+  import { EFFORT, effortFor } from "@logit/core/domain/effort";
 
   type Patch = Partial<Pick<SetEntry, "setType" | "rpe" | "note" | "restDurationMs">>;
 

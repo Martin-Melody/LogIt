@@ -16,7 +16,7 @@ export function effortFor(rpe: number | null | undefined): (typeof EFFORT)[numbe
   return EFFORT[0];
 }
 
-/** "2 left" under a set's reps. */
+/** "2 left" under a set's reps: the one reading of an RPE as reps left, everywhere it is shown. */
 export function effortLabel(rpe: number | null | undefined): string {
   const e = effortFor(rpe);
   return e ? `${e.left} left` : "";

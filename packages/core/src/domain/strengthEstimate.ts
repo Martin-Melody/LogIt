@@ -1,4 +1,5 @@
 import { estimated1RM } from "./oneRepMax";
+import { effortFor } from "./effort";
 
 // One measure of "how strong you are on this lift", shared by LogIt Adaptive (what to lift
 // next) and the Progress trend (did you get stronger), so the two never disagree.
@@ -12,9 +13,11 @@ export const MAX_REPS_FOR_ESTIMATE = 15;
 /** A gap this long is a break: older sessions stop counting toward a trend. */
 export const BREAK_MS = 21 * DAY_MS;
 
-/** Reps left in the tank from a logged RPE (10 = none left), at most 3. */
+/** Reps left in the tank from a logged RPE (10 = none left), at most 3: the answer the set shows, so a half point
+ * (an import keeps them) counts as the easier whole answer it reads as. */
 export function repsLeft(rpe: number | null | undefined): number {
-  return rpe != null ? Math.min(3, Math.max(0, 10 - rpe)) : 0;
+  const e = effortFor(rpe);
+  return e ? Math.min(3, Number.parseInt(e.left, 10)) : 0;
 }
 
 /** One set's estimated 1RM: reps left count as done, long sets count as 15 reps. */
