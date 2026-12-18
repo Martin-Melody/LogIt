@@ -116,6 +116,18 @@ export function homeWeek(
 }
 
 /**
+ * The dates that get a workout reminder, read off Home's two weeks so a reminder can't name a workout Home
+ * doesn't show: moved and skipped days, renamed days and a workout already done today all follow the plan.
+ * From today to the end of next week; `name` is the workouts still to do that date ("Push", "Push and Mobility").
+ */
+export function reminderDays(hw: Pick<HomeWeek, "week" | "nextWeek">, todayIso: string): { dateIso: string; name: string }[] {
+  return [...hw.week.slots, ...hw.nextWeek.slots].flatMap((slot) => {
+    const names = slotEntries(slot).filter((e) => e.state !== "done").map((e) => e.dayName ?? "Training");
+    return slot.dateIso >= todayIso && names.length ? [{ dateIso: slot.dateIso, name: names.join(" and ") }] : [];
+  });
+}
+
+/**
  * Where a split puts you on the calendar: what's done today, what's still to do today, and
  * when the next workout is. Two ways a split can run:
  *
