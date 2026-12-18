@@ -633,7 +633,7 @@ export const FEATURES: Feature[] = [
     server: [
       "/coach/payments", "/coach/payments/connect", "/coach/payments/refresh", "/coach/payments/settings",
       "/coach/payments/packages", "/coach/payments/packages/{packageId}", "/coach/links/{linkId}/package",
-      "/coach/payments/clients/{relationshipId}/rule", "/coach/payments/clients/{relationshipId}/paid-elsewhere",
+      "/coach/payments/clients/{relationshipId}/rule", "/coach/payments/clients/{relationshipId}/paid-elsewhere", "/coach/payments/clients/{relationshipId}/mark-paid",
       "/coach/payments/clients/{relationshipId}/stop", "/coach/payments/clients/{relationshipId}/receipts",
       "/coach/payments/clients/{relationshipId}/refund", "/coach/payments/clients/{relationshipId}/change-package",
       "/coach/payments/stop",

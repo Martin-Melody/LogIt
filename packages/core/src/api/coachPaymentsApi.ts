@@ -3,6 +3,7 @@ import type { Sharing } from "./coachApi";
 import type {
   CoachPackage,
   PaymentAccount,
+  PackageBilling,
   PaymentInterval,
   PaymentRule,
   PaymentSettings,
@@ -18,6 +19,10 @@ export interface PackageInput {
   hidden: boolean;
   /** Listed on the coach's public profile (canvas K17 "Offer it"). */
   showOnProfile?: boolean;
+  /** How clients pay; missing = card. */
+  billing?: PackageBilling;
+  /** Direct-pay only: "how to pay me", shown to the client. */
+  payNote?: string;
 }
 
 /** Coach payments (Studio coaches' own Stripe accounts). Paying happens on the web only. */
@@ -66,6 +71,11 @@ export const coachPaymentsApi = {
       method: "POST",
       body: JSON.stringify({ until }),
     });
+  },
+
+  /** One tap: a client on a direct-pay package is paid up for one more period. Returns the new paid-up-to date. */
+  async markPaid(relationshipId: string): Promise<{ paidUntil: string }> {
+    return apiClient.fetch(`/coach/payments/clients/${relationshipId}/mark-paid`, { method: "POST" });
   },
 
   /** Coach: stop (or un-stop) a client's monthly plan at the end of the month paid for. */

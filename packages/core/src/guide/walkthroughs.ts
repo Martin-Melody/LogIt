@@ -604,7 +604,7 @@ export const STUDIO_CHAPTERS: Chapter[] = [
       {
         id: "elsewhere", on: "web", route: "/coaching/payments", target: "payments-tabs", kind: "look",
         title: "Paid elsewhere",
-        body: "You don't need Stripe to coach. In Payments, choose the Clients tab, then Manage › Switch to paid elsewhere… and say until when they've paid. LogIt doesn't take or track the money; Today tells you the week a paid-until date comes up, and coaching carries on unless you pause or end it.",
+        body: "You don't need Stripe to coach. In Payments, make a package on the Packages tab and choose They pay me directly (or Free). Offer it with Change package; the client accepts in the app. Then press Mark as paid on their row each time they pay: it moves their paid-up date on and tells them. LogIt doesn't take the money; Today shows you when a date has passed, and coaching carries on unless you pause or end it.",
       },
     ],
   },

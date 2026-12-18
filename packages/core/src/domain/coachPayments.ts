@@ -5,6 +5,8 @@ export type PaymentRule = "keep" | "pause" | "end";
 export type PaymentInterval = "month" | "once";
 export type PaymentState = "paid" | "failed" | "ended";
 export type PaymentMode = "stripe" | "elsewhere";
+/** How clients pay for a package: by card through LogIt, straight to the coach (who marks it paid), or not at all. */
+export type PackageBilling = "card" | "direct" | "free";
 
 /** What a client is told about paying one coach (from /coach/coaches). */
 export interface ClientPayment {
@@ -20,6 +22,10 @@ export interface ClientPayment {
   rule: PaymentRule;
   /** ISO. When coaching pauses or ends if it stays unpaid; null = never. */
   actionAt: string | null;
+  /** Set for a free or direct-pay package (the coach marks each period paid). */
+  billing?: PackageBilling | null;
+  /** The coach's "how to pay me" for a direct-pay package. */
+  payNote?: string;
   /** The coach lets LogIt tell the client about a problem. */
   showNote: boolean;
   /** A monthly plan the client can stop at the end of the month. */
@@ -34,6 +40,9 @@ export interface LinkPackage {
   currency: string;
   interval: PaymentInterval;
   weeks: number | null;
+  /** Missing from older servers: card. */
+  billing?: PackageBilling;
+  payNote?: string;
 }
 
 export interface CoachPackage extends LinkPackage {
@@ -78,6 +87,9 @@ export interface PaymentClient {
   /** The package they pay for (canvas W11: cards for everyone on a package). */
   packageId?: string | null;
   packageName: string | null;
+  billing?: PackageBilling | null;
+  payNote?: string;
+  weeks?: number | null;
   amountCents: number | null;
   currency: string | null;
   interval: PaymentInterval | null;
@@ -153,8 +165,12 @@ export function formatMoney(cents: number, currency: string): string {
   }
 }
 
+/** A package paid by card through Stripe (older servers send no billing). */
+export const paysByCard = (k: Pick<LinkPackage, "billing">) => (k.billing ?? "card") === "card";
+
 /** "€120 a month", "€300 once · 12 weeks". */
-export function priceText(p: Pick<LinkPackage, "amountCents" | "currency" | "interval" | "weeks">): string {
+export function priceText(p: Pick<LinkPackage, "amountCents" | "currency" | "interval" | "weeks" | "billing">): string {
+  if (p.billing === "free") return "Free";
   const money = formatMoney(p.amountCents, p.currency);
   if (p.interval === "month") return `${money} a month`;
   return p.weeks ? `${money} once · ${p.weeks} week${p.weeks === 1 ? "" : "s"}` : `${money} once`;
@@ -184,6 +200,12 @@ export type Tone = "ok" | "warn" | "bad" | "muted";
 export function coachClientChip(c: PaymentClient, now: Date = new Date()): { label: string; tone: Tone } {
   if (c.status === "paused") return { label: "Paused · unpaid", tone: "bad" };
   if (c.mode === "none") return { label: "Not set", tone: "muted" };
+  if (c.mode === "elsewhere" && c.billing === "free") return { label: "Free", tone: "muted" };
+  if (c.mode === "elsewhere" && c.billing === "direct") {
+    return c.paidUntil && new Date(c.paidUntil) <= now
+      ? { label: `Due since ${shortDate(c.paidUntil, now)}`, tone: "warn" }
+      : { label: c.paidUntil ? `Paid to ${shortDate(c.paidUntil, now)}` : "Paid", tone: "ok" };
+  }
   if (c.mode === "elsewhere") {
     if (c.paidUntil && new Date(c.paidUntil) <= now) return { label: "Due · paid elsewhere", tone: "warn" };
     return { label: c.paidUntil ? `Marked paid to ${shortDate(c.paidUntil, now)}` : "Paid elsewhere", tone: "muted" };
@@ -192,6 +214,15 @@ export function coachClientChip(c: PaymentClient, now: Date = new Date()): { lab
   if (c.state === "ended") return { label: c.interval === "once" ? "Ended" : "Stopped", tone: "warn" };
   if (c.stopsAtPeriodEnd) return { label: `Paid · stops ${shortDate(c.paidUntil, now)}`, tone: "ok" };
   return { label: "Paid", tone: "ok" };
+}
+
+/** The coach's Payments row: "Online coaching · €120 a month", "Free", or "No package". */
+export function coachPackageText(c: PaymentClient): string {
+  if (c.mode === "elsewhere" && !c.packageName) return "Paid elsewhere";
+  if (c.mode === "none" || !c.packageName) return "No package";
+  if (c.billing === "free") return c.packageName;
+  const money = c.amountCents != null && c.currency ? priceText({ amountCents: c.amountCents, currency: c.currency, interval: c.interval ?? "month", weeks: c.weeks ?? null }) : "";
+  return money ? `${c.packageName} · ${money}` : c.packageName;
 }
 
 /** What the coach needs to do something about, oldest problem first. */
@@ -213,6 +244,8 @@ export function coachProblemText(c: PaymentClient, now: Date = new Date()): stri
     : c.rule === "keep" ? " Your rule for them is to keep coaching." : "";
   if (c.disputed) return `${name} disputed a payment with their bank. Coaching carries on; answer it in Stripe.`;
   if (c.status === "paused") return `${name}'s coaching is paused until they pay. Paying restarts it straight away.`;
+  if (c.mode === "elsewhere" && c.billing === "direct")
+    return `${name}'s ${c.packageName} was due on ${shortDate(c.paidUntil, now)}. Mark them paid when they pay you.`;
   if (c.mode === "elsewhere") return `${name} was marked paid outside LogIt up to ${shortDate(c.paidUntil, now)}. Mark them paid again when they pay.`;
   if (c.state === "failed")
     return `${name}'s payment didn't go through on ${shortDate(c.unpaidSince, now)}. LogIt has emailed them a link to update their card, and Stripe tries it again.${action}`;
@@ -244,6 +277,13 @@ export function clientPaymentNote(
     };
   }
   if (!payment) return null;
+  if (payment.mode === "elsewhere" && payment.billing === "free") return { tone: "muted", title: payment.packageName, body: "Free." };
+  if (payment.mode === "elsewhere" && payment.billing === "direct") {
+    const due = !payment.paidUntil || new Date(payment.paidUntil) <= now;
+    return due
+      ? { tone: "warn", title: payment.packageName, body: `Due ${shortDate(payment.paidUntil ?? now.toISOString(), now)}. You pay ${coachName} directly${payment.payNote ? `: ${payment.payNote}` : "."}` }
+      : { tone: "ok", title: payment.packageName, body: `Paid to ${shortDate(payment.paidUntil, now)}.` };
+  }
   if (payment.mode === "elsewhere") return null;
 
   const then = payment.actionAt
