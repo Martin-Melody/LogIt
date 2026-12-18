@@ -260,14 +260,15 @@ builder.Services.AddRateLimiter(o =>
                 Window = TimeSpan.FromHours(1),
                 QueueLimit = 0,
             }));
-    // Crash reports need no sign-in: 10 per phone (or address) per hour. The app sends at most
-    // a few per session, so this only stops a crash loop or someone posting junk.
+    // Crash reports need no sign-in: 30 per address per hour. The app sends at most a few per
+    // session, so this only stops a crash loop or someone posting junk. Keyed on the address,
+    // not the X-Logit-Device header, which the sender chooses (rotating it would skip the limit).
     o.AddPolicy(DiagnosticsEndpoints.CrashRateLimitPolicy, ctx =>
         RateLimitPartition.GetFixedWindowLimiter(
-            DiagnosticsEndpoints.DeviceIdOf(ctx) ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
+            ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
+                PermitLimit = 30,
                 Window = TimeSpan.FromHours(1),
                 QueueLimit = 0,
             }));
