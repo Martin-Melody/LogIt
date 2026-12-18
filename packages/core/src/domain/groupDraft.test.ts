@@ -24,7 +24,7 @@ describe("one kind of group (builder round 2)", () => {
     const ordered = [...d.blocks].sort((a, b) => a.orderIndex - b.orderIndex);
     expect(ordered.map((b) => [b.id.startsWith("id") ? "new" : b.id, b.supersetGroup ?? null])).toEqual([["sq", null], ["kb", "g"], ["new", "g"], ["pu", null]]);
     expect(groupRounds(d, "g")).toBe(3);
-    expect(ordered.slice(1, 3).map(memberAmount)).toEqual(["15 reps", "0:40"]);
+    expect(ordered.slice(1, 3).map(memberAmount)).toEqual(["15 reps", "40 s"]);
     expect(groupLabel(d, "g")).toBe("Finisher");
     // On the phone: a circuit, and a round more from week 3.
     const s3 = programDaySession(d, { weekNumber: 3 });

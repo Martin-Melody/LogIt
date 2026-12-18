@@ -4,6 +4,7 @@ import { formatWeight, type WeightUnit } from "./units";
 import { stretchesOf, stretchTitle } from "./stretches";
 import { weekTypeOf, weekTypeLabel } from "./weekTypes";
 import { copyData } from "./copyData";
+import { holdText } from "./planCell";
 import type { MobilityMetric, SetType, WorkoutSession } from "./workout";
 import type { BlockValue } from "./blockPlugin";
 import type { SharedRecipe } from "./progressionRecipe";
@@ -1224,10 +1225,10 @@ export function groupRounds(day: Pick<ProgramDay, "blocks">, groupId: string): n
 export function memberAmount(b: ProgramBlock): string {
   if (b.type === "strength") {
     const s = b.sets.find((x) => x.setType !== "warmup") ?? b.sets[0];
-    if (b.measure === "time" && s?.durationSec) return restText(s.durationSec);
+    if (b.measure === "time" && s?.durationSec) return holdText(s.durationSec);
     return s ? `${repsText(s) || "?"} reps` : "";
   }
-  if (b.type === "mobility") return b.metric === "reps" ? `${b.targetSec ?? "?"} reps` : restText(b.targetSec ?? 30);
+  if (b.type === "mobility") return b.metric === "reps" ? `${b.targetSec ?? "?"} reps` : holdText(b.targetSec ?? 30);
   if (b.type === "cardio") return b.targetDurationSec ? restText(b.targetDurationSec) : b.targetDistanceM ? `${b.targetDistanceM} m` : "";
   return "";
 }
@@ -1629,7 +1630,7 @@ export function strengthSummary(block: ProgramStrength): string {
   const first = work[0]!;
   // A hold or a carry says its time or distance: "3 × 0:45", "3 × 40 m" (Phase 6.6).
   const side = block.perSide ? " each side" : "";
-  if (block.measure === "time" && first.durationSec) return `${work.length} × ${restText(first.durationSec)}${side}`;
+  if (block.measure === "time" && first.durationSec) return `${work.length} × ${holdText(first.durationSec)}${side}`;
   if (block.measure === "distance" && first.distanceM) return `${work.length} × ${first.distanceM} m${side}`;
   const reps = first.setType === "amrap" ? (first.reps != null ? `${first.reps}+` : "AMRAP")
     : first.reps != null ? String(first.reps)

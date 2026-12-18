@@ -259,6 +259,11 @@ export function cellText(sets: CellSet[]): string {
   }).join(", ");
 }
 
+/** A hold's time as the plan table writes it: "30 s", "1:30". One way for the table, the day page and the summaries. */
+export function holdText(sec: number): string {
+  return sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+}
+
 /** What a cell shows, a line per group of sets, in words (round 2: type short, read words).
  * `kg` writes a weight in the reader's unit (kg by default). */
 export function cellWords(sets: CellSet[], kg: (w: number) => string = (w) => formatWeight(w, "kg")): string[] {
@@ -275,7 +280,7 @@ export function cellWords(sets: CellSet[], kg: (w: number) => string = (w) => fo
     return bits.length ? ` @ ${bits.join(" ")}` : "";
   };
   const targetWords = (s: CellSet) => {
-    if (s.durationSec != null) return s.durationSec < 60 ? `${s.durationSec} s` : `${Math.floor(s.durationSec / 60)}:${String(s.durationSec % 60).padStart(2, "0")}`;
+    if (s.durationSec != null) return holdText(s.durationSec);
     if (s.distanceM != null) return `${s.distanceM} m`;
     return targetText(s);
   };
