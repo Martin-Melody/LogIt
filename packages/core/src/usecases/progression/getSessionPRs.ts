@@ -1,5 +1,6 @@
 import { loggedExercises } from "../../domain/loggedSets";
-import type { WorkoutSession, SetEntry } from "../../domain/workout";
+import type { WorkoutSession } from "../../domain/workout";
+import { bestWorkingSet, isBetterSet } from "../../domain/sessionHistory";
 import { getExerciseStats } from "./getExerciseStats";
 import type { ProgressionDeps } from "./deps";
 
@@ -11,15 +12,6 @@ export type SessionPR = {
   /** "weight" = heaviest ever, "reps" = most reps at that weight, "first" = debut. */
   kind: "weight" | "reps" | "first";
 };
-
-/** A session's best set by the finish screen's rule: heaviest, then most reps at it. */
-export function bestWorkingSet(sets: SetEntry[]): SetEntry | null {
-  const working = sets.filter((s) => (s.setType === "normal" || !s.setType) && (s.reps > 0 || s.weight > 0));
-  if (working.length === 0) return null;
-  return working.reduce((best, s) =>
-    s.weight > best.weight || (s.weight === best.weight && s.reps > best.reps) ? s : best,
-  );
-}
 
 /**
  * Personal records set in this (not-yet-saved) session — compares each
@@ -34,22 +26,14 @@ export async function getSessionPRs(
   const prs: SessionPR[] = [];
 
   for (const ex of loggedExercises(session)) {
-    const best = bestWorkingSet(ex.sets);
+    const stats = await getExerciseStats({ id: ex.exerciseId, name: ex.exerciseName }, deps);
+    const best = bestWorkingSet(ex.sets, stats.assisted);
     if (!best) continue;
-
-    const stats = await getExerciseStats(
-      { id: ex.exerciseId, name: ex.exerciseName },
-      deps,
-    );
     const prev = stats.bestSet;
+    const base = { exerciseName: ex.exerciseName, exerciseId: ex.exerciseId, ...best };
 
-    if (!prev) {
-      prs.push({ exerciseName: ex.exerciseName, exerciseId: ex.exerciseId, weight: best.weight, reps: best.reps, kind: "first" });
-    } else if (best.weight > prev.weight) {
-      prs.push({ exerciseName: ex.exerciseName, exerciseId: ex.exerciseId, weight: best.weight, reps: best.reps, kind: "weight" });
-    } else if (best.weight === prev.weight && best.reps > prev.reps) {
-      prs.push({ exerciseName: ex.exerciseName, exerciseId: ex.exerciseId, weight: best.weight, reps: best.reps, kind: "reps" });
-    }
+    if (!prev) prs.push({ ...base, kind: "first" });
+    else if (isBetterSet(best, prev, stats.assisted)) prs.push({ ...base, kind: best.weight === prev.weight ? "reps" : "weight" });
   }
 
   return prs;

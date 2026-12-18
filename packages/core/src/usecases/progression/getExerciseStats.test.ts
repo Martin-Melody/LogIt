@@ -75,3 +75,11 @@ describe("getExerciseStats", () => {
     });
   });
 });
+
+describe("getExerciseStats on an assisted lift", () => {
+  it("the best set is the least assistance", async () => {
+    const d = deps([session(20, 8, 1_000_000), session(30, 8, 2_000_000)]);
+    (d.exerciseRepo as never as { getByName: () => Promise<unknown> }).getByName = async () => ({ exerciseType: "assisted" });
+    expect((await getExerciseStats({ name: "Bench" }, d)).bestSet).toEqual({ weight: 20, reps: 8 });
+  });
+});

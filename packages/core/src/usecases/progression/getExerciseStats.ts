@@ -3,12 +3,15 @@ import { estimated1RM } from "../../domain/oneRepMax";
 import { nowMs } from "../../domain/time";
 import { isBeforeLogIt } from "../../domain/startingLift";
 import { strengthEstimate } from "../../progression/algorithms/adaptiveProgression";
+import { isBetterSet } from "../../domain/sessionHistory";
 import type { SetEntry } from "../../domain/workout";
 import type { ProgressionDeps } from "./deps";
 
 type Lift = { weight: number; reps: number };
 
 export type ExerciseStats = {
+  /** True for an assisted lift, where the lighter number is the better one. */
+  assisted: boolean;
   /** The heaviest working set (most reps at that weight). Records are judged on it. */
   bestSet: Lift | null;
   /** The set showing the most strength (highest estimated 1RM): what "Best set" means on screen. 85 × 7
@@ -30,15 +33,17 @@ export type ExerciseStats = {
   strongestInLogIt: (Lift & { performedAtMs: number }) | null;
 };
 
-const heavier = (a: Lift, b: Lift) => a.weight > b.weight || (a.weight === b.weight && a.reps > b.reps);
-const stronger = (a: Lift, b: Lift) => estimated1RM(a.weight, a.reps) > estimated1RM(b.weight, b.reps);
 const lift = (s: Lift): Lift => ({ weight: s.weight, reps: s.reps });
 
 export async function getExerciseStats(
   exercise: { id?: string; name: string },
   deps: Pick<ProgressionDeps, "workoutRepo" | "exerciseRepo"> & Partial<Pick<ProgressionDeps, "progressionRepo">>,
 ): Promise<ExerciseStats> {
-  const { history } = await getExerciseHistory(exercise, deps, { beforeLogIt: true });
+  const { history, exerciseData } = await getExerciseHistory(exercise, deps, { beforeLogIt: true });
+  const assisted = exerciseData?.exerciseType === "assisted";
+  const heavier = (a: Lift, b: Lift) => isBetterSet(a, b, assisted);
+  // An estimated max of the help means nothing, so an assisted lift's strongest set is its best.
+  const stronger = (a: Lift, b: Lift) => (assisted ? heavier(a, b) : estimated1RM(a.weight, a.reps) > estimated1RM(b.weight, b.reps));
   const typedEntry = history.find(isBeforeLogIt) ?? null;
   const logged = history.filter((h) => !isBeforeLogIt(h));
   const typed = typedEntry?.sets[0] ? lift(typedEntry.sets[0]) : null;
@@ -58,6 +63,7 @@ export async function getExerciseStats(
   const estimate = history.length ? strengthEstimate([...history].reverse(), nowMs()) : null;
 
   return {
+    assisted,
     bestSet,
     strongestSet,
     bestEstimated1RM: strongestSet ? Math.round(estimated1RM(strongestSet.weight, strongestSet.reps) * 10) / 10 : null,

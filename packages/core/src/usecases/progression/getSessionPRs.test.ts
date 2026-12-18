@@ -57,3 +57,16 @@ describe("getSessionPRs", () => {
     expect(await getSessionPRs(sessionWith("Squat", 142.5, 6), withTyped)).toMatchObject([{ kind: "reps", reps: 6 }]);
   });
 });
+
+describe("getSessionPRs on an assisted lift", () => {
+  const assistedDeps = (history: WorkoutSession[]) => ({
+    workoutRepo: { listAllSessions: async () => history } as never,
+    exerciseRepo: { getById: async () => null, getByName: async () => ({ exerciseType: "assisted" }) } as never,
+  });
+
+  it("more assistance is no PR, less is", async () => {
+    const prev = sessionWith("Assisted Pull-Up", 20, 8);
+    expect(await getSessionPRs(sessionWith("Assisted Pull-Up", 30, 8), assistedDeps([prev]))).toEqual([]);
+    expect((await getSessionPRs(sessionWith("Assisted Pull-Up", 15, 8), assistedDeps([prev])))[0]).toMatchObject({ kind: "weight" });
+  });
+});
