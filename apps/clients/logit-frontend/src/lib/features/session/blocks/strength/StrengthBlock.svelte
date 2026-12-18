@@ -468,6 +468,8 @@
       ], data.exerciseName) === "bodyweight",
   );
 
+  const assisted = $derived(exerciseData?.exerciseType === "assisted");
+
   let swapOpen = $state(false);
   // Today's place can't do this lift (mock-up A6): say so, and the line opens the swap sheet.
   const kitWarning = $derived.by(() => {
@@ -1612,6 +1614,7 @@
           weight={roundSet.weight}
           weightUnit={$profile.weightUnit}
           {bodyweight}
+          {assisted}
           rpe={roundSet.rpe ?? null}
           prev={roundNum ? (prevLeadSets[roundNum - 1] ?? null) : null}
           target={roundSet.target ?? null}
@@ -1674,6 +1677,7 @@
               weight={lead.weight}
               weightUnit={$profile.weightUnit}
               {bodyweight}
+              {assisted}
               rpe={lead.rpe ?? null}
               targetRpe={coachRpe == null ? lead.targetRpe : undefined}
               prev={prevLeadSets[group.leadNum - 1] ?? null}
@@ -1713,6 +1717,7 @@
                   weight={drop.weight}
                   weightUnit={$profile.weightUnit}
                   {bodyweight}
+                  {assisted}
                   rpe={drop.rpe ?? null}
                   target={drop.target ?? null}
                   optionsOpen={optionsSetId === drop.id}

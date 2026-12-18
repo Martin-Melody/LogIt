@@ -2,7 +2,8 @@
   import { Check, X } from "lucide-svelte";
   import type { GripAction } from "$lib/features/session/blocks/types";
   import type { WeightUnit } from "@logit/core/domain/units";
-  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, formatLoad, weightUnitLabel } from "@logit/core/domain/units";
+  import { toDisplayWeight, fromDisplayWeight, roundDisplayWeight, trimWeight, weightUnitLabel } from "@logit/core/domain/units";
+  import { formatModeLoad } from "@logit/core/domain/bodyweight";
   import { setTypeMeta, type SetTarget } from "@logit/core/domain/workout";
   import { effortLabel } from "./effort";
   import { popIn } from "$lib/transitions";
@@ -22,6 +23,7 @@
     weight = 0,
     weightUnit = "kg",
     bodyweight = false,
+    assisted = false,
     rpe = null,
     targetRpe,
     prev = null,
@@ -50,6 +52,8 @@
     weightUnit?: WeightUnit;
     /** Weights are relative to bodyweight: 0 = BW, −25 = assisted, +10 = added. */
     bodyweight?: boolean;
+    /** The number is the machine's help, stored positive: shown "BW−25". */
+    assisted?: boolean;
     rpe?: number | null;
     /** The coach's target effort for this set (R22): "@8" until they log their own. */
     targetRpe?: number;
@@ -91,7 +95,7 @@
   const shown = (kg: number) => roundDisplayWeight(toDisplayWeight(kg, weightUnit), weightUnit);
 
   const lastText = $derived(
-    prev && prev.reps > 0 ? `${formatLoad(prev.weight, weightUnit, bodyweight, { withUnit: false })} × ${prev.reps}` : "",
+    prev && prev.reps > 0 ? `${formatModeLoad(prev.weight, bodyweight ? "bodyweight" : assisted ? "assisted" : "external", weightUnit, { withUnit: false })} × ${prev.reps}` : "",
   );
 
   // Still only planned: nothing logged or typed yet.
@@ -111,7 +115,6 @@
     };
   });
   // Bodyweight loads show "BW" in the box with the offset typed after it.
-  const bwPrefix = $derived(bodyweight ? (displayWeight > 0 ? "BW+" : "BW") : "");
 
   const weightValue = $derived(
     weightIsPlan ? "" : displayWeight === 0 && (bodyweight || !completed) ? "" : trimWeight(displayWeight),
@@ -120,6 +123,10 @@
     weightIsPlan
       ? displayWeight === 0 ? "" : trimWeight(displayWeight)
       : bodyweight ? "" : prev && prev.weight !== 0 ? trimWeight(shown(prev.weight)) : "",
+  );
+
+  const bwPrefix = $derived(
+    bodyweight ? (displayWeight > 0 ? "BW+" : "BW") : assisted ? (displayWeight > 0 || weightPlaceholder ? "BW−" : "BW") : "",
   );
 
   const repsValue = $derived(reps > 0 || completed ? String(reps) : "");
@@ -239,7 +246,7 @@
   </div>
   {:else}
   <div class="relative">
-    {#if bodyweight}
+    {#if bwPrefix}
       <span
         class="pointer-events-none absolute inset-y-0 flex items-center text-[13px] font-semibold
           {weightValue === '' && weightPlaceholder === '' ? 'inset-x-0 justify-center' : 'left-2.5'}
@@ -252,11 +259,11 @@
     <!-- Text + decimal keypad, so "82,5" is 82.5 (a number box dropped the comma: 825). Bodyweight
          sets keep the number box: their minus (assisted) isn't on every decimal keypad. -->
     <input
-      class="{box} {was?.weight ? wasBox : ''} {weightIsPlan ? planPh : plainPh} {bodyweight ? (bwPrefix === 'BW+' ? 'pl-[2.6rem] pr-1 text-left' : 'pl-[2.05rem] pr-1 text-left') : ''}"
+      class="{box} {was?.weight ? wasBox : ''} {weightIsPlan ? planPh : plainPh} {bwPrefix ? (bwPrefix !== 'BW' ? 'pl-[2.6rem] pr-1 text-left' : 'pl-[2.05rem] pr-1 text-left') : ''}"
       type={bodyweight ? "number" : "text"}
       inputmode={bodyweight ? undefined : "decimal"}
       step={weightUnit === "lbs" ? "1" : "0.5"}
-      aria-label="{setName} weight ({bodyweight ? `${weightUnitLabel(weightUnit)} on top of bodyweight` : weightUnitLabel(weightUnit)})"
+      aria-label="{setName} weight ({bodyweight ? `${weightUnitLabel(weightUnit)} on top of bodyweight` : assisted ? `${weightUnitLabel(weightUnit)} assistance` : weightUnitLabel(weightUnit)})"
       placeholder={weightPlaceholder}
       value={weightValue}
       {disabled}
