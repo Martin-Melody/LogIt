@@ -109,9 +109,14 @@ public class FailureLockout(int maxFailures)
 }
 
 /// The server's ADMIN_KEY guard, shared by the admin API and sign-up (where the key sets a new
-/// server up). Guard is null when no key is set.
-public sealed class AdminKeys(IConfiguration config)
+/// server up). Guard is null when no key is set, and always on getlogit.app (hosted, Production): a
+/// leftover ADMIN_KEY there must not unlock every account, so admins sign in with their own account.
+/// Self-hosters need the key to make the first admin. Development (and the test host) keep it in
+/// hosted mode too, because the journey servers and tests set tiers with it.
+public sealed class AdminKeys(IConfiguration config, IHostEnvironment env)
 {
     public AdminKeyGuard? Guard { get; } =
-        string.IsNullOrWhiteSpace(config["Admin:Key"]) ? null : new AdminKeyGuard(config["Admin:Key"]!);
+        string.IsNullOrWhiteSpace(config["Admin:Key"])
+        || !(config.GetValue<bool>("Deployment:SelfHosted") || env.IsDevelopment() || env.IsEnvironment("Testing"))
+            ? null : new AdminKeyGuard(config["Admin:Key"]!);
 }
