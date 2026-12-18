@@ -2284,3 +2284,31 @@ Logging shows "BW+20" clearly; Progress counts the whole load (dips est. 1RM 121
 | 31.36 | Assisted Pull-Up: the weight box is a plain "kg"; nothing says the number is help | open |
 | 31.37 | Finish screen lists the exercises not done as "0 sets" under "What you did" | open |
 | 31.38 | Body weight is asked only when the first bodyweight lift is added, not at setup | kept: asked when it's needed |
+
+### Pat (coach, web) and Sam (new client, phone): an invite link that carries a program (re-test of round 30 call B)
+
+Building the program, the link, joining, "What Pat can see" and the first workout matched on both sides (ease 5–6). Skipping a day failed.
+
+| # | What | Status |
+|---|---|---|
+| 31.39 | Sam joins Pat on the web page, then signs in on the app: the app runs the whole "What do you want from training?" setup, offers its own plan and leaves a second, active split; Pat's program shows only after "I'll start later" | open |
+| 31.40 | Sam couldn't find how to skip the next day on Pat's program (Home card, Start, the program page, the workout menu, My coach). Skip exists behind a tap on the week strip's day (also 31.10) | open |
+| 31.41 | Finish screen says "Sets 6" after 3 sets | open |
+| 31.42 | Pat's web: "Day 2 Wed — Not done" on the day Sam joined (week 1 starts the day you join) | fixed by concept audit 2, finding 3 (the card follows the program's own week start) — re-check |
+| 31.43 | Plank: Pat wrote "3 × 30 s"; Pat's day page says "3 rounds", Sam's phone calls it "Mobility", the plan table "Timed" | open |
+| 31.44 | "Beat the plan" on a first session: 10 kg against a plan with no weight | fixed with 31.20 |
+| 31.45 | After joining on the web page: "Install LogIt from Google Play" for someone who has the app; no "Open the app" | open |
+| 31.46 | Program builder: "Add day" is at the bottom, copies are named "Day 1 (copy)", the invite link only shows after Copy, "They start" defaults to the Monday after | open (Martin's call on the default) |
+| 31.47 | Web sign-up from a coach's link has Name, Email, Password; the name became the username | open |
+
+### Orla: only wants a notebook (persona P5, no plan, no account)
+
+Logging from an empty workout, a custom exercise, editing history, a past workout and the backup file all worked. Getting there without a plan didn't (ease 2).
+
+| # | What | Status |
+|---|---|---|
+| 31.48 | No "I just want to log": six questions, then a plan; "I'll start later" still leaves Full Body on Home; after the first empty workout "When will you train? · That's my plan" | Martin's call: the "just let me log" start was parked on 1 Dec until real testers; two agent rounds have now hit it (24, 31) |
+| 31.49 | In an empty workout the app still runs "First time: start light", fills reps she didn't type and re-plans set 3 to 122.5 kg | part of 31.48 |
+| 31.50 | Settings › Progression › "Disable suggestions": nothing says they're off afterwards | open |
+| 31.51 | A past workout gets a made-up name ("Push") and a made-up hour ("1h 0m"); an empty workout was named "Full body" | open |
+| 31.52 | Backup is the last of 20+ Settings rows | kept |
