@@ -527,13 +527,13 @@
     return `${ex.sets} × ${ex.repRange[0]}–${ex.repRange[1]}`;
   }
 
-  /** The best lift typed for this exercise, as the plan's starting point (21.24): "from your 100 kg × 5".
+  /** The best lift typed for this exercise, as the plan's starting point (21.24): "starts lighter than your 100 kg × 5": the workout plans about 10% under it, so no weight is promised here.
    *  Not a guessed first weight, which could disagree with the workout's own plan. */
   function startsFrom(name: string): string | null {
     if (!experienced || answers.fresh) return null;
     const row = answers.lifts.find((l) => l.name.trim().toLowerCase() === name.trim().toLowerCase());
     const w = Number((row?.weight ?? "").replace(",", ".")), r = Number(row?.reps ?? "");
-    return w > 0 && r > 0 ? `from your ${formatWeight(fromDisplayWeight(w, unit), unit)} × ${r}` : null;
+    return w > 0 && r > 0 ? `starts lighter than your ${formatWeight(fromDisplayWeight(w, unit), unit)} × ${r}` : null;
   }
 </script>
 

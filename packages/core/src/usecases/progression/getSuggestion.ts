@@ -241,7 +241,8 @@ export async function getSuggestion(
     history: sinceBreak(history),
     state,
     userPreferences,
-    plannedTargets: plannedTargets ?? (currentSession ? undefined : lastTimeSets(history)),
+    // A typed or related start isn't "last time": its one set would plan one set, and a different weight than the split day's three.
+    plannedTargets: plannedTargets ?? (currentSession || startingLift ? undefined : lastTimeSets(history)),
     incrementOverride,
     ...(deps.weightUnit ? { weightUnit: deps.weightUnit() } : {}),
     sessionContext,
@@ -278,7 +279,7 @@ export async function getSuggestion(
     ] } };
   } else if (startingLift) {
     // Not "−17.5 kg" or "+1 rep" against a set nobody logged.
-    output = { ...output, change: { kind: "first", text: "From your best lift", detail: startingLiftLine(startingLift, deps.weightUnit?.() ?? "kg") } };
+    output = { ...output, change: { kind: "first", text: "From your best lift", detail: `Your best lift was ${formatWeight(startingLift.weightKg, deps.weightUnit?.() ?? "kg")} × ${startingLift.reps}, so this first session is lighter. It goes up from what you do today.` } };
   }
   if (startingLift && !related && output.reasoning) {
     output = { ...output, reasoning: { ...output.reasoning, inputs: { ...output.reasoning.inputs, startingLift: `${startingLift.weightKg} × ${startingLift.reps}` }, summary: [

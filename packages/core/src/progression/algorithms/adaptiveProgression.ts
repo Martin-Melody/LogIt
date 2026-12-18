@@ -274,7 +274,8 @@ function suggest(input: ProgressionInput, bodyKg = 0): ProgressionOutput | Promi
   const last = input.history[0];
   const measured = strengthEstimate(withBeforeLogIt(input.history, input.beforeLogIt), now);
   // Nothing logged yet, only the best lift typed in: plan about 10% under it (bug hunt 14.3).
-  const fromStartingLift = last?.sessionId === STARTING_LIFT_SESSION_ID;
+  // A guess from another lift is already cut by its own caution (relatedLifts), so no second 10%.
+  const fromStartingLift = last?.sessionId === STARTING_LIFT_SESSION_ID && input.estimate?.source !== "related";
   // Still resting on the typed lift after sessions are logged (nothing logged has reached it): the same caution, and
   // below, a step of at most MAX_STEP_UP on last session's weight (Tom: 127.5 × 5 jumped to 160 × 3).
   const onTyped = !!measured && !!input.beforeLogIt && !fromStartingLift && measured.from.performedAtMs === input.beforeLogIt.performedAtMs;
