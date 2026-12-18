@@ -249,7 +249,7 @@
     {#if bwPrefix}
       <span
         class="pointer-events-none absolute inset-y-0 flex items-center text-[13px] font-semibold
-          {weightValue === '' && weightPlaceholder === '' ? 'inset-x-0 justify-center' : 'left-2.5'}
+          left-2.5
           {weightIsPlan ? 'text-info' : 'text-muted-foreground'}"
         aria-hidden="true"
       >

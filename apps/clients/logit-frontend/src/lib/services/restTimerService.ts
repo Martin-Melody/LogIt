@@ -123,6 +123,7 @@ async function askForRestAlertsOnce(): Promise<void> {
       // Stays until answered: at 12 seconds it had gone before a slow reader got to Allow (round 30, Jess).
       toast("Get a notification when your rest ends, even with LogIt in the background?", {
         duration: Number.POSITIVE_INFINITY,
+        position: "bottom-center", // the top is the workout title and Finish
         action: { label: "Allow", onClick: () => void LocalNotifications.requestPermissions().catch(() => {}) },
         cancel: { label: "Not now", onClick: () => {} },
       });
@@ -132,6 +133,7 @@ async function askForRestAlertsOnce(): Promise<void> {
     localStorage.setItem(EXACT_ALARMS_ASKED_KEY, "1");
     toast("With LogIt in the background, rest alerts can come late. Allow alarms so they're on time?", {
       duration: Number.POSITIVE_INFINITY,
+      position: "bottom-center",
       cancel: { label: "Not now", onClick: () => {} },
       action: { label: "Allow", onClick: () => void LocalNotifications.changeExactNotificationSetting().catch(() => {}) },
     });

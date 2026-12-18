@@ -116,7 +116,7 @@
 <div class={roundView ? "hidden" : current ? "" : "border-t border-border bg-muted/20"} data-guide="session-exercise-header">
   <!-- Every control here is a 44px target. Swap / superset / remove live in the
        ⋯ menu so the row doesn't need six icons and the name keeps its room. -->
-  <div class="flex items-center {roundView ? 'pl-3' : 'pl-1'} pr-1">
+  <div class="flex flex-wrap items-center {roundView ? 'pl-3' : 'pl-1'} pr-1">
     {#if !roundView}
     <!-- Grip handle. Inside a superset / circuit it moves the exercise within the group. -->
     <button
@@ -149,7 +149,7 @@
 
     <button
       type="button"
-      class="flex-1 min-w-0 min-h-11 py-1 pl-1 pr-2 text-left"
+      class="flex-1 min-w-[6rem] min-h-11 py-1 pl-1 pr-2 text-left"
       onclick={onOpenDetail}
       disabled={saving}
       aria-label="{exerciseName} — open details"
@@ -161,6 +161,8 @@
       {:else if lastTime && !roundView}<span class="block truncate text-xs font-normal text-muted-foreground">{lastTime}</span>{/if}
     </button>
 
+    <!-- One group, so on a big font the count and menu drop together under the name, not one by one. -->
+    <span class="ml-auto flex items-center">
     {#if onHowTo && !folded}
       <button type="button" class="mr-1 h-10 shrink-0 rounded-full border border-border px-3 text-[13px] font-medium" disabled={saving} onclick={onHowTo}>How to</button>
     {/if}
@@ -185,6 +187,7 @@
     >
       <MoreHorizontal class="h-5 w-5" />
     </button>
+    </span>
   </div>
 
   {#if !roundView && kitWarning}

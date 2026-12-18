@@ -421,6 +421,7 @@
       <label for="finish-note" class="text-[11px] font-medium uppercase tracking-[0.06em] text-muted-foreground">Note</label>
       <input id="finish-note" type="text" bind:value={note} placeholder="How it felt, sleep, anything"
         onchange={() => void onNote?.(note.trim())}
+        onfocus={(e) => e.currentTarget.scrollIntoView({ block: "center" })}
         class="h-12 w-full rounded-xl border border-input bg-background px-3.5 text-[15px]" />
     </div>
 
