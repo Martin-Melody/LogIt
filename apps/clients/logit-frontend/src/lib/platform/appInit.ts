@@ -102,6 +102,8 @@ export async function appInit(): Promise<void> {
         if (!authStore.isAuthenticated) return;
         void syncAll();
         startBackgroundSync();
+        // Finds out whether the account was deleted on another phone.
+        void authStore.refreshUser();
         // Reports Play purchases the server hasn't seen (restores, purchases finished while the
         // app was closed) and keeps the plan status fresh.
         void import("$lib/billing/billing.svelte").then((m) => m.billing.start());
