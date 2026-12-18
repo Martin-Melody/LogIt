@@ -43,7 +43,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
     }
   }
 
-  const SHORT: Record<string, string> = { fibreG: "fibre", sugarG: "sugar", satFatG: "sat fat", saltG: "salt" };
+  const SHORT: Record<string, string> = { fibreG: "fibre", sugarG: "sugar", satFatG: "saturated fat", saltG: "salt" };
 
   const micros = $derived(
     MICRO_NUTRIENT_IDS.flatMap((id) => {

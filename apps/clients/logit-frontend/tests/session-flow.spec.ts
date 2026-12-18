@@ -481,14 +481,14 @@ test.describe("managing sets", () => {
     await goToSession(page);
 
     await expect(page.locator('[data-testid="set-number"]')).toHaveCount(1);
-    await page.getByRole("button", { name: "Warm-up ramp" }).click();
+    await page.getByRole("button", { name: "Warm-up sets" }).click();
 
     // bar 20 + 40/60/80% of 100 → 4 warm-ups, then the working set = 5 rows.
     await expect(page.locator('[data-testid="set-number"]')).toHaveCount(5);
     // First row is a warm-up (W badge).
     await expect(page.locator("main").getByText("W", { exact: true }).first()).toBeVisible();
     // Offer is gone once warm-ups exist.
-    await expect(page.getByRole("button", { name: "Warm-up ramp" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Warm-up sets" })).toHaveCount(0);
   });
 
   test("marking a set complete toggles its visual state", async ({ page }) => {

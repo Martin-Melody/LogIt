@@ -22,7 +22,8 @@ export function fmtNum(n: number): string {
   return Math.round(n).toLocaleString("en-GB");
 }
 
-/** "P 54 · C 32 · F 12" */
-export function macroLine(m: { proteinG: number; carbsG: number; fatG: number }): string {
-  return `P ${Math.round(m.proteinG)} · C ${Math.round(m.carbsG)} · F ${Math.round(m.fatG)}`;
+/** "P 54 · C 32 · F 12"; `long` spells it out ("Protein 54 g · Carbs 32 g · Fat 12 g") for the first row on a screen. */
+export function macroLine(m: { proteinG: number; carbsG: number; fatG: number }, long = false): string {
+  const [p, c, f] = [m.proteinG, m.carbsG, m.fatG].map(Math.round);
+  return long ? `Protein ${p} g · Carbs ${c} g · Fat ${f} g` : `P ${p} · C ${c} · F ${f}`;
 }

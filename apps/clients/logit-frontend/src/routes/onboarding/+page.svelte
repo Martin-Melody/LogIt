@@ -198,16 +198,16 @@
 
   const GOALS: TrainingGoal[] = ["strength", "muscle", "both", "fit", "leaner"];
   const EXPERIENCE: { id: TrainingExperience; title: string; blurb: string }[] = [
-    { id: "new", title: "Just starting", blurb: "A simple plan; we'll show you the ropes" },
+    { id: "new", title: "Just starting", blurb: "A simple plan. We explain each step." },
     { id: "under2", title: "Under 2 years", blurb: "Steady progress that keeps coming" },
-    { id: "2plus", title: "2+ years", blurb: "A plan that keeps up with you" },
-    { id: "compete", title: "I compete", blurb: "Powerlifting: the big three come first" },
+    { id: "2plus", title: "2+ years", blurb: "A plan that changes as you get stronger" },
+    { id: "compete", title: "I compete", blurb: "Powerlifting: squat, bench and deadlift come first" },
   ];
   const DAYS: { days: DaysPerWeek; label: string; blurb: string }[] = $derived([
-    { days: 2, label: "2 days", blurb: "Busy weeks" },
+    { days: 2, label: "2 days", blurb: "For busy weeks" },
     { days: 3, label: "3 days", blurb: answers.experience === "new" ? "A good start" : "Steady progress" },
     { days: 4, label: "4 days", blurb: "Each muscle twice a week" },
-    { days: 5, label: "5–6 days", blurb: "All in" },
+    { days: 5, label: "5–6 days", blurb: "Every day you can" },
   ]);
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
   const WEEK_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -701,7 +701,7 @@
   {:else if step === 5}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">Pick up where you left off</h2>
+      <h2 class="text-2xl font-bold leading-tight mb-1.5">Bring your training with you</h2>
       <p class="text-sm text-muted-foreground mb-6">LogIt plans from your real numbers, not from zero.</p>
       <div class="flex flex-col gap-2.5">
         <button type="button" class="flex flex-col gap-0.5 min-h-[72px] rounded-xl bg-primary px-4 py-3.5 text-left text-primary-foreground" onclick={() => go(8)}>

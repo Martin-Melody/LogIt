@@ -34,7 +34,7 @@
 
     <Card.Description>
       {#if hasDraft}
-        Pick up where you left off.
+        Continue your workout.
       {:else if hasPlan}
         Start today’s planned session from your split.
       {:else}

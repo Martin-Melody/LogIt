@@ -111,7 +111,7 @@ test.describe("questions", () => {
 
     // Anyone who has been lifting is offered their history or best lifts first.
     await page.getByRole("button", { name: /^Under 2 years/ }).click();
-    await expect(page.getByRole("heading", { name: "Pick up where you left off" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Bring your training with you" })).toBeVisible();
     await page.getByRole("button", { name: "Start fresh" }).click();
     await expect(page.getByRole("heading", { name: "How many days a week can you train?" })).toBeVisible();
 

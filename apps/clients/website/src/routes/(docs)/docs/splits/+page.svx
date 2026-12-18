@@ -19,14 +19,14 @@ The first time you open LogIt it asks three things: what you want from training,
 been lifting, and how many days a week you can train. From those it makes a plan: full body for 2 or
 3 days, upper/lower for 4, or upper/lower plus push/pull/legs for 5 or 6, each day on a weekday. On
 the plan screen you can say what equipment you have (full gym, home gym, dumbbells only) and how long
-a workout can be, and the exercises change to match. If you've lifted before, LogIt also asks you to **Pick up where you left off**: **Import my history**, or **Just enter my best lifts** (a recent heavy set is enough). Your first sets are planned from them. They show as "Before LogIt" on the exercise's page and count as records to beat. Your goal sets each exercise's rep range (for
+a workout can be, and the exercises change to match. If you've lifted before, LogIt also asks you to **Bring your training with you**: **Import my history**, or **Just enter my best lifts** (a recent heavy set is enough). Your first sets are planned from them. They show as "Before LogIt" on the exercise's page and count as records to beat. Your goal sets each exercise's rep range (for
 example 5–8 on the big lifts for "stronger and bigger"), and the days become your weekly target.
 If you choose **I compete**, the plan is a powerlifting one: squat, bench and deadlift twice a week, with a few accessories, on the weekdays you pick, and you can add a meet date (see [Seasons](/docs/blocks#seasons)). It's an ordinary split afterwards: change anything in it, or tap Other plans and then Build my own.
 
 ## Your week on Home
 
 Home's Today card says what's today and what's next. On a rest day it says "Rest day" with the next
-workout and its date under **Next**, then the ones after under **Then**, and a **Train anyway** button. Tap a day in the
+workout and its date under **Next**, then the ones after under **Then**, and a **Train today** button. Tap a day in the
 week strip to see it. **Next week** shows next week's strip with its dates (you can also swipe the days
 sideways), and **This week** takes you back.
 

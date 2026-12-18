@@ -435,7 +435,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
     return [
       { id: "fibreG", label: "fibre g", value: fmt(totals.fibreG, 0), goal: goal("fibreG", "30") },
       { id: "sugarG", label: "sugar g", value: fmt(totals.sugarG, 0), goal: goal("sugarG", "") },
-      { id: "satFatG", label: "sat fat g", value: fmt(totals.satFatG, 0), goal: goal("satFatG", "30") },
+      { id: "satFatG", label: "saturated fat g", value: fmt(totals.satFatG, 0), goal: goal("satFatG", "30") },
       { id: "saltG", label: "salt g", value: fmt(totals.saltG, 1), goal: goal("saltG", "6") },
     ];
   });
@@ -493,8 +493,8 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
             <span class="block text-sm text-muted-foreground">Your goal hasn't downloaded yet.</span>
           {/if}
         {:else if !nut?.goal && !nut?.coachPlan}
-          <span class="flex items-center gap-2 text-sm font-medium"><Target class="size-4" /> Set a goal to get calorie and macro targets</span>
-          <span class="mt-1 block text-xs text-muted-foreground tabular-nums">Eaten so far: {fmtNum(eaten.kcal)} kcal · {macroLine(eaten)}</span>
+          <span class="flex items-center gap-2 text-sm font-medium"><Target class="size-4" /> Set a goal to get calorie, protein, carb and fat targets</span>
+          <span class="mt-1 block text-xs text-muted-foreground tabular-nums">Eaten so far: {fmtNum(eaten.kcal)} kcal · {macroLine(eaten, true)}</span>
         {:else}
           <span class="flex items-center justify-between">
             <span class="text-xs font-medium text-muted-foreground">{kcalLeft !== null && kcalLeft < 0 ? "Over by" : "Calories left"}</span>
@@ -706,7 +706,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
     <div class="border-b border-border px-5 pt-1 pb-3">
       <h2 class="text-lg font-bold">{MEAL_LABELS[m]}</h2>
       <p class="text-xs text-muted-foreground tabular-nums">
-        {#if items.length && mt}{items.length} item{items.length === 1 ? "" : "s"} · {fmtNum(mt.kcal)} kcal · {macroLine(mt)}{:else}Nothing logged{/if}
+        {#if items.length && mt}{items.length} item{items.length === 1 ? "" : "s"} · {fmtNum(mt.kcal)} kcal · {macroLine(mt, true)}{:else}Nothing logged{/if}
       </p>
     </div>
     {#if menuMode === "menu"}

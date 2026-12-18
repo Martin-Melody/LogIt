@@ -36,7 +36,7 @@
       items: [
         "Everything in Pro",
         "Invite clients; you see nothing until they accept",
-        "Programs, macro targets, check-ins and messages",
+        "Programs, calorie and protein targets, check-ins and messages",
       ],
     },
   ];

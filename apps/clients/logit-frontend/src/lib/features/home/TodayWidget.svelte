@@ -469,7 +469,7 @@
             <span class="min-w-0 text-[13px] text-muted-foreground tabular-nums">Next week · {range}</span>
             <button type="button" class="flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-border pl-1.5 pr-2.5 text-[13px] font-medium" onclick={() => (showNext = false)}><ChevronLeft class="size-4" aria-hidden="true" />This week</button>
           {:else}
-            <span class="min-w-0 truncate text-[13px] text-muted-foreground tabular-nums">{headStart ? `Head start · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
+            <span class="min-w-0 truncate text-[13px] text-muted-foreground tabular-nums">{headStart ? `Before week 1 · ${week.done} ${week.done === 1 ? "workout" : "workouts"}` : `${firstWeek ? "Week one" : "This week"} · ${week.done} of ${goal}`}</span>
             {#if nextWeek}
               <button type="button" class="flex h-8 shrink-0 items-center gap-1 rounded-[10px] border border-border pl-2.5 pr-1.5 text-[13px] font-medium" onclick={() => (showNext = true)}>Next week<ChevronRight class="size-4" aria-hidden="true" /></button>
             {/if}
@@ -640,7 +640,7 @@
         {/if}
         <div class="flex flex-wrap gap-2">
           {#if coached.next}
-            <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => void startProgramDay(coached!.next!.day)}>Train anyway</button>
+            <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => void startProgramDay(coached!.next!.day)}>Train today</button>
           {/if}
           <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
         </div>
@@ -718,7 +718,7 @@
       {/if}
       <div class="flex flex-wrap gap-2">
         {#if card.next}
-          <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => nextDay && void start(nextDay)}>Train anyway</button>
+          <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => nextDay && void start(nextDay)}>Train today</button>
         {/if}
         <button type="button" class="min-h-11 py-2 flex-1 min-w-[7rem] rounded-[10px] border border-border text-sm font-medium" onclick={() => void startEmptyWorkout()}>Empty workout</button>
         {#if changeSlot}

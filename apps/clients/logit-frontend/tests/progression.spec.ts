@@ -659,7 +659,7 @@ test.describe("bodyweight loads", () => {
     await expect.poll(() => getTargetText(page)).toBe("5×2.5kg|7reps|5×-22.5kg|8×-25kg");
     await expect(page.getByTestId("set-last")).toHaveText(["BW × 10", "BW × 6", "BW−25 × 10", "BW−25 × 7"]);
     await expect(page.getByText("+2.5kg on 2 sets")).toBeVisible();
-    await expect(page.getByRole("button", { name: /Warm-up ramp/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Warm-up sets/ })).toHaveCount(0);
   });
 
   test("a set's details open under it from the swipe's edit; the last tick asks how hard it was", async ({ page }) => {

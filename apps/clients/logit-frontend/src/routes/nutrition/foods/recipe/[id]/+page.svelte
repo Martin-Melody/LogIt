@@ -317,7 +317,7 @@
           {/if}
         {:else}
           <p class="text-sm">Weigh the pot after cooking to log this by the gram.</p>
-          {#if totals}<p class="mt-1 text-xs text-muted-foreground tabular-nums">Whole recipe {fmtNum(totals.kcal)} kcal · {macroLine(totals)}</p>{/if}
+          {#if totals}<p class="mt-1 text-xs text-muted-foreground tabular-nums">Whole recipe {fmtNum(totals.kcal)} kcal · {macroLine(totals, true)}</p>{/if}
         {/if}
       {:else}
         <p class="flex items-baseline gap-2"><span class="text-[28px] font-bold tabular-nums">{fmtNum(r.perServing.kcal)}</span><span class="text-[13px] text-muted-foreground">kcal per serving{r.cookedWeightG ? ` (${fmtNum(r.cookedWeightG / r.servings)} g)` : ""}</span></p>

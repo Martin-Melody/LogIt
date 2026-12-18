@@ -487,7 +487,7 @@ export const STUDIO_CHAPTERS: Chapter[] = [
   {
     id: "studio.habits",
     walkthrough: "studio",
-    title: "Habits and macro targets",
+    title: "Habits and nutrition targets",
     blurb: "Daily habits and nutrition targets for a client",
     minutes: 2,
     feature: "coach-habits-nutrition",

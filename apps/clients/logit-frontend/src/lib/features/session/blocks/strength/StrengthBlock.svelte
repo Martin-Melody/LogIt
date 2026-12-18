@@ -1752,7 +1752,7 @@
       </button>
       {#if canWarmup}
         <button type="button" class={addButton} disabled={saving || warmupWorkingKg <= 0} onclick={handleAddWarmup} transition:reveal>
-          <Plus class="h-3.5 w-3.5" /> Warm-up ramp
+          <Plus class="h-3.5 w-3.5" /> Warm-up sets
         </button>
       {/if}
     </div>

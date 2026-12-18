@@ -371,7 +371,7 @@
           <Card.Title>Daily target</Card.Title>
           {#if !nut?.goal && !nut?.coachPlan}
             <Card.Description>
-              <a href="/nutrition/goal" class="text-primary hover:underline">Set a goal</a> for calorie & macro targets.
+              <a href="/nutrition/goal" class="text-primary hover:underline">Set a goal</a> for calorie, protein, carb and fat targets.
             </Card.Description>
           {:else if !nut?.targets}
             <Card.Description>{nut?.targetsHint ?? "Add your height & birth date on the goal screen."}</Card.Description>

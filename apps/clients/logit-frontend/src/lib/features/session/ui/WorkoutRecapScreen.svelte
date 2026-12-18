@@ -387,7 +387,7 @@
                 <span class="ml-1 text-xs font-medium text-highlight">First time</span>
               </p>
               <p class="text-xs text-muted-foreground">
-                {firstTimers.map((p) => p.exerciseName).join(", ")} — next time you'll have something to beat.
+                {firstTimers.map((p) => p.exerciseName).join(", ")} — next time you'll see how you compare.
               </p>
             </div>
           </div>

@@ -16,7 +16,7 @@ export const todaysNutritionWidget: WidgetPlugin = {
         title: "Today's nutrition",
         body: [],
         empty: {
-          text: "Set a goal for calorie & macro targets.",
+          text: "Set a goal for calorie, protein, carb and fat targets.",
           action: { navigate: "/nutrition/goal" },
         },
       };

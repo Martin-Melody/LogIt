@@ -32,7 +32,7 @@ export function chip(selected: boolean, className?: string): string {
 }
 
 /**
- * "Add here" buttons (Add a set, Warm-up ramp, Session note…): a dashed outline, so they read
+ * "Add here" buttons (Add a set, Warm-up sets, Session note…): a dashed outline, so they read
  * as a place to add something and not as content (DESIGN.md › Buttons).
  */
 export const addButton =

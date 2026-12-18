@@ -119,7 +119,7 @@
         <LockCard
           plan="Studio"
           title="Coach your own clients"
-          text="With Studio you can invite clients, see their training, nutrition and habits once they accept, and give them programs, macro targets and check-ins."
+          text="With Studio you can invite clients, see their training, nutrition and habits once they accept, and give them programs, calorie and protein targets and check-ins."
         />
         <!-- J15: try it first, with sample clients, on the web (programs and forms are built on a big screen). -->
         <Button class="mt-3 h-12 w-full text-[15px]" disabled={tryingCoaching} onclick={() => void tryCoaching()}>Try it with sample clients</Button>
