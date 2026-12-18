@@ -5,6 +5,7 @@
   import { weightUnit } from "$lib/weightUnit.svelte";
   import { formatWeight } from "@logit/core/domain/units";
   import { loggedExercises } from "@logit/core/domain/loggedSets";
+  import { dayDoneWord } from "@logit/core/domain/clientWeek";
   import { goto } from "$app/navigation";
   import * as AlertDialog from "$lib/components/ui/alert-dialog";
   import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
@@ -218,7 +219,7 @@
             <!-- A day gone by without it isn't "Planned" (agent round 23, N3: Wed and Fri still said so on Saturday). -->
             {#if s}
               <!-- Round 30 (board J1): opens the workout, planned next to done. -->
-              <Button variant="ghost" size="sm" class="h-7 px-2 text-success" href="/clients/{clientId}/sessions/{s.id}">Done · {doneSets(s)} of {planned(dayForWeek(d, week.weekNumber))} sets</Button>
+              <Button variant="ghost" size="sm" class="h-7 px-2 {doneSets(s) < planned(dayForWeek(d, week.weekNumber)) ? '' : 'text-success'}" href="/clients/{clientId}/sessions/{s.id}">{dayDoneWord(doneSets(s), planned(dayForWeek(d, week.weekNumber)))} · {doneSets(s)} of {planned(dayForWeek(d, week.weekNumber))} sets</Button>
             {:else if move?.to === null}
               <!-- They chose to skip it: not a plain miss. -->
               <span class="text-muted-foreground">Skipped</span>

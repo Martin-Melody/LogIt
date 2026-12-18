@@ -35,6 +35,10 @@ function setCounts(s: WorkoutSession): { done: number; total: number } {
   return { done, total };
 }
 
+/** What a started day is called on the coach's views: "Done" only when every planned set was. */
+export const dayDoneWord = (setsDone: number, setsPlanned: number): "Done" | "Ended early" =>
+  setsPlanned > 0 && setsDone < setsPlanned ? "Ended early" : "Done";
+
 /** This program week for the client; null when the program isn't running. */
 export function clientWeek(program: CoachProgram, sessions: WorkoutSession[], nowMs: number): ClientWeek | null {
   const today = programToday(program, sessions, nowMs);
