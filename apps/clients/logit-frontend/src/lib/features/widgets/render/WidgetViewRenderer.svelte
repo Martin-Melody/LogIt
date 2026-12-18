@@ -24,6 +24,10 @@
   const { view }: { view: WidgetView } = $props();
 
   const bodyClickable = $derived(!!view.action);
+  /** What pressing an empty card does, so its button isn't just a sentence. */
+  function emptyHint(a: WidgetAction): string {
+    return "startEmptyWorkout" in a ? "Starts an empty workout." : "navigate" in a ? "Opens the page." : "";
+  }
 
   /**
    * Nodes that carry their own tap targets. When the whole card body is
@@ -112,14 +116,17 @@
     {#key view.pager?.index ?? -1}
     <div in:slideIn>
       {#if view.empty}
-        <button
-          type="button"
-          class="-my-2 flex min-h-11 w-full items-center text-left text-sm text-primary disabled:text-muted-foreground"
-          disabled={!view.empty.action}
-          onclick={() => view.empty!.action && runWidgetAction(view.empty!.action)}
-        >
-          {view.empty.text}
-        </button>
+        {#if view.empty.action}
+          <button
+            type="button"
+            class="-my-2 flex min-h-11 w-full items-center text-left text-sm text-primary"
+            onclick={() => runWidgetAction(view.empty!.action!)}
+          >
+            {view.empty.text}<span class="sr-only"> {emptyHint(view.empty.action)}</span>
+          </button>
+        {:else}
+          <p class="-my-2 flex min-h-11 w-full items-center text-left text-sm text-muted-foreground">{view.empty.text}</p>
+        {/if}
       {:else}
         {#snippet nodeView(node: WidgetNode)}
           {#if node.kind === "text"}

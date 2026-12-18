@@ -310,18 +310,21 @@
     <!-- Beat 2 — hero stats -->
     <div class="mx-4 grid gap-2" style="grid-template-columns: repeat({heroStats.length}, 1fr)">
       {#each heroStats as stat, i (stat.label)}
+        <!-- One unit read label first with its final number: the count-up below is for the eye (a screen reader met it
+             part-way, "2 Sets" for 3). -->
         <div
           in:fly={{ y: 16, duration: 340, delay: 420 + i * 80 }}
+          role="group" aria-label="{stat.label}: {stat.fmt(stat.value)}"
           class="flex flex-col gap-0.5 rounded-xl border border-border bg-card px-3 py-2.5"
         >
-          <span class="text-xl font-semibold tabular-nums">
+          <span class="text-xl font-semibold tabular-nums" aria-hidden="true">
             {#if stat.noCount}
               {stat.fmt(stat.value)}
             {:else}
               <CountUp value={stat.value} format={stat.fmt} delay={420 + i * 80} />
             {/if}
           </span>
-          <span class="text-xs text-muted-foreground">{stat.label}</span>
+          <span class="text-xs text-muted-foreground" aria-hidden="true">{stat.label}</span>
         </div>
       {/each}
     </div>
@@ -439,9 +442,13 @@
             <div class="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground tabular-nums">
               {#each ex.sets as s (s.id)}
                 {@const meta = setTypeMeta(s.setType)}
+                {@const load = formatLoad(s.weight, weightUnit, isBodyweight(ex), { withUnit: false })}
                 <span class={s.setType === "warmup" ? "opacity-75" : ""}>
-                  {#if meta.short}<span class="text-[11px] font-bold">{meta.short}</span>{/if}
-                  {formatLoad(s.weight, weightUnit, isBodyweight(ex), { withUnit: false })}×{s.reps}
+                  <span aria-hidden="true">
+                    {#if meta.short}<span class="text-[11px] font-bold">{meta.short}</span>{/if}
+                    {load}×{s.reps}
+                  </span>
+                  <span class="sr-only">{meta.short ? `${meta.label}: ` : ""}{load} {weightUnitLabel(weightUnit)} × {s.reps}</span>
                 </span>
               {/each}
             </div>

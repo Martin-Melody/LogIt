@@ -130,6 +130,21 @@
     (inviteRequired && !inviteCode.trim())
   );
 
+  // Why the button is dimmed, for a screen reader (it can't see the dimming).
+  const stillNeeded = $derived.by(() => {
+    if (authLoading || !submitDisabled) return "";
+    const need = [
+      !form.username.trim() && "a username",
+      mode === "register" && !form.email.trim() && "an email",
+      !form.password ? "a password" : mode === "register" && form.password.length < 8 && "a password of at least 8 characters",
+      mode === "register" && !!form.password && form.password.length >= 8 && !form.confirmPassword && "the password typed again",
+      passwordMismatch && "matching passwords",
+      mode === "register" && !ageOk && "the 16 or over box ticked",
+      inviteRequired && !inviteCode.trim() && "an invite code",
+    ].filter(Boolean);
+    return need.length ? `Still needed: ${need.join(", ")}.` : "";
+  });
+
   onMount(async () => {
     if (authStore.isAuthenticated) {
       await goto(redirectTo, { replaceState: true });
@@ -401,17 +416,18 @@
           <input id="password"
             type={showPassword ? "text" : "password"}
             autocomplete={mode === "login" ? "current-password" : "new-password"}
+            aria-describedby={mode === "register" ? "password-help" : undefined}
             class="h-10 w-full rounded-md border bg-background px-3 pr-10 text-sm focus:outline-none focus:ring-1 focus:ring-ring"
             bind:value={form.password} />
           <button type="button"
             class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            aria-label="Show password" aria-pressed={showPassword}
             onclick={() => (showPassword = !showPassword)}>
             {#if showPassword}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if}
           </button>
         </div>
         {#if mode === "register"}
-          <p class="text-xs text-muted-foreground">At least 8 characters.</p>
+          <p id="password-help" class="text-xs text-muted-foreground">At least 8 characters.</p>
         {:else}
           <button type="button" class="self-end text-xs text-muted-foreground hover:text-foreground"
             onclick={() => { showForgotPassword = true; forgotEmail = ""; forgotResult = null; }}>
@@ -432,7 +448,7 @@
               bind:value={form.confirmPassword} />
             <button type="button"
               class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-              aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+              aria-label="Show confirm password" aria-pressed={showConfirmPassword}
               onclick={() => (showConfirmPassword = !showConfirmPassword)}>
               {#if showConfirmPassword}<EyeOff class="h-3.5 w-3.5" />{:else}<Eye class="h-3.5 w-3.5" />{/if}
             </button>
@@ -462,7 +478,7 @@
 
       <button type="submit"
         class="w-full py-3 mt-2 rounded-md bg-primary text-primary-foreground text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2"
-        disabled={submitDisabled}>
+        disabled={submitDisabled} aria-describedby="submit-needs">
         {#if authLoading}
           <Spinner class="h-4 w-4" />
           {mode === "login" ? "Signing in…" : "Creating account…"}
@@ -470,6 +486,7 @@
           {mode === "login" ? "Sign in" : "Create account"}
         {/if}
       </button>
+      <p id="submit-needs" class="sr-only">{stillNeeded}</p>
     </form>
 
     <!-- Server (design canvas 2 and 3): getlogit.app unless changed under Advanced -->

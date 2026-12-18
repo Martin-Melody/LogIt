@@ -27,3 +27,13 @@ export function macroLine(m: { proteinG: number; carbsG: number; fatG: number },
   const [p, c, f] = [m.proteinG, m.carbsG, m.fatG].map(Math.round);
   return long ? `Protein ${p} g · Carbs ${c} g · Fat ${f} g` : `P ${p} · C ${c} · F ${f}`;
 }
+
+/** The same, for a screen reader: "protein 54 g, carbs 32 g, fat 12 g". */
+export function macroSay(m: { proteinG: number; carbsG: number; fatG: number }): string {
+  return `protein ${Math.round(m.proteinG)} g, carbs ${Math.round(m.carbsG)} g, fat ${Math.round(m.fatG)} g`;
+}
+
+/** A food row's detail line, read out: "Speedway, 1 sandwich, 450 kcal, protein 13 g". */
+export function detailSay(detail: string): string {
+  return detail.replace(/ · /g, ", ").replace(/\bP (\d[\d.]*)/g, "protein $1 g");
+}

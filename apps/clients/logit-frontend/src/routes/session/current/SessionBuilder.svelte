@@ -62,6 +62,7 @@
   import { lighterPick, loadLighterTags } from "$lib/features/lighter/lighterBlocks";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
   import ReorderSheet from "$lib/features/session/ui/ReorderSheet.svelte";
+  import { announce } from "$lib/platform/announce.svelte";
   import { blockStages, blockProgress, type BlockStage } from "$lib/features/session/stage";
   import { openAllSignal } from "$lib/features/session/openAll";
   import { music } from "$lib/features/music/nowPlaying.svelte";
@@ -732,6 +733,16 @@
 
   // Done blocks fold to a line, the current one is lifted out as a card, the rest are "Up next".
   const stages = $derived($currentSession ? blockStages($currentSession) : new Map<string, BlockStage>());
+  // The next exercise opens by itself when one is finished; say so (the screen moves, a screen reader doesn't know).
+  let lastCurrent: string | null = null;
+  $effect(() => {
+    const cur = [...stages].find(([, v]) => v === "current")?.[0] ?? null;
+    const prev = lastCurrent;
+    lastCurrent = cur;
+    if (!prev || prev === cur || stages.get(prev) !== "done") return;
+    const nameOf = (id: string) => { const b = sortedBlocks.find((x) => x.id === id); return b ? blockDisplayName(b) : "Exercise"; };
+    announce(cur ? `${nameOf(prev)} done. ${nameOf(cur)} is next.` : `${nameOf(prev)} done. That was the last one.`);
+  });
   const setTotals = $derived(
     sortedBlocks.map(blockProgress).reduce((a, p) => ({ total: a.total + p.total, done: a.done + p.done }), { total: 0, done: 0 }),
   );

@@ -85,7 +85,8 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
   import QuickAddSheet from "$lib/features/nutrition/ui/QuickAddSheet.svelte";
   import WeekStrip from "$lib/features/nutrition/ui/WeekStrip.svelte";
   import NavOfferCard from "$lib/features/nutrition/ui/NavOfferCard.svelte";
-  import { MEAL_LABELS, fmtNum, macroLine } from "$lib/features/nutrition/ui/meals";
+  import { MEAL_LABELS, fmtNum, macroLine, macroSay } from "$lib/features/nutrition/ui/meals";
+  import Said from "$lib/components/Said.svelte";
   import { chip } from "$lib/features/nutrition/ui/style";
 
   const ui = $state({ loading: true, error: null as string | null });
@@ -439,6 +440,12 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
       { id: "saltG", label: "salt g", value: fmt(totals.saltG, 1), goal: goal("saltG", "6") },
     ];
   });
+
+  // The same four, read out with each number next to its nutrient.
+  const NUTRIENT_SAY: Record<string, string> = { fibreG: "fibre", sugarG: "sugar", satFatG: "saturated fat", saltG: "salt" };
+  const nutrientsSay = $derived(
+    (dayLabel ?? []).map((n) => `${NUTRIENT_SAY[n.id]} ${n.value}${n.goal ? ` of ${n.goal}` : ""} g`).join(", ").replace(/^./, (c) => c.toUpperCase()),
+  );
 </script>
 
 <PageHeader>
@@ -525,6 +532,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
         <a
           href="/nutrition/nutrients?date={dateIso}"
           class="mx-4 flex min-h-12 items-center gap-2.5 border-t border-border py-1.5 text-inherit"
+          aria-label="{nutrientsSay}. All nutrients"
           data-testid="day-nutrients-link"
         >
           <span class="grid flex-1 grid-cols-4 gap-1.5">
@@ -570,7 +578,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
         {@const open = !collapsed.includes(m)}
         <section class="select-none overflow-hidden rounded-2xl border border-border bg-card dark:border-transparent" data-testid="meal-{m}">
           <div class="flex items-center py-0.5 pl-1 pr-1">
-            <button
+            <h2 class="flex min-w-0 flex-1"><button
               type="button"
               class="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg pl-2 text-left"
               aria-expanded={open}
@@ -581,10 +589,10 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
               <span class="min-w-0 flex-1">
                 <span class="block text-[15px] font-semibold">{MEAL_LABELS[m]}</span>
                 <span class="block truncate text-xs text-muted-foreground tabular-nums">
-                  {#if all.length && mt}{fmtNum(mt.kcal)} kcal · {macroLine(mt)}{#if !open}{` · ${all.length} item${all.length === 1 ? "" : "s"}`}{/if}{:else if firstDownload === "loading"}<Skeleton class="mt-1 block h-3 w-1/2 rounded-md" aria-label="Loading" />{:else if firstDownload}Not downloaded yet{:else}Nothing yet{/if}
+                  {#if all.length && mt}{fmtNum(mt.kcal)} kcal · <Said text={macroLine(mt)} say={macroSay(mt)} />{#if !open}{` · ${all.length} item${all.length === 1 ? "" : "s"}`}{/if}{:else if firstDownload === "loading"}<Skeleton class="mt-1 block h-3 w-1/2 rounded-md" aria-label="Loading" />{:else if firstDownload}Not downloaded yet{:else}Nothing yet{/if}
                 </span>
               </span>
-            </button>
+            </button></h2>
             <a href={addHref(m)} class="flex size-11 shrink-0 items-center justify-center" aria-label="Add food to {MEAL_LABELS[m]}">
               <span class="flex size-8 items-center justify-center rounded-full bg-muted"><Plus class="size-4" strokeWidth={2.4} /></span>
             </a>

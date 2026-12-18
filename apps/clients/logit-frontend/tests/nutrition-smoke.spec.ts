@@ -495,7 +495,8 @@ test("favourites tab lists pinned foods and logs one in a tap", async ({ page })
   await page.getByRole("button", { name: "Add Oatly Barista" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await page.waitForURL(/\/nutrition$/);
-  await expect(page.getByText("Oatly Barista")).toBeVisible();
+  // In the meal, not the screen-reader line ("Oatly Barista added to Breakfast…") that also says it.
+  await expect(page.getByTestId("meal-breakfast").getByText("Oatly Barista")).toBeVisible();
 });
 
 test("tapping a diary item opens its amount sheet and editing the amount rescales it", async ({

@@ -14,6 +14,7 @@ import { onActiveOwnerChange } from "$lib/data/activeOwner";
 import { currentSession } from "$lib/stores/currentSession.store";
 import { apiClient } from "@logit/core/api/client";
 import { overlayOpen } from "$lib/stores/overlay.store";
+import { inertAround } from "$lib/components/sheet/sheet";
 
 type DriverInstance = ReturnType<typeof createDriver>;
 let currentDriver: DriverInstance | null = null;
@@ -150,6 +151,8 @@ export function startChapter(id: string, force = false) {
   save({ ...state, seen: { ...state.seen, [id]: true } });
 
   destroyActiveTour();
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  let release = () => {};
   currentDriver = createDriver({
     showProgress: true,
     progressText: "{{current}} / {{total}}",
@@ -158,6 +161,19 @@ export function startChapter(id: string, force = false) {
     doneBtnText: "Got it ✓",
     overlayOpacity: 0.6,
     steps,
+    // A real dialog for a screen reader: driver.js names it by its title; it also takes focus, shuts the page
+    // behind it, and gives focus back to what had it (Escape and Close are driver.js's own).
+    onPopoverRender: (popover) => {
+      popover.wrapper.setAttribute("aria-modal", "true");
+      popover.wrapper.tabIndex = -1;
+      release();
+      release = inertAround(popover.wrapper);
+      popover.wrapper.focus({ preventScroll: true });
+    },
+    onDestroyed: () => {
+      release();
+      opener?.focus({ preventScroll: true });
+    },
     onDestroyStarted: (_el, _step, opts) => {
       // Finished when closed on the last step; closing early only counts as seen.
       if (opts.driver.isLastStep()) void recordDone(id);

@@ -15,6 +15,7 @@
   import { lastTick, supersetAsk } from "$lib/features/session/stage";
   import { motionOK } from "$lib/transitions";
   import { profile } from "$lib/stores/profile.store";
+  import { announce } from "$lib/platform/announce.svelte";
   import MusicBar from "$lib/features/music/MusicBar.svelte";
 
   // The workout's bottom bar (merged design): it stands in for the nav during a workout.
@@ -84,6 +85,13 @@
     const working = [...d.sets].sort((a, b) => a.orderIndex - b.orderIndex).filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType));
     const i = working.findIndex((x) => x.id === n.set.id);
     return { name: d.exerciseName, set: i === -1 ? null : i + 1 };
+  });
+
+  // The clock is silent (a ticking live region would read every second): say once when the rest is over.
+  let announcedDone = false;
+  $effect(() => {
+    if (restDone && !announcedDone) announce(`Rest done${next ? `. Next: ${next.name}${next.set ? `, set ${next.set}` : ""}` : ""}`);
+    announcedDone = restDone;
   });
 
   // The superset card (canvas JnSiTTmdeKiEdWX7eUb6uj): while the rest of the set that raised it runs.

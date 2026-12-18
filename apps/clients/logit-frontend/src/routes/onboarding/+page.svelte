@@ -12,7 +12,8 @@
   // saved as an ordinary split on a weekday schedule, with each exercise's rep range set
   // from the goal and the days a week as the weekly target.
   import { afterNavigate, goto } from "$app/navigation";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { announce } from "$lib/platform/announce.svelte";
   import { get } from "svelte/store";
   import { fade } from "svelte/transition";
   import { ArrowLeft, Plus, X } from "lucide-svelte";
@@ -174,6 +175,17 @@
     if (choosesStyle && !order.includes(7)) order.push(7);
     if (experienced && !meetSet) order.splice(order.indexOf(7), 0, 10);
     return [order.indexOf(step) + 1, order.length];
+  });
+
+  const stepLabel = $derived(`Step ${progress[0]} of ${progress[1]}`);
+  // Said on arrival and when the total changes (the bar is silent): "Step 2 of 6: How long have you been lifting?"
+  $effect(() => {
+    const label = stepLabel;
+    if (step === 0) return;
+    void tick().then(() => {
+      const question = document.querySelector("h2")?.textContent?.trim();
+      announce(question ? `${label}: ${question}` : label);
+    });
   });
 
   // Android back: the previous step, and out of the app from the welcome screen even when the
@@ -546,7 +558,7 @@
   </div>
   <!-- One bar, not a segment per step: the step count is only known as the answers come in, and segments
        went 4, 7, 6 in one setup (agent rounds 24 and 26). -->
-  <div class="mt-2 mb-7 h-1 rounded-full bg-muted" role="img" aria-label="Step {progress[0]} of {progress[1]}">
+  <div class="mt-2 mb-7 h-1 rounded-full bg-muted" role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={progress[1]} aria-valuenow={progress[0]} aria-valuetext={stepLabel}>
     <div class="h-1 rounded-full bg-primary transition-[width] duration-300" style="width: {Math.round((progress[0] / progress[1]) * 100)}%"></div>
   </div>
 {/snippet}
@@ -596,7 +608,7 @@
       <p class="text-sm text-muted-foreground mb-6">Your plan and weights are built around it.</p>
       <div class="flex flex-col gap-2">
         {#each GOALS as goal (goal)}
-          <button type="button"
+          <button type="button" aria-pressed={answers.goal === goal}
             class="flex flex-col gap-0.5 min-h-[66px] rounded-xl px-4 py-3 text-left {answers.goal === goal ? 'border-2 border-primary bg-muted/50' : 'border border-border'}"
             onclick={() => pickGoal(goal)}>
             <span class="text-base font-semibold">{GOAL_LABELS[goal].title}</span>
@@ -613,11 +625,11 @@
   {:else if step === 2}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <p class="text-[13px] font-semibold text-muted-foreground mb-1.5">{echo}</p>
+      <p class="text-[13px] font-semibold text-muted-foreground mb-1.5"><span class="sr-only">{"Your goal: "}</span>{echo}</p>
       <h1 class="text-2xl font-bold leading-tight mb-6">How long have you been lifting?</h1>
       <div class="flex flex-col gap-2.5">
         {#each EXPERIENCE as e (e.id)}
-          <button type="button"
+          <button type="button" aria-pressed={answers.experience === e.id}
             class="flex flex-col gap-0.5 min-h-16 rounded-xl px-4 py-3.5 text-left {answers.experience === e.id ? 'border-2 border-primary bg-muted/50' : 'border border-border'}"
             onclick={() => pickExperience(e.id)}>
             <span class="text-base font-semibold">{e.title}</span>
@@ -681,11 +693,11 @@
   {:else if step === 3}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <p class="text-[13px] font-semibold text-muted-foreground mb-1.5">{echo}</p>
+      <p class="text-[13px] font-semibold text-muted-foreground mb-1.5"><span class="sr-only">{"Your goal: "}</span>{echo}</p>
       <h1 class="text-2xl font-bold leading-tight mb-6">How many days a week can you train?</h1>
       <div class="flex flex-col gap-2.5">
         {#each DAYS as d (d.days)}
-          <button type="button"
+          <button type="button" aria-pressed={answers.days === d.days}
             class="flex items-center justify-between min-h-14 rounded-xl px-4 text-left {answers.days === d.days ? 'border-2 border-primary bg-muted/50' : 'border border-border'}"
             onclick={() => pickDays(d.days)}>
             <span class="text-base font-semibold">{d.label}</span>
@@ -910,7 +922,7 @@
     </div>
 
   {:else if plan && firstDay}
-    <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
+    <div class="flex flex-col flex-1 px-6 pt-10 pb-7" aria-busy={building} in:fade={{ duration: 150 }}>
       {@render header()}
       <p class="text-[13px] font-semibold text-muted-foreground mb-1.5">Your plan</p>
       <h1 class="text-2xl font-bold leading-tight mb-3">{echo} in {plan.daysPerWeek} days a week</h1>
@@ -981,7 +993,7 @@
         <ul class="flex flex-col gap-1.5 text-sm">
           {#each firstDay.exercises as ex, i (ex.name)}
             {#if building}
-              <li class="h-5 rounded bg-background/70 animate-pulse" style="animation-delay: {i * 120}ms"></li>
+              <li aria-hidden="true" class="h-5 rounded bg-background/70 animate-pulse" style="animation-delay: {i * 120}ms"></li>
             {:else}
               <li class="flex justify-between gap-3" in:fade={{ duration: 120, delay: i * 60 }}>
                 <span>{ex.name}</span><span class="text-right text-muted-foreground tabular-nums">{setsLabel(ex)}{#if startsFrom(ex.name)}<span class="block text-xs">{startsFrom(ex.name)}</span>{/if}</span>

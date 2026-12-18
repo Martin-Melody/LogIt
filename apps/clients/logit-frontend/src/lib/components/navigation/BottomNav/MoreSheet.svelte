@@ -45,7 +45,7 @@
 
   <div
     class="fixed inset-x-0 bottom-0 z-50 rounded-t-xl border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
-    use:sheetDrag={{ onDismiss: onclose }} use:backDismiss={onclose}
+    aria-label="More" use:sheetDrag={{ onDismiss: onclose }} use:backDismiss={onclose}
     transition:sheetUp
   >
     <!-- Handle -->

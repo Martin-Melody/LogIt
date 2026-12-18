@@ -96,6 +96,8 @@
   import SwipeRevealRow from "$lib/features/session/ui/SwipeRevealRow.svelte";
   import SetOptionsSheet from "$lib/features/session/ui/SetOptionsSheet.svelte";
   import EffortPrompt from "$lib/features/session/ui/EffortPrompt.svelte";
+  import { announce } from "$lib/platform/announce.svelte";
+  import { nextSetsText, setDoneText } from "$lib/features/session/setAnnouncements";
   import { holdInPlace } from "$lib/features/session/ui/holdInPlace";
   import ActionSheet, { type ActionItem } from "$lib/components/ActionSheet.svelte";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
@@ -930,6 +932,7 @@
   }
 
   async function answerEffort(set: SetEntry, rpe: number) {
+    announceUntil = Date.now() + 2000;
     // A changed answer moves the next sets only when it newly says "3+" (an easy set stepped them up once).
     const was = data.sets.find((x) => x.id === set.id)?.rpe;
     await onMutate((s: WorkoutSession) => {
@@ -950,11 +953,33 @@
   let focusWeightSetId = $state<string | null>(null);
   let askedWeightFor: string | null = null;
 
+  /** "Set 2" as the row calls it (warm-ups aren't numbered). */
+  function workingName(set: SetEntry): string {
+    if (set.setType === "warmup") return "Warm-up";
+    const n = [...data.sets].sort(sortByOrderIndex).filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType)).findIndex((x) => x.id === set.id);
+    return n < 0 ? "Set" : `Set ${n + 1}`;
+  }
+  const loadText = (kg: number) => (bodyweight ? formatLoad(kg, get(profile).weightUnit, true) : formatWeight(kg, get(profile).weightUnit));
+
+  // After a tick or an effort answer the plan can move the sets still to do (the next set goes up): say so,
+  // since the boxes change silently. Only within two seconds of that tick or answer, not for the lifter's own typing.
+  let announceUntil = 0;
+  let plannedWeights = new Map<string, number>();
+  $effect(() => {
+    const todo = data.sets.filter((x) => !x.completed && x.setType !== "warmup" && !isContinuationSet(x.setType));
+    const before = plannedWeights;
+    plannedWeights = new Map(todo.map((x) => [x.id, x.weight]));
+    if (Date.now() > announceUntil) return;
+    const moved = todo.filter((x) => x.weight > 0 && before.has(x.id) && before.get(x.id) !== x.weight);
+    if (moved.length) announce(nextSetsText(moved.map((x) => ({ n: Number(workingName(x).slice(4)), load: loadText(x.weight) }))));
+  });
+
   async function handleComplete(setId: string) {
     const set = data.sets.find((s) => s.id === setId);
     if (!set) return;
 
     const wasCompleted = !!set.completed;
+    announceUntil = Date.now() + 2000;
 
     // Ticking an untouched set logs it. A planned set takes its planned reps; a
     // set with nothing planned and nothing entered opens for entry instead of
@@ -1006,6 +1031,7 @@
       supersetAsk.set(offer && firstAskFor(before!.id, offer) ? { ...offer, restSetId: setId } : null);
     }
 
+    if (!wasCompleted) announce(setDoneText(workingName(set), loadText(fill?.weight ?? set.weight), fill?.reps ?? set.reps, startsRest ? effectiveRest : null));
     await onMutate((s: WorkoutSession) => {
       const next = updateSet(s, blockId, setId, {
         ...(fill ?? {}),
@@ -1651,7 +1677,7 @@
           <p class="text-sm font-semibold">{emptyBarStart ? `Start with the empty bar: ${formatWeight(emptyBarKg, $profile.weightUnit)}` : "First time: start light"}</p>
           <p class="text-xs text-muted-foreground">Do {coachReps ?? (firstTimeMin > 1 && firstTimeMin < firstTimeReps ? `${firstTimeMin}–${firstTimeReps}` : firstTimeReps)} slow reps. After each set, say how many more you could have done: 3 or more and the next set goes up; 2 or fewer, that's your weight.</p>
           <!-- Named for what it opens: on an empty-bar start the header hides its How to, so this is it; otherwise it's the weight help (21.90). -->
-          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (emptyBarStart ? openHowTo() : (weightHelpOpen = true))}>{emptyBarStart ? "How to" : "Finding your weight"}</button>
+          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" aria-label={emptyBarStart ? `How to do ${data.exerciseName}` : undefined} onclick={() => (emptyBarStart ? openHowTo() : (weightHelpOpen = true))}>{emptyBarStart ? "How to" : "Finding your weight"}</button>
         {/if}
       </div>
     {/if}
