@@ -75,14 +75,12 @@ export async function tokenFor(server: ServerName, user: { username: string; pas
 export async function serverData(
   server: ServerName,
   user: { username: string; password: string },
-  /** Read as this phone (its X-Logit-Device and backup key): a Free account's backup is only readable from the phone that holds it. */
-  asPhone?: { deviceId: string | null; backupKey?: string | null },
+  /** Read as this phone (its X-Logit-Device): a Free account's backup is only readable from the phone that holds it. */
+  asPhone?: { deviceId: string | null },
 ) {
   const token = await tokenFor(server, user);
   type Row = { dataJson?: string | null; deletedAtMs?: number | null };
-  const deviceHeaders: Record<string, string> = asPhone?.deviceId
-    ? { "X-Logit-Device": asPhone.deviceId, "X-Logit-Backup-Key": asPhone.backupKey ?? "none" }
-    : {};
+  const deviceHeaders: Record<string, string> = asPhone?.deviceId ? { "X-Logit-Device": asPhone.deviceId } : {};
   const synced = <T>(path: string) =>
     call<T>(server, path, { token, headers: deviceHeaders }).catch((e: Error) => {
       if (e.message.includes(": 403 ")) return null;

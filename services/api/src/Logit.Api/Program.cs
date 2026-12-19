@@ -163,7 +163,7 @@ if (trustForwardedHeaders)
 }
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
-    p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader().WithExposedHeaders("X-Logit-Backup-Key")));
+    p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
 
 // Basic abuse control on social writes (post/comment/follow/block/report):
 // per-authenticated-user token bucket, falls back to per-IP for anonymous.

@@ -22,5 +22,5 @@ public record ForgotPasswordRequest(string Email);
 public record ResetPasswordRequest(string Token, string NewPassword);
 
 /// BackupElsewhere: a Free account whose backup another phone holds, left there for the app to ask about.
-public record AuthResponse(string AccessToken, string RefreshToken, UserDto User, bool IsSelfHosted, bool BackupElsewhere = false, string? BackupKey = null);
+public record AuthResponse(string AccessToken, string RefreshToken, UserDto User, bool IsSelfHosted, bool BackupElsewhere = false);
 public record UserDto(Guid Id, string Username, string DisplayName, string? AvatarUrl, string Tier, bool OnboardingCompleted);

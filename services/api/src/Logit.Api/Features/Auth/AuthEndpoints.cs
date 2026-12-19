@@ -107,7 +107,7 @@ public static class AuthEndpoints
 
         // The phone signing in holds a Free account's backup from now on (FreeBackup).
         var refresh = tokens.CreateRefreshToken(user.Id, DeviceLabel.From(httpRequest));
-        var backupKey = Sync.FreeBackup.MoveTo(user, httpRequest.Headers[Sync.FreeBackup.DeviceHeader], httpRequest.Headers[Sync.FreeBackup.KeyHeader]);
+        Sync.FreeBackup.MoveTo(user, httpRequest.Headers[Sync.FreeBackup.DeviceHeader]);
         user.RefreshTokens.Add(refresh);
 
         db.Users.Add(user);
@@ -123,7 +123,7 @@ public static class AuthEndpoints
             throw;
         }
 
-        return Results.Ok(BuildAuthResponse(user, refresh, tokens, config) with { BackupKey = backupKey });
+        return Results.Ok(BuildAuthResponse(user, refresh, tokens, config));
     }
 
     private static async Task<IResult> GetRegistrationInfo(IConfiguration config, AppDbContext db, Admin.AdminKeys keys) =>
@@ -192,11 +192,11 @@ public static class AuthEndpoints
             && user.Tier == UserTier.Free
             && device is not null && user.BackupDeviceId is not null && user.BackupDeviceId != device;
         var refresh = tokens.CreateRefreshToken(user.Id, DeviceLabel.From(httpRequest));
-        var backupKey = elsewhere ? null : Sync.FreeBackup.SignIn(user, device, httpRequest.Headers[Sync.FreeBackup.KeyHeader]);
+        if (!elsewhere) Sync.FreeBackup.MoveTo(user, device);
         db.RefreshTokens.Add(refresh);
         await db.SaveChangesAsync();
 
-        return Results.Ok(BuildAuthResponse(user, refresh, tokens, config) with { BackupElsewhere = elsewhere, BackupKey = backupKey });
+        return Results.Ok(BuildAuthResponse(user, refresh, tokens, config) with { BackupElsewhere = elsewhere });
     }
 
     private static async Task<IResult> Refresh(
