@@ -39,6 +39,8 @@ export type HistoryEntry = {
   inProgress: boolean;
 };
 
+import { planningOn } from "$lib/stores/planning.store";
+
 export type History = {
   /** Newest first; a running workout first of all. */
   entries: HistoryEntry[];
@@ -62,7 +64,7 @@ export function buildHistory(
   const prs = historyPRs(sessions, before, assistedOf);
   const entries: HistoryEntry[] = sessions.map((session) => {
     const inferred = session.source ? null : inferSplitDay(session, splits);
-    const autoTitle = sessionTitle({ ...session, name: null }, { musclesOf, inferredDayName: inferred?.dayName });
+    const autoTitle = sessionTitle({ ...session, name: null }, { musclesOf, inferredDayName: inferred?.dayName, byDate: !planningOn() });
     return {
       session,
       title: session.name?.trim() || autoTitle,

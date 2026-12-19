@@ -99,8 +99,7 @@
           <TriangleAlert class="mt-0.5 size-[18px] shrink-0 text-warning" />
           <div class="flex flex-col gap-2">
             <p class="text-[13px] leading-normal">
-              You still pay for <strong>{billing.status?.subscription?.plan}</strong> through Google Play. Deleting your account
-              <strong>doesn't cancel it</strong>. Cancel in Google Play first, or you'll keep being charged.
+              Your subscription is billed by Google Play. Cancel it there too, or it keeps renewing.
             </p>
             <Button variant="outline" size="sm" class="self-start" onclick={() => void billing.openSubscriptions(billing.status?.subscription?.productId)}>
               Cancel {billing.status?.subscription?.plan} in Google Play

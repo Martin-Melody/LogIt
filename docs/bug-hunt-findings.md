@@ -2394,11 +2394,11 @@ To run it again: `AXE_JS=<path to axe.min.js> AXE_OUT=<file> npx playwright test
 | S.6 | medium | No request size limits, no length caps, images decoded before their size was checked | fixed (13a7fe8d) |
 | S.7 | medium | Crash-report limit keyed on a header the sender chooses | fixed (45493868) |
 | S.8 | low | No password minimum on the server; no limit on forgot/reset password | fixed (8788e9ea): 8 characters, 5 resets per 10 minutes |
-| S.9 | medium | A muted or removed group member can leave and rejoin; every member sees the invite code | open: needs a ban row that survives leaving |
-| S.10 | medium | A Free account gets every Pro sync route by sending any `X-Logit-Device` header | open: the free backup needs a server-issued device id |
-| S.11 | medium | Deleting an account doesn't cancel its own Play or Stripe subscription; `PlanSuggestion` rows stay | open |
-| S.12 | low | A deleted plugin's id and version can be published again with other code | open |
-| S.13 | low | The admin key path still exists in code. Production has no `ADMIN_KEY` set (checked 18 Dec) | open: remove the path |
+| S.9 | medium | A muted or removed group member can leave and rejoin; every member sees the invite code | fixed (9d2bcf2f): removal and mute write a GroupBan row that Leave keeps, checked by join, ask and forum posts; the invite code goes to organisers, moderators and Open groups only |
+| S.10 | medium | A Free account gets every Pro sync route by sending any `X-Logit-Device` header | kept as it was for the backup: it is the account owner reaching their own data past their own plan, and nothing a phone sends can't be copied by its owner. Two fixes were built and backed out (32.9). Fixed (8638507d): a downgraded coach reads nothing via ?clientId= |
+| S.11 | medium | Deleting an account doesn't cancel its own Play or Stripe subscription; `PlanSuggestion` rows stay | fixed (658aad51): Stripe plan cancelled on delete (failure logged), plan suggestions and stale ids removed in one transaction; Play shown in the dialogs |
+| S.12 | low | A deleted plugin's id and version can be published again with other code | fixed (d7190b5f): RetiredPlugin keeps the id with its owner and highest version; bundles send nosniff |
+| S.13 | low | The admin key path still exists in code. Production has no `ADMIN_KEY` set (checked 18 Dec) | fixed (0c191449): the key is off unless Deployment:SelfHosted, or Development/the test host |
 | S.14 | kept | Reusing a rotated refresh token is refused but doesn't sign the session out: on gym Wi-Fi that's a lost reply far more often than a stolen token (and Martin's rule: sessions end only on a password reset) | kept |
 
 ### Sinead: Android emulator, text size 1.3, airplane mode mid-workout (round 25's hard conditions, on the fixed build)
@@ -2431,3 +2431,61 @@ Signed in, trained through a lost signal, came back from the home screen to a ru
 | 31.81 | Sessions list: "7 exercises" for a workout where 2 were done | fixed (01fca896): only exercises with a logged set are counted and named |
 | 31.82 | Coach web: "Done · 3 of 6 sets" for a workout ended early | fixed (e4275efc): "Ended early · 3 of 6 sets" on the coach's web and phone |
 | 31.83 | Web join page, step 3 "Pick your training days" when the coach already set them | fixed (c4815349): "Start week 1" when the program has its days |
+
+## Round 32 (18 Dec 2026): the five open calls from round 31
+
+Martin's call: "we can go with your suggestions here". Mock-ups (9 boards: just log JL1–JL5, packages PK1–PK4) approved before building.
+
+| # | What | Status |
+|---|---|---|
+| 32.1 | "Just let me log" (31.48, parked 1 Dec): a lifter who wants a notebook was pushed through plans and suggested weights | built: "Just log my workouts" on the welcome screen and one "Plan my weights" switch in Settings (`planningOn()` in core). With it off a workout keeps empty boxes, asks nothing, finishes straight Home; Home says "Ready when you are" and offers suggestions once, after ten workouts |
+| 32.2 | Packages without card payments (31.61): with Stripe off a coach couldn't offer anything | built: a package is Free or "pay me directly" (with a note on how); the coach marks a client paid; Payments shows Packages and who has paid without Stripe. The phone answers the offer and shows Paid to / Due, but no price or how-to-pay text (Play payments policy): that is on the web |
+| 32.3 | S.9–S.13 | fixed, see the round 31 security table. S.10 for the Free backup was backed out (32.9) |
+| 32.4 | Hard words (31.17) | fixed (589eb77c): plainer words in setup, Home, the finish screen, nutrition targets and the reps-left question |
+| 32.5 | 12-hour times on US phones (31.66) | fixed (53d428cc): `formatClock` follows the phone's own convention |
+| 32.6 | Low-contrast greys (A11Y.4–6) | fixed (6c023703): toasts, macro labels, tags and placeholders pass in both themes |
+| 32.7 | Screen-reader pass (a tester given only the accessibility tree, not the pixels): no screen titles, sheets that didn't take focus, changes nothing announced, tables and headings read as loose text | fixed (6aa82545 … 33895594): every screen has a title, one polite announcer, sheets and dialogs take focus and give it back, setup says what is picked, the workout announces a set done / next weights / rest ending, meals and Home cards are headings, a past workout's sets are a table |
+
+### Found by the full suites after merging the six pieces
+
+| # | What | Status |
+|---|---|---|
+| 32.8 | The Home tour had become a modal with the page behind it inert, so the control each step points at couldn't be used (9 phone journeys and J9 failed) | fixed (4cce5c0b): a labelled, non-modal dialog; sheets stay modal |
+| 32.9 | S.10's first fix tied a Free backup to the signed-in session: a token refresh, signing out and in, or the same phone reading its backup lost it. The second (a key the server gives the phone) raced: an updated phone sends several sync requests at once, each could be given a different key, and the phone would be told its backup is on another phone | both backed out: the backup rule is main's again (the phone's id). No migration for it |
+| 32.10 | S.10's coach rule shut out a Free coach trying coaching with their own sample clients (403 on reviews) | fixed (1759dfcc): `CoachAccess.ActiveRelationship` uses the same rule as `RequireCoaching` |
+| 32.11 | Journey word budgets counted screen-reader-only text; the More menu counted as an opened sheet | fixed in the journey counter (4cce5c0b): it counts what a sighted person reads. No budget was raised |
+| 32.12 | Nutrition: with the longer "Set a goal…" copy, Dinner sits under the bottom bar on a small phone until scrolled | test scrolls first (813134f9); the layout itself is as before |
+
+### Fresh testers on the built branch (three, on sonnet)
+
+Nora (12 years of paper notebooks): "I told it I just want to log and it left me alone." No question, suggested weight or plan in two workouts; what she typed is what was saved. Pat and Orla (coach on the web, client on the phone): a pay-me-directly and a free package made, offered by username, taken, marked paid, and "Paid" shown on both sides. Bea (screen reader, outline only): account, workout, finish, Settings and a food added, every task done; sets done and food added were announced.
+
+| # | What | Status |
+|---|---|---|
+| 32.13 | Just logging: the exercise folds shut each time its last set is ticked, so adding one more set means opening it again (Nora, Bea); "That was the last one" is announced too early | fixed: with planning off the last exercise stays open until another is added |
+| 32.14 | A client with an account who taps "I have a coach" in setup is asked for a code, though the coach invited them by username | fixed: the screen shows "{coach} wants to coach you" and goes to the invite |
+| 32.15 | "Paid to 19 Jan 2027" reads like money paid to someone | fixed: "Paid until 19 Jan 2027" on both sides |
+| 32.16 | Coach setup: Payments "Only if clients pay you through LogIt… Stripe" hides that packages live there; the invite dialog says the card is "in their messages" | fixed (wording) |
+| 32.17 | Orla's phone shows no price and no bank details | kept: prices stay off the phone; "See the details" opens the website (the tester's tool can't follow a new tab) |
+| 32.18 | A direct-pay client is "Due" the day they join; marking paid can't take a date or amount | open |
+| 32.19 | A workout across midnight is Friday on its own page and Saturday on Home | open |
+| 32.20 | Just logging: "Today's effort 100%" still in the workout menu; "First time" and "Last time" notes; Home row names only the top lift | open (small) |
+| 32.21 | Screen reader: nothing says an account was made or a workout saved; "Free · Not backed up yet" right after signing up; a dialog opening isn't announced (focus does move); an "alert Reordering" region on Nutrition | open |
+| 32.22 | "Just log my workouts" skips making an account; both testers found it only under Profile | open (by design: an account is optional) |
+
+### Decisions made (Martin can overrule)
+
+- Prices stay off the phone for coach packages.
+- "Plan my weights" off is the existing progression setting, not a second mode; turning it off and on puts the algorithm back to the default.
+- A downgraded coach keeps the relationship but reads nothing.
+- The admin key works only on self-hosted servers and in development; production has no first-admin route by key (deploy/production/README.md).
+- Refresh-token reuse still only refuses (S.14).
+
+### Left open
+
+- An exercise with its own algorithm still gets suggestions with planning off.
+- No list of banned group members for organisers (un-ban is by username).
+- S.10 for the Free backup (see above): closing it properly means the server counting devices, not trusting a header.
+- Sessions calendar: future days are disabled buttons.
+- 31.5 (food ranking on a phone), 31.80 (labels).
+- Not done on a real phone: TalkBack by hand, reminders, deleted-account sign-out, the rest-alert prompt.

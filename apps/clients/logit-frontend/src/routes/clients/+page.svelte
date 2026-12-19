@@ -119,7 +119,7 @@
         <LockCard
           plan="Studio"
           title="Coach your own clients"
-          text="With Studio you can invite clients, see their training, nutrition and habits once they accept, and give them programs, macro targets and check-ins."
+          text="With Studio you can invite clients, see their training, nutrition and habits once they accept, and give them programs, calorie and protein targets and check-ins."
         />
         <!-- J15: try it first, with sample clients, on the web (programs and forms are built on a big screen). -->
         <Button class="mt-3 h-12 w-full text-[15px]" disabled={tryingCoaching} onclick={() => void tryCoaching()}>Try it with sample clients</Button>
@@ -139,7 +139,7 @@
                   {#if x.button}
                     <!-- Mock-up F13 (round 27): the row opens the client, the button is the quick action; "Nudged" once sent. -->
                     <div class="flex min-h-14 items-center gap-3 px-3 py-2.5">
-                      <a href={x.clientHref ?? x.href} class="min-w-0 flex-1 text-inherit no-underline"><span class="block text-[15px] font-medium">{x.title}</span><span class="block text-[13px] text-muted-foreground">{x.nudgedAtMs ? `Nudged ${new Date(x.nudgedAtMs).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" })}` : x.detail}</span></a>
+                      <a href={x.clientHref ?? x.href} class="min-w-0 flex-1 text-inherit no-underline"><span class="block text-[15px] font-medium">{x.title}</span><span class="block text-[13px] text-muted-foreground">{x.nudgedAtMs ? `Nudged ${new Date(x.nudgedAtMs).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}` : x.detail}</span></a>
                       {#if x.nudgedAtMs}<span class="flex h-9 items-center gap-1.5 px-2 text-[13px] text-muted-foreground"><Check class="size-3.5" aria-hidden="true" />Nudged</span>
                       {:else}<Button size="sm" variant="outline" class="h-9" href={x.href}>{x.button}</Button>{/if}
                     </div>

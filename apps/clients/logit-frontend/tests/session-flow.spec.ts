@@ -481,14 +481,14 @@ test.describe("managing sets", () => {
     await goToSession(page);
 
     await expect(page.locator('[data-testid="set-number"]')).toHaveCount(1);
-    await page.getByRole("button", { name: "Warm-up ramp" }).click();
+    await page.getByRole("button", { name: "Warm-up sets" }).click();
 
     // bar 20 + 40/60/80% of 100 → 4 warm-ups, then the working set = 5 rows.
     await expect(page.locator('[data-testid="set-number"]')).toHaveCount(5);
     // First row is a warm-up (W badge).
     await expect(page.locator("main").getByText("W", { exact: true }).first()).toBeVisible();
     // Offer is gone once warm-ups exist.
-    await expect(page.getByRole("button", { name: "Warm-up ramp" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Warm-up sets" })).toHaveCount(0);
   });
 
   test("marking a set complete toggles its visual state", async ({ page }) => {
@@ -1230,6 +1230,12 @@ test("every workout-screen control is at least 40px tall", async ({ page }) => {
 // ── Finish session ────────────────────────────────────────────────────────────
 
 test.describe("finish session", () => {
+  // The recap with its next weights and records is the one for planning on (Settings › Training › Plan my
+  // weights); seedSession's "suggestions off" is planning off, whose recap is just what you did (just-log.spec.ts).
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("logit:progression:config:v1", JSON.stringify({ algorithmId: "linear-progression" })));
+  });
+
   test("'Finish workout' shows the recap screen", async ({ page }) => {
     await seedSession(page, {
       session: makeSession([
@@ -1277,10 +1283,38 @@ test.describe("finish session", () => {
     // "Sets" stat label in recap (exact match avoids "2 sets" exercise count chip)
     await expect(page.getByText("Sets", { exact: true })).toBeVisible();
     await expect(page.getByText("2", { exact: true }).first()).toBeVisible();
+    // Read as one unit with its final number at once, not part-way through the count-up ("2 Sets" for 3).
+    await expect(page.getByRole("group", { name: "Sets: 2" })).toBeVisible();
 
     // Per-exercise breakdown lists what was done.
     await expect(page.getByText("What you did")).toBeVisible();
     await expect(page.getByText("100×5").first()).toBeVisible();
+  });
+
+  test("ticking a set says so to a screen reader", async ({ page }) => {
+    await seedSession(page, {
+      session: makeSession([makeStrengthBlock("b1", 0, "Bench Press", [makeSet("s1", 0, 5, 100), makeSet("s2", 1, 5, 100)])]),
+    });
+    await goToSession(page);
+
+    await page.getByRole("button", { name: "Mark complete" }).first().click();
+    await expect(page.locator("[aria-live=polite]").getByText(/^Set 1 done, 100 kg × 5\./)).toBeAttached();
+  });
+
+  test("an open menu is a modal: the page behind is inert and focus comes back", async ({ page }) => {
+    await seedSession(page, {
+      session: makeSession([makeStrengthBlock("b1", 0, "Bench Press", [makeSet("s1", 0, 5, 100)])]),
+    });
+    await goToSession(page);
+
+    const trigger = page.getByRole("button", { name: "More actions for Bench Press" });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("button", { name: "Close" })).toBeAttached();
+    expect(await page.getByRole("button", { name: "Finish workout" }).evaluate((el) => !!el.closest("[inert]"))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(trigger).toBeFocused();
   });
 
   test("recap keeps the buttons on screen with a long summary", async ({ page }) => {

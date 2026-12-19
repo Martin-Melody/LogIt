@@ -170,9 +170,76 @@ export function handleBack(): boolean {
   return true;
 }
 
-/** Svelte action: while mounted, back closes this. */
-export function backDismiss(_node: HTMLElement, close: () => void) {
+// ── A modal for assistive tech ─────────────────────────────────────────────────
+
+/**
+ * Makes everything outside `modal` inert (unreachable, unread) until the returned function is called.
+ * Only the branches that don't hold the modal, and never a live region (toasts and announcements must
+ * still be heard). Elements already inert (a dialog under this one) are left to whoever made them so.
+ * A sheet's dimmed backdrop (an empty fixed full-screen element: tap it to close) stays tappable but is
+ * hidden from a screen reader, which closes the sheet by its own Close button.
+ */
+export function inertAround(modal: HTMLElement): () => void {
+  const path = new Set<Element>();
+  for (let el: Element | null = modal; el; el = el.parentElement) path.add(el);
+  const undo: (() => void)[] = [];
+  const walk = (parent: Element) => {
+    for (const child of Array.from(parent.children)) {
+      if (child === modal || !(child instanceof HTMLElement) || child.matches("script, style, [aria-live]")) continue;
+      if (path.has(child) || child.querySelector("[aria-live]")) walk(child);
+      else if (child.classList.contains("fixed") && child.classList.contains("inset-0") && !child.childElementCount) {
+        const had = child.getAttribute("tabindex");
+        child.setAttribute("aria-hidden", "true");
+        child.tabIndex = -1;
+        undo.push(() => {
+          child.removeAttribute("aria-hidden");
+          if (had === null) child.removeAttribute("tabindex");
+          else child.setAttribute("tabindex", had);
+        });
+      } else if (!child.inert) {
+        child.inert = true;
+        undo.push(() => (child.inert = false));
+      }
+    }
+  };
+  walk(document.body);
+  return () => undo.forEach((u) => u());
+}
+
+/** The one close control a modal always has for a screen reader: invisible, a real button in the corner of the
+ * grab-bar strip (nothing else lives there), shown when keyboard-focused. */
+export const SR_CLOSE_CLASS =
+  "absolute end-0 top-0 flex h-6 w-16 items-center justify-center rounded-md text-xs font-medium opacity-0 focus-visible:bg-muted focus-visible:opacity-100";
+
+/** A sheet is a modal dialog: focus goes into it when it opens and back to what opened it when it closes. */
+function modalFocus(node: HTMLElement, close: () => void): () => void {
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  if (!node.getAttribute("role")) node.setAttribute("role", "dialog");
+  node.setAttribute("aria-modal", "true");
+  if (!node.hasAttribute("tabindex")) node.tabIndex = -1;
+  const release = inertAround(node);
+  // A sheet that has no Close of its own (the backdrop was the only one) gets it.
+  let closeBtn: HTMLButtonElement | null = null;
+  if (!Array.from(node.querySelectorAll("button")).some((b) => /^close\b/i.test(b.getAttribute("aria-label") ?? b.textContent?.trim() ?? ""))) {
+    closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = SR_CLOSE_CLASS;
+    closeBtn.textContent = "Close";
+    closeBtn.addEventListener("click", () => close());
+    node.append(closeBtn);
+  }
+  if (!node.contains(document.activeElement)) node.focus({ preventScroll: true });
+  return () => {
+    release();
+    closeBtn?.remove();
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
+  };
+}
+
+/** Svelte action: while mounted, back closes this, and it is a modal dialog for a screen reader. */
+export function backDismiss(node: HTMLElement, close: () => void) {
   let current = close;
+  const leave = modalFocus(node, () => current());
   const entry = { close: () => current() };
   stack.push(entry);
   // Escape too (a keyboard, the web build), but only for the newest: a dialog on top handles its own.
@@ -189,6 +256,7 @@ export function backDismiss(_node: HTMLElement, close: () => void) {
     },
     destroy() {
       window.removeEventListener("keydown", onKey);
+      leave();
       const i = stack.lastIndexOf(entry);
       if (i >= 0) stack.splice(i, 1);
     },

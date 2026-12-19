@@ -67,6 +67,7 @@ export const FEATURES: Feature[] = [
     table: "Workouts, splits and progression",
     can: [
       "Log offline; nothing needs a signal",
+      "Just log: no plan and no suggested weights, turned on or off with Plan my weights in Settings › Training",
       "Supersets, circuits, cardio and mobility in one workout",
       "Read every session on the web dashboard (Pro)",
     ],
@@ -107,7 +108,7 @@ export const FEATURES: Feature[] = [
       "Plan a season: blocks in a row to a meet, a goal or a date, with openers in meet week",
       "Take an easier week every 5th week with no split at all",
       "Change any week's type, or make one your own (heavy singles on the lifts you pick)",
-      "Pick up where you left off after a break; nothing counts as missed",
+      "Start again after a break; nothing counts as missed",
       "Plan the block week by week and draft the next one on the web (Pro)",
       "See what worked at a block's end, and let next block's sets follow it (asked, or automatically, with Undo)",
       "Compare every block, and try a planner on your own past blocks before using it (Pro web)",
@@ -170,7 +171,7 @@ export const FEATURES: Feature[] = [
     title: "Nutrition",
     section: "Body",
     plan: "Free",
-    summary: "Log food, set calorie and macro targets, save recipes and meals.",
+    summary: "Log food, set calorie, protein, carb and fat targets, save recipes and meals.",
     web: ["/nutrition", "/nutrition/goal", "/nutrition/insights"],
     phone: [
       "/nutrition", "/nutrition/log", "/nutrition/lookup", "/nutrition/nutrients", "/nutrition/goal", "/nutrition/plan", "/nutrition/plan/grocery", "/nutrition/insights",
@@ -584,11 +585,11 @@ export const FEATURES: Feature[] = [
   },
   {
     id: "coach-habits-nutrition",
-    title: "Habits and macro targets",
+    title: "Habits and nutrition targets",
     section: "Coaching",
     plan: "Studio",
     freeWithSamples: true,
-    summary: "Give clients daily habits and calorie and macro targets.",
+    summary: "Give clients daily habits and nutrition targets.",
     web: ["/clients/[id]/habits/[habitId]", "/clients/[id]/nutrition"],
     whereWeb: "Coaching › Clients › a client",
     docs: "/docs/coaching/habits-and-nutrition",
@@ -633,7 +634,7 @@ export const FEATURES: Feature[] = [
     server: [
       "/coach/payments", "/coach/payments/connect", "/coach/payments/refresh", "/coach/payments/settings",
       "/coach/payments/packages", "/coach/payments/packages/{packageId}", "/coach/links/{linkId}/package",
-      "/coach/payments/clients/{relationshipId}/rule", "/coach/payments/clients/{relationshipId}/paid-elsewhere",
+      "/coach/payments/clients/{relationshipId}/rule", "/coach/payments/clients/{relationshipId}/paid-elsewhere", "/coach/payments/clients/{relationshipId}/mark-paid",
       "/coach/payments/clients/{relationshipId}/stop", "/coach/payments/clients/{relationshipId}/receipts",
       "/coach/payments/clients/{relationshipId}/refund", "/coach/payments/clients/{relationshipId}/change-package",
       "/coach/payments/stop",

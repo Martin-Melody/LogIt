@@ -268,7 +268,7 @@
       bind:this={nameInput}
       aria-label="Recipe name"
       placeholder="Recipe name"
-      class="w-full bg-transparent py-1 text-[26px] font-bold tracking-tight outline-none placeholder:text-muted-foreground/60"
+      class="w-full bg-transparent py-1 text-[26px] font-bold tracking-tight outline-none placeholder:text-muted-foreground"
       value={r.name}
       oninput={(e) => changed({ ...r, name: e.currentTarget.value })}
     />
@@ -317,7 +317,7 @@
           {/if}
         {:else}
           <p class="text-sm">Weigh the pot after cooking to log this by the gram.</p>
-          {#if totals}<p class="mt-1 text-xs text-muted-foreground tabular-nums">Whole recipe {fmtNum(totals.kcal)} kcal · {macroLine(totals)}</p>{/if}
+          {#if totals}<p class="mt-1 text-xs text-muted-foreground tabular-nums">Whole recipe {fmtNum(totals.kcal)} kcal · {macroLine(totals, true)}</p>{/if}
         {/if}
       {:else}
         <p class="flex items-baseline gap-2"><span class="text-[28px] font-bold tabular-nums">{fmtNum(r.perServing.kcal)}</span><span class="text-[13px] text-muted-foreground">kcal per serving{r.cookedWeightG ? ` (${fmtNum(r.cookedWeightG / r.servings)} g)` : ""}</span></p>
@@ -360,7 +360,7 @@
         <textarea
           rows="3"
           placeholder="Method, links, what to change next time"
-          class="w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground/70"
+          class="w-full resize-none bg-transparent outline-none placeholder:text-muted-foreground"
           value={r.notes ?? ""}
           oninput={(e) => changed({ ...r, notes: e.currentTarget.value || undefined })}
         ></textarea>

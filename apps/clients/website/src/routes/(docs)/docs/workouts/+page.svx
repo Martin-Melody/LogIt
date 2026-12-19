@@ -16,7 +16,7 @@ Tap Start on Home's Today card. With an active split, today's day loads with its
 start an empty workout. The exercise you're on is lifted out as a card; the ones you've finished fold to
 one line with what you did, and the rest wait under Up next with their plan in blue. Tap any of them to
 open it. Tap the circle on a set when you've done it: it fills in what was planned and starts your rest
-timer. Under the set, **Reps left?** asks how many more you could have done: tap 3+, 2, 1 or 0, or ignore
+timer. Under the set, **How many more could you do?** (or **Reps left?** on a narrow screen) asks: tap 3+, 2, 1 or 0, or ignore
 it. It stays until you tick your next set, then folds into a small tag like "2 left" on that set; tap
 the tag to change your answer. Settings › Workout › Ask how hard a set was has Every set, Last set or
 Off. While you rest, a panel at the bottom shows the next exercise and set, the clock and −15 and +15;
@@ -36,6 +36,14 @@ workout:
 <HowTo id="app.session" />
 
 Dips and pull-ups with weight added are planned from your body weight plus the weight you add, so the plan follows your real strength. Keep your weight up to date (see [Bodyweight](/docs/bodyweight)). Sled push and yoke carry log weight and distance. Signed in and can't reach the server? The workout says "Offline" at the top; it's saved on your phone and syncs when you're back online.
+
+## Just logging
+
+If you only want a notebook, tap **Just log my workouts** when you first open LogIt (or **I just want to log** on the first setup question). There are no setup questions and no plan, and nothing is suggested. Home says **Ready when you are** with **Start a workout**, **Repeat last workout** and **Log a past workout**, then your recent sessions and what you've done this month.
+
+In a workout the weight and reps boxes stay empty until you type, and **Last time** beside them shows what you did before, to read, not to beat. LogIt asks no **Reps left?**, changes none of your sets and starts no rest timer; turn a rest timer on in Settings › Workout if you want one. A workout with no name is called "Workout · Fri 18 Dec", and one you log afterwards has no length unless you give it times. When you finish you see Time, Sets, what you lifted and your heaviest yet, then Save workout takes you straight Home.
+
+The switch is **Plan my weights** in Settings › Training (it's the same setting as turning suggestions off under Progression). Turn it on and LogIt suggests weights from the workouts you've already logged; turn it off again and nothing you logged changes. After your tenth logged workout Home asks once whether you want suggestions.
 
 ## On the web
 

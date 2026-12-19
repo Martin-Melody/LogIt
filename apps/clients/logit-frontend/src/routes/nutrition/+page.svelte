@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import { bodyweightKgNow } from "@logit/core/domain/bodyweight";
   import { formatRate } from "@logit/core/domain/units";
   import { trainingDayOn } from "$lib/features/nutrition/trainingDay";
@@ -35,7 +36,6 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
   import DateField from "$lib/components/ui/date-field";
   import {
     copyDiaryItems,
-    timeOfDay,
     createDiaryDay,
     dayTotals,
     dayNutrients,
@@ -85,7 +85,8 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
   import QuickAddSheet from "$lib/features/nutrition/ui/QuickAddSheet.svelte";
   import WeekStrip from "$lib/features/nutrition/ui/WeekStrip.svelte";
   import NavOfferCard from "$lib/features/nutrition/ui/NavOfferCard.svelte";
-  import { MEAL_LABELS, fmtNum, macroLine } from "$lib/features/nutrition/ui/meals";
+  import { MEAL_LABELS, fmtNum, macroLine, macroSay } from "$lib/features/nutrition/ui/meals";
+  import Said from "$lib/components/Said.svelte";
   import { chip } from "$lib/features/nutrition/ui/style";
 
   const ui = $state({ loading: true, error: null as string | null });
@@ -435,10 +436,16 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
     return [
       { id: "fibreG", label: "fibre g", value: fmt(totals.fibreG, 0), goal: goal("fibreG", "30") },
       { id: "sugarG", label: "sugar g", value: fmt(totals.sugarG, 0), goal: goal("sugarG", "") },
-      { id: "satFatG", label: "sat fat g", value: fmt(totals.satFatG, 0), goal: goal("satFatG", "30") },
+      { id: "satFatG", label: "saturated fat g", value: fmt(totals.satFatG, 0), goal: goal("satFatG", "30") },
       { id: "saltG", label: "salt g", value: fmt(totals.saltG, 1), goal: goal("saltG", "6") },
     ];
   });
+
+  // The same four, read out with each number next to its nutrient.
+  const NUTRIENT_SAY: Record<string, string> = { fibreG: "fibre", sugarG: "sugar", satFatG: "saturated fat", saltG: "salt" };
+  const nutrientsSay = $derived(
+    (dayLabel ?? []).map((n) => `${NUTRIENT_SAY[n.id]} ${n.value}${n.goal ? ` of ${n.goal}` : ""} g`).join(", ").replace(/^./, (c) => c.toUpperCase()),
+  );
 </script>
 
 <PageHeader>
@@ -493,8 +500,8 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
             <span class="block text-sm text-muted-foreground">Your goal hasn't downloaded yet.</span>
           {/if}
         {:else if !nut?.goal && !nut?.coachPlan}
-          <span class="flex items-center gap-2 text-sm font-medium"><Target class="size-4" /> Set a goal to get calorie and macro targets</span>
-          <span class="mt-1 block text-xs text-muted-foreground tabular-nums">Eaten so far: {fmtNum(eaten.kcal)} kcal · {macroLine(eaten)}</span>
+          <span class="flex items-center gap-2 text-sm font-medium"><Target class="size-4" /> Set a goal to get calorie, protein, carb and fat targets</span>
+          <span class="mt-1 block text-xs text-muted-foreground tabular-nums">Eaten so far: {fmtNum(eaten.kcal)} kcal · {macroLine(eaten, true)}</span>
         {:else}
           <span class="flex items-center justify-between">
             <span class="text-xs font-medium text-muted-foreground">{kcalLeft !== null && kcalLeft < 0 ? "Over by" : "Calories left"}</span>
@@ -525,6 +532,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
         <a
           href="/nutrition/nutrients?date={dateIso}"
           class="mx-4 flex min-h-12 items-center gap-2.5 border-t border-border py-1.5 text-inherit"
+          aria-label="{nutrientsSay}. All nutrients"
           data-testid="day-nutrients-link"
         >
           <span class="grid flex-1 grid-cols-4 gap-1.5">
@@ -570,7 +578,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
         {@const open = !collapsed.includes(m)}
         <section class="select-none overflow-hidden rounded-2xl border border-border bg-card dark:border-transparent" data-testid="meal-{m}">
           <div class="flex items-center py-0.5 pl-1 pr-1">
-            <button
+            <h2 class="flex min-w-0 flex-1"><button
               type="button"
               class="flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-lg pl-2 text-left"
               aria-expanded={open}
@@ -581,10 +589,10 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
               <span class="min-w-0 flex-1">
                 <span class="block text-[15px] font-semibold">{MEAL_LABELS[m]}</span>
                 <span class="block truncate text-xs text-muted-foreground tabular-nums">
-                  {#if all.length && mt}{fmtNum(mt.kcal)} kcal · {macroLine(mt)}{#if !open}{` · ${all.length} item${all.length === 1 ? "" : "s"}`}{/if}{:else if firstDownload === "loading"}<Skeleton class="mt-1 block h-3 w-1/2 rounded-md" aria-label="Loading" />{:else if firstDownload}Not downloaded yet{:else}Nothing yet{/if}
+                  {#if all.length && mt}{fmtNum(mt.kcal)} kcal · <Said text={macroLine(mt)} say={macroSay(mt)} />{#if !open}{` · ${all.length} item${all.length === 1 ? "" : "s"}`}{/if}{:else if firstDownload === "loading"}<Skeleton class="mt-1 block h-3 w-1/2 rounded-md" aria-label="Loading" />{:else if firstDownload}Not downloaded yet{:else}Nothing yet{/if}
                 </span>
               </span>
-            </button>
+            </button></h2>
             <a href={addHref(m)} class="flex size-11 shrink-0 items-center justify-center" aria-label="Add food to {MEAL_LABELS[m]}">
               <span class="flex size-8 items-center justify-center rounded-full bg-muted"><Plus class="size-4" strokeWidth={2.4} /></span>
             </a>
@@ -621,7 +629,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
                       {it.name}
                       {#if it.sourceKind === "recipe"}<span class="ml-1 rounded-md border border-border px-1.5 text-[11px] text-muted-foreground">Recipe</span>{/if}
                     </span>
-                    <span class="block truncate text-xs text-muted-foreground">{[it.servingLabel ?? (it.grams > 0 ? `${Math.round(it.grams)} g` : it.name === "Quick add" ? "" : "Quick add"), leftOutLabel(it.leftOut), it.loggedAtMs !== undefined ? timeOfDay(it.loggedAtMs) : ""].filter(Boolean).join(" · ")}</span>
+                    <span class="block truncate text-xs text-muted-foreground">{[it.servingLabel ?? (it.grams > 0 ? `${Math.round(it.grams)} g` : it.name === "Quick add" ? "" : "Quick add"), leftOutLabel(it.leftOut), it.loggedAtMs !== undefined ? formatClock(it.loggedAtMs) : ""].filter(Boolean).join(" · ")}</span>
                   </span>
                   <span class="font-medium tabular-nums">{fmtNum(it.computed.kcal)}</span>
                 </button>
@@ -706,7 +714,7 @@ import { getAccountItem, setAccountItem } from "$lib/data/accountStorage";
     <div class="border-b border-border px-5 pt-1 pb-3">
       <h2 class="text-lg font-bold">{MEAL_LABELS[m]}</h2>
       <p class="text-xs text-muted-foreground tabular-nums">
-        {#if items.length && mt}{items.length} item{items.length === 1 ? "" : "s"} · {fmtNum(mt.kcal)} kcal · {macroLine(mt)}{:else}Nothing logged{/if}
+        {#if items.length && mt}{items.length} item{items.length === 1 ? "" : "s"} · {fmtNum(mt.kcal)} kcal · {macroLine(mt, true)}{:else}Nothing logged{/if}
       </p>
     </div>
     {#if menuMode === "menu"}

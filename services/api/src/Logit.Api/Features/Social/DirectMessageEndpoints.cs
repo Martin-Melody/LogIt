@@ -275,7 +275,7 @@ public static class DirectMessageEndpoints
                     ["amountCents"] = found.AmountCents,
                     ["currency"] = found.Currency,
                     ["interval"] = found.Interval,
-                    ["pays"] = found.PackageId != null,
+                    ["pays"] = found.Pays,
                     ["holdUntilMs"] = Ms(found.HoldUntil),
                 };
             }
@@ -283,7 +283,7 @@ public static class DirectMessageEndpoints
         catch (JsonException) { return null; }
         var packages = new System.Text.Json.Nodes.JsonArray();
         foreach (var p in section.Packages.Take(3))
-            packages.Add(new System.Text.Json.Nodes.JsonObject { ["name"] = p.Name, ["amountCents"] = p.AmountCents, ["currency"] = p.Currency, ["interval"] = p.Interval });
+            packages.Add(new System.Text.Json.Nodes.JsonObject { ["name"] = p.Name, ["amountCents"] = p.AmountCents, ["currency"] = p.Currency, ["interval"] = p.Interval, ["billing"] = p.Billing });
         return new System.Text.Json.Nodes.JsonObject
         {
             ["coachUsername"] = coach.Username,

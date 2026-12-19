@@ -301,6 +301,8 @@ export interface ManageCoaching {
   change?: {
     offerId: string; packageName: string; packageDescription: string; amountCents: number; currency: string;
     interval: "month" | "once"; weeks: number | null; pays: boolean; startsOn: string;
+    /** Free or direct-pay (pays is false): the client answers it in the app. Missing from older servers: card. */
+    billing?: "card" | "direct" | "free"; payNote?: string;
   } | null;
   /** The package they changed to is due now: pay it on Stripe's page. */
   payDue?: { packageName: string; amountCents: number; currency: string; interval: "month" | "once" } | null;
@@ -345,7 +347,7 @@ export interface ClosedRequest {
 export interface AskInfo {
   coach: CoachClientUser;
   questions: AskQuestion[];
-  packages: { id: string; name: string; amountCents: number; currency: string; interval: "month" | "once"; weeks: number | null }[];
+  packages: { id: string; name: string; amountCents: number; currency: string; interval: "month" | "once"; weeks: number | null; billing?: "card" | "direct" | "free" }[];
   full: boolean;
   whenFull: "waitlist" | "stop";
   expectSpots: string | null;

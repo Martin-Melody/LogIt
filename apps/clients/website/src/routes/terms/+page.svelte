@@ -57,7 +57,7 @@
 
   <h2>Health disclaimer</h2>
   <p>
-    LogIt is a tracking and planning tool, not medical advice. Programmes, calorie and macro
+    LogIt is a tracking and planning tool, not medical advice. Programmes, calorie, protein, carb and fat
     targets, and progression suggestions are estimates. Talk to a qualified professional before
     starting a new training or nutrition programme, especially if you have a health condition or
     injury. You use the app at your own risk.

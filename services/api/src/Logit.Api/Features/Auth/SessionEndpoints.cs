@@ -16,13 +16,10 @@ public static class SessionEndpoints
         auth.MapDelete("/sessions/{sessionId:guid}", SignOut).RequireAuthorization();
     }
 
-    private static Guid? CurrentSession(ClaimsPrincipal caller) =>
-        Guid.TryParse(caller.FindFirst(TokenService.SessionClaim)?.Value, out var sid) ? sid : null;
-
     private static async Task<IResult> List(ClaimsPrincipal caller, AppDbContext db)
     {
         var me = caller.GetUserId();
-        var current = CurrentSession(caller);
+        var current = caller.CurrentSession();
         var now = DateTime.UtcNow;
         var active = await db.RefreshTokens.AsNoTracking()
             .Where(t => t.UserId == me && t.RevokedAt == null && t.ExpiresAt > now)

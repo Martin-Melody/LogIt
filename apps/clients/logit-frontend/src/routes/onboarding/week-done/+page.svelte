@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   // The first week of a plan done (design canvas O9), shown once after its last workout:
   // who they are now ("You're someone who trains 4 days a week"), numbers they earned, and
   // week 2 ready.
@@ -55,7 +56,7 @@
     const first = split?.days.filter((d) => !d.rest && d.weekday !== undefined).sort((a, b) => a.orderIndex - b.orderIndex)[0];
     if (first) {
       const reminders = getWorkoutReminders();
-      const when = reminders?.on && reminders.weekdays.includes(first.weekday!) ? ` at ${reminders.time.replace(/^0(\d)/, "$1")}` : "";
+      const when = reminders?.on && reminders.weekdays.includes(first.weekday!) ? ` at ${formatClock(reminders.time).replace(/^0(\d)/, "$1")}` : "";
       weekTwo = `Same days, slightly heavier. ${first.name ?? "Your first workout"} on ${DAY_NAMES[first.weekday!]}${when}.`;
       void mondayFirst;
     }

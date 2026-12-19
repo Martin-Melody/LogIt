@@ -6,7 +6,7 @@
   import { coachApi } from "@logit/core/api/coachApi";
   import { coachPaymentsApi } from "@logit/core/api/coachPaymentsApi";
   import { socialApi, type UserSearchResult } from "@logit/core/api/socialApi";
-  import { formatMoney, type CoachPackage } from "@logit/core/domain/coachPayments";
+  import { paysByCard, priceText, type CoachPackage } from "@logit/core/domain/coachPayments";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -81,7 +81,7 @@
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
       <Dialog.Title>Invite someone you know</Dialog.Title>
-      <Dialog.Description>For people you've already talked to. They get a coach card in their messages and skip the questions.</Dialog.Description>
+      <Dialog.Description>For people you've already talked to. They get your invite in LogIt, under My coach, and skip your questions.</Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-1.5">
@@ -103,8 +103,8 @@
       <div class="flex flex-col gap-1.5">
         <Label for="invite-package">Package</Label>
         <OptionSelect id="invite-package" bind:value={pkg}
-          options={[...packages.map((k) => ({ value: k.id, label: `${k.name} · ${formatMoney(k.amountCents, k.currency)}${k.interval === "month" ? " a month" : ""}`, disabled: !ready })), { value: NONE, label: "No payment through LogIt" }]} />
-        {#if packages.length && !ready}<span class="text-xs text-muted-foreground">Paid packages can be offered once Stripe is ready, in Payments.</span>{/if}
+          options={[...packages.map((k) => ({ value: k.id, label: `${k.name} · ${priceText(k)}`, disabled: !ready && paysByCard(k) })), { value: NONE, label: "No payment through LogIt" }]} />
+        {#if !ready && packages.some(paysByCard)}<span class="text-xs text-muted-foreground">Paid packages can be offered once Stripe is ready, in Payments.</span>{/if}
       </div>
       <div class="flex flex-col gap-1.5">
         <Label for="invite-message">Message <span class="font-normal text-muted-foreground">optional</span></Label>

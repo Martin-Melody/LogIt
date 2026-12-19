@@ -2,8 +2,9 @@
 	import { TimeField as TimeFieldPrimitive } from "bits-ui";
 	import { Time } from "@internationalized/date";
 	import { cn } from "$lib/utils.js";
+	import { uses12Hour } from "@logit/core/platform/clockTime";
 
-	// Our time picker (instead of <input type="time">): hour and minute segments, 24-hour, typed
+	// Our time picker (instead of <input type="time">): hour and minute segments (AM/PM on phones that use it, always stored as 24-hour "HH:MM"), typed
 	// or nudged with the arrow keys. Same look as DateField.
 	type Props = {
 		/** "HH:MM". */
@@ -26,7 +27,7 @@
 <TimeFieldPrimitive.Root
 	value={toTime(value)}
 	placeholder={new Time(7, 0)}
-	hourCycle={24}
+	hourCycle={uses12Hour() ? 12 : 24}
 	granularity="minute"
 	{disabled}
 	onValueChange={(v) => {

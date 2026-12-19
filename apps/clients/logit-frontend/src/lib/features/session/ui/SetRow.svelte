@@ -8,6 +8,7 @@
   import { effortLabel } from "@logit/core/domain/effort";
   import { popIn } from "$lib/transitions";
   import { tagClass } from "$lib/components/ui/choice";
+  import { planning } from "$lib/stores/planning.store";
 
   // One set: "# | Last | weight | reps | tick". The plan sits in the boxes as blue
   // placeholder text until the set is done or something else is typed; ticking an
@@ -87,6 +88,8 @@
     effortOpen?: boolean;
   }>();
 
+  // A planned or last-time number sits in the box as a placeholder, which a screen reader doesn't read as a value.
+  const uid = $props.id();
   const meta = $derived(setTypeMeta(setType));
   // Answered and folded: "2 left" stands where the tick was, and a tap on it changes the answer (board E1).
   const effortTag = $derived(!!onEffort && completed && rpe != null && !effortOpen);
@@ -122,7 +125,7 @@
   const weightPlaceholder = $derived(
     weightIsPlan
       ? displayWeight === 0 ? "" : trimWeight(displayWeight)
-      : bodyweight ? "" : prev && prev.weight !== 0 ? trimWeight(shown(prev.weight)) : "",
+      : bodyweight || !$planning ? "" : prev && prev.weight !== 0 ? trimWeight(shown(prev.weight)) : "",
   );
 
   const bwPrefix = $derived(
@@ -132,7 +135,7 @@
   const repsValue = $derived(reps > 0 || completed ? String(reps) : "");
   const repsPlaceholder = $derived(
     // The plan's reps whatever the weight: a changed weight's reps were logged unasked (Martin, 2026-12-01, call 1).
-    planned && target ? String(target.reps) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 ? String(prev.reps) : "")),
+    planned && target ? String(target.reps) : (meta.repsPlaceholder ?? (prev && prev.reps > 0 && $planning ? String(prev.reps) : "")),
   );
 
   let repsEl = $state<HTMLInputElement | null>(null);
@@ -265,6 +268,7 @@
       step={weightUnit === "lbs" ? "1" : "0.5"}
       aria-label="{setName} weight ({bodyweight ? `${weightUnitLabel(weightUnit)} on top of bodyweight` : assisted ? `${weightUnitLabel(weightUnit)} assistance` : weightUnitLabel(weightUnit)})"
       placeholder={weightPlaceholder}
+      aria-describedby={weightPlaceholder && !weightValue ? `${uid}-w` : undefined}
       value={weightValue}
       {disabled}
       onfocus={selectAll}
@@ -280,6 +284,7 @@
       data-testid="set-weight"
       bind:this={weightEl}
     />
+    {#if weightPlaceholder && !weightValue}<span id="{uid}-w" class="sr-only">{weightIsPlan ? "planned" : "last time"} {weightPlaceholder}</span>{/if}
     {#if was?.weight}
       <span class="pointer-events-none absolute inset-x-0 bottom-0.5 text-center text-[9px] leading-none text-muted-foreground line-through tabular-nums" transition:popIn aria-hidden="true">{was.weight}</span>
     {/if}
@@ -296,6 +301,7 @@
     inputmode="numeric"
     aria-label="{setName} reps"
     placeholder={repsPlaceholder}
+    aria-describedby={repsPlaceholder && !repsValue ? `${uid}-r` : undefined}
     value={repsValue}
     {disabled}
     onfocus={selectAll}
@@ -303,6 +309,7 @@
     onchange={(e) => void onRepsChange(Math.max(0, num((e.currentTarget as HTMLInputElement).value)))}
     data-testid="set-reps"
   />
+  {#if repsPlaceholder && !repsValue}<span id="{uid}-r" class="sr-only">{planned ? "planned" : "suggested"} {repsPlaceholder}</span>{/if}
   {#if was?.reps}
     <span class="pointer-events-none absolute inset-x-0 bottom-0.5 text-center text-[9px] leading-none text-muted-foreground line-through tabular-nums" transition:popIn aria-hidden="true">{was.reps}</span>
   {/if}

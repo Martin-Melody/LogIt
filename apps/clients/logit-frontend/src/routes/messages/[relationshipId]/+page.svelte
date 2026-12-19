@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import GoalSuggestionCard from "$lib/features/coaching/GoalSuggestionCard.svelte";
   import { checkinReplyLabel, parseCheckinReply } from "@logit/core/domain/savedReplies";
   import { parseMonthReport } from "@logit/core/domain/monthReport";
@@ -84,7 +85,7 @@
   let poll: ReturnType<typeof setInterval> | undefined;
 
   function fmt(ms: number): string {
-    return new Date(ms).toLocaleString(undefined, { hour: "2-digit", minute: "2-digit", day: "numeric", month: "short" });
+    return new Date(ms).toLocaleString(undefined, { hour: "numeric", minute: "2-digit", day: "numeric", month: "short" });
   }
 
   async function refresh(pull = true) {
@@ -235,7 +236,7 @@
                 {#if m.reaction}<ChatReactions reactions={reactionsOf(m)} align={m.mine ? "end" : "start"} onpick={(e) => void react(m, e)} />{/if}
               </div>
             {/each}
-            <Message.Footer class="px-1 text-[12px] font-normal">{new Date(last.createdAtMs).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}{#if run.items.some((m) => m.mine && !m.synced)} · sending…{/if}</Message.Footer>
+            <Message.Footer class="px-1 text-[12px] font-normal">{formatClock(last.createdAtMs)}{#if run.items.some((m) => m.mine && !m.synced)} · sending…{/if}</Message.Footer>
           </Message.Content>
         </Message.Root>
         {/if}

@@ -2,6 +2,7 @@
      roles; organisers and moderators mute members in the chat, remove them, and answer requests
      to join at the top, with the answers to the group's questions (G14, K8). -->
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   import { Spinner } from "$lib/components/ui/spinner/index.js";
   import { muteItems } from "$lib/features/groups/muteItems";
   import { onMount } from "svelte";
@@ -35,7 +36,7 @@
   const moderator = $derived(!!group && canModerate(group.me.role));
   let muting = $state<GroupMember | null>(null);
   const roleText = (m: GroupMember) =>
-    m.mutedUntilMs ? `Muted in the chat until ${new Date(m.mutedUntilMs).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`
+    m.mutedUntilMs ? `Muted in the chat until ${formatClock(m.mutedUntilMs)}`
       : m.role === "Member" ? `Member since ${since(m.joinedAtMs)}` : m.role;
 
   async function load() {

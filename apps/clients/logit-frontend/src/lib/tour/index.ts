@@ -150,6 +150,7 @@ export function startChapter(id: string, force = false) {
   save({ ...state, seen: { ...state.seen, [id]: true } });
 
   destroyActiveTour();
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   currentDriver = createDriver({
     showProgress: true,
     progressText: "{{current}} / {{total}}",
@@ -158,6 +159,16 @@ export function startChapter(id: string, force = false) {
     doneBtnText: "Got it ✓",
     overlayOpacity: 0.6,
     steps,
+    // A labelled dialog for a screen reader that takes focus and gives it back, but is NOT modal: the steps point
+    // at real controls ("Tap Start") that must stay usable (Escape and Close are driver.js's own).
+    onPopoverRender: (popover) => {
+      popover.wrapper.setAttribute("aria-modal", "false");
+      popover.wrapper.tabIndex = -1;
+      popover.wrapper.focus({ preventScroll: true });
+    },
+    onDestroyed: () => {
+      opener?.focus({ preventScroll: true });
+    },
     onDestroyStarted: (_el, _step, opts) => {
       // Finished when closed on the last step; closing early only counts as seen.
       if (opts.driver.isLastStep()) void recordDone(id);

@@ -62,6 +62,16 @@ describe("applySetPlan", () => {
 });
 
 describe("dropUnloggedPlannedSets", () => {
+  it("with planning off also drops an added set nobody typed in or ticked", () => {
+    const { s, id } = withBench();
+    let next = addSet(addSet(addSet(s, id, { weight: 0 }), id, { weight: 0 }), id, { weight: 0 });
+    const sets = getExercises(next)[0]!.sets;
+    next = updateSet(next, id, sets[0]!.id, { reps: 5, weight: 100, completed: true });
+    next = updateSet(next, id, sets[1]!.id, { weight: 60 }); // a weight typed: kept
+    expect(getExercises(dropUnloggedPlannedSets(next))[0]!.sets).toHaveLength(3);
+    expect(getExercises(dropUnloggedPlannedSets(next, true))[0]!.sets.map((x) => x.weight)).toEqual([100, 60]);
+  });
+
   it("drops planned sets that were never done, keeps done and hand-entered ones", () => {
     const { s, id } = withBench();
     let next = applySetPlan(addSet(s, id, { weight: 40 }), id, plan);

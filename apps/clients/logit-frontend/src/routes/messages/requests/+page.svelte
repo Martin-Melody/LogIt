@@ -89,8 +89,8 @@
   <div class="px-3 pb-1">
     <Tabs.Root value={tab} onValueChange={(v) => (tab = v as typeof tab)}>
       <Tabs.List aria-label="Requests">
-        <Tabs.Trigger value="received">Received{#if threads?.length} <span class="opacity-60">{threads.length}</span>{/if}</Tabs.Trigger>
-        <Tabs.Trigger value="sent">Sent{#if sentCount} <span class="opacity-60">{sentCount}</span>{/if}</Tabs.Trigger>
+        <Tabs.Trigger value="received">Received{#if threads?.length} <span class="font-normal">{threads.length}</span>{/if}</Tabs.Trigger>
+        <Tabs.Trigger value="sent">Sent{#if sentCount} <span class="font-normal">{sentCount}</span>{/if}</Tabs.Trigger>
       </Tabs.List>
     </Tabs.Root>
   </div>

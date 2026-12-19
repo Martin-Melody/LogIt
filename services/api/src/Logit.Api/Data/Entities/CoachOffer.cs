@@ -11,6 +11,9 @@ public class CoachOffer
     public CoachClientRelationship Relationship { get; set; } = null!;
     /// Null = no payment through LogIt (the coach sorts payment out themselves).
     public Guid? PackageId { get; set; }
+    /// A copy of the package's PackageBillings.* and pay note. Only a card package is paid through LogIt.
+    public string Billing { get; set; } = PackageBillings.Card;
+    public string PayNote { get; set; } = string.Empty;
     public string PackageName { get; set; } = string.Empty;
     public string PackageDescription { get; set; } = string.Empty;
     public long AmountCents { get; set; }
@@ -29,6 +32,8 @@ public class CoachOffer
     /// A change of package for someone already coached (canvas K14), not a spot.
     public bool IsChange { get; set; }
     public DateTime? ClosedAt { get; set; }
+    /// Paid by card through LogIt (checkout); a free or direct-pay package isn't.
+    public bool Pays => PackageId is not null && Billing == PackageBillings.Card;
 }
 
 public static class OfferStates

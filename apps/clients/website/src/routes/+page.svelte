@@ -26,7 +26,7 @@
       title: "Quick enough to use between sets.",
       text: "A set that went to plan is one tap. The rest timer starts itself. Whatever the session looks like, it fits in one workout.",
       points: [
-        "Warm-up ramps, drop sets, AMRAP and RPE",
+        "Warm-up sets, drop sets, AMRAP and RPE",
         "Supersets and timed circuits with a countdown",
         "Cardio, stretching and bodyweight work in the same session",
         "No signal needed, ever",

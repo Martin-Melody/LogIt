@@ -495,7 +495,8 @@ test("favourites tab lists pinned foods and logs one in a tap", async ({ page })
   await page.getByRole("button", { name: "Add Oatly Barista" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await page.waitForURL(/\/nutrition$/);
-  await expect(page.getByText("Oatly Barista")).toBeVisible();
+  // In the meal, not the screen-reader line ("Oatly Barista added to Breakfast…") that also says it.
+  await expect(page.getByTestId("meal-breakfast").getByText("Oatly Barista")).toBeVisible();
 });
 
 test("tapping a diary item opens its amount sheet and editing the amount rescales it", async ({
@@ -712,7 +713,9 @@ test("meals fold and stay folded, and a food drags to another meal (folded ones 
   await expect(page.getByText("Drag me")).toBeVisible();
   await expect(page.getByText("Already dinner")).toBeHidden();
 
-  // Drag "Drag me" by its grip onto the folded Dinner.
+  // Drag "Drag me" by its grip onto the folded Dinner. Scrolled up a little first: the goal line wraps now, so
+  // Dinner sat under the bottom bar (a person scrolls too).
+  await page.evaluate(() => document.querySelector("main")?.scrollBy(0, 120));
   const grip = await page.getByLabel("Drag to move Drag me").boundingBox();
   const sx = grip!.x + grip!.width / 2;
   const sy = grip!.y + grip!.height / 2;

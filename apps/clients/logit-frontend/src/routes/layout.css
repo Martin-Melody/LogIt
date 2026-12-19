@@ -86,6 +86,25 @@ footer {
   }
 }
 
+/* Toasts in the app's own tokens: the library's fixed light colours failed 4.5:1 and ignored the dark theme. */
+:root [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--popover);
+  --normal-text: var(--popover-foreground);
+  --normal-border: var(--border);
+  --success-bg: color-mix(in oklab, var(--success) 10%, var(--popover));
+  --success-border: color-mix(in oklab, var(--success) 25%, var(--popover));
+  --success-text: var(--success);
+  --info-bg: color-mix(in oklab, var(--info) 10%, var(--popover));
+  --info-border: color-mix(in oklab, var(--info) 25%, var(--popover));
+  --info-text: var(--info);
+  --warning-bg: color-mix(in oklab, var(--warning) 10%, var(--popover));
+  --warning-border: color-mix(in oklab, var(--warning) 25%, var(--popover));
+  --warning-text: var(--warning);
+  --error-bg: color-mix(in oklab, var(--destructive) 10%, var(--popover));
+  --error-border: color-mix(in oklab, var(--destructive) 25%, var(--popover));
+  --error-text: color-mix(in oklab, var(--destructive) 80%, var(--foreground));
+}
+
 /* Tours (driver.js): drawn like the app's own popovers instead of the library's
    white box, so they follow the theme. */
 .driver-popover {

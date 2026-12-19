@@ -38,7 +38,7 @@ SEE IT ADD UP
 FOOD AND HABITS
 • Food diary with a large food list built in, so it works without signal
 • Barcode scanning and nutrition-label reading, done on your phone
-• Calorie and macro targets that adapt to your weight trend
+• Calorie, protein, carb and fat targets that adapt to your weight trend
 • Bodyweight log with the trend line
 • Daily habits next to your training: steps, sleep, supplements, anything
 

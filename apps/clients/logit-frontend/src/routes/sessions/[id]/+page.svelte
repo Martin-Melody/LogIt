@@ -487,23 +487,18 @@
         <p class="text-xs text-muted-foreground">Looks like {entry.title} from {entry.parentName}</p>
       {/if}
 
+      <!-- Each tile is one unit read label first ("Sets: 3"), not "3" and then "Sets". -->
+      {#snippet tile(label: string, value: string, first = false, valueClass = "")}
+        <div role="group" aria-label="{label}: {value}" class="px-0.5 {first ? '' : 'border-l border-border'}">
+          <p class="text-base font-semibold tabular-nums {valueClass}" aria-hidden="true">{value}</p>
+          <p class="text-[11px] text-muted-foreground" aria-hidden="true">{label}</p>
+        </div>
+      {/snippet}
       <div class="grid grid-cols-4 text-center">
-        <div class="px-0.5">
-          <p class="text-base font-semibold tabular-nums">{session.endedAtMs && session.endedAtMs > session.startedAtMs ? durationLabel(session.endedAtMs - session.startedAtMs).replace(" min", "m").replace(" h ", "h ") : "–"}</p>
-          <p class="text-[11px] text-muted-foreground">Time</p>
-        </div>
-        <div class="border-l border-border px-0.5">
-          <p class="text-base font-semibold tabular-nums">{entry.setCount}</p>
-          <p class="text-[11px] text-muted-foreground">Sets</p>
-        </div>
-        <div class="border-l border-border px-0.5">
-          <p class="text-base font-semibold tabular-nums">{entry.volumeKg > 0 ? volumeLabel(entry.volumeKg, unit, { withUnit: false }) : "–"}</p>
-          <p class="text-[11px] text-muted-foreground">{weightUnitLabel(unit)} lifted</p>
-        </div>
-        <div class="border-l border-border px-0.5">
-          <p class="text-base font-semibold tabular-nums {entry.prs.length ? 'text-highlight' : ''}">{entry.prs.length}</p>
-          <p class="text-[11px] text-muted-foreground">PRs</p>
-        </div>
+        {@render tile("Time", session.endedAtMs && session.endedAtMs > session.startedAtMs ? durationLabel(session.endedAtMs - session.startedAtMs).replace(" min", "m").replace(" h ", "h ") : "–", true)}
+        {@render tile("Sets", String(entry.setCount))}
+        {@render tile(`${weightUnitLabel(unit)} lifted`, entry.volumeKg > 0 ? volumeLabel(entry.volumeKg, unit, { withUnit: false }) : "–")}
+        {@render tile("PRs", String(entry.prs.length), false, entry.prs.length ? "text-highlight" : "")}
       </div>
 
       {#if vsLast?.easier}
@@ -608,29 +603,31 @@
               {#if d.exerciseId}<ChevronRight class="h-4 w-4 shrink-0 text-muted-foreground" />{/if}
             </a>
             {#if sets.length}
-              <div class="grid grid-cols-[2.25rem_1fr_1fr_1.3fr] gap-1 border-t border-border px-3.5 py-1.5 text-[11px] text-muted-foreground">
-                <span>Set</span><span>{weightUnitLabel(unit)}</span><span>Reps</span><span class="text-right">Last time</span>
+              <div role="table" aria-label="{d.exerciseName} sets">
+              <div role="row" class="grid grid-cols-[2.25rem_1fr_1fr_1.3fr] gap-1 border-t border-border px-3.5 py-1.5 text-[11px] text-muted-foreground">
+                <span role="columnheader">Set</span><span role="columnheader">{weightUnitLabel(unit)}</span><span role="columnheader">Reps</span><span role="columnheader" class="text-right">Last time</span>
               </div>
               {#each sets as s, i (s.id)}
                 {@const meta = setTypeMeta(s.setType)}
                 {@const p = prev[i]}
-                <div class="grid grid-cols-[2.25rem_1fr_1fr_1.3fr] items-center gap-1 border-t border-border/50 px-3.5 py-1.5 text-sm tabular-nums">
-                  <span>
+                <div role="row" class="grid grid-cols-[2.25rem_1fr_1fr_1.3fr] items-center gap-1 border-t border-border/50 px-3.5 py-1.5 text-sm tabular-nums">
+                  <span role="rowheader">
                     {#if meta.short}
                       <span class="rounded-md border px-1 py-0.5 text-[10px] font-bold {meta.badgeClass}" title={meta.label}>{meta.short}</span>
                     {:else}
                       <span class="text-xs text-muted-foreground">{sets.filter((x, j) => j <= i && !setTypeMeta(x.setType).short).length}</span>
                     {/if}
                   </span>
-                  <span class="flex items-center gap-1.5 font-medium">
+                  <span role="cell" class="flex items-center gap-1.5 font-medium">
                     {formatLoad(s.weight, unit, bw, { withUnit: false })}
                     {#if prSetIds.has(s.id)}<span class="rounded border border-highlight-fill/60 bg-highlight-fill/15 px-1 text-[10px] font-bold text-highlight">PR</span>{/if}
                   </span>
                   <!-- Reps left, as the workout asks it: "6@9" read as jargon (round 30, Dev). -->
-                  <span>{s.reps}{#if s.rpe != null}<span class="text-xs text-muted-foreground"> · {effortLabel(s.rpe)}</span>{/if}</span>
-                  <span class="text-right text-xs text-muted-foreground">{p ? `${formatLoad(p.weight, unit, bw, { withUnit: false })} × ${p.reps}` : ""}</span>
+                  <span role="cell">{s.reps}{#if s.rpe != null}<span class="text-xs text-muted-foreground"> · {effortLabel(s.rpe)}</span>{/if}</span>
+                  <span role="cell" class="text-right text-xs text-muted-foreground">{p ? `${formatLoad(p.weight, unit, bw, { withUnit: false })} × ${p.reps}` : ""}</span>
                 </div>
               {/each}
+              </div>
             {:else}
               <p class="border-t border-border/50 px-3.5 py-2 text-xs text-muted-foreground">Nothing logged</p>
             {/if}

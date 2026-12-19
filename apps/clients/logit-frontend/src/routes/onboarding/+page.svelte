@@ -12,7 +12,8 @@
   // saved as an ordinary split on a weekday schedule, with each exercise's rep range set
   // from the goal and the days a week as the weekly target.
   import { afterNavigate, goto } from "$app/navigation";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
+  import { announce } from "$lib/platform/announce.svelte";
   import { get } from "svelte/store";
   import { fade } from "svelte/transition";
   import { ArrowLeft, Plus, X } from "lucide-svelte";
@@ -21,7 +22,8 @@
   import { onBack } from "$lib/components/sheet/sheet";
 
   import { onboarding } from "$lib/stores/onboarding.store";
-  import { resetTours } from "$lib/tour/index";
+  import { resetTours, markAllToursSeen } from "$lib/tour/index";
+  import { setPlanning } from "$lib/stores/planning.store";
   import { page as appPage } from "$app/state";
   // From "Set up my coaching" with "I train too": say so, and let them go straight to their clients.
   const coachingReady = $derived(appPage.url.searchParams.get("coaching") === "ready");
@@ -29,6 +31,22 @@
     resetTours();
     onboarding.complete();
     await goto("/clients");
+  }
+  /** "Just log my workouts": no plan, no questions, nothing suggested; a notebook (Settings › Training turns planning on). */
+  let loggingOnly = $state(false);
+  async function justLog() {
+    if (loggingOnly) return;
+    loggingOnly = true;
+    try {
+      await setPlanning(false);
+      // No rest timer that starts by itself (Settings › Workout › Rest timer turns it on).
+      profile.save({ restDefaults: { ...get(profile).restDefaults, normal: 0, warmup: 0, dropset: 0, amrap: 0, failure: 0 } });
+      markAllToursSeen();
+      onboarding.complete();
+      await goto("/");
+    } finally {
+      loggingOnly = false;
+    }
   }
   import { splits } from "$lib/stores/splits.store";
   import { currentSession } from "$lib/stores/currentSession.store";
@@ -176,6 +194,17 @@
     return [order.indexOf(step) + 1, order.length];
   });
 
+  const stepLabel = $derived(`Step ${progress[0]} of ${progress[1]}`);
+  // Said on arrival and when the total changes (the bar is silent): "Step 2 of 6: How long have you been lifting?"
+  $effect(() => {
+    const label = stepLabel;
+    if (step === 0) return;
+    void tick().then(() => {
+      const question = document.querySelector("h2")?.textContent?.trim();
+      announce(question ? `${label}: ${question}` : label);
+    });
+  });
+
   // Android back: the previous step, and out of the app from the welcome screen even when the
   // WebView still has history (after deleting or signing out of the last account).
   $effect(() => onBack(() => (step > 0 ? go(prevStep(step)) : void import("@capacitor/app").then(({ App }) => App.exitApp()))));
@@ -198,16 +227,16 @@
 
   const GOALS: TrainingGoal[] = ["strength", "muscle", "both", "fit", "leaner"];
   const EXPERIENCE: { id: TrainingExperience; title: string; blurb: string }[] = [
-    { id: "new", title: "Just starting", blurb: "A simple plan; we'll show you the ropes" },
+    { id: "new", title: "Just starting", blurb: "A simple plan. We explain each step." },
     { id: "under2", title: "Under 2 years", blurb: "Steady progress that keeps coming" },
-    { id: "2plus", title: "2+ years", blurb: "A plan that keeps up with you" },
-    { id: "compete", title: "I compete", blurb: "Powerlifting: the big three come first" },
+    { id: "2plus", title: "2+ years", blurb: "A plan that changes as you get stronger" },
+    { id: "compete", title: "I compete", blurb: "Powerlifting: squat, bench and deadlift come first" },
   ];
   const DAYS: { days: DaysPerWeek; label: string; blurb: string }[] = $derived([
-    { days: 2, label: "2 days", blurb: "Busy weeks" },
+    { days: 2, label: "2 days", blurb: "For busy weeks" },
     { days: 3, label: "3 days", blurb: answers.experience === "new" ? "A good start" : "Steady progress" },
     { days: 4, label: "4 days", blurb: "Each muscle twice a week" },
-    { days: 5, label: "5–6 days", blurb: "All in" },
+    { days: 5, label: "5–6 days", blurb: "Every day you can" },
   ]);
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
   const WEEK_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -546,12 +575,12 @@
   </div>
   <!-- One bar, not a segment per step: the step count is only known as the answers come in, and segments
        went 4, 7, 6 in one setup (agent rounds 24 and 26). -->
-  <div class="mt-2 mb-7 h-1 rounded-full bg-muted" role="img" aria-label="Step {progress[0]} of {progress[1]}">
+  <div class="mt-2 mb-7 h-1 rounded-full bg-muted" role="progressbar" aria-label="Setup progress" aria-valuemin={0} aria-valuemax={progress[1]} aria-valuenow={progress[0]} aria-valuetext={stepLabel}>
     <div class="h-1 rounded-full bg-primary transition-[width] duration-300" style="width: {Math.round((progress[0] / progress[1]) * 100)}%"></div>
   </div>
 {/snippet}
 
-<div class="flex flex-col min-h-screen bg-background text-foreground">
+<main class="flex flex-col min-h-screen bg-background text-foreground">
   {#if step === 0}
     <div class="flex flex-col flex-1 items-center justify-center gap-9 px-8 text-center" in:fade={{ duration: 150 }}>
       <div class="flex flex-col items-center gap-4">
@@ -573,6 +602,13 @@
         <button type="button" class="h-12 rounded-lg bg-primary text-primary-foreground text-[15px] font-medium" onclick={() => go(1)}>
           Get started
         </button>
+        <!-- A notebook: no plan and nothing suggested. -->
+        <div class="flex flex-col gap-1.5">
+          <button type="button" class="h-12 rounded-lg border border-border text-[15px] font-medium disabled:opacity-60" disabled={loggingOnly} onclick={() => void justLog()}>
+            Just log my workouts
+          </button>
+          <p class="text-[13px] leading-snug text-muted-foreground">No plan and no suggested weights. A notebook for what you did. You can turn planning on later.</p>
+        </div>
         <button type="button" class="h-12 rounded-lg border border-border text-[15px] font-medium" onclick={() => goto("/auth?mode=login")}>
           I already have an account
         </button>
@@ -592,11 +628,11 @@
           <button type="button" class="min-h-11 shrink-0 rounded-[10px] border border-border bg-background px-3 font-medium" onclick={skipToClients}>Skip</button>
         </div>
       {/if}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">What do you want from training?</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">What do you want from training?</h1>
       <p class="text-sm text-muted-foreground mb-6">Your plan and weights are built around it.</p>
       <div class="flex flex-col gap-2">
         {#each GOALS as goal (goal)}
-          <button type="button"
+          <button type="button" aria-pressed={answers.goal === goal}
             class="flex flex-col gap-0.5 min-h-[66px] rounded-xl px-4 py-3 text-left {answers.goal === goal ? 'border-2 border-primary bg-muted/50' : 'border border-border'}"
             onclick={() => pickGoal(goal)}>
             <span class="text-base font-semibold">{GOAL_LABELS[goal].title}</span>
@@ -607,17 +643,18 @@
       {#if !coachingReady}<div class="mt-4 grid grid-cols-2 gap-2">
         <button type="button" class="min-h-11 rounded-[10px] bg-muted text-sm font-medium" onclick={() => goto("/onboarding/coaching")}>I coach people</button>
         <button type="button" class="min-h-11 rounded-[10px] bg-muted text-sm font-medium" onclick={() => goto("/onboarding/coach")}>I have a coach</button>
+        <button type="button" class="col-span-2 min-h-11 rounded-[10px] bg-muted text-sm font-medium disabled:opacity-60" disabled={loggingOnly} onclick={() => void justLog()}>I just want to log</button>
       </div>{/if}
     </div>
 
   {:else if step === 2}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <p class="text-[13px] font-semibold text-muted-foreground mb-1.5">{echo}</p>
-      <h2 class="text-2xl font-bold leading-tight mb-6">How long have you been lifting?</h2>
+      <p class="text-[13px] font-semibold text-muted-foreground mb-1.5"><span class="sr-only">{"Your goal: "}</span>{echo}</p>
+      <h1 class="text-2xl font-bold leading-tight mb-6">How long have you been lifting?</h1>
       <div class="flex flex-col gap-2.5">
         {#each EXPERIENCE as e (e.id)}
-          <button type="button"
+          <button type="button" aria-pressed={answers.experience === e.id}
             class="flex flex-col gap-0.5 min-h-16 rounded-xl px-4 py-3.5 text-left {answers.experience === e.id ? 'border-2 border-primary bg-muted/50' : 'border border-border'}"
             onclick={() => pickExperience(e.id)}>
             <span class="text-base font-semibold">{e.title}</span>
@@ -631,7 +668,7 @@
     <!-- F1: a competitor picks how they train (round 30, Ciara got Upper / Lower with curls), the days, and a meet. -->
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">How do you want to train?</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">How do you want to train?</h1>
       <p class="text-sm text-muted-foreground mb-5">You said you compete in powerlifting.</p>
       <div class="flex flex-col gap-2" role="radiogroup" aria-label="How do you want to train?">
         {#each [["powerlifting", "Powerlifting", `Squat, bench and deadlift each 2× a week, a few accessories.${answers.fresh ? "" : " Weights from your best lifts."}`], ["upperlower", "Upper / Lower", "General strength and size."], ["own", "My own program", "You follow a coach's sheet or your own. Type it in or import it after this."]] as [id, title, blurb] (id)}
@@ -681,11 +718,11 @@
   {:else if step === 3}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <p class="text-[13px] font-semibold text-muted-foreground mb-1.5">{echo}</p>
-      <h2 class="text-2xl font-bold leading-tight mb-6">How many days a week can you train?</h2>
+      <p class="text-[13px] font-semibold text-muted-foreground mb-1.5"><span class="sr-only">{"Your goal: "}</span>{echo}</p>
+      <h1 class="text-2xl font-bold leading-tight mb-6">How many days a week can you train?</h1>
       <div class="flex flex-col gap-2.5">
         {#each DAYS as d (d.days)}
-          <button type="button"
+          <button type="button" aria-pressed={answers.days === d.days}
             class="flex items-center justify-between min-h-14 rounded-xl px-4 text-left {answers.days === d.days ? 'border-2 border-primary bg-muted/50' : 'border border-border'}"
             onclick={() => pickDays(d.days)}>
             <span class="text-base font-semibold">{d.label}</span>
@@ -701,7 +738,7 @@
   {:else if step === 5}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">Pick up where you left off</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">Bring your training with you</h1>
       <p class="text-sm text-muted-foreground mb-6">LogIt plans from your real numbers, not from zero.</p>
       <div class="flex flex-col gap-2.5">
         <button type="button" class="flex flex-col gap-0.5 min-h-[72px] rounded-xl bg-primary px-4 py-3.5 text-left text-primary-foreground" onclick={() => go(8)}>
@@ -731,7 +768,7 @@
         </div>
       {/snippet}
       {@render header(unitToggle)}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">Your best lifts</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">Your best lifts</h1>
       <p class="text-sm text-muted-foreground mb-5">A recent heavy set is enough, a max works too. Your first sets are planned from these.</p>
       <ul class="flex flex-col rounded-xl border border-border">
         {#each answers.lifts as lift, i (lift.name)}
@@ -782,9 +819,9 @@
       {#if history}
         <div>
           <p class="mb-1 text-[13px] font-semibold text-muted-foreground">Your history, imported</p>
-          <h2 class="text-2xl font-bold leading-tight">
+          <h1 class="text-2xl font-bold leading-tight">
             {years >= 1 ? `${years >= 1.5 ? Math.round(years) : 1} year${years >= 1.5 ? "s" : ""} of training, all here` : `${history.workouts} workouts, all here`}
-          </h2>
+          </h1>
         </div>
         <div class="grid grid-cols-3 gap-2">
           {#each [[history.workouts, "workouts"], [history.prs, "PRs found"], [history.exercises, "exercises"]] as [n, label] (label)}
@@ -861,7 +898,7 @@
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {#snippet skip()}<button type="button" class="min-h-11 text-sm font-medium" onclick={() => { save({ blocks: "no" }); go(7); }}>Skip</button>{/snippet}
       {@render header(skip)}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">Train in blocks?</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">Train in blocks?</h1>
       <p class="text-sm text-muted-foreground mb-5">Many lifters past their first couple of years run a few weeks, then an easier week. You can turn this on or off any time.</p>
       <div class="flex flex-col gap-2" role="radiogroup" aria-label="Train in blocks?">
         {#each [["deload", "Yes, 4 weeks then a deload", `Your ${historySplit?.name ?? plan?.name ?? ""} plan, with an easier 5th week`], ["when-needed", "Deload when I need it", "LogIt asks when your lifts stop moving"], ["no", "Not now", "Your plan repeats week to week"]] as [id, title, blurb] (id)}
@@ -880,7 +917,7 @@
   {:else if step === 7 && (historySplit || (plan && firstDay))}
     <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
       {@render header()}
-      <h2 class="text-2xl font-bold leading-tight mb-1.5">Train your way</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-1.5">Train your way</h1>
       <p class="text-sm text-muted-foreground mb-5">Pick what sets the weights. You can change it for any exercise later.</p>
       <div class="flex flex-col gap-2">
         {#each TRAINING_STYLES as t (t.id)}
@@ -910,10 +947,10 @@
     </div>
 
   {:else if plan && firstDay}
-    <div class="flex flex-col flex-1 px-6 pt-10 pb-7" in:fade={{ duration: 150 }}>
+    <div class="flex flex-col flex-1 px-6 pt-10 pb-7" aria-busy={building} in:fade={{ duration: 150 }}>
       {@render header()}
       <p class="text-[13px] font-semibold text-muted-foreground mb-1.5">Your plan</p>
-      <h2 class="text-2xl font-bold leading-tight mb-3">{echo} in {plan.daysPerWeek} days a week</h2>
+      <h1 class="text-2xl font-bold leading-tight mb-3">{echo} in {plan.daysPerWeek} days a week</h1>
       <div class="flex flex-wrap gap-2 mb-3.5">
         <Select.Root type="single" value={answers.equipment} onValueChange={(v) => save({ equipment: v as PlanEquipment })}>
           <Select.Trigger size="sm" class="rounded-full bg-background text-[13px] font-medium" aria-label="Equipment">{EQUIPMENT_LABELS[answers.equipment]}</Select.Trigger>
@@ -981,7 +1018,7 @@
         <ul class="flex flex-col gap-1.5 text-sm">
           {#each firstDay.exercises as ex, i (ex.name)}
             {#if building}
-              <li class="h-5 rounded bg-background/70 animate-pulse" style="animation-delay: {i * 120}ms"></li>
+              <li aria-hidden="true" class="h-5 rounded bg-background/70 animate-pulse" style="animation-delay: {i * 120}ms"></li>
             {:else}
               <li class="flex justify-between gap-3" in:fade={{ duration: 120, delay: i * 60 }}>
                 <span>{ex.name}</span><span class="text-right text-muted-foreground tabular-nums">{setsLabel(ex)}{#if startsFrom(ex.name)}<span class="block text-xs">{startsFrom(ex.name)}</span>{/if}</span>
@@ -1010,4 +1047,4 @@
       </div>
     </div>
   {/if}
-</div>
+</main>

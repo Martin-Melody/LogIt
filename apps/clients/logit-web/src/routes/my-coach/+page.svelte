@@ -398,15 +398,19 @@
               <h2 class="text-[15px] font-semibold">{ch.packageName}</h2>
               {#each ch.packageDescription.split(/\n+/).filter(Boolean).slice(0, 3) as l (l)}<p class="text-[13px] text-muted-foreground">{l}</p>{/each}
             </div>
-            {#if ch.pays}
+            {#if ch.billing === "free"}
+              <div class="shrink-0 text-right"><p class="text-lg font-bold">Free</p></div>
+            {:else if ch.pays || ch.billing === "direct"}
               <div class="shrink-0 text-right"><p class="text-lg font-bold tabular-nums">{formatMoney(ch.amountCents, ch.currency)}</p><p class="text-xs text-muted-foreground">{ch.interval === "month" ? "a month" : ch.weeks ? `${ch.weeks} weeks` : "once"}</p></div>
             {/if}
           </div>
           <p class="text-[13px]">
-            {#if !ch.pays}From {weekdayDate(Date.parse(ch.startsOn))} you'd pay {name} another way, not through LogIt.
+            {#if ch.billing === "free"}{name} would move you to {ch.packageName}, which is free.
+            {:else if ch.billing === "direct"}You pay {name.split(" ")[0]} directly{ch.payNote ? `: ${ch.payNote}` : ""}. LogIt doesn't take the payment and holds no card.
+            {:else if !ch.pays}From {weekdayDate(Date.parse(ch.startsOn))} you'd pay {name} another way, not through LogIt.
             {:else if m.plan?.interval === "month" && ch.interval === "month"}From {weekdayDate(Date.parse(ch.startsOn))} your monthly payment becomes {formatMoney(ch.amountCents, ch.currency)}. Nothing is charged now.
             {:else}{m.plan?.interval === "month" ? "Your monthly plan stops renewing. " : ""}On {weekdayDate(Date.parse(ch.startsOn))} you pay {formatMoney(ch.amountCents, ch.currency)} for {ch.packageName}.{/if}
-            It starts at your next payment, so you never pay twice.
+            {#if ch.pays}It starts at your next payment, so you never pay twice.{/if}
           </p>
           <div class="flex flex-wrap gap-2">
             <Button disabled={busy === c.relationshipId} onclick={() => void answerChange(c, ch.offerId, true)}>Accept</Button>
@@ -489,6 +493,13 @@
             </section>
           {/if}
 
+          {#if c.payment?.billing && note && note.tone !== "warn"}
+            <section class="flex flex-col gap-1 rounded-[10px] border border-border bg-card px-[18px] py-4">
+              <h2 class="text-sm font-semibold">Your plan with {name}</h2>
+              <p class="text-[13px] font-medium">{note.title}</p>
+              <p class="text-xs leading-relaxed text-muted-foreground">{note.body}</p>
+            </section>
+          {/if}
           {#if c.payment && c.payment.mode === "stripe"}
             <section class="flex flex-col gap-1 rounded-[10px] border border-border bg-card px-[18px] py-4">
               <h2 class="text-sm font-semibold">Your plan with {name}</h2>

@@ -235,7 +235,7 @@
   ];
 
   const inputCls =
-    "h-12 w-full rounded-xl bg-muted px-3 text-[15px] outline-none focus:ring-2 focus:ring-ring placeholder:text-muted-foreground/70";
+    "h-12 w-full rounded-xl bg-muted px-3 text-[15px] outline-none focus:ring-2 focus:ring-ring placeholder:text-muted-foreground";
 </script>
 
 {#if showLabel}

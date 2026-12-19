@@ -6,6 +6,8 @@
   import * as Select from "$lib/components/ui/select";
   import { back } from "$lib/navigation";
   import { toast } from "$lib/components/ui/sonner";
+  import { announce } from "$lib/platform/announce.svelte";
+  import Said from "$lib/components/Said.svelte";
   import {
     createFavoriteFood,
     isRecipeId,
@@ -18,6 +20,7 @@
     loggedItemFromFood,
     loggedItemFromRecent,
     mealTemplateToItems,
+    mealTotals,
     MEAL_SLOTS,
     type FoodRef,
     type LoggedItem,
@@ -104,7 +107,10 @@
   }
 
   async function log(items: Omit<LoggedItem, "id">[], keys: string[], toMeal: MealSlot) {
-    const { ids } = await addItems(dateIso, items);
+    const { ids, day } = await addItems(dateIso, items);
+    // The "added" bar below only changes its numbers: say what happened.
+    const label = MEAL_LABELS[toMeal];
+    announce(`${items.map((i) => i.name).join(", ")} added to ${label}, ${label.toLowerCase()} is ${fmtNum(mealTotals(day, toMeal).kcal)} kcal`);
     const kcal = items.reduce((n, i) => n + i.computed.kcal, 0);
     const protein = items.reduce((n, i) => n + i.computed.proteinG, 0);
     batches = [...batches, { ids, keys, kcal, protein, meal: toMeal }];
@@ -232,7 +238,7 @@
       <div class="font-semibold">{addedCount} added{batches.every((b) => b.meal === meal) ? ` to ${MEAL_LABELS[meal]}` : ""}</div>
       <div class="truncate text-xs text-muted-foreground tabular-nums">
         <!-- One expression: Svelte trims the space at the start of an {#if} block ("P 30· 1,282"). -->
-        {fmtNum(addedKcal)} kcal · P {Math.round(addedProtein)}{kcalLeft === null ? "" : ` · ${kcalLeft >= 0 ? `${fmtNum(kcalLeft)} kcal left` : `${fmtNum(-kcalLeft)} over`}`}
+        {fmtNum(addedKcal)} kcal · <Said text="P {Math.round(addedProtein)}" say="protein {Math.round(addedProtein)} g" />{kcalLeft === null ? "" : ` · ${kcalLeft >= 0 ? `${fmtNum(kcalLeft)} kcal left` : `${fmtNum(-kcalLeft)} over`}`}
       </div>
     </div>
     <button type="button" class="h-11 px-3 text-[13px] text-muted-foreground" onclick={() => void undo()}>Undo</button>

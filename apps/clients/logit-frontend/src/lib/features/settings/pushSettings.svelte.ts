@@ -1,3 +1,4 @@
+import { formatClock } from "@logit/core/platform/clockTime";
 // Settings › Notifications: the account's push choices, shared by the page and its sub-pages
 // (likes, quiet mode). Changes show at once and are sent to the server; a failure puts the
 // last saved value back.
@@ -41,7 +42,7 @@ export function quietSummary(s: Pick<PushSettings, "quietDays" | "quietFromMinut
     : days.length === 0 ? "No days"
     : days.length === 1 ? days[0]
     : `${days.slice(0, -1).join(", ")} and ${days.at(-1)}`;
-  return `${when}, ${clock(s.quietFromMinute)} to ${clock(s.quietToMinute)}`;
+  return `${when}, ${formatClock(clock(s.quietFromMinute))} to ${formatClock(clock(s.quietToMinute))}`;
 }
 
 export const AUDIENCE_LABEL = { Off: "Off", Following: "From people you follow", Everyone: "From everyone" } as const;

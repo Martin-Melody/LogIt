@@ -3,6 +3,7 @@
   import SettingsPage from "$lib/features/settings/SettingsPage.svelte";
   import SettingsSection, { settingRow } from "$lib/features/settings/SettingsSection.svelte";
   import { segment, segmentTrack } from "$lib/components/ui/choice";
+  import { announce } from "$lib/platform/announce.svelte";
   import { Button } from "$lib/components/ui/button";
   import { profile } from "$lib/stores/profile.store";
   import { equipment } from "$lib/stores/equipment.store";
@@ -42,7 +43,7 @@
       <div class={segmentTrack}>
         {#each [["kg", "kg"], ["lbs", "lb"]] as ["kg" | "lbs", string][] as [value, label] (value)}
           <button type="button" class={segment($profile.weightUnit === value)} aria-pressed={$profile.weightUnit === value}
-            onclick={() => { profile.save({ weightUnit: value }); equipment.matchUnit(value); }}>{label}</button>
+            onclick={() => { profile.save({ weightUnit: value }); equipment.matchUnit(value); announce(`Weights are now in ${label}. Bar is now ${barWeightDisplay} ${unitLabel}`); }}>{label}</button>
         {/each}
       </div>
     </div>
@@ -51,7 +52,7 @@
       <div class={segmentTrack}>
         {#each [["cm", "cm"], ["in", "in"]] as ["cm" | "in", string][] as [value, label] (value)}
           <button type="button" class={segment($profile.heightUnit === value)} aria-pressed={$profile.heightUnit === value}
-            onclick={() => profile.save({ heightUnit: value })}>{label}</button>
+            onclick={() => { profile.save({ heightUnit: value }); announce(`Height is now in ${label}`); }}>{label}</button>
         {/each}
       </div>
     </div>

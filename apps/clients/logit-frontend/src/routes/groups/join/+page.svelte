@@ -60,8 +60,8 @@
     }
   });
 
-  // With the link or an invite you're straight in; a findable group may want approval first.
-  const asks = $derived(!!preview && !invite && !preview.invitedBy && preview.access === "Request");
+  // With an invite you're straight in; a group that asks wants approval first, link or not.
+  const asks = $derived(!!preview && !preview.invitedBy && preview.access === "Request");
   const questions = $derived(asks ? (preview?.questions ?? []) : []);
   const unanswered = $derived(questions.find((q) => !q.optional && !(answers[q.id] ?? "").trim()) ?? null);
 
@@ -69,7 +69,7 @@
     if (!preview) return;
     joining = true;
     try {
-      if (invite) {
+      if (invite && !asks) {
         await groupsApi.join(invite.code, onBoard);
       } else {
         const given = Object.fromEntries(Object.entries(answers).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
@@ -185,7 +185,7 @@
       {:else if authStore.isAuthenticated}
         <button type="button" disabled={joining || !!unanswered} class="h-12 rounded-lg bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-60" onclick={join}>{asks ? (questions.length ? "Send request" : "Ask to join") : `Join ${preview.name}`}</button>
         {#if unanswered}<p class="text-center text-[13px] text-muted-foreground">Answer "{unanswered.label}" to send it.</p>{/if}
-        {#if asks}<p class="text-center text-[13px] leading-snug text-muted-foreground">An organiser approves requests. With a member's invite or the group's link you join straight away.</p>{/if}
+        {#if asks}<p class="text-center text-[13px] leading-snug text-muted-foreground">An organiser approves requests. With a member's invite you join straight away.</p>{/if}
       {:else}
         <button type="button" class="h-12 rounded-lg bg-primary text-[15px] font-semibold text-primary-foreground" onclick={signIn}>Sign in or make an account</button>
       {/if}

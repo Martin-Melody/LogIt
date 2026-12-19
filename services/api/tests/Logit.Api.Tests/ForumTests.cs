@@ -29,6 +29,7 @@ public class ForumTests : IDisposable
         var (kate, _, _) = await _api.SignUpAsync("kate"); // not in the group
         var g = await Json(await conor.PostAsJsonAsync("/groups", new { name = "Iron Club", place = "Sligo", access }));
         (await ava.PostAsJsonAsync($"/groups/join/{g.GetProperty("inviteCode").GetString()}", new { })).EnsureSuccessStatusCode();
+        if (access == "Request") (await conor.PostAsync($"/groups/{g.GetProperty("id").GetString()}/requests/ava", null)).EnsureSuccessStatusCode(); // the code asks now
         return (conor, ava, kate, g.GetProperty("id").GetString()!);
     }
 

@@ -4,7 +4,7 @@
   // Import workouts (design canvas I1 bring your history, E1b does this look right?, I2 match
   // your exercises). The file is read on the phone; nothing is saved until "Import".
   // Spreadsheets today; Strong and Hevy join once their real export files are in the tests.
-  // Used by Settings › Import workouts and by onboarding ("Pick up where you left off").
+  // Used by Settings › Import workouts and by onboarding ("Bring your training with you").
   import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import { ArrowLeft, Download, Upload } from "lucide-svelte";

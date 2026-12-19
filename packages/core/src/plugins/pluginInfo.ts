@@ -165,7 +165,7 @@ export function pluginCan(family: string): string[] {
     case "nutrition-analytics":
       return ["Show charts and notes"];
     case "nutrition-algorithm":
-      return ["Set your daily calorie and macro targets"];
+      return ["Set your daily calorie, protein, carb and fat targets"];
     case "exercise-pack":
       return ["Add exercises to your library"];
     case "mobility-pack":

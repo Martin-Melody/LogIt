@@ -142,9 +142,9 @@
 <div class="flex flex-col gap-2.5 px-3 pb-32 pt-1">
   <Tabs.Root value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
     <Tabs.List aria-label="Your food">
-      <Tabs.Trigger value="foods">Foods <span class="opacity-60">{foods.length}</span></Tabs.Trigger>
-      <Tabs.Trigger value="recipes">Recipes <span class="opacity-60">{recipes.length}</span></Tabs.Trigger>
-      <Tabs.Trigger value="meals">Meals <span class="opacity-60">{meals.length}</span></Tabs.Trigger>
+      <Tabs.Trigger value="foods">Foods <span class="font-normal">{foods.length}</span></Tabs.Trigger>
+      <Tabs.Trigger value="recipes">Recipes <span class="font-normal">{recipes.length}</span></Tabs.Trigger>
+      <Tabs.Trigger value="meals">Meals <span class="font-normal">{meals.length}</span></Tabs.Trigger>
     </Tabs.List>
   </Tabs.Root>
 

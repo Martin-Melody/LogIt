@@ -41,8 +41,10 @@ function groupId(b: SessionBlock): string | undefined {
  * Every block's stage. A superset or circuit moves as one. The current one is the first
  * started-but-unfinished one (you can jump ahead), else the first unfinished one; the
  * unfinished ones around it are "next". A block with nothing to log counts as unfinished.
+ * With no plan (openEnded) nobody said how many sets there are, so the last block stays
+ * current after its sets are ticked: the next thing is often one more set.
  */
-export function blockStages(session: Pick<WorkoutSession, "blocks">): Map<string, BlockStage> {
+export function blockStages(session: Pick<WorkoutSession, "blocks">, openEnded = false): Map<string, BlockStage> {
   const sorted = [...session.blocks].sort((a, b) => a.orderIndex - b.orderIndex);
   const units: SessionBlock[][] = [];
   for (const b of sorted) {
@@ -55,10 +57,11 @@ export function blockStages(session: Pick<WorkoutSession, "blocks">): Map<string
   const finished = (i: number) => stats[i]!.total > 0 && stats[i]!.done === stats[i]!.total;
   let current = stats.findIndex((p, i) => !finished(i) && p.done > 0);
   if (current === -1) current = stats.findIndex((_, i) => !finished(i));
+  if (current === -1 && openEnded) current = units.length - 1;
 
   const out = new Map<string, BlockStage>();
   units.forEach((u, i) => {
-    const stage: BlockStage = finished(i) ? "done" : i === current ? "current" : "next";
+    const stage: BlockStage = i === current ? "current" : finished(i) ? "done" : "next";
     for (const b of u) out.set(b.id, stage);
   });
   return out;

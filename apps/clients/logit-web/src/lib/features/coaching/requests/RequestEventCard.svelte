@@ -73,7 +73,9 @@
         {#each lines(offer).slice(0, 3) as l (l)}<p class="text-[13px] text-muted-foreground">{l}</p>{/each}
       </div>
       <div class="shrink-0 text-right">
-        {#if offer.pays}
+        {#if offer.billing === "free"}
+          <p class="text-lg font-bold">Free</p>
+        {:else if offer.pays || offer.billing === "direct"}
           <p class="text-lg font-bold tabular-nums">{price(offer)}</p>
           <p class="text-xs text-muted-foreground">{offer.interval === "month" ? "a month" : offer.weeks ? `${offer.weeks} weeks` : "once"}</p>
         {:else}
@@ -81,6 +83,9 @@
         {/if}
       </div>
     </div>
+    {#if offer.billing === "direct" && reader === "client"}
+      <p class="text-[13px]">You pay {c} directly{offer.payNote ? `: ${offer.payNote}` : ""}. LogIt takes no payment and holds no card.</p>
+    {/if}
     {#if offer.startsOnMs || offer.firstChargeOnMs}
       <p class="text-[13px]">
         {#if offer.startsOnMs}Starts {day(offer.startsOnMs)}{/if}{#if offer.startsOnMs && offer.firstChargeOnMs} · {/if}{#if offer.firstChargeOnMs}First charge {day(offer.firstChargeOnMs)}{/if}

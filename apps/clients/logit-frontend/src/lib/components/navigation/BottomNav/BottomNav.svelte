@@ -95,6 +95,8 @@
     <button
       type="button"
       data-guide="nav-more"
+      aria-haspopup="dialog"
+      aria-expanded={showMore}
       class="flex min-w-[52px] flex-col items-center gap-0.5 py-2 text-[11px] transition-colors
         {showMore ? 'text-primary' : 'text-muted-foreground'}"
       onclick={() => (showMore = true)}

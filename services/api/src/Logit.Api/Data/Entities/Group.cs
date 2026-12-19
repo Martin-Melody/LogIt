@@ -84,3 +84,13 @@ public class GroupMember
     public DateTime? MutedUntil { get; set; }
     public DateTime JoinedAt { get; set; } = DateTime.UtcNow;
 }
+
+/// A removal or a mute that survives leaving the group (Leave doesn't delete it). Until null = no end.
+/// Muted: they stay in the group, can read, can't post; otherwise they're out and can't join or post.
+public class GroupBan
+{
+    public Guid GroupId { get; set; }
+    public Guid UserId { get; set; }
+    public DateTime? Until { get; set; }
+    public bool Muted { get; set; }
+}

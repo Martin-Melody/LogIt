@@ -25,8 +25,10 @@ When you come back from Stripe, Packages shows where you are: ready to take paym
 checking your details, or setup not finished (what you entered is kept). If Stripe needs something
 months later, it's first on Today and offers say they can't be paid until you finish in Stripe.
 
-Packages work without Stripe too: they show on your profile, and an offer can say "No payment through
-LogIt". Clients pay on Stripe's page, where they can type a discount code you made under Coupons in your
+Packages work without Stripe too. When you make one, choose how clients pay: Free, They pay me directly
+(you write how to pay you, and press Mark as paid on their row in Payments › Clients each time they pay), or
+By card through LogIt. A package shows on your profile and in invite links, and the client accepts it in the
+app. Card clients pay on Stripe's page, where they can type a discount code you made under Coupons in your
 Stripe dashboard. You get an email when someone pays.
 
 ## Changing, refunding, stopping

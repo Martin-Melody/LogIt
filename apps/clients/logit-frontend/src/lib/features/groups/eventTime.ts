@@ -1,5 +1,6 @@
+import { formatClock } from "@logit/core/platform/clockTime";
 // How event times read (design canvas G1, G2, E2): in the phone's own time zone.
-const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const time = (ms: number) => formatClock(ms);
 
 /** "Saturday 29 November, 9:00–10:30". */
 export function eventWhen(e: { startsAtMs: number; endsAtMs: number | null }): string {

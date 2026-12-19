@@ -1,3 +1,4 @@
+import { formatClock } from "../platform/clockTime";
 // Dates in the coach's screens, the same on the web and the phone.
 const DAY = 86_400_000;
 
@@ -10,7 +11,7 @@ function startOfDay(ms: number): number {
 /** "today 10:42", "yesterday", "Thu", "2 Nov". */
 export function when(ms: number, now = Date.now(), withTime = false): string {
   const days = Math.round((startOfDay(now) - startOfDay(ms)) / DAY);
-  const time = new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = formatClock(ms);
   if (days === 0) return withTime ? `today ${time}` : "today";
   if (days === 1) return "yesterday";
   if (days > 1 && days < 7) return new Date(ms).toLocaleDateString(undefined, { weekday: "short" });

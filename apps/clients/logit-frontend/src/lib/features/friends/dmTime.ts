@@ -1,3 +1,4 @@
+import { formatClock } from "@logit/core/platform/clockTime";
 /** "now", "4m", "2h", "Mon", "12 Nov": the age of a chat's last message, as Instagram lists them. */
 export function shortAgo(ms: number, nowMs: number): string {
   const s = Math.max(0, (nowMs - ms) / 1000);
@@ -11,7 +12,7 @@ export function shortAgo(ms: number, nowMs: number): string {
 /** A time line between messages when more than an hour passed ("Today 18:02", "Mon 09:15", "12 Nov 09:15"). */
 export function dayTime(ms: number, nowMs: number): string {
   const d = new Date(ms);
-  const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const time = formatClock(d);
   const today = new Date(nowMs).toDateString() === d.toDateString();
   if (today) return `Today ${time}`;
   if (nowMs - ms < 6 * 86400_000) return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;

@@ -274,6 +274,13 @@
   },
   {
     "method": "POST",
+    "route": "/coach/payments/clients/{relationshipId:guid}/mark-paid",
+    "plan": "Studio",
+    "orActivelyCoached": false,
+    "orSampleCoach": false
+  },
+  {
+    "method": "POST",
     "route": "/coach/payments/clients/{relationshipId:guid}/paid-elsewhere",
     "plan": "Studio",
     "orActivelyCoached": false,

@@ -1,5 +1,5 @@
 /**
- * Warm-up ramp generator — turns a working weight into a short ladder of
+ * Warm-up set generator — turns a working weight into a short ladder of
  * warm-up sets. All weights in kg.
  */
 

@@ -29,7 +29,12 @@
   import { getAnalyticsConfig, DEFAULT_ANALYTICS_ID } from "@logit/core/usecases/progression/getAnalyticsConfig";
   import ConnectionDot from "$lib/components/ConnectionDot.svelte";
   import { popIn } from "$lib/transitions";
-  import { SETTINGS_GROUPS, searchSettings, type SettingsPageId } from "./settingsIndex";
+  import { SETTINGS_ENTRIES, SETTINGS_GROUPS, searchSettings, type SettingsPageId } from "./settingsIndex";
+  /** For a row with nothing under its name: what the page holds, from search's first entry for it (read, not drawn). */
+  const holds = (page: string) => {
+    const e = SETTINGS_ENTRIES.find((x) => x.page === page);
+    return e ? (e.title === page ? e.detail : e.title) : "";
+  };
 
   /** The wide-screen sidebar: smaller rows, no values, the open page marked. */
   const { compact = false }: { compact?: boolean } = $props();
@@ -204,7 +209,7 @@
                   </span>
                   <span class="flex min-w-0 flex-1 flex-col">
                     <span class="text-[15px] font-medium">{p.title}</span>
-                    {#if values[p.id]}<span class="truncate text-[13px] text-muted-foreground">{values[p.id]}</span>{/if}
+                    {#if values[p.id]}<span class="truncate text-[13px] text-muted-foreground">{values[p.id]}</span>{:else if holds(p.title)}<span class="sr-only">{holds(p.title)}</span>{/if}
                   </span>
                   <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
                 </a>

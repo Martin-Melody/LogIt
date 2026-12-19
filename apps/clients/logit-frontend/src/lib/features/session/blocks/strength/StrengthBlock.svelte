@@ -56,6 +56,7 @@
   import { equipment } from "$lib/stores/equipment.store";
   import { createId } from "@logit/core/domain/ids";
   import { getSuggestion } from "@logit/core/usecases/progression/getSuggestion";
+  import { planning } from "$lib/stores/planning.store";
   import { dismissProgressionNudge } from "@logit/core/usecases/progression/dismissProgressionNudge";
   import { acceptRepRangeExperiment } from "@logit/core/usecases/progression/acceptRepRangeExperiment";
   import { getExerciseHistory } from "@logit/core/usecases/progression/getExerciseHistory";
@@ -96,6 +97,8 @@
   import SwipeRevealRow from "$lib/features/session/ui/SwipeRevealRow.svelte";
   import SetOptionsSheet from "$lib/features/session/ui/SetOptionsSheet.svelte";
   import EffortPrompt from "$lib/features/session/ui/EffortPrompt.svelte";
+  import { announce } from "$lib/platform/announce.svelte";
+  import { nextSetsText, setDoneText } from "$lib/features/session/setAnnouncements";
   import { holdInPlace } from "$lib/features/session/ui/holdInPlace";
   import ActionSheet, { type ActionItem } from "$lib/components/ActionSheet.svelte";
   import ConfirmDialog from "$lib/components/Dialogs/ConfirmDialog.svelte";
@@ -234,7 +237,8 @@
   // Planned from another lift (Phase 6.2: "From your deadlift 200 × 5"): not a blank first time;
   // the plan and its reason show, and the first set checks it.
   const fromEstimate = $derived(suggestion?.change?.kind === "first" && /^From your /.test(suggestion.change.text ?? ""));
-  const firstEver = $derived(prevLoaded && prevSets === null && !fromBestLift && !fromEstimate);
+  // Planning off ("Just log"): no first-time help, nothing planned from it.
+  const firstEver = $derived($planning && prevLoaded && prevSets === null && !fromBestLift && !fromEstimate);
   // The coach set this lift's weights: their numbers win, no first-time help (decision 3, Martin 2026-11-30).
   // A coach's workout says so on the session itself, before their program has loaded; their numbers can be the
   // plan or already in the boxes.
@@ -341,6 +345,7 @@
   /** A set 2+ reps short of its aim re-plans the untouched sets after it lighter, 2+ over
    * heavier. Weights on top of bodyweight count the bodyweight their plan did; without one they're left. */
   function withSetReplan(s: WorkoutSession, setId: string): WorkoutSession {
+    if (!$planning) return s;
     // A set planned lighter on purpose (Today's effort) isn't a sign the plan was off.
     if ((bodyweight && !suggestion?.bodyKg) || data.sets.find((x) => x.id === setId)?.lighter) return s;
     return replanAfterSet(s, blockId, setId, loadsFor(weightSource, get(profile).weightUnit), suggestion?.bodyKg);
@@ -689,6 +694,11 @@
   }
 
   async function loadSuggestion(name: string, exerciseId?: string) {
+    // Planning off: nothing is suggested, planned or filled in.
+    if (!get(planning)) {
+      suggestion = null;
+      return;
+    }
     try {
       const session = get(currentSession) ?? undefined;
       const machine = place ? exerciseData?.machines.find((m) => m.id === exerciseData?.defaultMachineId) : undefined;
@@ -742,7 +752,7 @@
     await onMutate((s: WorkoutSession) =>
       addSet(s, blockId, {
         reps: 0,
-        weight: planned?.weight ?? lastWeight ?? suggestion?.sets[0]?.weight ?? 0,
+        weight: $planning ? (planned?.weight ?? lastWeight ?? suggestion?.sets[0]?.weight ?? 0) : 0,
         machineId: exerciseData?.defaultMachineId,
         ...(planned ? { target: { reps: planned.reps, weight: planned.weight, ...(planned.repsMax !== undefined ? { repsMax: planned.repsMax } : {}) } } : {}),
       }),
@@ -883,7 +893,7 @@
   function askEffort(set: SetEntry) {
     effortSetId = null;
     // A lighter set's answer would say nothing about the plan (its sets don't count, domain/lighter.ts).
-    if (set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null || set.lighter) return;
+    if (!$planning || set.setType === "warmup" || isContinuationSet(set.setType) || set.rpe != null || set.lighter) return;
     const lastSet = !data.sets.some((s) => s.id !== set.id && !s.completed && s.setType !== "warmup" && !isContinuationSet(s.setType));
     if (!asksEffort({ setting: get(profile).askEffort, exercise: ownAsk, firstTime: firstTimeFlow, lastSet })) return;
     effortSetId = set.id;
@@ -892,7 +902,7 @@
 
   /** A done set whose answer can be given or changed: the tag, or a tap on the set number, opens the question. */
   function canRate(set: SetEntry): boolean {
-    return !!set.completed && set.setType !== "warmup" && !isContinuationSet(set.setType) && !set.lighter;
+    return $planning && !!set.completed && set.setType !== "warmup" && !isContinuationSet(set.setType) && !set.lighter;
   }
   function toggleEffort(set: SetEntry) {
     if (effortSetId === set.id) { effortSetId = null; return; }
@@ -930,6 +940,7 @@
   }
 
   async function answerEffort(set: SetEntry, rpe: number) {
+    announceUntil = Date.now() + 2000;
     // A changed answer moves the next sets only when it newly says "3+" (an easy set stepped them up once).
     const was = data.sets.find((x) => x.id === set.id)?.rpe;
     await onMutate((s: WorkoutSession) => {
@@ -950,11 +961,33 @@
   let focusWeightSetId = $state<string | null>(null);
   let askedWeightFor: string | null = null;
 
+  /** "Set 2" as the row calls it (warm-ups aren't numbered). */
+  function workingName(set: SetEntry): string {
+    if (set.setType === "warmup") return "Warm-up";
+    const n = [...data.sets].sort(sortByOrderIndex).filter((x) => x.setType !== "warmup" && !isContinuationSet(x.setType)).findIndex((x) => x.id === set.id);
+    return n < 0 ? "Set" : `Set ${n + 1}`;
+  }
+  const loadText = (kg: number) => (bodyweight ? formatLoad(kg, get(profile).weightUnit, true) : formatWeight(kg, get(profile).weightUnit));
+
+  // After a tick or an effort answer the plan can move the sets still to do (the next set goes up): say so,
+  // since the boxes change silently. Only within two seconds of that tick or answer, not for the lifter's own typing.
+  let announceUntil = 0;
+  let plannedWeights = new Map<string, number>();
+  $effect(() => {
+    const todo = data.sets.filter((x) => !x.completed && x.setType !== "warmup" && !isContinuationSet(x.setType));
+    const before = plannedWeights;
+    plannedWeights = new Map(todo.map((x) => [x.id, x.weight]));
+    if (Date.now() > announceUntil) return;
+    const moved = todo.filter((x) => x.weight > 0 && before.has(x.id) && before.get(x.id) !== x.weight);
+    if (moved.length) announce(nextSetsText(moved.map((x) => ({ n: Number(workingName(x).slice(4)), load: loadText(x.weight) }))));
+  });
+
   async function handleComplete(setId: string) {
     const set = data.sets.find((s) => s.id === setId);
     if (!set) return;
 
     const wasCompleted = !!set.completed;
+    announceUntil = Date.now() + 2000;
 
     // Ticking an untouched set logs it. A planned set takes its planned reps; a
     // set with nothing planned and nothing entered opens for entry instead of
@@ -1006,6 +1039,7 @@
       supersetAsk.set(offer && firstAskFor(before!.id, offer) ? { ...offer, restSetId: setId } : null);
     }
 
+    if (!wasCompleted) announce(setDoneText(workingName(set), loadText(fill?.weight ?? set.weight), fill?.reps ?? set.reps, startsRest ? effectiveRest : null));
     await onMutate((s: WorkoutSession) => {
       const next = updateSet(s, blockId, setId, {
         ...(fill ?? {}),
@@ -1651,7 +1685,7 @@
           <p class="text-sm font-semibold">{emptyBarStart ? `Start with the empty bar: ${formatWeight(emptyBarKg, $profile.weightUnit)}` : "First time: start light"}</p>
           <p class="text-xs text-muted-foreground">Do {coachReps ?? (firstTimeMin > 1 && firstTimeMin < firstTimeReps ? `${firstTimeMin}–${firstTimeReps}` : firstTimeReps)} slow reps. After each set, say how many more you could have done: 3 or more and the next set goes up; 2 or fewer, that's your weight.</p>
           <!-- Named for what it opens: on an empty-bar start the header hides its How to, so this is it; otherwise it's the weight help (21.90). -->
-          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" onclick={() => (emptyBarStart ? openHowTo() : (weightHelpOpen = true))}>{emptyBarStart ? "How to" : "Finding your weight"}</button>
+          <button type="button" class="mt-1 h-11 w-fit rounded-[10px] border border-border px-3.5 text-sm font-medium" aria-label={emptyBarStart ? `How to do ${data.exerciseName}` : undefined} onclick={() => (emptyBarStart ? openHowTo() : (weightHelpOpen = true))}>{emptyBarStart ? "How to" : "Finding your weight"}</button>
         {/if}
       </div>
     {/if}
@@ -1752,7 +1786,7 @@
       </button>
       {#if canWarmup}
         <button type="button" class={addButton} disabled={saving || warmupWorkingKg <= 0} onclick={handleAddWarmup} transition:reveal>
-          <Plus class="h-3.5 w-3.5" /> Warm-up ramp
+          <Plus class="h-3.5 w-3.5" /> Warm-up sets
         </button>
       {/if}
     </div>

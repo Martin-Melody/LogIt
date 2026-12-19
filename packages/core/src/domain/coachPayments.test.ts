@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clientPaymentNote,
   coachClientChip,
+  coachPackageText,
   coachProblemText,
   formatMoney,
   needsCoach,
@@ -114,5 +115,42 @@ describe("what the coach sees", () => {
   it("tells the coach what their rule will do", () => {
     const text = coachProblemText(client({ state: "failed", unpaidSince: "2026-11-12T00:00:00Z", actionAt: "2026-11-19T00:00:00Z" }), NOW);
     expect(text).toBe("Sarah's payment didn't go through on 12 Nov. LogIt has emailed them a link to update their card, and Stripe tries it again. Your rule: coaching pauses on 19 Nov if it's still unpaid.");
+  });
+});
+
+describe("packages paid without cards", () => {
+  const direct = (over: Partial<PaymentClient> = {}) => client({ mode: "elsewhere", billing: "direct", paidUntil: "2027-01-09T23:59:00Z", ...over });
+
+  it("shows who has paid, who is due and who is free", () => {
+    expect(coachClientChip(direct(), NOW)).toEqual({ label: "Paid until 9 Jan 2027", tone: "ok" });
+    expect(coachClientChip(direct({ paidUntil: "2026-11-10T23:59:00Z" }), NOW)).toEqual({ label: "Due since 10 Nov", tone: "warn" });
+    expect(coachClientChip(client({ mode: "elsewhere", billing: "free", paidUntil: null }), NOW).label).toBe("Free");
+    expect(coachClientChip(client({ mode: "none" }), NOW).label).toBe("Not set");
+  });
+
+  it("puts package and price in the row, with 'Free' and 'No package' at the ends", () => {
+    expect(coachPackageText(direct())).toBe("Online coaching · €120 a month");
+    expect(coachPackageText(client({ mode: "elsewhere", billing: "free", packageName: "Friends and family", amountCents: 0 }))).toBe("Friends and family");
+    expect(coachPackageText(client({ mode: "none", packageName: null }))).toBe("No package");
+    expect(coachPackageText(direct({ interval: "once", weeks: 12, amountCents: 120000 }))).toBe("Online coaching · €1,200 once · 12 weeks");
+  });
+
+  it("puts a due direct-pay client under Needs you with a plain line", () => {
+    const due = direct({ paidUntil: "2026-11-10T23:59:00Z" });
+    expect(needsCoach([due, direct()], NOW)).toEqual([due]);
+    expect(coachProblemText(due, NOW)).toBe("Sarah's Online coaching was due on 10 Nov. Mark them paid when they pay you.");
+  });
+
+  it("tells the client Paid to / Due, never a pay button, and says Free for free", () => {
+    const paid = clientPaymentNote(pay({ mode: "elsewhere", billing: "direct", paidUntil: "2026-12-16T12:00:00Z", payNote: "Revolut @grace" }), "active", "Grace", NOW);
+    expect(paid?.body).toBe("Paid until 16 Dec.");
+    const due = clientPaymentNote(pay({ mode: "elsewhere", billing: "direct", paidUntil: "2026-11-10T12:00:00Z", payNote: "Revolut @grace" }), "active", "Grace", NOW);
+    expect(due).toMatchObject({ tone: "warn", body: "Due 10 Nov. You pay Grace directly: Revolut @grace" });
+    expect(clientPaymentNote(pay({ mode: "elsewhere", billing: "free", packageName: "Friends and family" }), "active", "Grace", NOW)?.body).toBe("Free.");
+    expect(clientPaymentNote(pay({ mode: "elsewhere" }), "active", "Grace", NOW)).toBeNull();
+  });
+
+  it("prices a free package as Free", () => {
+    expect(priceText({ amountCents: 0, currency: "eur", interval: "month", weeks: null, billing: "free" })).toBe("Free");
   });
 });

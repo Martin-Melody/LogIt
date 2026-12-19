@@ -1,6 +1,7 @@
 <!-- A coach's Home (canvas row 1, "Proposed · Coach's Home"): what needs them today, the same items
      as the Coaching tab, only when there's something. Studio only. -->
 <script lang="ts">
+  import { formatClock } from "@logit/core/platform/clockTime";
   const WEB_URL = import.meta.env.VITE_WEB_URL || "https://app.getlogit.app";
   import { onMount } from "svelte";
   import { goto } from "$app/navigation";
@@ -13,7 +14,7 @@
   type Item = { key: string; initial: string; title: string; line: string; action: string; href: string; web?: boolean; clientHref?: string; nudgedAtMs?: number };
   let items = $state<Item[]>([]);
   const nudgedWhen = (ms: number) => {
-    const t = new Date(ms).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    const t = formatClock(ms);
     const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ms).setHours(0, 0, 0, 0)) / 86_400_000);
     return days === 0 ? `today, ${t}` : days === 1 ? `yesterday, ${t}` : new Date(ms).toLocaleDateString(undefined, { weekday: "long" });
   };

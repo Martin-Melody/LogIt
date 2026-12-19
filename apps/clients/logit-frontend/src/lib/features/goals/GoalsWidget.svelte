@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Said from "$lib/components/Said.svelte";
   import { keepShown, lastShown } from "$lib/data/lastShown";
   import { Flame, Target, ChevronRight } from "lucide-svelte";
   import * as Card from "$lib/components/ui/card";
@@ -50,7 +51,7 @@
             <span class="font-medium tabular-nums">{streak.currentWeeks > 0 ? `${streak.currentWeeks}-week streak` : "Streak starts after a full week"}</span>
           </span>
           <span class="text-xs text-muted-foreground tabular-nums">
-            {#if streak.pausedNow}Paused{:else}This week {streak.thisWeek.done}/{streak.thisWeek.needed}{/if}
+            {#if streak.pausedNow}Paused{:else}<Said text="This week {streak.thisWeek.done}/{streak.thisWeek.needed}" say="{streak.thisWeek.done} of {streak.thisWeek.needed} workouts this week" />{/if}
           </span>
         </div>
       {/if}

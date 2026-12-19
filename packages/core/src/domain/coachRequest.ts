@@ -32,6 +32,10 @@ export interface OfferCard {
   weeks: number | null;
   /** Paid through LogIt (false: the coach sorts payment out themselves). */
   pays: boolean;
+  /** Free or direct-pay: LogIt takes no payment. Missing from older servers: card. */
+  billing?: "card" | "direct" | "free";
+  /** The coach's "how to pay me", for a direct-pay package. */
+  payNote?: string;
   holdUntilMs: number;
   startsOnMs: number | null;
   firstChargeOnMs: number | null;
@@ -53,7 +57,7 @@ export type RequestEvent =
   // Pausing and ending (canvas E1, E2, M1, Z2).
   | "paused" | "resumed" | "ended" | "stopping" | "stopped"
   // Payments (canvas K14, K18, Q9).
-  | "package-change" | "package-change-accepted" | "package-change-declined" | "pay-for-change" | "plan-changed" | "refunded";
+  | "package-change" | "package-change-accepted" | "package-change-declined" | "pay-for-change" | "plan-changed" | "refunded" | "marked-paid";
 
 export interface CoachIntake {
   spots: number | null;
@@ -162,6 +166,7 @@ export function eventLine(kind: RequestEvent, reader: "client" | "coach", coach:
     case "package-change":
     case "pay-for-change":
     case "plan-changed":
+    case "marked-paid":
     case "refunded":
     case "stopping":
     case "stopped":

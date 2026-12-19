@@ -3,7 +3,7 @@
      package, joining straight away means paying first (it was "Pay and start straight away"). -->
 <script lang="ts">
   import { coachApi, type InviteLink, type LinkProgramStart } from "@logit/core/api/coachApi";
-  import { formatMoney, type CoachPackage } from "@logit/core/domain/coachPayments";
+  import { paysByCard, priceText, type CoachPackage } from "@logit/core/domain/coachPayments";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
@@ -60,8 +60,10 @@
     void loadProgramOptions().then((p) => (programs = p));
   });
 
-  // With a package, joining straight away is paying first; that needs payments.
-  const joinHint = $derived(pkg === NONE ? undefined : !paymentsReady ? "A link with a package needs payments set up to join straight away." : join ? "On: they pay for the package, then they're your client." : undefined);
+  // With a card package, joining straight away is paying first; that needs payments. A free or
+  // direct-pay package is only picked for them: the client agrees to it in the app.
+  const cardPkg = $derived(packages.find((k) => k.id === pkg && paysByCard(k)));
+  const joinHint = $derived(!cardPkg ? undefined : !paymentsReady ? "A link with a package needs payments set up to join straight away." : join ? "On: they pay for the package, then they're your client." : undefined);
 
   async function save() {
     if (!name.trim()) return void (error = "Give the link a name.");
@@ -73,15 +75,15 @@
     error = null;
     try {
       const packageId = pkg === NONE ? null : pkg;
-      const joining = join && !(packageId && !paymentsReady);
+      const joining = join && !(cardPkg && !paymentsReady);
       const brings = { joinStraightAway: joining, programId: program, programStart: program ? start : null, programStartsOn: program && start === "date" ? startsOn : null };
       const saved = link
         ? await coachApi.editLink(link.id, {
             name: name.trim(), expiresAt: ends === "date" ? `${endsOn}T23:59:59Z` : null, maxUses, packageId,
-            payAndStart: joining && !!packageId, on: link.state !== "off", ...brings,
+            payAndStart: joining && !!cardPkg, on: link.state !== "off", ...brings,
           })
         : await coachApi.createLink({
-            name: name.trim(), packageId, payAndStart: joining && !!packageId, maxUses, ...brings, programId: program || null,
+            name: name.trim(), packageId, payAndStart: joining && !!cardPkg, maxUses, ...brings, programId: program || null,
             expiresInDays: ends === "date" && endsOn ? Math.max(1, Math.ceil((Date.parse(`${endsOn}T23:59:59`) - Date.now()) / 86_400_000)) : null,
           });
       if (!link) guideSignal("link.created");
@@ -110,7 +112,7 @@
       <div class="flex flex-col gap-1.5">
         <Label for="link-package">Package to pick for them</Label>
         <OptionSelect id="link-package" bind:value={pkg}
-          options={[{ value: NONE, label: "None" }, ...packages.map((k) => ({ value: k.id, label: `${k.name} · ${formatMoney(k.amountCents, k.currency)}${k.interval === "month" ? " a month" : ""}` }))]} />
+          options={[{ value: NONE, label: "None" }, ...packages.map((k) => ({ value: k.id, label: `${k.name} · ${priceText(k)}` }))]} />
       </div>
       <div class="grid gap-4 sm:grid-cols-2">
         <div class="flex flex-col gap-1.5">
@@ -123,7 +125,7 @@
           <Input id="link-max" bind:value={max} inputmode="numeric" placeholder="No limit" />
         </div>
       </div>
-      <LinkProgramFields {programs} bind:program bind:start bind:startsOn bind:join {joinHint} joinDisabled={pkg !== NONE && !paymentsReady} />
+      <LinkProgramFields {programs} bind:program bind:start bind:startsOn bind:join {joinHint} joinDisabled={!!cardPkg && !paymentsReady} />
       {#if error}<p class="text-[13px] text-destructive" role="alert">{error}</p>{/if}
     </div>
     <Dialog.Footer>
