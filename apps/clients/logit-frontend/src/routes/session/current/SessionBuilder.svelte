@@ -734,7 +734,7 @@
   const liveOrderedBlocks = $derived(liveBlockOrder(sortedBlocks));
 
   // Done blocks fold to a line, the current one is lifted out as a card, the rest are "Up next".
-  const stages = $derived($currentSession ? blockStages($currentSession) : new Map<string, BlockStage>());
+  const stages = $derived($currentSession ? blockStages($currentSession, !planningOn()) : new Map<string, BlockStage>());
   // The next exercise opens by itself when one is finished; say so (the screen moves, a screen reader doesn't know).
   let lastCurrent: string | null = null;
   $effect(() => {

@@ -122,7 +122,7 @@ describe("packages paid without cards", () => {
   const direct = (over: Partial<PaymentClient> = {}) => client({ mode: "elsewhere", billing: "direct", paidUntil: "2027-01-09T23:59:00Z", ...over });
 
   it("shows who has paid, who is due and who is free", () => {
-    expect(coachClientChip(direct(), NOW)).toEqual({ label: "Paid to 9 Jan 2027", tone: "ok" });
+    expect(coachClientChip(direct(), NOW)).toEqual({ label: "Paid until 9 Jan 2027", tone: "ok" });
     expect(coachClientChip(direct({ paidUntil: "2026-11-10T23:59:00Z" }), NOW)).toEqual({ label: "Due since 10 Nov", tone: "warn" });
     expect(coachClientChip(client({ mode: "elsewhere", billing: "free", paidUntil: null }), NOW).label).toBe("Free");
     expect(coachClientChip(client({ mode: "none" }), NOW).label).toBe("Not set");
@@ -143,7 +143,7 @@ describe("packages paid without cards", () => {
 
   it("tells the client Paid to / Due, never a pay button, and says Free for free", () => {
     const paid = clientPaymentNote(pay({ mode: "elsewhere", billing: "direct", paidUntil: "2026-12-16T12:00:00Z", payNote: "Revolut @grace" }), "active", "Grace", NOW);
-    expect(paid?.body).toBe("Paid to 16 Dec.");
+    expect(paid?.body).toBe("Paid until 16 Dec.");
     const due = clientPaymentNote(pay({ mode: "elsewhere", billing: "direct", paidUntil: "2026-11-10T12:00:00Z", payNote: "Revolut @grace" }), "active", "Grace", NOW);
     expect(due).toMatchObject({ tone: "warn", body: "Due 10 Nov. You pay Grace directly: Revolut @grace" });
     expect(clientPaymentNote(pay({ mode: "elsewhere", billing: "free", packageName: "Friends and family" }), "active", "Grace", NOW)?.body).toBe("Free.");

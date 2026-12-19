@@ -14,6 +14,10 @@ const strength = (id: string, order: number, done: boolean[], superset?: string)
 });
 
 describe("blockStages", () => {
+  it("with no plan the last block stays current after its sets are ticked, until another is added", () => {
+    expect([...blockStages({ blocks: [strength("a", 0, [true]), strength("b", 1, [true])] }, true).values()]).toEqual(["done", "current"]);
+    expect([...blockStages({ blocks: [strength("a", 0, [true]), strength("b", 1, [])] }, true).values()]).toEqual(["done", "current"]);
+  });
   it("done, then the first unfinished one is current, the rest next", () => {
     const s = blockStages({ blocks: [strength("a", 0, [true, true]), strength("b", 1, [false, false]), strength("c", 2, [false])] });
     expect([...s.values()]).toEqual(["done", "current", "next"]);

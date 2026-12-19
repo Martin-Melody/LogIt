@@ -163,8 +163,8 @@
 
       <li class="flex flex-wrap items-start gap-3 border-t border-border px-5 py-3.5">
         <span class="mt-0.5 size-6 shrink-0 rounded-full border-2 border-dashed border-border" aria-hidden="true"></span>
-        <span class="min-w-0 flex-[1_1_260px]"><b class="block text-sm font-semibold">Payments <span class="font-normal text-muted-foreground">· optional</span></b>
-          <span class="text-[13px] text-muted-foreground">Only if clients pay you through LogIt. They pay you through Stripe; LogIt takes no cut.</span></span>
+        <span class="min-w-0 flex-[1_1_260px]"><b class="block text-sm font-semibold">Packages and payments <span class="font-normal text-muted-foreground">· optional</span></b>
+          <span class="text-[13px] text-muted-foreground">What you offer: free, paid to you directly, or by card through LogIt (Stripe; LogIt takes no cut).</span></span>
         {#if !trial}<Button size="sm" variant="outline" href="/coaching/payments">Set up payments</Button>{/if}
       </li>
     </ol>

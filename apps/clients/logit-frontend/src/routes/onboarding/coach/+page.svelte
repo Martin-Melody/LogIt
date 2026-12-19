@@ -9,7 +9,7 @@
   import { onMount } from "svelte";
   import { ArrowLeft, ScanLine } from "lucide-svelte";
   import { ApiError } from "@logit/core/api/client";
-  import { coachApi, SHARE_ALL, type InviteLinkInfo, type MyCoachingRequest, type Sharing } from "@logit/core/api/coachApi";
+  import { coachApi, SHARE_ALL, type InviteLinkInfo, type MyCoachingRequest, type ReceivedInvite, type Sharing } from "@logit/core/api/coachApi";
   import { authStore } from "$lib/api/authStore.svelte";
   import { onboarding } from "$lib/stores/onboarding.store";
   import { get } from "svelte/store";
@@ -47,10 +47,13 @@
 
   // Already asked a coach (on the website, from their link): show that, not a code to find (round 30, Sam).
   let pending = $state<MyCoachingRequest | null>(null);
+  // A coach invited this account by username: there is no code to type (round 32, Orla).
+  let invited = $state<ReceivedInvite | null>(null);
   onMount(() => {
     const params = new URLSearchParams(location.search);
     const fromLink = params.get("code");
     if (!fromLink && authStore.isAuthenticated) void coachApi.listMyRequests().then((r) => (pending = r[0] ?? null)).catch(() => {});
+    if (!fromLink && authStore.isAuthenticated) void coachApi.listReceivedInvites().then((r) => (invited = r[0] ?? null)).catch(() => {});
     if (fromLink) {
       code = fromLink.toUpperCase();
       void lookup();
@@ -146,6 +149,16 @@
         I have an account
       </button>
     </div>
+  {:else if invited && !code}
+    {@const name = invited.coach.displayName || invited.coach.username}
+    <div class="flex flex-col gap-2 rounded-xl bg-muted p-3.5">
+      <span class="text-[15px] font-semibold">{name} wants to coach you</span>
+      <span class="text-[13px] text-muted-foreground">@{invited.coach.username} sent you an invite. You don't need a code.</span>
+    </div>
+    <div class="flex-1 min-h-6"></div>
+    <button type="button" class="h-[52px] rounded-[10px] bg-primary text-primary-foreground text-base font-semibold"
+      onclick={() => { resetTours(); onboarding.complete(); void goto("/my-coach"); }}>See the invite</button>
+    <button type="button" class="mt-2 h-12 rounded-[10px] border border-border text-[15px] font-medium" onclick={() => (invited = null)}>A different coach</button>
   {:else if pending && !code}
     {@const name = pending.coach.displayName || pending.coach.username}
     <div class="flex flex-col gap-2 rounded-xl bg-muted p-3.5">

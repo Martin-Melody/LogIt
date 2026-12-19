@@ -81,7 +81,7 @@
   <Dialog.Content class="sm:max-w-md">
     <Dialog.Header>
       <Dialog.Title>Invite someone you know</Dialog.Title>
-      <Dialog.Description>For people you've already talked to. They get a coach card in their messages and skip the questions.</Dialog.Description>
+      <Dialog.Description>For people you've already talked to. They get your invite in LogIt, under My coach, and skip your questions.</Dialog.Description>
     </Dialog.Header>
     <div class="flex flex-col gap-4">
       <div class="flex flex-col gap-1.5">

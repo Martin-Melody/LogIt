@@ -2456,6 +2456,23 @@ Martin's call: "we can go with your suggestions here". Mock-ups (9 boards: just 
 | 32.11 | Journey word budgets counted screen-reader-only text; the More menu counted as an opened sheet | fixed in the journey counter (4cce5c0b): it counts what a sighted person reads. No budget was raised |
 | 32.12 | Nutrition: with the longer "Set a goal…" copy, Dinner sits under the bottom bar on a small phone until scrolled | test scrolls first (813134f9); the layout itself is as before |
 
+### Fresh testers on the built branch (three, on sonnet)
+
+Nora (12 years of paper notebooks): "I told it I just want to log and it left me alone." No question, suggested weight or plan in two workouts; what she typed is what was saved. Pat and Orla (coach on the web, client on the phone): a pay-me-directly and a free package made, offered by username, taken, marked paid, and "Paid" shown on both sides. Bea (screen reader, outline only): account, workout, finish, Settings and a food added, every task done; sets done and food added were announced.
+
+| # | What | Status |
+|---|---|---|
+| 32.13 | Just logging: the exercise folds shut each time its last set is ticked, so adding one more set means opening it again (Nora, Bea); "That was the last one" is announced too early | fixed: with planning off the last exercise stays open until another is added |
+| 32.14 | A client with an account who taps "I have a coach" in setup is asked for a code, though the coach invited them by username | fixed: the screen shows "{coach} wants to coach you" and goes to the invite |
+| 32.15 | "Paid to 19 Jan 2027" reads like money paid to someone | fixed: "Paid until 19 Jan 2027" on both sides |
+| 32.16 | Coach setup: Payments "Only if clients pay you through LogIt… Stripe" hides that packages live there; the invite dialog says the card is "in their messages" | fixed (wording) |
+| 32.17 | Orla's phone shows no price and no bank details | kept: prices stay off the phone; "See the details" opens the website (the tester's tool can't follow a new tab) |
+| 32.18 | A direct-pay client is "Due" the day they join; marking paid can't take a date or amount | open |
+| 32.19 | A workout across midnight is Friday on its own page and Saturday on Home | open |
+| 32.20 | Just logging: "Today's effort 100%" still in the workout menu; "First time" and "Last time" notes; Home row names only the top lift | open (small) |
+| 32.21 | Screen reader: nothing says an account was made or a workout saved; "Free · Not backed up yet" right after signing up; a dialog opening isn't announced (focus does move); an "alert Reordering" region on Nutrition | open |
+| 32.22 | "Just log my workouts" skips making an account; both testers found it only under Profile | open (by design: an account is optional) |
+
 ### Decisions made (Martin can overrule)
 
 - Prices stay off the phone for coach packages.

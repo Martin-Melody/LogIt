@@ -204,7 +204,7 @@ export function coachClientChip(c: PaymentClient, now: Date = new Date()): { lab
   if (c.mode === "elsewhere" && c.billing === "direct") {
     return c.paidUntil && new Date(c.paidUntil) <= now
       ? { label: `Due since ${shortDate(c.paidUntil, now)}`, tone: "warn" }
-      : { label: c.paidUntil ? `Paid to ${shortDate(c.paidUntil, now)}` : "Paid", tone: "ok" };
+      : { label: c.paidUntil ? `Paid until ${shortDate(c.paidUntil, now)}` : "Paid", tone: "ok" };
   }
   if (c.mode === "elsewhere") {
     if (c.paidUntil && new Date(c.paidUntil) <= now) return { label: "Due · paid elsewhere", tone: "warn" };
@@ -282,7 +282,7 @@ export function clientPaymentNote(
     const due = !payment.paidUntil || new Date(payment.paidUntil) <= now;
     return due
       ? { tone: "warn", title: payment.packageName, body: `Due ${shortDate(payment.paidUntil ?? now.toISOString(), now)}. You pay ${coachName} directly${payment.payNote ? `: ${payment.payNote}` : "."}` }
-      : { tone: "ok", title: payment.packageName, body: `Paid to ${shortDate(payment.paidUntil, now)}.` };
+      : { tone: "ok", title: payment.packageName, body: `Paid until ${shortDate(payment.paidUntil, now)}.` };
   }
   if (payment.mode === "elsewhere") return null;
 
